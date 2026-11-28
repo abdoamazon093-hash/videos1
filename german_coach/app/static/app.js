@@ -20,7 +20,8 @@
     activeMicLang: null, // 'de-DE' | 'ar-EG'
     recognition: null,
     silenceTimer: null,
-    silenceDelayMs: 650, // Fast natural micro-pause debounce
+    silenceDelayMs: 1800, // 1.8s silence debounce before auto-correcting speech
+    correctionRequestId: 0, // Sequence ID to drop obsolete/stale in-flight responses
     micSilenceAutoStopTimer: null,
     lastSpeechTimestamp: 0,
     typingTimer: null,
@@ -436,6 +437,7 @@
 
       rec.onspeechstart = () => {
         resetMicSilenceTimer();
+        clearTimeout(state.silenceTimer); // User resumed speaking: cancel pending auto-correction
         updateLiveStatus('🗣️ تم التقاط صوت كلام...');
       };
 
@@ -472,26 +474,18 @@
 
         if (!state.autoCorrectEnabled) return;
 
-        // 1. Immediate trigger on finalized sentence (isFinal)
-        if (finalChunk.trim()) {
-          const textToSubmit = state.accumulatedSpeech.trim() || finalChunk.trim();
-          if (textToSubmit && textToSubmit !== state.lastSubmittedText && textToSubmit.length >= 2) {
-            clearTimeout(state.silenceTimer);
-            state.silenceTimer = setTimeout(() => {
-              submitCorrection(true, true);
-            }, 250);
-            return;
-          }
-        }
-
-        // 2. Fast natural micro-pause debounce during continuous speech
+        // Reset silence timer on any speech event (cancels premature mid-sentence submissions)
         clearTimeout(state.silenceTimer);
-        state.silenceTimer = setTimeout(() => {
-          const textToSubmit = mainInput.value.trim();
-          if (textToSubmit && textToSubmit.length >= 3 && textToSubmit !== state.lastSubmittedText) {
-            submitCorrection(true, true);
-          }
-        }, state.silenceDelayMs);
+
+        // Debounce: Wait for 1.8s of complete silence before sending auto-correction
+        const textToSubmit = mainInput.value.trim();
+        if (textToSubmit.length >= 3 && textToSubmit !== state.lastSubmittedText) {
+          state.silenceTimer = setTimeout(() => {
+            if (!state.isTtsSpeaking) {
+              submitCorrection(true, true);
+            }
+          }, state.silenceDelayMs || 1800);
+        }
       };
 
       rec.onerror = (e) => {
@@ -729,23 +723,10 @@
       return;
     }
 
-    let textToSubmit = '';
+    let textToSubmit = fullText;
 
-    if (isFromSpeech) {
-      // Natural speech pause / breath: extract newly spoken segment since last processed index
-      if (state.lastProcessedLength > fullText.length) {
-        state.lastProcessedLength = 0;
-      }
-      const delta = fullText.slice(state.lastProcessedLength).trim();
-      textToSubmit = delta || fullText;
-      if (!textToSubmit || textToSubmit.length < 2) {
-        return;
-      }
-      if (textToSubmit === state.lastSubmittedText) {
-        return;
-      }
-    } else {
-      // Check if user has highlighted text in the input
+    // Check if user has explicitly highlighted a specific substring in the input
+    if (!isFromSpeech) {
       const selStart = mainInput.selectionStart;
       const selEnd = mainInput.selectionEnd;
       if (selStart !== undefined && selEnd !== undefined && selEnd > selStart) {
@@ -754,36 +735,23 @@
           textToSubmit = selected;
         }
       }
-
-      if (!textToSubmit) {
-        if (state.lastProcessedLength > fullText.length) {
-          state.lastProcessedLength = 0;
-        }
-        const delta = fullText.slice(state.lastProcessedLength).trim();
-        if (isAuto && fullText === state.lastSubmittedText) {
-          return;
-        }
-        if (delta && delta.length >= 2) {
-          textToSubmit = delta;
-        } else {
-          // Re-process full text: reset passage accumulation
-          textToSubmit = fullText;
-          state.sessionPassages = [];
-          state.sessionSentences = 0;
-          state.sessionErrors = 0;
-          state.sessionCorrect = 0;
-        }
-      }
     }
 
-    // Cancel any in-flight request to ensure latest text wins
+    // Prevent redundant resubmissions if text hasn't changed
+    if (isAuto && textToSubmit === state.lastSubmittedText) {
+      return;
+    }
+
+    // Cancel previous in-flight request and generate a new sequence ID
     if (state.currentAbortController) {
-      state.currentAbortController.abort();
+      try {
+        state.currentAbortController.abort();
+      } catch {}
     }
     state.currentAbortController = new AbortController();
+    const requestId = ++state.correctionRequestId;
 
     state.lastSubmittedText = textToSubmit;
-    state.lastProcessedLength = fullText.length;
 
     btnSubmitCorrect.disabled = true;
     spinnerCorrect.style.display = 'inline-block';
@@ -801,12 +769,23 @@
         signal: state.currentAbortController.signal,
       });
 
+      // Race condition check: Ignore if a newer request was dispatched
+      if (requestId !== state.correctionRequestId) {
+        return;
+      }
+
       if (!response.ok) {
         const errJson = await response.json();
         throw new Error(errJson.detail || 'حدث خطأ أثناء معالجة الجملة.');
       }
 
       const result = await response.json();
+
+      // Race condition check again after json parsing
+      if (requestId !== state.correctionRequestId) {
+        return;
+      }
+
       state.lastCorrection = result;
 
       // Update latency indicator
@@ -823,12 +802,11 @@
       const original = result.original_text || textToSubmit;
       const errors = result.errors || result.replacements || [];
       const replacements = result.replacements || result.errors || [];
-      const passageIdx = state.sessionPassages.length;
 
       // Assign unique errId to each error in this passage
       const taggedErrors = errors.map((err, eIdx) => ({
         ...err,
-        errId: `err-${passageIdx}-${eIdx}`,
+        errId: `err-0-${eIdx}`,
       }));
 
       // Render 3-color in-text spans
@@ -887,8 +865,8 @@
         }
       }
 
-      // Append to the continuous passage (قطعة متصلة)
-      state.sessionPassages.push({
+      // REPLACE (استبدال تام بدل الإضافة): Overwrite the current active passage
+      state.sessionPassages = [{
         original: original,
         originalHtml: originalHtml,
         direct: result.direct_correction || result.corrected_text || original,
@@ -902,19 +880,21 @@
         radarRules: result.radar_rules || [],
         summaryAr: result.summary_ar || '',
         isCorrect: !!result.is_correct,
-      });
+      }];
 
-      // Update session statistics strictly matching real error cards
-      state.sessionSentences++;
+      // Update session statistics strictly matching the active text
+      state.sessionSentences = 1;
       const realErrCount = taggedErrors.length;
       if (result.is_correct || realErrCount === 0) {
-        state.sessionCorrect++;
+        state.sessionCorrect = 1;
+        state.sessionErrors = 0;
       } else {
-        state.sessionErrors += realErrCount;
+        state.sessionErrors = realErrCount;
+        state.sessionCorrect = 0;
       }
       updateSessionStatsUI();
 
-      // Render sections as a continuous unified passage (قطعة)
+      // Render sections with the single unified result
       renderSection2();
       renderSection3();
       renderSection4();
@@ -933,13 +913,15 @@
       showToast(result.cached ? '⚡ استجابة فورية من كاش SQLite' : '✅ تم التصحيح والتحليل بنجاح', 2000);
 
     } catch (err) {
-      if (err.name === 'AbortError') return; // Cancelled silently
+      if (err.name === 'AbortError' || requestId !== state.correctionRequestId) return; // Silently discarded
       showToast(`❌ ${err.message}`, 4000);
       updateLiveStatus('⚠️ تعذر التصحيح التلقائي');
     } finally {
-      btnSubmitCorrect.disabled = false;
-      spinnerCorrect.style.display = 'none';
-      state.currentAbortController = null;
+      if (requestId === state.correctionRequestId) {
+        btnSubmitCorrect.disabled = false;
+        spinnerCorrect.style.display = 'none';
+        state.currentAbortController = null;
+      }
     }
   }
 
@@ -2265,9 +2247,12 @@
       clearTimeout(state.typingTimer);
       clearTimeout(state.silenceTimer);
       if (state.currentAbortController) {
-        state.currentAbortController.abort();
+        try {
+          state.currentAbortController.abort();
+        } catch {}
         state.currentAbortController = null;
       }
+      state.correctionRequestId++; // Invalidate any pending or in-flight request
 
       // Reset Section 2, 3, 4, 5 displays cleanly
       renderSection2();
@@ -2303,9 +2288,9 @@
         return;
       }
 
-      // Fast trigger (250ms) on sentence ending punctuation
+      // Controlled debounce while typing: 1000ms on sentence punctuation, 1600ms on natural pause
       const isSentenceEnd = /[.!?؟\n]$/.test(text);
-      const delay = isSentenceEnd ? 250 : 650;
+      const delay = isSentenceEnd ? 1000 : 1600;
 
       updateLiveStatus('⚡ جاري المتابعة التلقائية...');
 
