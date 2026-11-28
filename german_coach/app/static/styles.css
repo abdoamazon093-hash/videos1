@@ -1052,22 +1052,78 @@ body {
 /* Floating Selection Popup */
 .selection-popup {
   position: absolute;
-  z-index: 50;
-  background: #1E293B;
+  z-index: 1100;
+  background: #0F172A;
   color: #FFFFFF;
   border-radius: var(--radius-full);
-  padding: 4px 10px;
+  padding: 5px 12px;
   display: none;
   align-items: center;
-  gap: 8px;
-  box-shadow: var(--shadow-lg);
-  font-size: 0.78rem;
+  gap: 10px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45), 0 8px 10px -6px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  font-size: 0.8rem;
   transform: translate(-50%, -100%);
   margin-top: -8px;
+  pointer-events: auto;
+  max-width: 92vw;
+  box-sizing: border-box;
+  animation: selPopupFadeIn 0.15s ease-out;
+}
+
+@keyframes selPopupFadeIn {
+  from { opacity: 0; transform: translate(-50%, -92%); }
+  to { opacity: 1; transform: translate(-50%, -100%); }
 }
 
 .selection-popup.show {
-  display: flex;
+  display: inline-flex;
+}
+
+.sel-meaning-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 0.82rem;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sel-word-de {
+  color: #34D399; /* emerald green */
+  font-weight: 700;
+  direction: ltr;
+  display: inline-block;
+}
+
+.sel-meaning-sep {
+  color: #94A3B8;
+  font-size: 0.75rem;
+}
+
+.sel-word-ar {
+  color: #F8FAFC;
+  font-weight: 600;
+  direction: rtl;
+}
+
+.sel-meaning-loading {
+  color: #FCD34D;
+  font-size: 0.76rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sel-actions-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .selection-btn {
@@ -1075,13 +1131,36 @@ body {
   border: none;
   color: #F8FAFC;
   cursor: pointer;
-  padding: 2px 6px;
+  padding: 3px 7px;
   font-size: 0.8rem;
   border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: background 0.15s ease;
+  white-space: nowrap;
 }
 
 .selection-btn:hover {
   background: rgba(255, 255, 255, 0.2);
+}
+
+@media (max-width: 600px) {
+  .selection-popup {
+    padding: 6px 10px;
+    gap: 6px;
+    border-radius: var(--radius-md);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .sel-meaning-box {
+    max-width: 280px;
+    font-size: 0.78rem;
+  }
+  .selection-btn {
+    font-size: 0.75rem;
+    padding: 2px 5px;
+  }
 }
 
 /* AI Assistant Drawer / Card */

@@ -204,7 +204,14 @@ if STATIC_DIR.exists():
 def serve_unified_portal():
     hub_file = STATIC_DIR / "index.html"
     if hub_file.exists():
-        return FileResponse(hub_file)
+        return FileResponse(
+            hub_file,
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            }
+        )
     return {"message": "German Unified Platform is running."}
 
 # ============================================================================
@@ -233,8 +240,8 @@ async def get_version(request: Request):
     return {
         "platform": "Unified Deutsch Platform",
         "vocab_tutor_version": "v16",
-        "german_coach_version": "v22",
-        "current_tag": "v8"
+        "german_coach_version": "v23",
+        "current_tag": "v9"
     }
 
 # ============================================================================

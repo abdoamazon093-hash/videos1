@@ -116,6 +116,9 @@
   const turnsList = document.getElementById('turns-list');
   const btnRefreshTurns = document.getElementById('btn-refresh-turns');
   const selectionPopup = document.getElementById('selection-popup');
+  const selMeaningBox = document.getElementById('sel-meaning-box');
+  const selWordDe = document.getElementById('sel-word-de');
+  const selWordAr = document.getElementById('sel-word-ar');
   const selBtnCopy = document.getElementById('sel-btn-copy');
   const selBtnClip = document.getElementById('sel-btn-clip');
   const selBtnSpeak = document.getElementById('sel-btn-speak');
@@ -252,6 +255,13 @@
       if (onDone) onDone();
       return;
     }
+
+    // Automatically turn off the microphone when audio plays
+    if (state.isRecording) {
+      stopRecording(true);
+      showToast('🔇 تم إيقاف المايك تلقائياً للاستماع للصوت', 2000);
+    }
+
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -262,21 +272,8 @@
 
       state.isTtsSpeaking = true;
 
-      // Coordinate with SpeechRecognition to prevent the mic from hearing the TTS speaker
-      if (state.recognition && state.isRecording) {
-        try {
-          state.recognition.abort();
-        } catch {}
-      }
-
       const finishTts = () => {
         state.isTtsSpeaking = false;
-        // Resume continuous listening seamlessly if still recording
-        if (state.isRecording && state.continuousMicEnabled && state.recognition) {
-          try {
-            state.recognition.start();
-          } catch {}
-        }
         if (onDone) onDone();
       };
 
@@ -593,13 +590,15 @@
     startAudioLevelMonitor();
   }
 
-  function stopRecording() {
+  function stopRecording(keepSpeaking = false) {
     state.isRecording = false;
     state.activeMicLang = null;
     clearMicSilenceTimer();
     clearTimeout(state.silenceTimer);
     clearTimeout(state.micRestartTimer);
-    stopSpeaking();
+    if (!keepSpeaking) {
+      stopSpeaking();
+    }
     stopRecordingUI();
     stopAudioLevelMonitor();
 
@@ -1144,6 +1143,9 @@
       el.addEventListener('click', () => {
         const word = el.getAttribute('data-word');
         inspectWord(word);
+        if (typeof showPopupForElement === 'function') {
+          showPopupForElement(el, word);
+        }
       });
     });
   }
@@ -1514,49 +1516,292 @@
   }
 
   // ============================================================================
-  // Floating Selection Toolbar
+  // Floating Selection Toolbar & Word Meaning Inspector
   // ============================================================================
+  let showPopupForElement = null;
+
   function setupSelectionPopup() {
-    document.addEventListener('selectionchange', () => {
-      const selection = window.getSelection();
-      if (!selection || selection.isCollapsed || !selection.toString().trim()) {
-        selectionPopup.classList.remove('show');
-        return;
+    let currentLookupWord = '';
+    let currentLookupAbort = null;
+    let selectionDebounceTimer = null;
+
+    // Helper: Position popup near bounding rect with edge clamping
+    function positionPopupAtRect(rect) {
+      if (!rect || (rect.width === 0 && rect.height === 0)) return;
+
+      const popupWidth = selectionPopup.offsetWidth || 300;
+      let left = rect.left + rect.width / 2;
+      const minLeft = (popupWidth / 2) + 12;
+      const maxLeft = window.innerWidth - (popupWidth / 2) - 12;
+      left = Math.max(minLeft, Math.min(left, maxLeft));
+
+      let top = rect.top + window.scrollY - 8;
+      let transform = 'translate(-50%, -100%)';
+
+      // If too close to viewport top, flip below the word/range
+      if (rect.top < 65) {
+        top = rect.bottom + window.scrollY + 8;
+        transform = 'translate(-50%, 0)';
       }
 
-      const range = selection.getRangeAt(0);
-      const rect = range.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) {
-        selectionPopup.classList.remove('show');
-        return;
-      }
-
-      selectionPopup.style.left = `${rect.left + rect.width / 2}px`;
-      selectionPopup.style.top = `${rect.top + window.scrollY - 8}px`;
+      selectionPopup.style.left = `${left}px`;
+      selectionPopup.style.top = `${top}px`;
+      selectionPopup.style.transform = transform;
       selectionPopup.classList.add('show');
+    }
+
+    // Helper: Fetch Arabic meaning for word or phrase
+    async function fetchMeaningForPopup(rawText) {
+      const text = (rawText || '').trim();
+      if (!text || !/[a-zA-ZäöüÄÖÜß]/.test(text)) {
+        if (selMeaningBox) selMeaningBox.style.display = 'none';
+        return;
+      }
+
+      // Cancel prior in-flight request
+      if (currentLookupAbort) {
+        currentLookupAbort.abort();
+      }
+      currentLookupAbort = new AbortController();
+
+      currentLookupWord = text;
+      state.currentSelectedWord = text;
+      state.currentSelectedMeaning = '';
+
+      if (selMeaningBox && selWordDe && selWordAr) {
+        selMeaningBox.style.display = 'inline-flex';
+        selWordDe.textContent = text;
+        selWordAr.innerHTML = '<span class="sel-meaning-loading">⏳ جاري البحث...</span>';
+      }
+
+      // Fast check in session data: last correction errors or clips
+      let fastMeaning = '';
+      if (state.lastCorrection && state.lastCorrection.errors) {
+        const found = state.lastCorrection.errors.find(
+          (err) => (err.original && err.original.toLowerCase() === text.toLowerCase()) ||
+                   (err.correction && err.correction.toLowerCase() === text.toLowerCase())
+        );
+        if (found) {
+          fastMeaning = found.explanation_ar || found.right_ar || '';
+        }
+      }
+
+      try {
+        const res = await fetch('/api/word', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ word: text }),
+          signal: currentLookupAbort.signal,
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (currentLookupWord === text) {
+            const germanTerm = data.german_word || text;
+            const arabicMeaning = data.arabic_meaning || fastMeaning || '—';
+            state.currentSelectedMeaning = data.arabic_meaning || fastMeaning || '';
+
+            if (selMeaningBox && selWordDe && selWordAr) {
+              selWordDe.textContent = germanTerm;
+              selWordAr.textContent = arabicMeaning;
+              selMeaningBox.style.display = 'inline-flex';
+            }
+
+            // Sync with Section 3 inspector if open/available
+            if (inspWordDe && inspWordAr && wordInspector) {
+              inspWordDe.textContent = germanTerm;
+              inspWordAr.textContent = arabicMeaning ? `— ${arabicMeaning}` : '';
+              wordInspector.classList.add('show');
+            }
+          }
+        } else if (fastMeaning && selMeaningBox && selWordDe && selWordAr) {
+          selWordDe.textContent = text;
+          selWordAr.textContent = fastMeaning;
+          state.currentSelectedMeaning = fastMeaning;
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        if (fastMeaning && selMeaningBox && selWordDe && selWordAr) {
+          selWordDe.textContent = text;
+          selWordAr.textContent = fastMeaning;
+          state.currentSelectedMeaning = fastMeaning;
+        }
+      }
+    }
+
+    // Helper: Find exact word under point (x, y) for single clicks
+    function getWordRangeAtPoint(x, y) {
+      let range = null;
+      let textNode = null;
+      let offset = 0;
+
+      if (document.caretRangeFromPoint) {
+        range = document.caretRangeFromPoint(x, y);
+        if (range) {
+          textNode = range.startContainer;
+          offset = range.startOffset;
+        }
+      } else if (document.caretPositionFromPoint) {
+        const pos = document.caretPositionFromPoint(x, y);
+        if (pos) {
+          textNode = pos.offsetNode;
+          offset = pos.offset;
+          range = document.createRange();
+          range.setStart(textNode, offset);
+          range.setEnd(textNode, offset);
+        }
+      }
+
+      if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
+        return null;
+      }
+
+      const text = textNode.textContent;
+      if (!text || offset < 0 || offset > text.length) {
+        return null;
+      }
+
+      const isWordChar = (ch) => /[\p{L}\p{M}\-]/u.test(ch);
+
+      let start = offset;
+      let end = offset;
+      if (start > 0 && !isWordChar(text[start]) && isWordChar(text[start - 1])) {
+        start--;
+        end--;
+      }
+
+      if (!isWordChar(text[start])) {
+        return null;
+      }
+
+      while (start > 0 && isWordChar(text[start - 1])) {
+        start--;
+      }
+      while (end < text.length && isWordChar(text[end])) {
+        end++;
+      }
+
+      const word = text.slice(start, end).trim();
+      const cleanWord = word.replace(/^[^\p{L}\p{M}]+|[^\p{L}\p{M}]+$/gu, '');
+      if (!cleanWord || cleanWord.length < 1) {
+        return null;
+      }
+
+      const wordRange = document.createRange();
+      wordRange.setStart(textNode, start);
+      wordRange.setEnd(textNode, end);
+
+      return { word: cleanWord, range: wordRange };
+    }
+
+    showPopupForElement = (el, word) => {
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      positionPopupAtRect(rect);
+      fetchMeaningForPopup(word || el.textContent);
+    };
+
+    // 1. Selection Handler (Drag / Highlight anywhere)
+    document.addEventListener('selectionchange', () => {
+      clearTimeout(selectionDebounceTimer);
+      selectionDebounceTimer = setTimeout(() => {
+        let text = '';
+        let rect = null;
+
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed && selection.toString().trim()) {
+          text = selection.toString().trim();
+          try {
+            const range = selection.getRangeAt(0);
+            rect = range.getBoundingClientRect();
+          } catch (_) {}
+        } else if (document.activeElement === mainInput) {
+          const sStart = mainInput.selectionStart;
+          const sEnd = mainInput.selectionEnd;
+          if (sStart !== sEnd) {
+            text = mainInput.value.substring(sStart, sEnd).trim();
+            rect = mainInput.getBoundingClientRect();
+          }
+        }
+
+        if (!text || !rect || (rect.width === 0 && rect.height === 0)) {
+          return;
+        }
+
+        positionPopupAtRect(rect);
+        fetchMeaningForPopup(text);
+      }, 150);
     });
 
+    // 2. Click Handler (Single Click / Tap on ANY word anywhere, including clips/notes)
+    document.addEventListener('click', (e) => {
+      // Ignore clicks inside the selection popup itself
+      if (selectionPopup && selectionPopup.contains(e.target)) {
+        return;
+      }
+
+      // Ignore clicks on interactive controls (buttons, links, inputs, icons)
+      if (e.target.closest('button, input, textarea, a, select, [role="button"], .btn-icon-sm, .nav-btn, .tab-btn')) {
+        selectionPopup.classList.remove('show');
+        return;
+      }
+
+      // If user has an existing active multi-character text selection, don't dismiss
+      const selection = window.getSelection();
+      const selText = selection ? selection.toString().trim() : '';
+      if (selText.length > 1) {
+        return;
+      }
+
+      // Check if user clicked directly on a word in any section or clip
+      const wordInfo = getWordRangeAtPoint(e.clientX, e.clientY);
+      if (wordInfo && wordInfo.word) {
+        const rect = wordInfo.range.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          try {
+            selection.removeAllRanges();
+            selection.addRange(wordInfo.range);
+          } catch (_) {}
+
+          positionPopupAtRect(rect);
+          fetchMeaningForPopup(wordInfo.word);
+          if (/[a-zA-ZäöüÄÖÜß]/.test(wordInfo.word)) {
+            speakGerman(wordInfo.word);
+          }
+          return;
+        }
+      }
+
+      // Clicked on empty area: hide popup
+      selectionPopup.classList.remove('show');
+      if (selMeaningBox) selMeaningBox.style.display = 'none';
+    });
+
+    // Button actions
     selBtnCopy.onclick = () => {
-      const selected = window.getSelection().toString().trim();
-      copyToClipboard(selected);
+      const selected = state.currentSelectedWord || window.getSelection().toString().trim();
+      if (selected) copyToClipboard(selected);
       selectionPopup.classList.remove('show');
     };
 
     selBtnClip.onclick = () => {
-      const selected = window.getSelection().toString().trim();
-      saveClipDirect(selected);
+      const selected = state.currentSelectedWord || window.getSelection().toString().trim();
+      const meaning = state.currentSelectedMeaning || '';
+      if (selected) saveClipDirect(selected, meaning);
       selectionPopup.classList.remove('show');
     };
 
     selBtnSpeak.onclick = () => {
-      const selected = window.getSelection().toString().trim();
-      speakGerman(selected);
+      const selected = state.currentSelectedWord || window.getSelection().toString().trim();
+      if (selected) speakGerman(selected);
     };
 
     selBtnAsk.onclick = () => {
-      const selected = window.getSelection().toString().trim();
-      assistantQuestionInput.value = `ما معنى واستخدام هذا التعبير: "${selected}"؟`;
-      sendAssistantQuestion();
+      const selected = state.currentSelectedWord || window.getSelection().toString().trim();
+      if (selected) {
+        assistantQuestionInput.value = `ما معنى واستخدام هذا التعبير: "${selected}"؟`;
+        sendAssistantQuestion();
+      }
       selectionPopup.classList.remove('show');
       window.location.hash = '#sec-3';
     };
