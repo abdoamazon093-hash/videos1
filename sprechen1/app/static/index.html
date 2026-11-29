@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v18)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v19)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -82,29 +82,28 @@
 
     /* Floating Selection Toolbar (Identical to German Coach) */
     .selection-popup {
-      position: absolute;
-      z-index: 1100;
+      position: fixed;
+      z-index: 99999;
       background: #0F172A;
       color: #FFFFFF;
       border-radius: 9999px;
-      padding: 5px 12px;
+      padding: 6px 12px;
       display: none;
       align-items: center;
-      gap: 10px;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45), 0 8px 10px -6px rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      flex-wrap: nowrap;
+      gap: 8px;
+      box-shadow: 0 10px 28px -5px rgba(0, 0, 0, 0.55), 0 8px 12px -6px rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       font-size: 0.8rem;
-      transform: translate(-50%, -100%);
-      margin-top: -8px;
       pointer-events: auto;
-      max-width: 92vw;
+      max-width: min(94vw, 760px);
       box-sizing: border-box;
-      animation: selPopupFadeIn 0.15s ease-out;
+      animation: selPopupFadeIn 0.14s ease-out;
     }
 
     @keyframes selPopupFadeIn {
-      from { opacity: 0; transform: translate(-50%, -92%); }
-      to { opacity: 1; transform: translate(-50%, -100%); }
+      from { opacity: 0; }
+      to { opacity: 1; }
     }
 
     .selection-popup.show {
@@ -119,7 +118,8 @@
       padding: 3px 10px;
       border-radius: 9999px;
       font-size: 0.82rem;
-      max-width: 340px;
+      max-width: min(320px, 44vw);
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -130,17 +130,26 @@
       font-weight: 700;
       direction: ltr;
       display: inline-block;
+      flex-shrink: 0;
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .sel-meaning-sep {
       color: #94A3B8;
       font-size: 0.75rem;
+      flex-shrink: 0;
     }
 
     .sel-word-ar {
       color: #F8FAFC;
       font-weight: 600;
       direction: rtl;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .sel-meaning-loading {
@@ -151,9 +160,10 @@
     }
 
     .sel-actions-group {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 5px;
+      flex-shrink: 0;
     }
 
     .selection-btn {
@@ -288,12 +298,15 @@
 
     @media (max-width: 640px) {
       .selection-popup {
-        padding: 5px 10px;
+        padding: 6px 10px;
         gap: 6px;
         font-size: 0.76rem;
+        flex-wrap: wrap;
+        justify-content: center;
+        border-radius: 16px;
       }
       .sel-meaning-box {
-        max-width: 220px;
+        max-width: 240px;
         font-size: 0.75rem;
       }
       .selection-btn {
@@ -316,7 +329,7 @@
             <div>
               <div class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-xs bg-sky-500 text-slate-950 font-extrabold px-2 py-0.5 rounded-full">v18</span>
+                <span id="app-version-badge" class="text-xs bg-sky-500 text-slate-950 font-extrabold px-2 py-0.5 rounded-full">v19</span>
               </div>
               <p class="text-[11px] text-slate-400 font-medium">قاموس ومُعلّم النطق التفاعلي المقسّم بالصفحات والملفات</p>
             </div>
@@ -840,6 +853,110 @@
     </div>
   </div>
 
+  <!-- Floating Text Selection Toolbar with Arabic Word Meaning -->
+  <div id="selection-popup" class="selection-popup no-print" role="toolbar" aria-label="شريط خيارات ومعاني الكلمة">
+    <div id="sel-meaning-box" class="sel-meaning-box">
+      <span id="sel-word-de" class="sel-word-de"></span>
+      <span class="sel-meaning-sep">—</span>
+      <span id="sel-word-ar" class="sel-word-ar"></span>
+    </div>
+    <div class="sel-actions-group">
+      <button type="button" class="selection-btn" id="sel-btn-copy" title="نسخ">📋 نسخ</button>
+      <button type="button" class="selection-btn" id="sel-btn-clip" title="حفظ بالحافظة وإضافة للقاموس">📌 للحافظة</button>
+      <button type="button" class="selection-btn" id="sel-btn-speak" title="استمع">🔊 نطق</button>
+      <button type="button" class="selection-btn" id="sel-btn-ask" title="اسأل المساعد">🤖 اسأل</button>
+    </div>
+  </div>
+
+  <!-- Smart Clipboard Slide-Over Drawer -->
+  <div id="vocab-clips-drawer" class="fixed inset-0 z-[100000] overflow-hidden hidden no-print" aria-labelledby="clips-drawer-title" role="dialog" aria-modal="true">
+    <div id="vocab-clips-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity duration-300"></div>
+    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div class="w-screen max-w-md bg-slate-900 border-l border-slate-700 shadow-2xl flex flex-col text-slate-100 transform transition-transform duration-300">
+        <!-- Drawer Header -->
+        <div class="p-4 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl p-1 bg-indigo-900/40 rounded-xl border border-indigo-700/50">📌</span>
+            <div>
+              <h2 id="clips-drawer-title" class="text-sm font-extrabold text-white flex items-center gap-2">
+                <span>الحافظة الذكية المشتركة</span>
+                <span id="drawer-clips-count-badge" class="bg-indigo-600 text-white text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
+              </h2>
+              <p class="text-[11px] text-slate-400">مشتركة تلقائياً مع مدرب المحادثة وقاموس المفردات</p>
+            </div>
+          </div>
+          <button type="button" id="btn-close-clips-drawer" class="text-slate-400 hover:text-white text-xl p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer" title="إغلاق">&times;</button>
+        </div>
+
+        <!-- Drawer Quick Actions -->
+        <div class="px-4 py-2.5 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between gap-2">
+          <button type="button" id="btn-view-clips-in-dictionary" class="text-xs font-bold text-sky-400 hover:text-sky-300 flex items-center gap-1 cursor-pointer">
+            📖 استعراض ككروت في القاموس
+          </button>
+          <button type="button" id="btn-clear-clips-drawer" class="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer">
+            تفريغ الحافظة 🗑️
+          </button>
+        </div>
+
+        <!-- Drawer Body (List of Clips) -->
+        <div id="vocab-clips-list-container" class="flex-1 overflow-y-auto p-4 space-y-3">
+          <p class="text-slate-400 text-xs text-center py-8">الحافظة فارغة حالياً. اضغط "للحافظة" على أي كلمة أو جملة لحفظها هنا بشكل دائم.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Assistant Drawer -->
+  <div id="vocab-assistant-drawer" class="fixed inset-0 z-[100000] overflow-hidden hidden no-print" aria-labelledby="assistant-drawer-title" role="dialog" aria-modal="true">
+    <div id="vocab-assistant-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity duration-300"></div>
+    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div class="w-screen max-w-md bg-slate-900 border-l border-slate-700 shadow-2xl flex flex-col text-slate-100 transform transition-transform duration-300">
+        <!-- Assistant Header -->
+        <div class="p-4 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl p-1 bg-sky-900/40 rounded-xl border border-sky-700/50">🤖</span>
+            <div>
+              <h2 id="assistant-drawer-title" class="text-sm font-extrabold text-white">المساعد اللغوي الذكي (AI Assistant)</h2>
+              <p class="text-[11px] text-slate-400">شرح السياق والقواعد بموديل Gemini الذكي</p>
+            </div>
+          </div>
+          <button type="button" id="btn-close-assistant-drawer" class="text-slate-400 hover:text-white text-xl p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer" title="إغلاق">&times;</button>
+        </div>
+
+        <!-- Context Chip -->
+        <div id="assistant-context-banner" class="px-4 py-2 bg-indigo-950/60 border-b border-indigo-900/60 text-xs text-indigo-200 hidden">
+          <span class="font-bold text-indigo-300">السياق:</span> <span id="assistant-context-text" class="italic font-german font-bold" dir="ltr"></span>
+        </div>
+
+        <!-- Quick Prompts Row -->
+        <div class="p-3 bg-slate-800/40 border-b border-slate-800 flex flex-wrap gap-1.5">
+          <button type="button" class="assistant-chip" data-prompt="ما معنى واستخدام هذا التعبير في السياق؟">ما المعنى بالسياق؟</button>
+          <button type="button" class="assistant-chip" data-prompt="ما القاعدة النحوية وتصريف الكلمة هنا؟">القاعدة وتصريف الكلمة</button>
+          <button type="button" class="assistant-chip" data-prompt="أعطني 3 أمثلة حية إضافية بمستوى B2/C1">3 أمثلة B2/C1</button>
+          <button type="button" class="assistant-chip" data-prompt="اشرح الفروق اللغوية والمرادفات الدقيقة">الفروق والمرادفات</button>
+        </div>
+
+        <!-- Chat Messages List -->
+        <div id="vocab-assistant-chat-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+          <div class="assistant-msg a">
+            <div class="text-xs leading-relaxed text-slate-200">مرحباً بك! حدد أي كلمة أو جملة واضغط "🤖 اسأل"، أو اكتب سؤالك مباشرة هنا وسيشرح لك المساعد النحو والمعنى بالسياق فوراً.</div>
+          </div>
+        </div>
+
+        <!-- Chat Input Row -->
+        <div class="p-3 bg-slate-950/90 border-t border-slate-800 flex items-center gap-2">
+          <input type="text" id="vocab-assistant-input" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="اسأل سؤالاً سريعاً عن الجملة أو القواعد...">
+          <button type="button" id="vocab-assistant-send-btn" class="bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer">إرسال</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Universal App Toast -->
+  <div id="app-toast" class="fixed bottom-6 right-1/2 translate-x-1/2 z-[100010] hidden items-center gap-2 bg-slate-950/95 text-white px-4 py-2.5 rounded-full shadow-2xl border border-slate-700 text-xs font-bold transition-all no-print">
+    <span id="app-toast-message"></span>
+  </div>
+
   <!-- ========================================== -->
   <!-- APPLICATION LOGIC & ROUTER -->
   <!-- ========================================== -->
@@ -1059,8 +1176,10 @@
 
       function setSpeakingUI(id, spokenText, isSpeaking) {
         document.querySelectorAll('.word-btn-speaking').forEach(el => el.classList.remove('word-btn-speaking'));
-        if (isSpeaking && id !== null) {
-          document.querySelectorAll(`[data-speak-id="${id}"]`).forEach(el => el.classList.add('word-btn-speaking'));
+        if (isSpeaking && spokenText) {
+          if (id !== null && id !== undefined) {
+            document.querySelectorAll(`[data-speak-id="${id}"]`).forEach(el => el.classList.add('word-btn-speaking'));
+          }
           ttsToastWord.textContent = spokenText;
           ttsToast.classList.remove('hidden');
           ttsToast.classList.add('flex');
@@ -3052,9 +3171,15 @@
           } else if (dictData.status === 'added') {
             showToast(`✅ تم حفظ "${cleanText}" بالحافظة وإضافتها ككارت بالقاموس!`, 3500);
             if (dictData.word) {
-              // Append to active document list so it appears immediately
-              vocabItems.push(dictData.word);
+              const normalizedWord = {
+                ...dictData.word,
+                spokenWord: dictData.word.spokenWord || dictData.word.spoken_word || dictData.word.word || cleanText,
+                synonym: dictData.word.synonym || '',
+                examples: dictData.word.examples || []
+              };
+              vocabItems.push(normalizedWord);
               applySortingAndNumbering();
+              updateProgressUI();
               renderList();
             }
           }
@@ -3082,74 +3207,150 @@
 
         if (!popup || !wordDeEl || !wordArEl) return;
 
+        // Always attach toolbar directly to document.body so card overflow/transforms never clip it
+        if (popup.parentElement !== document.body) {
+          document.body.appendChild(popup);
+        }
+
         let currentLookupWord = '';
         let currentLookupMeaning = '';
         let currentSourceSentence = '';
         let currentLookupAbort = null;
+        let lookupSeq = 0;
         let selectionDebounceTimer = null;
+        let mouseUpTimer = null;
+        let lastAnchorRect = null;
+        let lastSelectionOpenTime = 0;
+        let isPointerDown = false;
+        let pointerDownX = 0;
+        let pointerDownY = 0;
         const memoryCache = {};
 
         function hidePopup() {
           popup.classList.remove('show');
-          if (meaningBox) meaningBox.style.display = 'none';
+          popup.style.visibility = '';
           currentLookupWord = '';
           currentLookupMeaning = '';
           currentSourceSentence = '';
+          lastAnchorRect = null;
+          lookupSeq++;
           if (currentLookupAbort) {
-            currentLookupAbort.abort();
+            try { currentLookupAbort.abort(); } catch (_) {}
             currentLookupAbort = null;
           }
         }
 
         function positionPopupAtRect(rect) {
           if (!rect || (rect.width === 0 && rect.height === 0)) return;
+          lastAnchorRect = rect;
 
-          const popupWidth = popup.offsetWidth || 300;
-          let left = rect.left + rect.width / 2;
-          const minLeft = (popupWidth / 2) + 12;
-          const maxLeft = window.innerWidth - (popupWidth / 2) - 12;
-          left = Math.max(minLeft, Math.min(left, maxLeft));
-
-          let top = rect.top + window.scrollY - 8;
-          let transform = 'translate(-50%, -100%)';
-
-          if (rect.top < 65) {
-            top = rect.bottom + window.scrollY + 8;
-            transform = 'translate(-50%, 0)';
+          // Make measurable without visual flicker before clamping
+          const wasShown = popup.classList.contains('show');
+          if (!wasShown) {
+            popup.style.visibility = 'hidden';
+            popup.classList.add('show');
           }
 
-          popup.style.left = `${left}px`;
-          popup.style.top = `${top}px`;
-          popup.style.transform = transform;
-          popup.classList.add('show');
+          const popupWidth = popup.offsetWidth || 380;
+          const popupHeight = popup.offsetHeight || 42;
+          const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+          const vh = window.innerHeight || document.documentElement.clientHeight || 768;
+
+          let left = rect.left + (rect.width / 2) - (popupWidth / 2);
+          left = Math.max(12, Math.min(left, vw - popupWidth - 12));
+
+          // Default above selection; flip below if not enough space above
+          let top = rect.top - popupHeight - 10;
+          if (top < 12) {
+            top = rect.bottom + 10;
+          }
+          top = Math.max(12, Math.min(top, vh - popupHeight - 12));
+
+          popup.style.left = `${Math.round(left)}px`;
+          popup.style.top = `${Math.round(top)}px`;
+          popup.style.visibility = 'visible';
+        }
+
+        function repositionPopupIfVisible() {
+          if (popup.classList.contains('show') && lastAnchorRect) {
+            positionPopupAtRect(lastAnchorRect);
+          }
+        }
+
+        function isInsideExcludedUI(node) {
+          const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+          if (!el) return false;
+          return Boolean(el.closest('#selection-popup, #vocab-clips-drawer, #vocab-assistant-drawer, header, input, textarea, select'));
+        }
+
+        function extractSentenceFromNode(node, fallbackText) {
+          const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+          if (el) {
+            const sentenceEl = el.closest('p, li, .font-german, .vocab-card, td');
+            if (sentenceEl) {
+              const s = (sentenceEl.textContent || '').trim();
+              if (s) return s;
+            }
+          }
+          return fallbackText;
+        }
+
+        function getSelectionPayload() {
+          const selection = window.getSelection();
+          if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+
+          const text = selection.toString().trim();
+          if (!text || text.length < 1 || !/[a-zA-ZäöüÄÖÜß]/.test(text)) return null;
+
+          try {
+            const range = selection.getRangeAt(0);
+            if (isInsideExcludedUI(range.commonAncestorContainer)) return null;
+
+            let rect = range.getBoundingClientRect();
+            if ((!rect || (rect.width === 0 && rect.height === 0)) && range.getClientRects) {
+              const rects = range.getClientRects();
+              if (rects && rects.length > 0) rect = rects[0];
+            }
+            if (!rect || (rect.width === 0 && rect.height === 0)) return null;
+
+            const sentence = extractSentenceFromNode(range.commonAncestorContainer, text);
+            return { text, rect, sentence };
+          } catch (_) {
+            return null;
+          }
         }
 
         async function fetchMeaningForPopup(rawText) {
           const text = (rawText || '').trim();
           if (!text || !/[a-zA-ZäöüÄÖÜß]/.test(text)) {
-            hidePopup();
             return;
           }
 
-          if (currentLookupAbort) currentLookupAbort.abort();
-          currentLookupAbort = new AbortController();
+          if (currentLookupAbort) {
+            try { currentLookupAbort.abort(); } catch (_) {}
+          }
+          const controller = new AbortController();
+          currentLookupAbort = controller;
+          const reqId = ++lookupSeq;
+
           currentLookupWord = text;
           currentLookupMeaning = '';
 
-          if (meaningBox && wordDeEl && wordArEl) {
-            meaningBox.style.display = 'inline-flex';
-            wordDeEl.textContent = text;
-            wordArEl.innerHTML = '<span class="sel-meaning-loading">⏳ جاري البحث...</span>';
-          }
+          if (meaningBox) meaningBox.style.display = 'inline-flex';
+          wordDeEl.textContent = text;
+          wordArEl.innerHTML = '<span class="sel-meaning-loading">⏳ جاري الترجمة...</span>';
+          repositionPopupIfVisible();
 
           const cleanLower = text.toLowerCase();
 
           // 1. Check local session/memory cache
           if (memoryCache[cleanLower]) {
             const cached = memoryCache[cleanLower];
+            if (reqId !== lookupSeq) return;
             currentLookupMeaning = cached.arabic || '';
             wordDeEl.textContent = cached.german || text;
             wordArEl.textContent = cached.arabic || '—';
+            repositionPopupIfVisible();
             return;
           }
 
@@ -3164,41 +3365,69 @@
               const germanTerm = found.word || found.spokenWord || text;
               const arabicMeaning = found.arabic;
               memoryCache[cleanLower] = { german: germanTerm, arabic: arabicMeaning };
+              if (reqId !== lookupSeq) return;
               currentLookupMeaning = arabicMeaning;
               wordDeEl.textContent = germanTerm;
               wordArEl.textContent = arabicMeaning;
+              repositionPopupIfVisible();
               return;
             }
           }
 
-          // 3. Query backend /api/word
+          // 3. Query backend /api/word (with 10s safety timeout so state never locks)
+          const timeoutId = setTimeout(() => {
+            try { controller.abort(); } catch (_) {}
+          }, 10000);
+
           try {
             const res = await fetch('/api/word', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ word: text }),
-              signal: currentLookupAbort.signal
+              signal: controller.signal
             });
+
+            if (reqId !== lookupSeq) return;
 
             if (res.ok) {
               const data = await res.json();
-              if (currentLookupWord === text) {
-                const germanTerm = data.german_word || text;
-                const arabicMeaning = data.arabic_meaning || '—';
+              if (reqId !== lookupSeq) return;
+              const germanTerm = data.german_word || text;
+              const arabicMeaning = (data.arabic_meaning || '').trim();
+              if (arabicMeaning) {
                 memoryCache[cleanLower] = { german: germanTerm, arabic: arabicMeaning };
-                currentLookupMeaning = data.arabic_meaning || '';
+                currentLookupMeaning = arabicMeaning;
                 wordDeEl.textContent = germanTerm;
                 wordArEl.textContent = arabicMeaning;
+              } else {
+                currentLookupMeaning = '';
+                wordDeEl.textContent = germanTerm;
+                wordArEl.textContent = 'غير متوفر';
               }
-            } else if (currentLookupWord === text) {
-              wordArEl.textContent = '—';
+            } else {
+              wordArEl.textContent = 'تعذر الترجمة';
             }
           } catch (err) {
-            if (err.name === 'AbortError') return;
-            if (currentLookupWord === text) {
-              wordArEl.textContent = '—';
+            if (reqId !== lookupSeq) return;
+            wordArEl.textContent = err.name === 'AbortError' ? 'انتهت مهلة الترجمة' : 'تعذر الترجمة';
+          } finally {
+            clearTimeout(timeoutId);
+            if (reqId === lookupSeq) {
+              repositionPopupIfVisible();
             }
           }
+        }
+
+        function openToolbarForTarget(text, rect, sentence) {
+          currentSourceSentence = sentence || text;
+          // Populate text first so measured popup width matches full toolbar
+          if (meaningBox) meaningBox.style.display = 'inline-flex';
+          wordDeEl.textContent = text;
+          if (!memoryCache[text.toLowerCase()]) {
+            wordArEl.innerHTML = '<span class="sel-meaning-loading">⏳ جاري الترجمة...</span>';
+          }
+          positionPopupAtRect(rect);
+          fetchMeaningForPopup(text);
         }
 
         function getWordRangeAtPoint(x, y) {
@@ -3224,6 +3453,8 @@
           }
 
           if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return null;
+          if (isInsideExcludedUI(textNode)) return null;
+
           const text = textNode.textContent;
           if (!text || offset < 0 || offset > text.length) return null;
 
@@ -3250,65 +3481,95 @@
           return { word: cleanWord, range: wordRange, textNode: textNode };
         }
 
-        // 1. Text Selection Handler (Drag / Highlight)
+        // Prevent toolbar clicks from collapsing selection or bubbling to document handlers
+        popup.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          if (e.target.closest('button')) {
+            e.preventDefault();
+          }
+        });
+
+        // Track pointer down/up for reliable back-to-back drag and double-click selections
+        document.addEventListener('mousedown', (e) => {
+          if (popup.contains(e.target)) return;
+          isPointerDown = true;
+          pointerDownX = e.clientX;
+          pointerDownY = e.clientY;
+        });
+
+        document.addEventListener('mouseup', (e) => {
+          if (popup.contains(e.target)) return;
+          isPointerDown = false;
+          if (clipsDrawer && !clipsDrawer.classList.contains('hidden') && clipsDrawer.contains(e.target)) return;
+          if (assistantDrawer && !assistantDrawer.classList.contains('hidden') && assistantDrawer.contains(e.target)) return;
+
+          clearTimeout(mouseUpTimer);
+          mouseUpTimer = setTimeout(() => {
+            const sel = getSelectionPayload();
+            if (sel) {
+              lastSelectionOpenTime = Date.now();
+              openToolbarForTarget(sel.text, sel.rect, sel.sentence);
+            }
+          }, 15);
+        });
+
+        // Double-click word selection handler
+        document.addEventListener('dblclick', (e) => {
+          if (popup.contains(e.target)) return;
+          setTimeout(() => {
+            const sel = getSelectionPayload();
+            if (sel) {
+              lastSelectionOpenTime = Date.now();
+              openToolbarForTarget(sel.text, sel.rect, sel.sentence);
+            }
+          }, 10);
+        });
+
+        // Keyboard / Touch / Programmatic text selection handler
         document.addEventListener('selectionchange', () => {
           clearTimeout(selectionDebounceTimer);
           selectionDebounceTimer = setTimeout(() => {
-            const selection = window.getSelection();
-            if (!selection || selection.isCollapsed) return;
-            const text = selection.toString().trim();
-            if (!text || text.length < 1 || !/[a-zA-ZäöüÄÖÜß]/.test(text)) return;
-
-            try {
-              const range = selection.getRangeAt(0);
-              const rect = range.getBoundingClientRect();
-              if (rect.width > 0 && rect.height > 0) {
-                // Determine source sentence
-                let parentSentence = '';
-                const commonParent = range.commonAncestorContainer;
-                const containerEl = commonParent.nodeType === Node.ELEMENT_NODE ? commonParent : commonParent.parentElement;
-                if (containerEl) {
-                  const sentenceEl = containerEl.closest('p, li, .font-german, .vocab-card');
-                  if (sentenceEl) parentSentence = sentenceEl.textContent.trim();
-                }
-                currentSourceSentence = parentSentence || text;
-
-                positionPopupAtRect(rect);
-                fetchMeaningForPopup(text);
-              }
-            } catch (_) {}
-          }, 150);
+            if (isPointerDown) return;
+            const sel = getSelectionPayload();
+            if (!sel) return;
+            if (sel.text !== currentLookupWord || !popup.classList.contains('show')) {
+              lastSelectionOpenTime = Date.now();
+              openToolbarForTarget(sel.text, sel.rect, sel.sentence);
+            }
+          }, 160);
         });
 
-        // 2. Click Handler (Single Click on German word)
+        // Single-click word lookup & outside-click dismissal (never dismisses just-finished drag selections)
         document.addEventListener('click', (e) => {
-          if (popup && popup.contains(e.target)) return;
-          if (clipsDrawer && clipsDrawer.contains(e.target)) return;
-          if (assistantDrawer && assistantDrawer.contains(e.target)) return;
+          if (popup.contains(e.target)) return;
+          if (clipsDrawer && !clipsDrawer.classList.contains('hidden') && clipsDrawer.contains(e.target)) return;
+          if (assistantDrawer && !assistantDrawer.classList.contains('hidden') && assistantDrawer.contains(e.target)) return;
+
+          // Ignore trailing click emitted immediately after mouseup selection
+          if (Date.now() - lastSelectionOpenTime < 350) return;
+
+          // If user dragged to select text, keep toolbar open
+          const dragDist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+          const activeSel = getSelectionPayload();
+          if (activeSel && (dragDist > 4 || activeSel.text.length > 1)) {
+            if (!popup.classList.contains('show') || activeSel.text !== currentLookupWord) {
+              openToolbarForTarget(activeSel.text, activeSel.rect, activeSel.sentence);
+            }
+            return;
+          }
 
           // Ignore interactive controls
-          if (e.target.closest('button, input, textarea, a, select, [role="button"], label, .cursor-pointer')) {
+          if (e.target.closest('button, input, textarea, a, select, [role="button"], label')) {
             hidePopup();
             return;
           }
 
-          // Active text selection exists
-          const selection = window.getSelection();
-          if (selection && selection.toString().trim().length > 1) return;
-
           const wordInfo = getWordRangeAtPoint(e.clientX, e.clientY);
           if (wordInfo && wordInfo.word) {
             const rect = wordInfo.range.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0) {
-              let parentSentence = '';
-              if (wordInfo.textNode && wordInfo.textNode.parentElement) {
-                const sentenceEl = wordInfo.textNode.parentElement.closest('p, li, .font-german, .vocab-card');
-                if (sentenceEl) parentSentence = sentenceEl.textContent.trim();
-              }
-              currentSourceSentence = parentSentence || wordInfo.word;
-
-              positionPopupAtRect(rect);
-              fetchMeaningForPopup(wordInfo.word);
+            if (rect && rect.width > 0 && rect.height > 0) {
+              const sentence = extractSentenceFromNode(wordInfo.textNode, wordInfo.word);
+              openToolbarForTarget(wordInfo.word, rect, sentence);
               return;
             }
           }
@@ -3316,7 +3577,7 @@
           hidePopup();
         });
 
-        // 3. Escape key dismisses popups and drawers
+        // Escape key dismisses popups and drawers
         document.addEventListener('keydown', (e) => {
           if (e.key === 'Escape') {
             hidePopup();
@@ -3325,11 +3586,16 @@
           }
         });
 
-        // 4. Toolbar Button Handlers
+        // Reposition or hide cleanly on window resize/scroll
+        window.addEventListener('resize', () => {
+          repositionPopupIfVisible();
+        });
+
+        // Toolbar Button Handlers
         if (btnCopy) {
           btnCopy.onclick = (e) => {
             e.stopPropagation();
-            const text = currentLookupWord || window.getSelection().toString().trim();
+            const text = currentLookupWord || (window.getSelection() ? window.getSelection().toString().trim() : '');
             if (text) {
               navigator.clipboard?.writeText(text);
               showToast(`📋 تم نسخ "${text}" إلى الحافظة!`);
@@ -3341,7 +3607,7 @@
         if (btnClip) {
           btnClip.onclick = async (e) => {
             e.stopPropagation();
-            const text = currentLookupWord || window.getSelection().toString().trim();
+            const text = currentLookupWord || (window.getSelection() ? window.getSelection().toString().trim() : '');
             const meaning = currentLookupMeaning || '';
             hidePopup();
             if (text) {
@@ -3353,7 +3619,7 @@
         if (btnSpeak) {
           btnSpeak.onclick = (e) => {
             e.stopPropagation();
-            const text = currentLookupWord || window.getSelection().toString().trim();
+            const text = currentLookupWord || (window.getSelection() ? window.getSelection().toString().trim() : '');
             if (text) {
               speakGermanText(null, text);
             }
@@ -3363,7 +3629,7 @@
         if (btnAsk) {
           btnAsk.onclick = (e) => {
             e.stopPropagation();
-            const text = currentLookupWord || window.getSelection().toString().trim();
+            const text = currentLookupWord || (window.getSelection() ? window.getSelection().toString().trim() : '');
             const sentence = currentSourceSentence || text;
             hidePopup();
             if (text) {
@@ -3386,109 +3652,5 @@
       handleRouting();
     })();
   </script>
-
-  <!-- Floating Text Selection Toolbar with Arabic Word Meaning -->
-  <div id="selection-popup" class="selection-popup" role="toolbar" aria-label="شريط خيارات ومعاني الكلمة">
-    <div id="sel-meaning-box" class="sel-meaning-box" style="display: none;">
-      <span id="sel-word-de" class="sel-word-de"></span>
-      <span class="sel-meaning-sep">—</span>
-      <span id="sel-word-ar" class="sel-word-ar"></span>
-    </div>
-    <div class="sel-actions-group">
-      <button type="button" class="selection-btn" id="sel-btn-copy" title="نسخ">📋 نسخ</button>
-      <button type="button" class="selection-btn" id="sel-btn-clip" title="حفظ بالحافظة وإضافة للقاموس">📌 للحافظة</button>
-      <button type="button" class="selection-btn" id="sel-btn-speak" title="استمع">🔊 نطق</button>
-      <button type="button" class="selection-btn" id="sel-btn-ask" title="اسأل المساعد">🤖 اسأل</button>
-    </div>
-  </div>
-
-  <!-- Smart Clipboard Slide-Over Drawer -->
-  <div id="vocab-clips-drawer" class="fixed inset-0 z-50 overflow-hidden hidden" aria-labelledby="clips-drawer-title" role="dialog" aria-modal="true">
-    <div id="vocab-clips-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity duration-300"></div>
-    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
-      <div class="w-screen max-w-md bg-slate-900 border-l border-slate-700 shadow-2xl flex flex-col text-slate-100 transform transition-transform duration-300">
-        <!-- Drawer Header -->
-        <div class="p-4 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <span class="text-2xl p-1 bg-indigo-900/40 rounded-xl border border-indigo-700/50">📌</span>
-            <div>
-              <h2 id="clips-drawer-title" class="text-sm font-extrabold text-white flex items-center gap-2">
-                <span>الحافظة الذكية المشتركة</span>
-                <span id="drawer-clips-count-badge" class="bg-indigo-600 text-white text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
-              </h2>
-              <p class="text-[11px] text-slate-400">مشتركة تلقائياً مع مدرب المحادثة وقاموس المفردات</p>
-            </div>
-          </div>
-          <button type="button" id="btn-close-clips-drawer" class="text-slate-400 hover:text-white text-xl p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer" title="إغلاق">&times;</button>
-        </div>
-
-        <!-- Drawer Quick Actions -->
-        <div class="px-4 py-2.5 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between gap-2">
-          <button type="button" id="btn-view-clips-in-dictionary" class="text-xs font-bold text-sky-400 hover:text-sky-300 flex items-center gap-1 cursor-pointer">
-            📖 استعراض ككروت في القاموس
-          </button>
-          <button type="button" id="btn-clear-clips-drawer" class="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer">
-            تفريغ الحافظة 🗑️
-          </button>
-        </div>
-
-        <!-- Drawer Body (List of Clips) -->
-        <div id="vocab-clips-list-container" class="flex-1 overflow-y-auto p-4 space-y-3">
-          <p class="text-slate-400 text-xs text-center py-8">الحافظة فارغة حالياً. اضغط "للحافظة" على أي كلمة أو جملة لحفظها هنا بشكل دائم.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- AI Assistant Drawer -->
-  <div id="vocab-assistant-drawer" class="fixed inset-0 z-50 overflow-hidden hidden" aria-labelledby="assistant-drawer-title" role="dialog" aria-modal="true">
-    <div id="vocab-assistant-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity duration-300"></div>
-    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
-      <div class="w-screen max-w-md bg-slate-900 border-l border-slate-700 shadow-2xl flex flex-col text-slate-100 transform transition-transform duration-300">
-        <!-- Assistant Header -->
-        <div class="p-4 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <span class="text-2xl p-1 bg-sky-900/40 rounded-xl border border-sky-700/50">🤖</span>
-            <div>
-              <h2 id="assistant-drawer-title" class="text-sm font-extrabold text-white">المساعد اللغوي الذكي (AI Assistant)</h2>
-              <p class="text-[11px] text-slate-400">شرح السياق والقواعد بموديل Gemini الذكي</p>
-            </div>
-          </div>
-          <button type="button" id="btn-close-assistant-drawer" class="text-slate-400 hover:text-white text-xl p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer" title="إغلاق">&times;</button>
-        </div>
-
-        <!-- Context Chip -->
-        <div id="assistant-context-banner" class="px-4 py-2 bg-indigo-950/60 border-b border-indigo-900/60 text-xs text-indigo-200 hidden">
-          <span class="font-bold text-indigo-300">السياق:</span> <span id="assistant-context-text" class="italic font-german font-bold" dir="ltr"></span>
-        </div>
-
-        <!-- Quick Prompts Row -->
-        <div class="p-3 bg-slate-800/40 border-b border-slate-800 flex flex-wrap gap-1.5">
-          <button type="button" class="assistant-chip" data-prompt="ما معنى واستخدام هذا التعبير في السياق؟">ما المعنى بالسياق؟</button>
-          <button type="button" class="assistant-chip" data-prompt="ما القاعدة النحوية وتصريف الكلمة هنا؟">القاعدة وتصريف الكلمة</button>
-          <button type="button" class="assistant-chip" data-prompt="أعطني 3 أمثلة حية إضافية بمستوى B2/C1">3 أمثلة B2/C1</button>
-          <button type="button" class="assistant-chip" data-prompt="اشرح الفروق اللغوية والمرادفات الدقيقة">الفروق والمرادفات</button>
-        </div>
-
-        <!-- Chat Messages List -->
-        <div id="vocab-assistant-chat-list" class="flex-1 overflow-y-auto p-4 space-y-3">
-          <div class="assistant-msg a">
-            <div class="text-xs leading-relaxed text-slate-200">مرحباً بك! حدد أي كلمة أو جملة واضغط "🤖 اسأل"، أو اكتب سؤالك مباشرة هنا وسيشرح لك المساعد النحو والمعنى بالسياق فوراً.</div>
-          </div>
-        </div>
-
-        <!-- Chat Input Row -->
-        <div class="p-3 bg-slate-950/90 border-t border-slate-800 flex items-center gap-2">
-          <input type="text" id="vocab-assistant-input" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="اسأل سؤالاً سريعاً عن الجملة أو القواعد...">
-          <button type="button" id="vocab-assistant-send-btn" class="bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer">إرسال</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Universal App Toast -->
-  <div id="app-toast" class="fixed bottom-6 right-1/2 translate-x-1/2 z-50 hidden items-center gap-2 bg-slate-950/95 text-white px-4 py-2.5 rounded-full shadow-2xl border border-slate-700 text-xs font-bold transition-all no-print">
-    <span id="app-toast-message"></span>
-  </div>
 </body>
 </html>

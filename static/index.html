@@ -288,7 +288,7 @@
     <nav class="nav-tabs-container">
       <button id="tab-btn-vocab" class="nav-tab-btn tab-vocab active" title="بنك المفردات التفاعلي، استخراج الجداول، النطق وتصنيف Akkusativ/Dativ (Alt+1)">
         <span>📚 بنك المفردات التفاعلي</span>
-        <span class="tab-badge">v18</span>
+        <span class="tab-badge">v19</span>
       </button>
 
       <button id="tab-btn-coach" class="nav-tab-btn tab-coach" title="مدرب المحادثة والنطق الصوتي المباشر بالذكاء الاصطناعي (Alt+2)">
@@ -331,11 +331,11 @@
 
   <!-- Main Viewport Holding Both 100% Unaltered Apps -->
   <main id="viewport-container">
-    <!-- Frame 1: Vocab Tutor (sprechen1 v18) -->
+    <!-- Frame 1: Vocab Tutor (sprechen1 v19) -->
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      src="/vocab/?v=4.0"
+      src="/vocab/?v=4.1"
       allow="microphone *; camera *; clipboard-read *; clipboard-write *; display-capture *"
       title="Vocab Tutor Platform"
     ></iframe>
@@ -376,7 +376,7 @@
           frameVocab.classList.add('active');
           frameCoach.classList.remove('active');
           btnExternal.href = '/vocab/';
-          document.title = 'بنك المفردات التفاعلي (v18) | Deutsch All-in-One';
+          document.title = 'بنك المفردات التفاعلي (v19) | Deutsch All-in-One';
         } else {
           tabBtnCoach.classList.add('active');
           tabBtnVocab.classList.remove('active');

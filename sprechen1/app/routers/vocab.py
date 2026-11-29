@@ -110,6 +110,7 @@ def get_document_words(
                 "ar": e["ar_sentence"]
             })
 
+        is_clip_doc = bool(doc["filename"] == "__smart_clipboard__" or doc["file_type"] == "clipboard")
         all_items = []
         for r in words_rows:
             wid = r["id"]
@@ -132,6 +133,7 @@ def get_document_words(
                 "praeteritum": r["praeteritum"] or "" if "praeteritum" in r.keys() else "",
                 "is_learned": bool(r["is_learned"]),
                 "is_review": bool(r["is_review"]),
+                "from_clipboard": is_clip_doc,
                 "custom_example_de": r["custom_example_de"],
                 "custom_example_ar": r["custom_example_ar"],
                 "examples": ex_map.get(wid, [])
@@ -523,14 +525,18 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
             "document_id": clip_doc_id,
             "page": 1,
             "word": clean_text,
+            "spokenWord": clean_text,
             "spoken_word": clean_text,
+            "youglishQuery": clean_text,
             "arabic": clean_arabic,
             "is_verb": bool(is_verb),
             "perfekt": "",
             "praeteritum": "",
             "grammatical_case": case_info,
+            "synonym": "",
             "synonyms": "",
             "synonymList": [],
+            "examples": [],
             "from_clipboard": True,
             "is_learned": False,
             "is_review": False
