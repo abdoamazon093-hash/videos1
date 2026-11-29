@@ -624,8 +624,87 @@
       let reviewSet = new Set();
       let customExamples = {};
       let openExampleIds = new Set();
-      let exampleVariantIndex = {};
       let showAllExamples = false;
+
+      // AI Examples State & Persistent Cache
+      const AI_EX_CACHE_KEY = 'vocab_ai_examples_v2';
+      let defaultExampleLevel = localStorage.getItem('vocab_example_level') || 'B2';
+      let wordSelectedLevel = {}; // wordId -> 'A1'|'A2'|'B1'|'B2'|'C1'
+      let loadingExampleIds = new Set(); // wordId currently being generated
+      let exampleErrorMap = {}; // wordId -> error message string
+
+      function getAiExamples(word, level) {
+        const w = (word || '').trim().toLowerCase();
+        const lvl = (level || 'B2').trim().toUpperCase();
+        try {
+          const store = JSON.parse(localStorage.getItem(AI_EX_CACHE_KEY) || '{}');
+          return store[`${w}_${lvl}`] || [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveAiExample(word, level, exampleObj) {
+        const w = (word || '').trim().toLowerCase();
+        const lvl = (level || 'B2').trim().toUpperCase();
+        try {
+          const store = JSON.parse(localStorage.getItem(AI_EX_CACHE_KEY) || '{}');
+          const key = `${w}_${lvl}`;
+          if (!store[key]) store[key] = [];
+          const exists = store[key].some(x => (x.german || '').trim().toLowerCase() === (exampleObj.german || '').trim().toLowerCase());
+          if (!exists) {
+            store[key].push(exampleObj);
+            localStorage.setItem(AI_EX_CACHE_KEY, JSON.stringify(store));
+          }
+        } catch (e) {}
+      }
+
+      async function fetchAiExample(item, level, isMore = false) {
+        if (!item || !item.id) return;
+        const wid = item.id;
+        if (loadingExampleIds.has(wid)) return;
+
+        loadingExampleIds.add(wid);
+        delete exampleErrorMap[wid];
+        renderList();
+
+        const currentWord = item.spokenWord || item.word || '';
+        const prevExamples = getAiExamples(currentWord, level).map(x => x.german);
+
+        try {
+          const res = await fetch('/api/vocab/generate-example', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              word: currentWord,
+              meaning: item.arabic || '',
+              level: level,
+              previousExamples: prevExamples,
+            }),
+          });
+
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson.detail || errJson.error || `خطأ في استجابة السيرفر (${res.status})`);
+          }
+
+          const data = await res.json();
+          if (data && data.german) {
+            saveAiExample(currentWord, level, {
+              german: data.german.trim(),
+              arabic: (data.arabic || '').trim(),
+              level: level,
+            });
+          } else {
+            throw new Error('لم يتم استلام مثال صالح من الذكاء الاصطناعي.');
+          }
+        } catch (err) {
+          exampleErrorMap[wid] = err.message || 'تعذر توليد الجملة حالياً.';
+        } finally {
+          loadingExampleIds.delete(wid);
+          renderList();
+        }
+      }
 
       let currentPage = 'all';
       let currentStatus = 'all';
@@ -1291,24 +1370,6 @@
         }
       }
 
-      function getCurrentExampleForItem(item) {
-        if (customExamples[item.id]) {
-          return {
-            tag: 'مثالي المخصص ✍️',
-            de: customExamples[item.id].de,
-            ar: customExamples[item.id].ar
-          };
-        }
-        const list = item.examples && item.examples.length ? item.examples : [
-          {
-            tag: 'سياق B2 تطبيقي',
-            de: `In aktuellen Diskussionen spielt der Ausdruck „${item.spokenWord}“ eine wichtige Rolle.`,
-            ar: `في النقاشات الحالية يلعب التعبير "${item.spokenWord}" (${item.arabic}) دوراً مهماً.`
-          }
-        ];
-        const idx = (exampleVariantIndex[item.id] || 0) % list.length;
-        return list[idx];
-      }
 
       function getFilteredItems() {
         const q = currentSearch.trim().toLowerCase();
@@ -1448,38 +1509,160 @@
       function renderExampleBoxHTML(item) {
         const isOpen = showAllExamples || openExampleIds.has(item.id);
         if (!isOpen) return '';
-        const ex = getCurrentExampleForItem(item);
+
+        const wid = item.id;
+        const currentLevel = wordSelectedLevel[wid] || defaultExampleLevel;
+        const wordKey = item.spokenWord || item.word || '';
+        const aiExamples = getAiExamples(wordKey, currentLevel);
+        const isLoading = loadingExampleIds.has(wid);
+        const errorMsg = exampleErrorMap[wid];
+        const customEx = customExamples[wid];
+
         return `
-          <div class="mt-2.5 bg-amber-50/90 border border-amber-200 rounded-xl p-3 space-y-2 no-print">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="text-[10px] font-extrabold bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-full">
-                📖 ${escapeHTML(ex.tag)}
-              </span>
+          <div class="mt-2.5 bg-amber-50/90 border border-amber-200 rounded-xl p-3 space-y-2.5 no-print" data-example-box="${wid}">
+            <!-- Header: CEFR Level Selector & Controls -->
+            <div class="flex items-center justify-between gap-2 flex-wrap border-b border-amber-200/70 pb-2">
               <div class="flex items-center gap-1 flex-wrap">
-                <button type="button" data-speak-example="${item.id}" data-sentence="${escapeHTML(ex.de)}" class="text-[11px] font-bold bg-white hover:bg-sky-600 hover:text-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer">
-                  🔊 نطق الجملة
-                </button>
-                <button type="button" data-cycle-example="${item.id}" class="text-[11px] font-bold bg-white hover:bg-amber-500 hover:text-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer" title="تغيير السياق المحلي">
-                  🔄 جملة أخرى
-                </button>
-                <button type="button" data-edit-example="${item.id}" class="text-[11px] font-bold bg-white hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer" title="كتابة مثالك الخاص">
-                  ✏️
+                <span class="text-[11px] font-extrabold text-amber-950 ml-1">🎯 المستوى:</span>
+                ${['A1', 'A2', 'B1', 'B2', 'C1'].map(lvl => `
+                  <button type="button"
+                    data-set-level="${lvl}"
+                    data-word-id="${wid}"
+                    class="text-[10px] font-black px-2 py-0.5 rounded-md transition cursor-pointer ${
+                      currentLevel === lvl
+                        ? 'bg-amber-600 text-white shadow-xs ring-1 ring-amber-700'
+                        : 'bg-white hover:bg-amber-100 text-slate-700 border border-slate-200'
+                    }"
+                    title="عرض وتوليد أمثلة لمستوى ${lvl}"
+                  >
+                    ${lvl}
+                  </button>
+                `).join('')}
+              </div>
+
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${aiExamples.length > 0 ? `
+                  <button type="button"
+                    data-generate-more="${wid}"
+                    ${isLoading ? 'disabled' : ''}
+                    class="text-[11px] font-extrabold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white px-2.5 py-1 rounded-lg shadow-xs transition cursor-pointer flex items-center gap-1 ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}"
+                    title="توليد جملة إضافية جديدة لمستوى ${currentLevel}"
+                  >
+                    ${isLoading ? '⏳ جاري التوليد...' : '✨ توليد جملة إضافية'}
+                  </button>
+                ` : ''}
+                <button type="button"
+                  data-edit-example="${wid}"
+                  class="text-[11px] font-bold bg-white hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer"
+                  title="كتابة مثالك الخاص يدوياً"
+                >
+                  ✏️ مثال يدوي
                 </button>
               </div>
             </div>
-            <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed" dir="ltr">
-              ${escapeHTML(ex.de)}
-            </p>
-            <p class="text-xs font-semibold text-amber-950 leading-relaxed border-t border-amber-200/60 pt-1.5">
-              ${escapeHTML(ex.ar)}
-            </p>
+
+            <!-- Custom User Example (if present) -->
+            ${customEx ? `
+              <div class="bg-indigo-50/90 border border-indigo-200 rounded-lg p-2.5 space-y-1">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[10px] font-extrabold bg-indigo-200 text-indigo-900 px-2 py-0.5 rounded-full">
+                    ✍️ مثالي المخصص
+                  </span>
+                  <button type="button"
+                    data-speak-example="${wid}"
+                    data-sentence="${escapeHTML(customEx.de)}"
+                    class="text-[11px] font-bold bg-white hover:bg-sky-600 hover:text-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer"
+                  >
+                    🔊 نطق الجملة
+                  </button>
+                </div>
+                <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed" dir="ltr">
+                  ${escapeHTML(customEx.de)}
+                </p>
+                ${customEx.ar ? `
+                  <p class="text-xs font-semibold text-indigo-950 leading-relaxed border-t border-indigo-100 pt-1">
+                    ${escapeHTML(customEx.ar)}
+                  </p>
+                ` : ''}
+              </div>
+            ` : ''}
+
+            <!-- AI Generated Examples List -->
+            ${aiExamples.length > 0 ? `
+              <div class="space-y-2">
+                ${aiExamples.map((ex, idx) => `
+                  <div class="bg-white/95 border border-amber-200/90 rounded-lg p-2.5 shadow-xs space-y-1">
+                    <div class="flex items-center justify-between gap-1 flex-wrap">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[9px] font-black uppercase bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded-md border border-amber-200">
+                          ${escapeHTML(ex.level || currentLevel)}
+                        </span>
+                        <span class="text-[10px] text-slate-400 font-semibold">مثال #${idx + 1}</span>
+                      </div>
+                      <button type="button"
+                        data-speak-example="${wid}"
+                        data-sentence="${escapeHTML(ex.german)}"
+                        class="text-[11px] font-bold bg-white hover:bg-sky-600 hover:text-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer flex items-center gap-1"
+                        title="استمع لنطق الجملة"
+                      >
+                        🔊 نطق الجملة
+                      </button>
+                    </div>
+                    <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed" dir="ltr">
+                      ${escapeHTML(ex.german)}
+                    </p>
+                    ${ex.arabic ? `
+                      <p class="text-xs font-semibold text-amber-950 leading-relaxed border-t border-amber-100 pt-1">
+                        ${escapeHTML(ex.arabic)}
+                      </p>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <!-- Loading State -->
+            ${isLoading ? `
+              <div class="flex items-center gap-2 p-3 bg-amber-100/70 border border-amber-200 rounded-xl text-amber-900 text-xs font-bold animate-pulse">
+                <span class="inline-block animate-spin">⏳</span>
+                <span>جاري صياغة جملة طبيعية ذكية لمستوى ${currentLevel}...</span>
+              </div>
+            ` : ''}
+
+            <!-- Error State with Retry -->
+            ${errorMsg ? `
+              <div class="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-bold flex items-center justify-between gap-2">
+                <span>⚠️ ${escapeHTML(errorMsg)}</span>
+                <button type="button"
+                  data-retry-example="${wid}"
+                  class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer"
+                >
+                  🔄 إعادة المحاولة
+                </button>
+              </div>
+            ` : ''}
+
+            <!-- Empty / First-Time State (No examples yet and not loading) -->
+            ${aiExamples.length === 0 && !isLoading && !errorMsg ? `
+              <div class="p-3 bg-white/70 border border-dashed border-amber-300 rounded-xl text-center space-y-2">
+                <p class="text-xs text-slate-600 font-semibold">لم يتم توليد أي مثال محفوظ لمستوى ${currentLevel} بعد.</p>
+                <button type="button"
+                  data-generate-first="${wid}"
+                  class="text-xs font-extrabold bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded-lg shadow-sm transition cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  ✨ توليد مثال بالذكاء الاصطناعي (${currentLevel})
+                </button>
+              </div>
+            ` : ''}
+
+            <!-- External Examples (Reverso & Glosbe) -->
             <div class="pt-2 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-1.5">
               <span class="text-[10px] font-bold text-amber-900">🌐 أمثلة خارجية متنوعة بترجمتها العربية:</span>
               <div class="flex items-center gap-1.5">
-                <button type="button" data-popup-type="reverso" data-word-id="${item.id}" class="text-[11px] font-extrabold bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-lg shadow-sm transition cursor-pointer">
+                <button type="button" data-popup-type="reverso" data-word-id="${wid}" class="text-[11px] font-extrabold bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-lg shadow-sm transition cursor-pointer">
                   🌐 أمثلة Reverso المترجمة
                 </button>
-                <button type="button" data-popup-type="glosbe" data-word-id="${item.id}" class="text-[11px] font-extrabold bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1 rounded-lg shadow-sm transition cursor-pointer">
+                <button type="button" data-popup-type="glosbe" data-word-id="${wid}" class="text-[11px] font-extrabold bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1 rounded-lg shadow-sm transition cursor-pointer">
                   📚 أمثلة Glosbe المترجمة
                 </button>
               </div>
@@ -1840,12 +2023,60 @@
           return;
         }
 
-        // Cycle Example
-        const cycleExBtn = e.target.closest('[data-cycle-example]');
-        if (cycleExBtn) {
-          const wid = parseInt(cycleExBtn.getAttribute('data-cycle-example'), 10);
-          exampleVariantIndex[wid] = (exampleVariantIndex[wid] || 0) + 1;
+        // Set Level on Example Box
+        const setLvlBtn = e.target.closest('[data-set-level]');
+        if (setLvlBtn) {
+          const wid = parseInt(setLvlBtn.getAttribute('data-word-id'), 10);
+          const lvl = setLvlBtn.getAttribute('data-set-level');
+          const item = vocabItems.find(x => x.id === wid);
+          wordSelectedLevel[wid] = lvl;
+          defaultExampleLevel = lvl;
+          try { localStorage.setItem('vocab_example_level', lvl); } catch (_) {}
+
+          if (item) {
+            const cached = getAiExamples(item.spokenWord || item.word, lvl);
+            if (cached.length === 0 && !loadingExampleIds.has(wid)) {
+              fetchAiExample(item, lvl, false);
+            }
+          }
           renderList();
+          return;
+        }
+
+        // Generate First Example
+        const genFirstBtn = e.target.closest('[data-generate-first]');
+        if (genFirstBtn) {
+          const wid = parseInt(genFirstBtn.getAttribute('data-generate-first'), 10);
+          const item = vocabItems.find(x => x.id === wid);
+          if (item && !loadingExampleIds.has(wid)) {
+            const lvl = wordSelectedLevel[wid] || defaultExampleLevel;
+            fetchAiExample(item, lvl, false);
+          }
+          return;
+        }
+
+        // Generate More Examples
+        const genMoreBtn = e.target.closest('[data-generate-more]');
+        if (genMoreBtn) {
+          const wid = parseInt(genMoreBtn.getAttribute('data-generate-more'), 10);
+          const item = vocabItems.find(x => x.id === wid);
+          if (item && !loadingExampleIds.has(wid)) {
+            const lvl = wordSelectedLevel[wid] || defaultExampleLevel;
+            fetchAiExample(item, lvl, true);
+          }
+          return;
+        }
+
+        // Retry Example Generation
+        const retryExBtn = e.target.closest('[data-retry-example]');
+        if (retryExBtn) {
+          const wid = parseInt(retryExBtn.getAttribute('data-retry-example'), 10);
+          const item = vocabItems.find(x => x.id === wid);
+          if (item && !loadingExampleIds.has(wid)) {
+            delete exampleErrorMap[wid];
+            const lvl = wordSelectedLevel[wid] || defaultExampleLevel;
+            fetchAiExample(item, lvl, false);
+          }
           return;
         }
 
@@ -1872,7 +2103,19 @@
         const toggleExBtn = e.target.closest('[data-toggle-example-id]');
         if (toggleExBtn) {
           const wid = parseInt(toggleExBtn.getAttribute('data-toggle-example-id'), 10);
-          if (openExampleIds.has(wid)) openExampleIds.delete(wid); else openExampleIds.add(wid);
+          const item = vocabItems.find(x => x.id === wid);
+          if (openExampleIds.has(wid)) {
+            openExampleIds.delete(wid);
+          } else {
+            openExampleIds.add(wid);
+            if (item) {
+              const lvl = wordSelectedLevel[wid] || defaultExampleLevel;
+              const cached = getAiExamples(item.spokenWord || item.word, lvl);
+              if (cached.length === 0 && !loadingExampleIds.has(wid)) {
+                fetchAiExample(item, lvl, false);
+              }
+            }
+          }
           renderList();
           return;
         }

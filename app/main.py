@@ -101,7 +101,7 @@ app.add_middleware(
 # Helper for generic reverse proxying
 async def forward_request(target_base: str, request: Request, custom_path: Optional[str] = None) -> Response:
     global http_client
-    if not http_client:
+    if not http_client or http_client.is_closed:
         http_client = httpx.AsyncClient(timeout=90.0)
 
     path = custom_path if custom_path is not None else request.url.path
@@ -115,12 +115,24 @@ async def forward_request(target_base: str, request: Request, custom_path: Optio
 
     try:
         body = await request.body()
-        resp = await http_client.request(
-            method=request.method,
-            url=url,
-            headers=headers,
-            content=body,
-        )
+        try:
+            resp = await http_client.request(
+                method=request.method,
+                url=url,
+                headers=headers,
+                content=body,
+            )
+        except RuntimeError as loop_err:
+            if "Event loop is closed" in str(loop_err) or "attached to a different loop" in str(loop_err):
+                http_client = httpx.AsyncClient(timeout=90.0)
+                resp = await http_client.request(
+                    method=request.method,
+                    url=url,
+                    headers=headers,
+                    content=body,
+                )
+            else:
+                raise
 
         response_headers = dict(resp.headers)
         response_headers.pop("content-length", None)
@@ -148,7 +160,14 @@ async def forward_request(target_base: str, request: Request, custom_path: Optio
 def serve_vocab():
     index_file = SPRECHEN_DIR / "app" / "static" / "index.html"
     if index_file.exists():
-        return FileResponse(index_file, headers={"Cache-Control": "no-cache"})
+        return FileResponse(
+            index_file,
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            }
+        )
     raise HTTPException(status_code=404, detail="Vocab Tutor index.html not found.")
 
 @app.api_route("/coach", methods=["GET", "HEAD"], response_class=FileResponse)
@@ -232,6 +251,10 @@ async def proxy_upload(path: str, request: Request):
 
 @app.api_route("/api/export{path:path}", methods=["GET", "OPTIONS"])
 async def proxy_export(path: str, request: Request):
+    return await forward_request(VOCAB_URL, request)
+
+@app.api_route("/api/vocab{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+async def proxy_vocab(path: str, request: Request):
     return await forward_request(VOCAB_URL, request)
 
 @app.get("/api/version")

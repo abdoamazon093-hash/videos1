@@ -6,9 +6,17 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from app.db import get_db
 from app.services.case_classifier import classify_case
+from app.services.example_generator import generate_ai_example
 
 router = APIRouter(prefix="/api", tags=["vocabulary"])
 logger = logging.getLogger(__name__)
+
+
+class GenerateExampleRequest(BaseModel):
+    word: str
+    meaning: Optional[str] = ""
+    level: Optional[str] = "B2"
+    previousExamples: Optional[List[str]] = []
 
 
 class CustomExampleRequest(BaseModel):
@@ -327,3 +335,23 @@ def mark_all_learned(document_id: int):
                 ON CONFLICT(word_id) DO UPDATE SET is_learned = 1, updated_at = CURRENT_TIMESTAMP
             """, (w["id"],))
         return {"status": "success", "marked_count": len(words)}
+
+
+@router.post("/vocab/generate-example")
+def api_generate_example(payload: GenerateExampleRequest):
+    """Generates an authentic German contextual example for a word at a specific CEFR level using Gemini."""
+    try:
+        return generate_ai_example(
+            word=payload.word,
+            meaning=payload.meaning or "",
+            level=payload.level or "B2",
+            previous_examples=payload.previousExamples or [],
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as re:
+        logger.error(f"Generate example runtime failure: {re}")
+        raise HTTPException(status_code=503, detail=str(re))
+    except Exception as e:
+        logger.error(f"Unexpected error in api_generate_example: {e}")
+        raise HTTPException(status_code=500, detail="Failed to generate example sentence.")
