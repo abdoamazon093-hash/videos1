@@ -355,3 +355,61 @@ def api_generate_example(payload: GenerateExampleRequest):
     except Exception as e:
         logger.error(f"Unexpected error in api_generate_example: {e}")
         raise HTTPException(status_code=500, detail="Failed to generate example sentence.")
+
+
+class WordLookupRequest(BaseModel):
+    word: str
+
+
+@router.post("/word")
+async def api_word_lookup(payload: WordLookupRequest):
+    """
+    Looks up a German word or phrase meaning in the local vocabulary database,
+    or falls back to the coach dictionary API on port 8000.
+    """
+    clean_word = payload.word.strip()
+    if not clean_word:
+        raise HTTPException(status_code=400, detail="Word cannot be empty")
+
+    clean_lower = clean_word.lower()
+
+    # 1. Check local vocabulary database
+    try:
+        with get_db() as conn:
+            row = conn.execute(
+                """
+                SELECT word, spoken_word, arabic
+                FROM vocabulary_words
+                WHERE lower(word) = ? OR lower(spoken_word) = ?
+                LIMIT 1
+                """,
+                (clean_lower, clean_lower)
+            ).fetchone()
+
+            if row:
+                return {
+                    "word": clean_word,
+                    "german_word": row["word"] or row["spoken_word"],
+                    "arabic_meaning": row["arabic"],
+                    "cached": True
+                }
+    except Exception as dbe:
+        logger.warning(f"Local vocab db lookup failed for {clean_word}: {dbe}")
+
+    # 2. Try querying Coach dictionary on port 8000 if available
+    try:
+        import httpx
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.post("http://localhost:8000/api/word", json={"word": clean_word})
+            if resp.status_code == 200:
+                return resp.json()
+    except Exception:
+        pass
+
+    return {
+        "word": clean_word,
+        "german_word": clean_word,
+        "arabic_meaning": "",
+        "cached": False
+    }
+

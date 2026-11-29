@@ -1,0 +1,7 @@
+# Permanent Project Rules
+# Always adhere to the Git Auto-Versioning, Directory Sync, and Verification rules in AGENTS.md.
+# For EVERY modification:
+# 1. Bump version numbers in UI badges, page titles, and backend version endpoints.
+# 2. git add . && git commit -m "<type>(<version>): <summary>"
+# 3. git tag <version>
+# 4. git push origin main && git push origin --tags

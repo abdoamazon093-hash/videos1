@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v17)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -79,6 +79,102 @@
         padding: 8px 12px !important;
       }
     }
+
+    /* Floating Word / Selection Popover */
+    .vocab-selection-popup {
+      position: absolute;
+      z-index: 1100;
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: 9999px;
+      padding: 6px 14px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 0.82rem;
+      transform: translate(-50%, -100%);
+      margin-top: -8px;
+      pointer-events: auto;
+      max-width: 92vw;
+      box-sizing: border-box;
+      animation: vocabPopFadeIn 0.15s ease-out;
+    }
+    @keyframes vocabPopFadeIn {
+      from { opacity: 0; transform: translate(-50%, -90%); }
+      to { opacity: 1; transform: translate(-50%, -100%); }
+    }
+    .vocab-selection-popup.show {
+      display: inline-flex;
+    }
+    .vocab-sel-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 0.82rem;
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .vocab-sel-de {
+      color: #34d399;
+      font-weight: 700;
+      direction: ltr;
+      display: inline-block;
+    }
+    .vocab-sel-sep {
+      color: #94a3b8;
+      font-size: 0.75rem;
+    }
+    .vocab-sel-ar {
+      color: #f8fafc;
+      font-weight: 600;
+      direction: rtl;
+    }
+    .vocab-sel-loading {
+      color: #fcd34d;
+      font-size: 0.76rem;
+      display: inline-flex;
+      align-items: center;
+    }
+    .vocab-sel-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .vocab-sel-btn {
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .vocab-sel-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+    }
+    @media (max-width: 640px) {
+      .vocab-selection-popup {
+        padding: 5px 10px;
+        gap: 6px;
+        font-size: 0.78rem;
+      }
+      .vocab-sel-content {
+        max-width: 220px;
+        font-size: 0.75rem;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -94,7 +190,7 @@
             <div>
               <div class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-xs bg-sky-500 text-slate-950 font-extrabold px-2 py-0.5 rounded-full">v16</span>
+                <span id="app-version-badge" class="text-xs bg-sky-500 text-slate-950 font-extrabold px-2 py-0.5 rounded-full">v17</span>
               </div>
               <p class="text-[11px] text-slate-400 font-medium">قاموس ومُعلّم النطق التفاعلي المقسّم بالصفحات والملفات</p>
             </div>
@@ -657,6 +753,25 @@
             localStorage.setItem(AI_EX_CACHE_KEY, JSON.stringify(store));
           }
         } catch (e) {}
+      }
+
+      function deleteAiExample(word, level, sentence) {
+        const w = (word || '').trim().toLowerCase();
+        const lvl = (level || 'B2').trim().toUpperCase();
+        const target = (sentence || '').trim().toLowerCase();
+        try {
+          const store = JSON.parse(localStorage.getItem(AI_EX_CACHE_KEY) || '{}');
+          const key = `${w}_${lvl}`;
+          if (store[key] && Array.isArray(store[key])) {
+            store[key] = store[key].filter(x => (x.german || '').trim().toLowerCase() !== target);
+            if (store[key].length === 0) {
+              delete store[key];
+            }
+            localStorage.setItem(AI_EX_CACHE_KEY, JSON.stringify(store));
+          }
+        } catch (e) {
+          console.error('Error deleting example:', e);
+        }
       }
 
       async function fetchAiExample(item, level, isMore = false) {
@@ -1599,14 +1714,25 @@
                         </span>
                         <span class="text-[10px] text-slate-400 font-semibold">مثال #${idx + 1}</span>
                       </div>
-                      <button type="button"
-                        data-speak-example="${wid}"
-                        data-sentence="${escapeHTML(ex.german)}"
-                        class="text-[11px] font-bold bg-white hover:bg-sky-600 hover:text-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer flex items-center gap-1"
-                        title="استمع لنطق الجملة"
-                      >
-                        🔊 نطق الجملة
-                      </button>
+                      <div class="flex items-center gap-1">
+                        <button type="button"
+                          data-speak-example="${wid}"
+                          data-sentence="${escapeHTML(ex.german)}"
+                          class="text-[11px] font-bold bg-white hover:bg-sky-600 hover:text-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer flex items-center gap-1"
+                          title="استمع لنطق الجملة"
+                        >
+                          🔊 نطق الجملة
+                        </button>
+                        <button type="button"
+                          data-delete-example="${wid}"
+                          data-sentence="${escapeHTML(ex.german)}"
+                          data-level="${escapeHTML(ex.level || currentLevel)}"
+                          class="text-[11px] font-bold bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 border border-slate-200 hover:border-rose-300 px-2 py-0.5 rounded-lg transition cursor-pointer flex items-center justify-center"
+                          title="حذف هذا المثال نهائياً"
+                        >
+                          🗑️
+                        </button>
+                      </div>
                     </div>
                     <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed" dir="ltr">
                       ${escapeHTML(ex.german)}
@@ -1654,19 +1780,6 @@
                 </button>
               </div>
             ` : ''}
-
-            <!-- External Examples (Reverso & Glosbe) -->
-            <div class="pt-2 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-1.5">
-              <span class="text-[10px] font-bold text-amber-900">🌐 أمثلة خارجية متنوعة بترجمتها العربية:</span>
-              <div class="flex items-center gap-1.5">
-                <button type="button" data-popup-type="reverso" data-word-id="${wid}" class="text-[11px] font-extrabold bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-lg shadow-sm transition cursor-pointer">
-                  🌐 أمثلة Reverso المترجمة
-                </button>
-                <button type="button" data-popup-type="glosbe" data-word-id="${wid}" class="text-[11px] font-extrabold bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1 rounded-lg shadow-sm transition cursor-pointer">
-                  📚 أمثلة Glosbe المترجمة
-                </button>
-              </div>
-            </div>
           </div>
         `;
       }
@@ -1964,11 +2077,6 @@
                 </td>
                 <td class="py-3 px-4 align-top">
                   <div class="font-bold text-slate-900 text-sm">${escapeHTML(item.arabic)}</div>
-                  <div class="mt-1 flex items-center gap-2 text-xs no-print">
-                    <button type="button" data-popup-type="reverso" data-word-id="${item.id}" class="text-amber-700 hover:underline">🌐 Reverso</button>
-                    <span>•</span>
-                    <button type="button" data-popup-type="glosbe" data-word-id="${item.id}" class="text-teal-700 hover:underline">📚 Glosbe</button>
-                  </div>
                 </td>
                 <td class="py-3 px-4 align-top" dir="ltr">
                   <div class="flex flex-wrap gap-1">
@@ -2020,6 +2128,21 @@
           const wid = parseInt(speakExBtn.getAttribute('data-speak-example'), 10);
           const sent = speakExBtn.getAttribute('data-sentence');
           speakGermanText(wid, sent);
+          return;
+        }
+
+        // Delete Example Sentence
+        const deleteExBtn = e.target.closest('[data-delete-example]');
+        if (deleteExBtn) {
+          const wid = parseInt(deleteExBtn.getAttribute('data-delete-example'), 10);
+          const sent = deleteExBtn.getAttribute('data-sentence');
+          const lvl = deleteExBtn.getAttribute('data-level');
+          const item = vocabItems.find(x => x.id === wid);
+          if (item) {
+            const wordKey = item.spokenWord || item.word || '';
+            deleteAiExample(wordKey, lvl, sent);
+            renderList();
+          }
           return;
         }
 
@@ -2432,9 +2555,279 @@
         })
         .catch(() => {});
 
+      // Setup floating translation and pronunciation popover
+      function setupVocabSelectionPopup() {
+        const popup = document.getElementById('vocab-selection-popup');
+        const deEl = document.getElementById('vocab-sel-de');
+        const arEl = document.getElementById('vocab-sel-ar');
+        const speakBtn = document.getElementById('vocab-sel-btn-speak');
+        const copyBtn = document.getElementById('vocab-sel-btn-copy');
+        const closeBtn = document.getElementById('vocab-sel-btn-close');
+
+        if (!popup || !deEl || !arEl) return;
+
+        let currentLookupWord = '';
+        let currentLookupAbort = null;
+        let selectionDebounceTimer = null;
+        const memoryCache = {};
+
+        function hidePopup() {
+          popup.classList.remove('show');
+          currentLookupWord = '';
+          if (currentLookupAbort) {
+            currentLookupAbort.abort();
+            currentLookupAbort = null;
+          }
+        }
+
+        function positionPopupAtRect(rect) {
+          if (!rect || (rect.width === 0 && rect.height === 0)) return;
+
+          const popupWidth = popup.offsetWidth || 280;
+          let left = rect.left + rect.width / 2;
+          const minLeft = (popupWidth / 2) + 12;
+          const maxLeft = window.innerWidth - (popupWidth / 2) - 12;
+          left = Math.max(minLeft, Math.min(left, maxLeft));
+
+          let top = rect.top + window.scrollY - 8;
+          let transform = 'translate(-50%, -100%)';
+
+          if (rect.top < 65) {
+            top = rect.bottom + window.scrollY + 8;
+            transform = 'translate(-50%, 0)';
+          }
+
+          popup.style.left = `${left}px`;
+          popup.style.top = `${top}px`;
+          popup.style.transform = transform;
+          popup.classList.add('show');
+        }
+
+        async function fetchMeaningForPopup(rawText) {
+          const text = (rawText || '').trim();
+          if (!text || !/[a-zA-ZäöüÄÖÜß]/.test(text)) {
+            hidePopup();
+            return;
+          }
+
+          if (currentLookupAbort) {
+            currentLookupAbort.abort();
+          }
+          currentLookupAbort = new AbortController();
+          currentLookupWord = text;
+
+          deEl.textContent = text;
+          arEl.innerHTML = '<span class="vocab-sel-loading">⏳ جاري البحث...</span>';
+
+          const cleanLower = text.toLowerCase();
+
+          // 1. Check local session/memory cache
+          if (memoryCache[cleanLower]) {
+            const cached = memoryCache[cleanLower];
+            deEl.textContent = cached.german || text;
+            arEl.textContent = cached.arabic || '—';
+            return;
+          }
+
+          // 2. Fast check in loaded vocabItems (instant 0ms)
+          if (Array.isArray(vocabItems) && vocabItems.length > 0) {
+            const found = vocabItems.find(item => {
+              const w = (item.word || '').trim().toLowerCase();
+              const sw = (item.spokenWord || '').trim().toLowerCase();
+              return w === cleanLower || sw === cleanLower;
+            });
+            if (found && found.arabic) {
+              const germanTerm = found.word || found.spokenWord || text;
+              const arabicMeaning = found.arabic;
+              memoryCache[cleanLower] = { german: germanTerm, arabic: arabicMeaning };
+              deEl.textContent = germanTerm;
+              arEl.textContent = arabicMeaning;
+              return;
+            }
+          }
+
+          // 3. Query API endpoint /api/word
+          try {
+            const res = await fetch('/api/word', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ word: text }),
+              signal: currentLookupAbort.signal
+            });
+
+            if (res.ok) {
+              const data = await res.json();
+              if (currentLookupWord === text) {
+                const germanTerm = data.german_word || text;
+                const arabicMeaning = data.arabic_meaning || '—';
+                memoryCache[cleanLower] = { german: germanTerm, arabic: arabicMeaning };
+                deEl.textContent = germanTerm;
+                arEl.textContent = arabicMeaning;
+              }
+            } else {
+              if (currentLookupWord === text) {
+                arEl.textContent = '—';
+              }
+            }
+          } catch (err) {
+            if (err.name === 'AbortError') return;
+            if (currentLookupWord === text) {
+              arEl.textContent = '—';
+            }
+          }
+        }
+
+        function getWordRangeAtPoint(x, y) {
+          let range = null;
+          let textNode = null;
+          let offset = 0;
+
+          if (document.caretRangeFromPoint) {
+            range = document.caretRangeFromPoint(x, y);
+            if (range) {
+              textNode = range.startContainer;
+              offset = range.startOffset;
+            }
+          } else if (document.caretPositionFromPoint) {
+            const pos = document.caretPositionFromPoint(x, y);
+            if (pos) {
+              textNode = pos.offsetNode;
+              offset = pos.offset;
+              range = document.createRange();
+              range.setStart(textNode, offset);
+              range.setEnd(textNode, offset);
+            }
+          }
+
+          if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return null;
+          const text = textNode.textContent;
+          if (!text || offset < 0 || offset > text.length) return null;
+
+          const isWordChar = (ch) => /[a-zA-ZäöüÄÖÜß\-]/.test(ch);
+
+          let start = offset;
+          let end = offset;
+          if (start > 0 && !isWordChar(text[start]) && isWordChar(text[start - 1])) {
+            start--;
+            end--;
+          }
+          if (!isWordChar(text[start])) return null;
+
+          while (start > 0 && isWordChar(text[start - 1])) start--;
+          while (end < text.length && isWordChar(text[end])) end++;
+
+          const word = text.slice(start, end).trim();
+          const cleanWord = word.replace(/^[^\wÄÖÜäöüß]+|[^\wÄÖÜäöüß]+$/g, '');
+          if (!cleanWord || cleanWord.length < 1 || !/[a-zA-ZäöüÄÖÜß]/.test(cleanWord)) return null;
+
+          const wordRange = document.createRange();
+          wordRange.setStart(textNode, start);
+          wordRange.setEnd(textNode, end);
+          return { word: cleanWord, range: wordRange };
+        }
+
+        // 1. Text Selection Handler (Drag / Highlight)
+        document.addEventListener('selectionchange', () => {
+          clearTimeout(selectionDebounceTimer);
+          selectionDebounceTimer = setTimeout(() => {
+            const selection = window.getSelection();
+            if (!selection || selection.isCollapsed) return;
+            const text = selection.toString().trim();
+            if (!text || text.length < 1 || !/[a-zA-ZäöüÄÖÜß]/.test(text)) return;
+
+            try {
+              const range = selection.getRangeAt(0);
+              const rect = range.getBoundingClientRect();
+              if (rect.width > 0 && rect.height > 0) {
+                positionPopupAtRect(rect);
+                fetchMeaningForPopup(text);
+              }
+            } catch (_) {}
+          }, 150);
+        });
+
+        // 2. Click Handler (Single Click on ANY German word)
+        document.addEventListener('click', (e) => {
+          // If click is inside popup, ignore
+          if (popup.contains(e.target)) return;
+
+          // If click is on interactive element (buttons, links, inputs, checkboxes), hide popup and return
+          if (e.target.closest('button, input, textarea, a, select, [role="button"], label, .cursor-pointer')) {
+            hidePopup();
+            return;
+          }
+
+          // If there is an active multi-character text selection, don't dismiss
+          const selection = window.getSelection();
+          if (selection && selection.toString().trim().length > 1) return;
+
+          const wordInfo = getWordRangeAtPoint(e.clientX, e.clientY);
+          if (wordInfo && wordInfo.word) {
+            const rect = wordInfo.range.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+              positionPopupAtRect(rect);
+              fetchMeaningForPopup(wordInfo.word);
+              return;
+            }
+          }
+
+          // Clicked outside on empty area
+          hidePopup();
+        });
+
+        // 3. Escape key dismisses popup
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') hidePopup();
+        });
+
+        // 4. Action Buttons
+        if (speakBtn) {
+          speakBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentLookupWord) {
+              speakGermanText(null, currentLookupWord);
+            }
+          });
+        }
+
+        if (copyBtn) {
+          copyBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentLookupWord) {
+              navigator.clipboard?.writeText(currentLookupWord);
+              const orig = copyBtn.textContent;
+              copyBtn.textContent = '✓';
+              setTimeout(() => { copyBtn.textContent = orig; }, 1000);
+            }
+          });
+        }
+
+        if (closeBtn) {
+          closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            hidePopup();
+          });
+        }
+      }
+
       // Initial Bootstrap
+      setupVocabSelectionPopup();
       handleRouting();
     })();
   </script>
+
+  <!-- Floating Text Selection / Word Meaning Popover -->
+  <div id="vocab-selection-popup" class="vocab-selection-popup" role="toolbar" aria-label="ترجمة ونطق الكلمة">
+    <div class="vocab-sel-content">
+      <span id="vocab-sel-de" class="vocab-sel-de"></span>
+      <span class="vocab-sel-sep">—</span>
+      <span id="vocab-sel-ar" class="vocab-sel-ar"></span>
+    </div>
+    <div class="vocab-sel-actions">
+      <button type="button" id="vocab-sel-btn-speak" class="vocab-sel-btn" title="استمع لنطق الكلمة">🔊</button>
+      <button type="button" id="vocab-sel-btn-copy" class="vocab-sel-btn" title="نسخ الكلمة">📋</button>
+      <button type="button" id="vocab-sel-btn-close" class="vocab-sel-btn text-slate-400 hover:text-white" title="إغلاق">✕</button>
+    </div>
+  </div>
 </body>
 </html>
