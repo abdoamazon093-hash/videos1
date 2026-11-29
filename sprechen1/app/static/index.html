@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v17)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v18)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -80,35 +80,38 @@
       }
     }
 
-    /* Floating Word / Selection Popover */
-    .vocab-selection-popup {
+    /* Floating Selection Toolbar (Identical to German Coach) */
+    .selection-popup {
       position: absolute;
       z-index: 1100;
-      background: #0f172a;
-      color: #ffffff;
+      background: #0F172A;
+      color: #FFFFFF;
       border-radius: 9999px;
-      padding: 6px 14px;
+      padding: 5px 12px;
       display: none;
       align-items: center;
       gap: 10px;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      font-size: 0.82rem;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45), 0 8px 10px -6px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 0.8rem;
       transform: translate(-50%, -100%);
       margin-top: -8px;
       pointer-events: auto;
       max-width: 92vw;
       box-sizing: border-box;
-      animation: vocabPopFadeIn 0.15s ease-out;
+      animation: selPopupFadeIn 0.15s ease-out;
     }
-    @keyframes vocabPopFadeIn {
-      from { opacity: 0; transform: translate(-50%, -90%); }
+
+    @keyframes selPopupFadeIn {
+      from { opacity: 0; transform: translate(-50%, -92%); }
       to { opacity: 1; transform: translate(-50%, -100%); }
     }
-    .vocab-selection-popup.show {
+
+    .selection-popup.show {
       display: inline-flex;
     }
-    .vocab-sel-content {
+
+    .sel-meaning-box {
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -116,63 +119,186 @@
       padding: 3px 10px;
       border-radius: 9999px;
       font-size: 0.82rem;
-      max-width: 320px;
+      max-width: 340px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .vocab-sel-de {
-      color: #34d399;
+
+    .sel-word-de {
+      color: #34D399; /* emerald green */
       font-weight: 700;
       direction: ltr;
       display: inline-block;
     }
-    .vocab-sel-sep {
-      color: #94a3b8;
+
+    .sel-meaning-sep {
+      color: #94A3B8;
       font-size: 0.75rem;
     }
-    .vocab-sel-ar {
-      color: #f8fafc;
+
+    .sel-word-ar {
+      color: #F8FAFC;
       font-weight: 600;
       direction: rtl;
     }
-    .vocab-sel-loading {
-      color: #fcd34d;
+
+    .sel-meaning-loading {
+      color: #FCD34D;
       font-size: 0.76rem;
       display: inline-flex;
       align-items: center;
     }
-    .vocab-sel-actions {
+
+    .sel-actions-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .selection-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: #F1F5F9;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
       display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .selection-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      border-color: rgba(255, 255, 255, 0.35);
+      transform: translateY(-1px);
+    }
+
+    /* Clip Cards inside Drawer */
+    .clip-card {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      transition: all 0.2s;
+    }
+    .clip-card:hover {
+      border-color: rgba(129, 140, 248, 0.45);
+    }
+    .clip-main-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .clip-texts {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .clip-de {
+      font-weight: 700;
+      color: #34D399;
+      direction: ltr;
+      font-size: 0.92rem;
+    }
+    .clip-ar {
+      color: #F1F5F9;
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+    .clip-actions {
+      display: flex;
       align-items: center;
       gap: 4px;
     }
-    .vocab-sel-btn {
-      background: transparent;
-      border: none;
-      color: #e2e8f0;
-      padding: 3px 6px;
+    .clip-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #E2E8F0;
+      padding: 3px 7px;
       border-radius: 6px;
-      font-size: 0.82rem;
+      font-size: 0.75rem;
       cursor: pointer;
-      transition: background 0.15s, color 0.15s;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      transition: all 0.15s;
     }
-    .vocab-sel-btn:hover {
+    .clip-btn:hover {
       background: rgba(255, 255, 255, 0.2);
-      color: #ffffff;
+      color: #FFFFFF;
     }
+    .clip-details-drawer {
+      display: none;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.8rem;
+      color: #CBD5E1;
+      line-height: 1.6;
+    }
+    .clip-details-drawer.open {
+      display: block;
+    }
+
+    /* Assistant Q&A Chat Bubbles */
+    .assistant-msg {
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      max-width: 92%;
+    }
+    .assistant-msg.q {
+      background: #312E81;
+      color: #EEF2FF;
+      margin-left: auto;
+      border-bottom-left-radius: 2px;
+      font-weight: 600;
+    }
+    .assistant-msg.a {
+      background: #0F172A;
+      color: #F8FAFC;
+      margin-right: auto;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-bottom-right-radius: 2px;
+    }
+    .assistant-chip {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(129, 140, 248, 0.3);
+      color: #C7D2FE;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .assistant-chip:hover {
+      background: #4F46E5;
+      color: #FFFFFF;
+      border-color: #6366F1;
+    }
+
     @media (max-width: 640px) {
-      .vocab-selection-popup {
+      .selection-popup {
         padding: 5px 10px;
         gap: 6px;
-        font-size: 0.78rem;
+        font-size: 0.76rem;
       }
-      .vocab-sel-content {
+      .sel-meaning-box {
         max-width: 220px;
         font-size: 0.75rem;
+      }
+      .selection-btn {
+        padding: 2px 6px;
+        font-size: 0.72rem;
       }
     }
   </style>
@@ -190,7 +316,7 @@
             <div>
               <div class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-xs bg-sky-500 text-slate-950 font-extrabold px-2 py-0.5 rounded-full">v17</span>
+                <span id="app-version-badge" class="text-xs bg-sky-500 text-slate-950 font-extrabold px-2 py-0.5 rounded-full">v18</span>
               </div>
               <p class="text-[11px] text-slate-400 font-medium">قاموس ومُعلّم النطق التفاعلي المقسّم بالصفحات والملفات</p>
             </div>
@@ -199,6 +325,17 @@
 
         <!-- Navigation Buttons -->
         <div class="flex flex-wrap items-center gap-2 no-print self-stretch md:self-auto">
+          <!-- Smart Clipboard Button with Live Item Counter -->
+          <button
+            id="btn-vocab-clips"
+            type="button"
+            class="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 hover:text-white border border-indigo-500/40 font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow-xs transition cursor-pointer"
+            title="الحافظة الذكية المشتركة (Smart Clipboard)"
+          >
+            <span>📌 الحافظة</span>
+            <span id="vocab-clips-count-badge" class="bg-indigo-600 text-white text-[11px] font-extrabold px-2 py-0.5 rounded-full min-w-[20px] text-center">0</span>
+          </button>
+
           <!-- Back to Library Button (visible only in study view) -->
           <a
             id="nav-back-to-library-btn"
@@ -1058,17 +1195,17 @@
             const remaining = Math.max(0, total - learned);
             const percent = total > 0 ? Math.round((learned / total) * 100) : 0;
             const fileTypeBadge = doc.file_type ? doc.file_type.toUpperCase() : 'DOC';
-
-            const canDelete = doc.id !== 1;
+            const isClipboardDoc = doc.filename === '__smart_clipboard__' || doc.file_type === 'clipboard';
+            const canDelete = doc.id !== 1 && !isClipboardDoc;
 
             return `
-              <div class="bg-white rounded-3xl border border-slate-200 hover:border-sky-300 shadow-sm hover:shadow-xl transition-all duration-200 p-5 flex flex-col justify-between gap-4 group">
+              <div class="bg-white rounded-3xl border ${isClipboardDoc ? 'border-indigo-300 shadow-md ring-1 ring-indigo-200' : 'border-slate-200'} hover:border-sky-300 shadow-sm hover:shadow-xl transition-all duration-200 p-5 flex flex-col justify-between gap-4 group">
                 <div class="space-y-3">
                   <!-- Top Row Badges -->
                   <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="bg-sky-50 text-sky-800 border border-sky-200 text-[11px] font-black px-2.5 py-0.5 rounded-lg flex items-center gap-1">
-                      <span>📄</span>
-                      <span>${escapeHTML(fileTypeBadge)}</span>
+                    <span class="${isClipboardDoc ? 'bg-indigo-100 text-indigo-900 border-indigo-300' : 'bg-sky-50 text-sky-800 border-sky-200'} border text-[11px] font-black px-2.5 py-0.5 rounded-lg flex items-center gap-1">
+                      <span>${isClipboardDoc ? '📌' : '📄'}</span>
+                      <span>${isClipboardDoc ? 'الحافظة الذكية' : escapeHTML(fileTypeBadge)}</span>
                     </span>
                     <span class="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-0.5 rounded-lg border border-slate-200">
                       ${total} كلمة
@@ -1860,12 +1997,13 @@
             else if (cCase === 'both') caseBorderClass = 'border-l-4 border-l-indigo-600 bg-indigo-50/40';
 
             pieces.push(`
-              <article class="vocab-card bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition p-4 flex flex-col justify-between gap-3 ${cardStyleClass}">
+              <article data-word-card="${item.id}" class="vocab-card bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition p-4 flex flex-col justify-between gap-3 ${cardStyleClass}">
                 <div>
                   <div class="flex items-center justify-between gap-1.5 mb-2.5 flex-wrap">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="bg-slate-900 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-lg shadow-sm" title="الترتيب #${itemNum} في العرض الحالي">#${itemNum}</span>
                       <span class="bg-slate-100 text-slate-700 text-xs font-bold px-2 py-0.5 rounded-lg border border-slate-200">صفحة ${item.page}</span>
+                      ${item.from_clipboard ? '<span class="bg-indigo-100 text-indigo-900 text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-indigo-200">📌 من الحافظة</span>' : ''}
                       ${renderCaseBadgeHTML(item)}
                     </div>
 
@@ -2555,25 +2693,408 @@
         })
         .catch(() => {});
 
-      // Setup floating translation and pronunciation popover
-      function setupVocabSelectionPopup() {
-        const popup = document.getElementById('vocab-selection-popup');
-        const deEl = document.getElementById('vocab-sel-de');
-        const arEl = document.getElementById('vocab-sel-ar');
-        const speakBtn = document.getElementById('vocab-sel-btn-speak');
-        const copyBtn = document.getElementById('vocab-sel-btn-copy');
-        const closeBtn = document.getElementById('vocab-sel-btn-close');
+      // ============================================================================
+      // UNIVERSAL TOAST NOTIFICATION
+      // ============================================================================
+      let toastTimer = null;
+      function showToast(msg, duration = 2500) {
+        const toast = document.getElementById('app-toast');
+        const toastMsg = document.getElementById('app-toast-message');
+        if (!toast || !toastMsg) return;
+        toastMsg.textContent = msg;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, duration);
+      }
 
-        if (!popup || !deEl || !arEl) return;
+      // ============================================================================
+      // SMART CLIPBOARD ("الحافظة") - SHARED WITH GERMAN COACH
+      // ============================================================================
+      const vocabClipsCountBadge = document.getElementById('vocab-clips-count-badge');
+      const drawerClipsCountBadge = document.getElementById('drawer-clips-count-badge');
+      const clipsDrawer = document.getElementById('vocab-clips-drawer');
+      const clipsListContainer = document.getElementById('vocab-clips-list-container');
+      const btnVocabClips = document.getElementById('btn-vocab-clips');
+      const btnCloseClipsDrawer = document.getElementById('btn-close-clips-drawer');
+      const vocabClipsBackdrop = document.getElementById('vocab-clips-backdrop');
+      const btnViewClipsInDict = document.getElementById('btn-view-clips-in-dictionary');
+      const btnClearClipsDrawer = document.getElementById('btn-clear-clips-drawer');
+
+      let sharedClipsCount = 0;
+
+      async function loadVocabClips() {
+        try {
+          const res = await fetch('/api/clips');
+          if (!res.ok) return;
+          const data = await res.json();
+          const items = data.items || [];
+          sharedClipsCount = items.length;
+
+          if (vocabClipsCountBadge) vocabClipsCountBadge.textContent = sharedClipsCount;
+          if (drawerClipsCountBadge) drawerClipsCountBadge.textContent = sharedClipsCount;
+
+          if (!clipsListContainer) return;
+
+          if (items.length === 0) {
+            clipsListContainer.innerHTML = `
+              <div class="text-center py-10 px-4 space-y-2">
+                <div class="text-3xl">📌</div>
+                <p class="text-slate-300 text-xs font-bold">الحافظة الذكية فارغة حالياً.</p>
+                <p class="text-slate-400 text-[11px]">حدد أي كلمة أو جملة واضغط "📌 للحافظة" لحفظها هنا وإضافتها للقاموس تلقائياً.</p>
+              </div>
+            `;
+            return;
+          }
+
+          clipsListContainer.innerHTML = '';
+          items.forEach(clip => {
+            const card = document.createElement('div');
+            card.className = 'clip-card';
+            card.innerHTML = `
+              <div class="clip-main-row">
+                <div class="clip-texts">
+                  <span class="clip-de font-german">${escapeHTML(clip.text)}</span>
+                  ${clip.arabic_meaning ? `<span class="clip-ar">— ${escapeHTML(clip.arabic_meaning)}</span>` : ''}
+                </div>
+                <div class="clip-actions">
+                  <button type="button" class="clip-btn btn-speak-clip" title="استمع للنطق">🔊</button>
+                  <button type="button" class="clip-btn btn-ask-clip" title="اسأل المساعد عن التعبير">🤖</button>
+                  <button type="button" class="clip-btn btn-explain-clip" title="توليد شرح وأمثلة بالذكاء الاصطناعي">✨</button>
+                  <button type="button" class="clip-btn btn-copy-clip" title="نسخ">📋</button>
+                  <button type="button" class="clip-btn btn-toggle-clip" title="عرض التفاصيل والأمثلة">▼</button>
+                  <button type="button" class="clip-btn btn-del-clip text-rose-400 hover:text-rose-300" title="حذف">🗑️</button>
+                </div>
+              </div>
+              <div class="clip-details-drawer">
+                ${clip.grammar_explanation ? `<div class="mb-2 text-indigo-300 font-semibold leading-relaxed">📖 ${escapeHTML(clip.grammar_explanation)}</div>` : ''}
+                ${clip.synonyms && clip.synonyms.length > 0 ? `
+                  <div class="mb-2 text-xs">
+                    <strong class="text-slate-300">مرادفات:</strong> <span class="text-emerald-400 font-german">${escapeHTML(clip.synonyms.join(', '))}</span>
+                  </div>
+                ` : ''}
+                <div class="space-y-1.5 mt-2">
+                  ${(clip.examples || []).map(ex => `
+                    <div class="p-2 bg-slate-950/70 rounded-lg border border-slate-800 text-xs">
+                      <div class="font-german text-emerald-300 font-bold" dir="ltr">${escapeHTML(ex.de || ex)}</div>
+                      ${ex.ar ? `<div class="text-slate-300 mt-0.5">${escapeHTML(ex.ar)}</div>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+
+            const drawer = card.querySelector('.clip-details-drawer');
+            card.querySelector('.btn-speak-clip').onclick = (e) => {
+              e.stopPropagation();
+              speakGermanText(null, clip.text);
+            };
+            card.querySelector('.btn-ask-clip').onclick = (e) => {
+              e.stopPropagation();
+              closeClipsDrawer();
+              openAssistantDrawer(clip.text, clip.text);
+            };
+            card.querySelector('.btn-copy-clip').onclick = (e) => {
+              e.stopPropagation();
+              navigator.clipboard?.writeText(clip.text);
+              showToast(`📋 تم نسخ "${clip.text}"`);
+            };
+            card.querySelector('.btn-toggle-clip').onclick = (e) => {
+              e.stopPropagation();
+              drawer.classList.toggle('open');
+            };
+            card.querySelector('.btn-del-clip').onclick = async (e) => {
+              e.stopPropagation();
+              await fetch(`/api/clips/${clip.id}`, { method: 'DELETE' });
+              await loadVocabClips();
+              showToast('تم حذف العنصر من الحافظة.');
+              try { localStorage.setItem('german_clips_updated', Date.now()); } catch (_) {}
+            };
+            card.querySelector('.btn-explain-clip').onclick = async (e) => {
+              e.stopPropagation();
+              showToast('جاري توليد شرح وأمثلة سياقية بالذكاء الاصطناعي... ⏳', 3500);
+              const expRes = await fetch(`/api/clips/${clip.id}/explain`, { method: 'POST' });
+              if (expRes.ok) {
+                await loadVocabClips();
+                showToast('✅ تم تحديث الشرح والأمثلة بنجاح!');
+              }
+            };
+
+            clipsListContainer.appendChild(card);
+          });
+        } catch (err) {
+          console.error('Failed to load shared clips:', err);
+        }
+      }
+
+      function openClipsDrawer() {
+        if (!clipsDrawer) return;
+        clipsDrawer.classList.remove('hidden');
+        loadVocabClips();
+      }
+
+      function closeClipsDrawer() {
+        if (!clipsDrawer) return;
+        clipsDrawer.classList.add('hidden');
+      }
+
+      if (btnVocabClips) btnVocabClips.addEventListener('click', openClipsDrawer);
+      if (btnCloseClipsDrawer) btnCloseClipsDrawer.addEventListener('click', closeClipsDrawer);
+      if (vocabClipsBackdrop) vocabClipsBackdrop.addEventListener('click', closeClipsDrawer);
+
+      if (btnViewClipsInDict) {
+        btnViewClipsInDict.addEventListener('click', async () => {
+          closeClipsDrawer();
+          try {
+            const res = await fetch('/api/documents');
+            if (res.ok) {
+              const docs = await res.json();
+              const clipDoc = docs.find(d => d.filename === '__smart_clipboard__' || d.file_type === 'clipboard');
+              if (clipDoc) {
+                window.location.hash = `#/doc/${clipDoc.id}`;
+                return;
+              }
+            }
+          } catch (_) {}
+          showToast('لا توجد كلمات محفوظة في القاموس بعد.');
+        });
+      }
+
+      if (btnClearClipsDrawer) {
+        btnClearClipsDrawer.addEventListener('click', async () => {
+          if (!confirm('هل أنت متأكد من رغبتك في تفريغ الحافظة المشتركة بالكامل؟')) return;
+          try {
+            await fetch('/api/clips', { method: 'DELETE' });
+            await loadVocabClips();
+            showToast('🗑️ تم تفريغ الحافظة بالكامل.');
+            try { localStorage.setItem('german_clips_updated', Date.now()); } catch (_) {}
+          } catch (_) {}
+        });
+      }
+
+      // ============================================================================
+      // AI ASSISTANT ("اسأل") Q&A DRAWER
+      // ============================================================================
+      const assistantDrawer = document.getElementById('vocab-assistant-drawer');
+      const assistantBackdrop = document.getElementById('vocab-assistant-backdrop');
+      const btnCloseAssistantDrawer = document.getElementById('btn-close-assistant-drawer');
+      const assistantContextBanner = document.getElementById('assistant-context-banner');
+      const assistantContextText = document.getElementById('assistant-context-text');
+      const assistantChatList = document.getElementById('vocab-assistant-chat-list');
+      const assistantInput = document.getElementById('vocab-assistant-input');
+      const assistantSendBtn = document.getElementById('vocab-assistant-send-btn');
+
+      let currentAssistantContextSentence = '';
+
+      function openAssistantDrawer(word, sentence = '', prefilledQuestion = '') {
+        if (!assistantDrawer) return;
+        currentAssistantContextSentence = sentence || word || '';
+
+        if (assistantContextBanner && assistantContextText) {
+          if (currentAssistantContextSentence) {
+            assistantContextText.textContent = currentAssistantContextSentence;
+            assistantContextBanner.classList.remove('hidden');
+          } else {
+            assistantContextBanner.classList.add('hidden');
+          }
+        }
+
+        assistantDrawer.classList.remove('hidden');
+
+        if (prefilledQuestion) {
+          assistantInput.value = prefilledQuestion;
+          sendAssistantQuestion();
+        } else if (word) {
+          assistantInput.value = `ما معنى واستخدام هذا التعبير: "${word}"؟`;
+          sendAssistantQuestion();
+        }
+      }
+
+      function closeAssistantDrawer() {
+        if (!assistantDrawer) return;
+        assistantDrawer.classList.add('hidden');
+      }
+
+      if (btnCloseAssistantDrawer) btnCloseAssistantDrawer.addEventListener('click', closeAssistantDrawer);
+      if (assistantBackdrop) assistantBackdrop.addEventListener('click', closeAssistantDrawer);
+
+      async function sendAssistantQuestion() {
+        const q = (assistantInput.value || '').trim();
+        if (!q) return;
+
+        // Render Question Bubble
+        const qBubble = document.createElement('div');
+        qBubble.className = 'assistant-msg q';
+        qBubble.textContent = q;
+        assistantChatList.appendChild(qBubble);
+        assistantInput.value = '';
+        assistantChatList.scrollTop = assistantChatList.scrollHeight;
+
+        // Render Loading Answer Bubble
+        const aBubble = document.createElement('div');
+        aBubble.className = 'assistant-msg a';
+        aBubble.innerHTML = '<span class="inline-flex items-center gap-1.5 text-amber-300"><span>جاري التفكير وصياغة الشرح...</span> <span class="animate-spin">⏳</span></span>';
+        assistantChatList.appendChild(aBubble);
+        assistantChatList.scrollTop = assistantChatList.scrollHeight;
+
+        try {
+          const res = await fetch('/api/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              question: q,
+              current_sentence: currentAssistantContextSentence || ''
+            })
+          });
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || err.error || 'فشل استلام رد من المساعد الذكي');
+          }
+
+          const data = await res.json();
+          let html = `<div class="leading-relaxed">${escapeHTML(data.answer_ar || '')}</div>`;
+          if (data.german_highlight) {
+            html += `<div class="font-german font-bold text-emerald-400 mt-2 p-1.5 bg-emerald-950/40 rounded-lg border border-emerald-800/40" dir="ltr">✨ ${escapeHTML(data.german_highlight)}</div>`;
+          }
+          if (data.examples && data.examples.length > 0) {
+            html += `<div class="mt-2 space-y-1 font-german border-t border-slate-800 pt-2 text-xs" dir="ltr">`;
+            data.examples.forEach(ex => {
+              html += `<div class="text-slate-300">• ${escapeHTML(ex)}</div>`;
+            });
+            html += `</div>`;
+          }
+          aBubble.innerHTML = html;
+          assistantChatList.scrollTop = assistantChatList.scrollHeight;
+        } catch (err) {
+          aBubble.innerHTML = `<span class="text-rose-400 font-bold">⚠️ ${escapeHTML(err.message)}</span>`;
+        }
+      }
+
+      if (assistantSendBtn) assistantSendBtn.addEventListener('click', sendAssistantQuestion);
+      if (assistantInput) {
+        assistantInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            sendAssistantQuestion();
+          }
+        });
+      }
+
+      // Quick Prompt Chips
+      document.querySelectorAll('.assistant-chip').forEach(chip => {
+        chip.addEventListener('click', function () {
+          const prompt = this.getAttribute('data-prompt');
+          if (prompt && assistantInput) {
+            assistantInput.value = prompt;
+            sendAssistantQuestion();
+          }
+        });
+      });
+
+      // ============================================================================
+      // AUTO-ADD TO VOCAB TUTOR DICTIONARY & SHARED CLIPBOARD
+      // ============================================================================
+      async function saveToSharedClipboard(text, meaning = '') {
+        const cleanText = (text || '').trim();
+        if (!cleanText) return;
+
+        showToast(`⏳ جاري حفظ وترجمة "${cleanText}"...`, 3000);
+
+        try {
+          // 1. Save to German Coach shared clips endpoint
+          const clipRes = await fetch('/api/clips', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: cleanText,
+              arabic_meaning: meaning,
+              label: 'مضافة من القاموس'
+            })
+          });
+
+          let savedMeaning = meaning;
+          if (clipRes.ok) {
+            const clipData = await clipRes.json();
+            if (clipData.arabic_meaning) savedMeaning = clipData.arabic_meaning;
+          }
+
+          // 2. Add as a permanent vocabulary card in Vocab Tutor dictionary
+          const dictRes = await fetch('/api/vocab/add-from-clipboard', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: cleanText,
+              arabic: savedMeaning,
+              document_id: currentDocInfo ? currentDocInfo.id : null
+            })
+          });
+
+          const dictData = await dictRes.json();
+
+          // 3. Update clips drawer counter and list
+          await loadVocabClips();
+
+          // 4. Notify user and dynamically update active study view
+          if (dictData.status === 'already_exists') {
+            showToast(`📌 الكلمة موجودة بالفعل بالقاموس، وتم حفظها بالحافظة!`, 3000);
+            if (dictData.word && dictData.word.id) {
+              const cardEl = document.querySelector(`[data-word-card="${dictData.word.id}"]`);
+              if (cardEl) {
+                cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                cardEl.classList.add('ring-4', 'ring-indigo-500');
+                setTimeout(() => cardEl.classList.remove('ring-4', 'ring-indigo-500'), 2500);
+              }
+            }
+          } else if (dictData.status === 'added') {
+            showToast(`✅ تم حفظ "${cleanText}" بالحافظة وإضافتها ككارت بالقاموس!`, 3500);
+            if (dictData.word) {
+              // Append to active document list so it appears immediately
+              vocabItems.push(dictData.word);
+              applySortingAndNumbering();
+              renderList();
+            }
+          }
+
+          // 5. Broadcast real-time sync event to other tabs / iframes
+          try { localStorage.setItem('german_clips_updated', Date.now()); } catch (_) {}
+        } catch (err) {
+          console.error('Failed to save to shared clipboard/dictionary:', err);
+          showToast(`⚠️ تعذر الحفظ: ${err.message}`, 3000);
+        }
+      }
+
+      // ============================================================================
+      // FLOATING TEXT SELECTION TOOLBAR (EXACT GERMAN COACH BEHAVIOR)
+      // ============================================================================
+      function setupSelectionPopup() {
+        const popup = document.getElementById('selection-popup');
+        const meaningBox = document.getElementById('sel-meaning-box');
+        const wordDeEl = document.getElementById('sel-word-de');
+        const wordArEl = document.getElementById('sel-word-ar');
+        const btnCopy = document.getElementById('sel-btn-copy');
+        const btnClip = document.getElementById('sel-btn-clip');
+        const btnSpeak = document.getElementById('sel-btn-speak');
+        const btnAsk = document.getElementById('sel-btn-ask');
+
+        if (!popup || !wordDeEl || !wordArEl) return;
 
         let currentLookupWord = '';
+        let currentLookupMeaning = '';
+        let currentSourceSentence = '';
         let currentLookupAbort = null;
         let selectionDebounceTimer = null;
         const memoryCache = {};
 
         function hidePopup() {
           popup.classList.remove('show');
+          if (meaningBox) meaningBox.style.display = 'none';
           currentLookupWord = '';
+          currentLookupMeaning = '';
+          currentSourceSentence = '';
           if (currentLookupAbort) {
             currentLookupAbort.abort();
             currentLookupAbort = null;
@@ -2583,7 +3104,7 @@
         function positionPopupAtRect(rect) {
           if (!rect || (rect.width === 0 && rect.height === 0)) return;
 
-          const popupWidth = popup.offsetWidth || 280;
+          const popupWidth = popup.offsetWidth || 300;
           let left = rect.left + rect.width / 2;
           const minLeft = (popupWidth / 2) + 12;
           const maxLeft = window.innerWidth - (popupWidth / 2) - 12;
@@ -2610,22 +3131,25 @@
             return;
           }
 
-          if (currentLookupAbort) {
-            currentLookupAbort.abort();
-          }
+          if (currentLookupAbort) currentLookupAbort.abort();
           currentLookupAbort = new AbortController();
           currentLookupWord = text;
+          currentLookupMeaning = '';
 
-          deEl.textContent = text;
-          arEl.innerHTML = '<span class="vocab-sel-loading">⏳ جاري البحث...</span>';
+          if (meaningBox && wordDeEl && wordArEl) {
+            meaningBox.style.display = 'inline-flex';
+            wordDeEl.textContent = text;
+            wordArEl.innerHTML = '<span class="sel-meaning-loading">⏳ جاري البحث...</span>';
+          }
 
           const cleanLower = text.toLowerCase();
 
           // 1. Check local session/memory cache
           if (memoryCache[cleanLower]) {
             const cached = memoryCache[cleanLower];
-            deEl.textContent = cached.german || text;
-            arEl.textContent = cached.arabic || '—';
+            currentLookupMeaning = cached.arabic || '';
+            wordDeEl.textContent = cached.german || text;
+            wordArEl.textContent = cached.arabic || '—';
             return;
           }
 
@@ -2640,13 +3164,14 @@
               const germanTerm = found.word || found.spokenWord || text;
               const arabicMeaning = found.arabic;
               memoryCache[cleanLower] = { german: germanTerm, arabic: arabicMeaning };
-              deEl.textContent = germanTerm;
-              arEl.textContent = arabicMeaning;
+              currentLookupMeaning = arabicMeaning;
+              wordDeEl.textContent = germanTerm;
+              wordArEl.textContent = arabicMeaning;
               return;
             }
           }
 
-          // 3. Query API endpoint /api/word
+          // 3. Query backend /api/word
           try {
             const res = await fetch('/api/word', {
               method: 'POST',
@@ -2661,18 +3186,17 @@
                 const germanTerm = data.german_word || text;
                 const arabicMeaning = data.arabic_meaning || '—';
                 memoryCache[cleanLower] = { german: germanTerm, arabic: arabicMeaning };
-                deEl.textContent = germanTerm;
-                arEl.textContent = arabicMeaning;
+                currentLookupMeaning = data.arabic_meaning || '';
+                wordDeEl.textContent = germanTerm;
+                wordArEl.textContent = arabicMeaning;
               }
-            } else {
-              if (currentLookupWord === text) {
-                arEl.textContent = '—';
-              }
+            } else if (currentLookupWord === text) {
+              wordArEl.textContent = '—';
             }
           } catch (err) {
             if (err.name === 'AbortError') return;
             if (currentLookupWord === text) {
-              arEl.textContent = '—';
+              wordArEl.textContent = '—';
             }
           }
         }
@@ -2723,7 +3247,7 @@
           const wordRange = document.createRange();
           wordRange.setStart(textNode, start);
           wordRange.setEnd(textNode, end);
-          return { word: cleanWord, range: wordRange };
+          return { word: cleanWord, range: wordRange, textNode: textNode };
         }
 
         // 1. Text Selection Handler (Drag / Highlight)
@@ -2739,6 +3263,16 @@
               const range = selection.getRangeAt(0);
               const rect = range.getBoundingClientRect();
               if (rect.width > 0 && rect.height > 0) {
+                // Determine source sentence
+                let parentSentence = '';
+                const commonParent = range.commonAncestorContainer;
+                const containerEl = commonParent.nodeType === Node.ELEMENT_NODE ? commonParent : commonParent.parentElement;
+                if (containerEl) {
+                  const sentenceEl = containerEl.closest('p, li, .font-german, .vocab-card');
+                  if (sentenceEl) parentSentence = sentenceEl.textContent.trim();
+                }
+                currentSourceSentence = parentSentence || text;
+
                 positionPopupAtRect(rect);
                 fetchMeaningForPopup(text);
               }
@@ -2746,18 +3280,19 @@
           }, 150);
         });
 
-        // 2. Click Handler (Single Click on ANY German word)
+        // 2. Click Handler (Single Click on German word)
         document.addEventListener('click', (e) => {
-          // If click is inside popup, ignore
-          if (popup.contains(e.target)) return;
+          if (popup && popup.contains(e.target)) return;
+          if (clipsDrawer && clipsDrawer.contains(e.target)) return;
+          if (assistantDrawer && assistantDrawer.contains(e.target)) return;
 
-          // If click is on interactive element (buttons, links, inputs, checkboxes), hide popup and return
+          // Ignore interactive controls
           if (e.target.closest('button, input, textarea, a, select, [role="button"], label, .cursor-pointer')) {
             hidePopup();
             return;
           }
 
-          // If there is an active multi-character text selection, don't dismiss
+          // Active text selection exists
           const selection = window.getSelection();
           if (selection && selection.toString().trim().length > 1) return;
 
@@ -2765,69 +3300,195 @@
           if (wordInfo && wordInfo.word) {
             const rect = wordInfo.range.getBoundingClientRect();
             if (rect.width > 0 && rect.height > 0) {
+              let parentSentence = '';
+              if (wordInfo.textNode && wordInfo.textNode.parentElement) {
+                const sentenceEl = wordInfo.textNode.parentElement.closest('p, li, .font-german, .vocab-card');
+                if (sentenceEl) parentSentence = sentenceEl.textContent.trim();
+              }
+              currentSourceSentence = parentSentence || wordInfo.word;
+
               positionPopupAtRect(rect);
               fetchMeaningForPopup(wordInfo.word);
               return;
             }
           }
 
-          // Clicked outside on empty area
           hidePopup();
         });
 
-        // 3. Escape key dismisses popup
+        // 3. Escape key dismisses popups and drawers
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') hidePopup();
+          if (e.key === 'Escape') {
+            hidePopup();
+            closeClipsDrawer();
+            closeAssistantDrawer();
+          }
         });
 
-        // 4. Action Buttons
-        if (speakBtn) {
-          speakBtn.addEventListener('click', (e) => {
+        // 4. Toolbar Button Handlers
+        if (btnCopy) {
+          btnCopy.onclick = (e) => {
             e.stopPropagation();
-            if (currentLookupWord) {
-              speakGermanText(null, currentLookupWord);
+            const text = currentLookupWord || window.getSelection().toString().trim();
+            if (text) {
+              navigator.clipboard?.writeText(text);
+              showToast(`📋 تم نسخ "${text}" إلى الحافظة!`);
             }
-          });
-        }
-
-        if (copyBtn) {
-          copyBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (currentLookupWord) {
-              navigator.clipboard?.writeText(currentLookupWord);
-              const orig = copyBtn.textContent;
-              copyBtn.textContent = '✓';
-              setTimeout(() => { copyBtn.textContent = orig; }, 1000);
-            }
-          });
-        }
-
-        if (closeBtn) {
-          closeBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
             hidePopup();
-          });
+          };
+        }
+
+        if (btnClip) {
+          btnClip.onclick = async (e) => {
+            e.stopPropagation();
+            const text = currentLookupWord || window.getSelection().toString().trim();
+            const meaning = currentLookupMeaning || '';
+            hidePopup();
+            if (text) {
+              await saveToSharedClipboard(text, meaning);
+            }
+          };
+        }
+
+        if (btnSpeak) {
+          btnSpeak.onclick = (e) => {
+            e.stopPropagation();
+            const text = currentLookupWord || window.getSelection().toString().trim();
+            if (text) {
+              speakGermanText(null, text);
+            }
+          };
+        }
+
+        if (btnAsk) {
+          btnAsk.onclick = (e) => {
+            e.stopPropagation();
+            const text = currentLookupWord || window.getSelection().toString().trim();
+            const sentence = currentSourceSentence || text;
+            hidePopup();
+            if (text) {
+              openAssistantDrawer(text, sentence);
+            }
+          };
         }
       }
 
+      // Cross-window / iframe real-time synchronization
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'german_clips_updated') {
+          loadVocabClips();
+        }
+      });
+
       // Initial Bootstrap
-      setupVocabSelectionPopup();
+      setupSelectionPopup();
+      loadVocabClips();
       handleRouting();
     })();
   </script>
 
-  <!-- Floating Text Selection / Word Meaning Popover -->
-  <div id="vocab-selection-popup" class="vocab-selection-popup" role="toolbar" aria-label="ترجمة ونطق الكلمة">
-    <div class="vocab-sel-content">
-      <span id="vocab-sel-de" class="vocab-sel-de"></span>
-      <span class="vocab-sel-sep">—</span>
-      <span id="vocab-sel-ar" class="vocab-sel-ar"></span>
+  <!-- Floating Text Selection Toolbar with Arabic Word Meaning -->
+  <div id="selection-popup" class="selection-popup" role="toolbar" aria-label="شريط خيارات ومعاني الكلمة">
+    <div id="sel-meaning-box" class="sel-meaning-box" style="display: none;">
+      <span id="sel-word-de" class="sel-word-de"></span>
+      <span class="sel-meaning-sep">—</span>
+      <span id="sel-word-ar" class="sel-word-ar"></span>
     </div>
-    <div class="vocab-sel-actions">
-      <button type="button" id="vocab-sel-btn-speak" class="vocab-sel-btn" title="استمع لنطق الكلمة">🔊</button>
-      <button type="button" id="vocab-sel-btn-copy" class="vocab-sel-btn" title="نسخ الكلمة">📋</button>
-      <button type="button" id="vocab-sel-btn-close" class="vocab-sel-btn text-slate-400 hover:text-white" title="إغلاق">✕</button>
+    <div class="sel-actions-group">
+      <button type="button" class="selection-btn" id="sel-btn-copy" title="نسخ">📋 نسخ</button>
+      <button type="button" class="selection-btn" id="sel-btn-clip" title="حفظ بالحافظة وإضافة للقاموس">📌 للحافظة</button>
+      <button type="button" class="selection-btn" id="sel-btn-speak" title="استمع">🔊 نطق</button>
+      <button type="button" class="selection-btn" id="sel-btn-ask" title="اسأل المساعد">🤖 اسأل</button>
     </div>
+  </div>
+
+  <!-- Smart Clipboard Slide-Over Drawer -->
+  <div id="vocab-clips-drawer" class="fixed inset-0 z-50 overflow-hidden hidden" aria-labelledby="clips-drawer-title" role="dialog" aria-modal="true">
+    <div id="vocab-clips-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity duration-300"></div>
+    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div class="w-screen max-w-md bg-slate-900 border-l border-slate-700 shadow-2xl flex flex-col text-slate-100 transform transition-transform duration-300">
+        <!-- Drawer Header -->
+        <div class="p-4 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl p-1 bg-indigo-900/40 rounded-xl border border-indigo-700/50">📌</span>
+            <div>
+              <h2 id="clips-drawer-title" class="text-sm font-extrabold text-white flex items-center gap-2">
+                <span>الحافظة الذكية المشتركة</span>
+                <span id="drawer-clips-count-badge" class="bg-indigo-600 text-white text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
+              </h2>
+              <p class="text-[11px] text-slate-400">مشتركة تلقائياً مع مدرب المحادثة وقاموس المفردات</p>
+            </div>
+          </div>
+          <button type="button" id="btn-close-clips-drawer" class="text-slate-400 hover:text-white text-xl p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer" title="إغلاق">&times;</button>
+        </div>
+
+        <!-- Drawer Quick Actions -->
+        <div class="px-4 py-2.5 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between gap-2">
+          <button type="button" id="btn-view-clips-in-dictionary" class="text-xs font-bold text-sky-400 hover:text-sky-300 flex items-center gap-1 cursor-pointer">
+            📖 استعراض ككروت في القاموس
+          </button>
+          <button type="button" id="btn-clear-clips-drawer" class="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer">
+            تفريغ الحافظة 🗑️
+          </button>
+        </div>
+
+        <!-- Drawer Body (List of Clips) -->
+        <div id="vocab-clips-list-container" class="flex-1 overflow-y-auto p-4 space-y-3">
+          <p class="text-slate-400 text-xs text-center py-8">الحافظة فارغة حالياً. اضغط "للحافظة" على أي كلمة أو جملة لحفظها هنا بشكل دائم.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Assistant Drawer -->
+  <div id="vocab-assistant-drawer" class="fixed inset-0 z-50 overflow-hidden hidden" aria-labelledby="assistant-drawer-title" role="dialog" aria-modal="true">
+    <div id="vocab-assistant-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity duration-300"></div>
+    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div class="w-screen max-w-md bg-slate-900 border-l border-slate-700 shadow-2xl flex flex-col text-slate-100 transform transition-transform duration-300">
+        <!-- Assistant Header -->
+        <div class="p-4 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl p-1 bg-sky-900/40 rounded-xl border border-sky-700/50">🤖</span>
+            <div>
+              <h2 id="assistant-drawer-title" class="text-sm font-extrabold text-white">المساعد اللغوي الذكي (AI Assistant)</h2>
+              <p class="text-[11px] text-slate-400">شرح السياق والقواعد بموديل Gemini الذكي</p>
+            </div>
+          </div>
+          <button type="button" id="btn-close-assistant-drawer" class="text-slate-400 hover:text-white text-xl p-1 rounded-lg hover:bg-slate-800 transition cursor-pointer" title="إغلاق">&times;</button>
+        </div>
+
+        <!-- Context Chip -->
+        <div id="assistant-context-banner" class="px-4 py-2 bg-indigo-950/60 border-b border-indigo-900/60 text-xs text-indigo-200 hidden">
+          <span class="font-bold text-indigo-300">السياق:</span> <span id="assistant-context-text" class="italic font-german font-bold" dir="ltr"></span>
+        </div>
+
+        <!-- Quick Prompts Row -->
+        <div class="p-3 bg-slate-800/40 border-b border-slate-800 flex flex-wrap gap-1.5">
+          <button type="button" class="assistant-chip" data-prompt="ما معنى واستخدام هذا التعبير في السياق؟">ما المعنى بالسياق؟</button>
+          <button type="button" class="assistant-chip" data-prompt="ما القاعدة النحوية وتصريف الكلمة هنا؟">القاعدة وتصريف الكلمة</button>
+          <button type="button" class="assistant-chip" data-prompt="أعطني 3 أمثلة حية إضافية بمستوى B2/C1">3 أمثلة B2/C1</button>
+          <button type="button" class="assistant-chip" data-prompt="اشرح الفروق اللغوية والمرادفات الدقيقة">الفروق والمرادفات</button>
+        </div>
+
+        <!-- Chat Messages List -->
+        <div id="vocab-assistant-chat-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+          <div class="assistant-msg a">
+            <div class="text-xs leading-relaxed text-slate-200">مرحباً بك! حدد أي كلمة أو جملة واضغط "🤖 اسأل"، أو اكتب سؤالك مباشرة هنا وسيشرح لك المساعد النحو والمعنى بالسياق فوراً.</div>
+          </div>
+        </div>
+
+        <!-- Chat Input Row -->
+        <div class="p-3 bg-slate-950/90 border-t border-slate-800 flex items-center gap-2">
+          <input type="text" id="vocab-assistant-input" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="اسأل سؤالاً سريعاً عن الجملة أو القواعد...">
+          <button type="button" id="vocab-assistant-send-btn" class="bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer">إرسال</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Universal App Toast -->
+  <div id="app-toast" class="fixed bottom-6 right-1/2 translate-x-1/2 z-50 hidden items-center gap-2 bg-slate-950/95 text-white px-4 py-2.5 rounded-full shadow-2xl border border-slate-700 text-xs font-bold transition-all no-print">
+    <span id="app-toast-message"></span>
   </div>
 </body>
 </html>

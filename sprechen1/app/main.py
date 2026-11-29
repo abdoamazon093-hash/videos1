@@ -1,12 +1,13 @@
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+import httpx
 
-from app.config import BASE_DIR, HOST, PORT
+from app.config import BASE_DIR, HOST, PORT, COACH_URL
 from app.db import init_db
 from app.services.seeder import seed_werkstatt_b2
 from app.routers import upload, documents, vocab, export, backup
@@ -73,13 +74,60 @@ def serve_index():
     return {"message": "Vocab Tutor API is running. UI index.html not yet built."}
 
 
+async def forward_to_coach(request: Request, url: str):
+    try:
+        body = await request.body()
+        headers = dict(request.headers)
+        headers.pop("host", None)
+        headers.pop("content-length", None)
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.request(
+                method=request.method,
+                url=url,
+                headers=headers,
+                content=body,
+            )
+            response_headers = dict(resp.headers)
+            response_headers.pop("content-length", None)
+            response_headers.pop("content-encoding", None)
+            return Response(
+                content=resp.content,
+                status_code=resp.status_code,
+                headers=response_headers,
+                media_type=resp.headers.get("content-type"),
+            )
+    except Exception as e:
+        logger.error(f"Error forwarding to German Coach ({url}): {e}")
+        return JSONResponse(
+            {"error": "German Coach service unreachable", "details": str(e)},
+            status_code=502,
+        )
+
+
+@app.api_route("/api/clips{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+async def proxy_clips(path: str, request: Request):
+    url = f"{COACH_URL}/api/clips{path}"
+    if request.url.query:
+        url += f"?{request.url.query}"
+    return await forward_to_coach(request, url)
+
+
+@app.api_route("/api/ask{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+async def proxy_ask(path: str, request: Request):
+    url = f"{COACH_URL}/api/ask{path}"
+    if request.url.query:
+        url += f"?{request.url.query}"
+    return await forward_to_coach(request, url)
+
+
 @app.get("/api/version")
 def get_version():
     import subprocess
     try:
         tag = subprocess.check_output(["git", "describe", "--tags", "--abbrev=0"], text=True, cwd=str(BASE_DIR)).strip()
     except Exception:
-        tag = "v17"
+        tag = "v18"
     return {"version": tag}
 
 

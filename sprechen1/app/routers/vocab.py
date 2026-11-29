@@ -413,3 +413,134 @@ async def api_word_lookup(payload: WordLookupRequest):
         "cached": False
     }
 
+
+class AddFromClipboardRequest(BaseModel):
+    text: str
+    arabic: Optional[str] = ""
+    label: Optional[str] = "مضافة من الحافظة"
+    document_id: Optional[int] = None
+
+
+@router.post("/vocab/add-from-clipboard")
+async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
+    """
+    Saves a word or phrase from the smart clipboard into the Vocab Tutor dictionary.
+    Handles deduplication, persistent storage in the dedicated smart clipboard document,
+    and returns full word card data.
+    """
+    clean_text = payload.text.strip()
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+
+    clean_arabic = (payload.arabic or "").strip()
+    clean_lower = clean_text.lower()
+
+    # If Arabic meaning is missing, attempt quick dictionary lookup
+    if not clean_arabic:
+        try:
+            import httpx
+            async with httpx.AsyncClient(timeout=2.5) as client:
+                res = await client.post("http://localhost:8000/api/word", json={"word": clean_text})
+                if res.status_code == 200:
+                    data = res.json()
+                    clean_arabic = data.get("arabic_meaning", "").strip()
+        except Exception:
+            pass
+
+    with get_db() as conn:
+        # 1. Deduplication check across all vocabulary_words
+        existing = conn.execute(
+            """
+            SELECT id, document_id, word, spoken_word, arabic
+            FROM vocabulary_words
+            WHERE lower(word) = ? OR lower(spoken_word) = ?
+            LIMIT 1
+            """,
+            (clean_lower, clean_lower)
+        ).fetchone()
+
+        if existing:
+            return {
+                "status": "already_exists",
+                "exists": True,
+                "word": dict(existing),
+                "message": f"الكلمة '{existing['word']}' موجودة بالفعل في القاموس!"
+            }
+
+        # 2. Get or create dedicated Smart Clipboard Document
+        clip_doc = conn.execute(
+            "SELECT id, title FROM documents WHERE filename = '__smart_clipboard__' LIMIT 1"
+        ).fetchone()
+
+        if not clip_doc:
+            cursor = conn.execute(
+                """
+                INSERT INTO documents (title, filename, file_type, total_words)
+                VALUES (?, ?, ?, 0)
+                """,
+                ("📌 كلمات الحافظة الذكية (Smart Clipboard)", "__smart_clipboard__", "clipboard")
+            )
+            clip_doc_id = cursor.lastrowid
+        else:
+            clip_doc_id = clip_doc["id"]
+
+        # 3. Classify case and verb properties
+        case_info = classify_case(clean_text)
+        is_verb = 1 if (clean_text.endswith("en") or clean_text.endswith("ern") or clean_text.endswith("eln")) else 0
+
+        cursor = conn.execute(
+            """
+            INSERT INTO vocabulary_words (
+                document_id, page_number, word, spoken_word, youglish_query,
+                arabic, synonym, synonym_list_json, is_verb, perfekt,
+                created_at, praeteritum, grammatical_case
+            ) VALUES (?, 1, ?, ?, ?, ?, '', '[]', ?, '', CURRENT_TIMESTAMP, '', ?)
+            """,
+            (
+                clip_doc_id,
+                clean_text,
+                clean_text,
+                clean_text,
+                clean_arabic,
+                is_verb,
+                case_info
+            )
+        )
+        new_word_id = cursor.lastrowid
+
+        # 4. Update total_words count in documents
+        conn.execute(
+            """
+            UPDATE documents
+            SET total_words = (SELECT COUNT(*) FROM vocabulary_words WHERE document_id = documents.id)
+            WHERE id = ?
+            """,
+            (clip_doc_id,)
+        )
+
+        word_data = {
+            "id": new_word_id,
+            "document_id": clip_doc_id,
+            "page": 1,
+            "word": clean_text,
+            "spoken_word": clean_text,
+            "arabic": clean_arabic,
+            "is_verb": bool(is_verb),
+            "perfekt": "",
+            "praeteritum": "",
+            "grammatical_case": case_info,
+            "synonyms": "",
+            "synonymList": [],
+            "from_clipboard": True,
+            "is_learned": False,
+            "is_review": False
+        }
+
+        return {
+            "status": "added",
+            "exists": False,
+            "word": word_data,
+            "message": f"تمت إضافة '{clean_text}' إلى القاموس والحافظة بنجاح!"
+        }
+
+

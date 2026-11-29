@@ -49,10 +49,10 @@ def get_document(document_id: int):
 @router.delete("/{document_id}")
 def delete_document(document_id: int):
     with get_db() as conn:
-        row = conn.execute("SELECT id, title FROM documents WHERE id = ?", (document_id,)).fetchone()
+        row = conn.execute("SELECT id, title, filename FROM documents WHERE id = ?", (document_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
-        if document_id == 1:
-            raise HTTPException(status_code=400, detail="لا يمكن حذف كتاب Werkstatt B2 الأساسي المرجعي.")
+        if document_id == 1 or row["filename"] == "__smart_clipboard__":
+            raise HTTPException(status_code=400, detail="لا يمكن حذف المستندات الأساسية للنظام أو الحافظة الذكية.")
         conn.execute("DELETE FROM documents WHERE id = ?", (document_id,))
         return {"status": "success", "message": f"Document {document_id} deleted."}

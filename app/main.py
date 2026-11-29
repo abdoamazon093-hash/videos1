@@ -101,8 +101,14 @@ app.add_middleware(
 # Helper for generic reverse proxying
 async def forward_request(target_base: str, request: Request, custom_path: Optional[str] = None) -> Response:
     global http_client
-    if not http_client or http_client.is_closed:
-        http_client = httpx.AsyncClient(timeout=90.0)
+    try:
+        loop = asyncio.get_running_loop()
+        if not http_client or http_client.is_closed or getattr(http_client, "_loop", None) is not loop:
+            http_client = httpx.AsyncClient(timeout=90.0)
+            http_client._loop = loop
+    except Exception:
+        if not http_client or http_client.is_closed:
+            http_client = httpx.AsyncClient(timeout=90.0)
 
     path = custom_path if custom_path is not None else request.url.path
     url = f"{target_base}{path}"
@@ -115,24 +121,12 @@ async def forward_request(target_base: str, request: Request, custom_path: Optio
 
     try:
         body = await request.body()
-        try:
-            resp = await http_client.request(
-                method=request.method,
-                url=url,
-                headers=headers,
-                content=body,
-            )
-        except RuntimeError as loop_err:
-            if "Event loop is closed" in str(loop_err) or "attached to a different loop" in str(loop_err):
-                http_client = httpx.AsyncClient(timeout=90.0)
-                resp = await http_client.request(
-                    method=request.method,
-                    url=url,
-                    headers=headers,
-                    content=body,
-                )
-            else:
-                raise
+        resp = await http_client.request(
+            method=request.method,
+            url=url,
+            headers=headers,
+            content=body,
+        )
 
         response_headers = dict(resp.headers)
         response_headers.pop("content-length", None)
@@ -262,9 +256,9 @@ async def get_version(request: Request):
     # Proxy to vocab version or return unified version info
     return {
         "platform": "Unified Deutsch Platform",
-        "vocab_tutor_version": "v17",
+        "vocab_tutor_version": "v18",
         "german_coach_version": "v23",
-        "current_tag": "v10"
+        "current_tag": "v11"
     }
 
 # ============================================================================
