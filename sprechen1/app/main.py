@@ -127,7 +127,7 @@ def get_version():
     try:
         tag = subprocess.check_output(["git", "describe", "--tags", "--abbrev=0"], text=True, cwd=str(BASE_DIR)).strip()
     except Exception:
-        tag = "v19"
+        tag = "v20"
     return {"version": tag}
 
 

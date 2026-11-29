@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v19)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v20)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -314,95 +314,295 @@
         font-size: 0.72rem;
       }
     }
+
+    /* Compact Fixed Top Chrome & Auto-Collapse on Scroll */
+    #top-chrome-wrapper {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+      will-change: transform, opacity;
+    }
+    #top-chrome-wrapper.collapsed {
+      transform: translateY(-100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    #top-chrome-spacer {
+      height: 44px;
+      flex-shrink: 0;
+    }
+    #vocab-restore-chrome-pill {
+      position: fixed;
+      top: 8px;
+      left: 12px;
+      z-index: 99990;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(8px);
+      color: #F8FAFC;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+      padding: 4px 11px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    #vocab-restore-chrome-pill:hover {
+      background: #0F172A;
+      transform: translateY(1px);
+    }
+    #vocab-restore-chrome-pill.visible {
+      display: inline-flex;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Top Global Header / Navigation Bar -->
-  <header class="bg-slate-900 text-white shadow-lg border-b-4 border-sky-500 sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5">
-      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-        <!-- Logo & Title -->
-        <div class="flex items-center gap-3">
-          <a href="#/" class="flex items-center gap-2.5 text-white hover:text-sky-300 transition group cursor-pointer">
-            <span class="text-2xl sm:text-3xl p-1.5 bg-sky-500/20 rounded-xl border border-sky-400/30 group-hover:scale-105 transition">📚</span>
-            <div>
-              <div class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
+  <!-- Unified Fixed Compact Top Chrome (Auto-collapses on scroll) -->
+  <div id="top-chrome-wrapper" class="no-print">
+    <!-- Top Global Header / Navigation Bar (Slim Mode) -->
+    <header id="vocab-global-header" class="bg-slate-900 text-white shadow border-b-2 border-sky-500">
+      <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Logo & Version Badge -->
+          <div class="flex items-center gap-2">
+            <a href="#/" class="flex items-center gap-1.5 text-white hover:text-sky-300 transition group cursor-pointer">
+              <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
+              <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-xs bg-sky-500 text-slate-950 font-extrabold px-2 py-0.5 rounded-full">v19</span>
-              </div>
-              <p class="text-[11px] text-slate-400 font-medium">قاموس ومُعلّم النطق التفاعلي المقسّم بالصفحات والملفات</p>
-            </div>
-          </a>
-        </div>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v20</span>
+              </span>
+            </a>
+          </div>
 
-        <!-- Navigation Buttons -->
-        <div class="flex flex-wrap items-center gap-2 no-print self-stretch md:self-auto">
-          <!-- Smart Clipboard Button with Live Item Counter -->
-          <button
-            id="btn-vocab-clips"
-            type="button"
-            class="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-300 hover:text-white border border-indigo-500/40 font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow-xs transition cursor-pointer"
-            title="الحافظة الذكية المشتركة (Smart Clipboard)"
-          >
-            <span>📌 الحافظة</span>
-            <span id="vocab-clips-count-badge" class="bg-indigo-600 text-white text-[11px] font-extrabold px-2 py-0.5 rounded-full min-w-[20px] text-center">0</span>
-          </button>
-
-          <!-- Back to Library Button (visible only in study view) -->
-          <a
-            id="nav-back-to-library-btn"
-            href="#/"
-            class="hidden items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 hover:text-sky-200 border border-sky-500/40 font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl transition cursor-pointer shadow-sm"
-          >
-            <span>🔙</span>
-            <span>مكتبة الملفات</span>
-          </a>
-
-          <!-- Upload New Document Button -->
-          <button
-            id="open-upload-modal-btn"
-            type="button"
-            class="flex items-center justify-center gap-1.5 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow transition cursor-pointer"
-          >
-            <span>➕</span>
-            <span>رفع ملف جديد</span>
-          </button>
-
-          <!-- Study Actions (visible only in study view) -->
-          <div id="nav-study-actions" class="hidden flex items-center gap-2">
+          <!-- Navigation Buttons (Compact) -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <!-- Smart Clipboard Button with Live Item Counter -->
             <button
-              id="export-standalone-btn"
+              id="btn-vocab-clips"
               type="button"
-              title="تنزيل صفحة مستقلة تعمل بدون إنترنت لهذا الملف"
-              class="flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm px-3 py-2 rounded-xl shadow transition cursor-pointer"
+              class="flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-indigo-300 hover:text-white border border-indigo-500/40 font-bold text-xs px-2.5 py-1 rounded-lg transition cursor-pointer"
+              title="الحافظة الذكية المشتركة (Smart Clipboard)"
             >
-              <span>📥</span>
-              <span class="hidden sm:inline">تصدير HTML</span>
+              <span>📌 الحافظة</span>
+              <span id="vocab-clips-count-badge" class="bg-indigo-600 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full min-w-[18px] text-center">0</span>
             </button>
-            <button
-              id="print-pdf-btn"
-              type="button"
-              class="flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-bold text-xs sm:text-sm px-3 py-2 rounded-xl transition cursor-pointer"
+
+            <!-- Back to Library Button (visible only in study view) -->
+            <a
+              id="nav-back-to-library-btn"
+              href="#/"
+              class="hidden items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-sky-300 hover:text-sky-200 border border-sky-500/40 font-bold text-xs px-2.5 py-1 rounded-lg transition cursor-pointer"
             >
-              <span>🖨️</span>
-              <span class="hidden sm:inline">طباعة</span>
+              <span>🔙</span>
+              <span>مكتبة الملفات</span>
+            </a>
+
+            <!-- Upload New Document Button -->
+            <button
+              id="open-upload-modal-btn"
+              type="button"
+              class="flex items-center justify-center gap-1 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-extrabold text-xs px-2.5 py-1 rounded-lg shadow transition cursor-pointer"
+            >
+              <span>➕</span>
+              <span>رفع ملف جديد</span>
+            </button>
+
+            <!-- Study Actions (visible only in study view) -->
+            <div id="nav-study-actions" class="hidden flex items-center gap-1.5">
+              <button
+                id="export-standalone-btn"
+                type="button"
+                title="تنزيل صفحة مستقلة تعمل بدون إنترنت لهذا الملف"
+                class="flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-2.5 py-1 rounded-lg transition cursor-pointer"
+              >
+                <span>📥</span>
+                <span class="hidden sm:inline">تصدير HTML</span>
+              </button>
+              <button
+                id="print-pdf-btn"
+                type="button"
+                class="flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-bold text-xs px-2.5 py-1 rounded-lg transition cursor-pointer"
+              >
+                <span>🖨️</span>
+                <span class="hidden sm:inline">طباعة</span>
+              </button>
+            </div>
+
+            <!-- Audio Test Button -->
+            <button
+              id="test-audio-btn"
+              type="button"
+              class="flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-2.5 py-1 rounded-lg border border-slate-600 transition cursor-pointer"
+            >
+              <span>🔊</span>
+              <span class="hidden sm:inline">اختبار الصوت</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Compact Study Status + Controls + Filter Chips (Visible only in Study View) -->
+    <div id="study-compact-bar" class="hidden bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+      <!-- Slim Progress & Doc Strip -->
+      <div class="bg-slate-800/95 text-white border-b border-slate-700">
+        <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="study-doc-badge" class="bg-indigo-500/25 text-indigo-200 border border-indigo-400/30 font-bold px-2 py-0.5 rounded-full truncate max-w-[180px]">جارٍ التحميل...</span>
+            <h1 id="study-main-title" class="font-bold text-slate-200 truncate hidden md:block max-w-[260px]">قاموس الملف</h1>
+            <span id="study-progress-badge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-extrabold px-2 py-0.5 rounded-full">0%</span>
+            <div class="w-16 sm:w-24 h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-700 shrink-0">
+              <div id="study-progress-bar-fill" class="h-full bg-gradient-to-l from-emerald-400 via-teal-500 to-sky-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
+            </div>
+            <div class="hidden sm:flex items-center gap-2 text-slate-300 font-semibold">
+              <span>✅ <strong id="learned-total-count" class="text-emerald-400">0</strong></span>
+              <span>⭐ <strong id="review-total-count" class="text-amber-400">0</strong></span>
+              <span>⏳ <strong id="remaining-total-count" class="text-sky-300">0</strong></span>
+              <span>📚 <strong id="total-words-count" class="text-white">0</strong></span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <button id="mark-visible-btn" type="button" class="text-emerald-300 hover:text-emerald-200 bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/50 px-2 py-0.5 rounded font-bold transition cursor-pointer">
+              ✅ تحديد المعروض كمحفوظ
+            </button>
+            <button id="clear-review-btn" type="button" class="text-amber-300 hover:text-amber-200 bg-amber-950/50 hover:bg-amber-900/60 border border-amber-800/50 px-2 py-0.5 rounded font-bold transition cursor-pointer">
+              ⭐ إخلاء المراجعة
+            </button>
+            <button id="reset-progress-btn" type="button" class="text-rose-300 hover:text-rose-200 bg-rose-950/50 hover:bg-rose-900/60 border border-rose-800/50 px-2 py-0.5 rounded font-bold transition cursor-pointer">
+              🗑️ تصفير
+            </button>
+            <button id="backup-btn" type="button" class="text-sky-300 hover:text-sky-200 bg-sky-950/60 hover:bg-sky-900/70 border border-sky-700/50 px-2 py-0.5 rounded font-bold transition cursor-pointer" title="أخذ نسخة احتياطية وإرسالها للتليجرام">
+              💾 نسخ احتياطي
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Search, Sort, Page, Speed Row + Filter Chips Row -->
+      <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5 space-y-1.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-1.5 items-center">
+          <!-- Search Input -->
+          <div class="relative lg:col-span-3">
+            <input
+              id="search-input"
+              type="search"
+              placeholder="ابحث بالكلمة، البيرفكت، الترجمة..."
+              class="w-full pl-8 pr-8 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white transition"
+            >
+            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
+            <button id="clear-search-btn" type="button" title="مسح البحث" class="hidden absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-[10px] bg-slate-200 px-1.5 py-0.5 rounded">✕</button>
+          </div>
+
+          <!-- Document Quick Switcher -->
+          <div class="lg:col-span-2">
+            <select id="study-doc-select" aria-label="تبديل الملف" class="w-full py-1 px-2 text-xs bg-sky-50 border border-sky-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 font-bold text-sky-900 cursor-pointer">
+              <option value="">📚 اختر الملف...</option>
+            </select>
+          </div>
+
+          <!-- Sort & Case Filter Selector -->
+          <div class="lg:col-span-2">
+            <select id="sort-select" aria-label="ترتيب الكلمات وتصفية الحالات" class="w-full py-1 px-2 text-xs bg-sky-50/70 border border-sky-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 font-bold text-sky-950 cursor-pointer">
+              <option value="alpha" selected>🔤 أبجدي (A - Z)</option>
+              <option value="akk_only" class="case-option">🎯 أفعال Akkusativ فقط</option>
+              <option value="dat_only" class="case-option">💎 أفعال Dativ فقط</option>
+              <option value="both_only" class="case-option">🎯+💎 أفعال Dativ + Akkusativ معاً</option>
+              <option value="akk_then_dat" class="case-option">🎯 الأكوزاتيف أولاً ثم 💎 الداتيف (مجمّع)</option>
+              <option value="alpha_desc">🔤 أبجدي عكسي (Z - A)</option>
+              <option value="original">📄 حسب ورود الكلمات</option>
+            </select>
+          </div>
+
+          <!-- Page Filter -->
+          <div class="lg:col-span-2 flex items-center gap-1">
+            <button id="prev-page-btn" type="button" title="الصفحة السابقة" class="py-1 px-2 text-[11px] font-bold rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-700 border border-slate-300 transition cursor-pointer">
+              ◀
+            </button>
+            <select id="page-select" aria-label="تصفية حسب الصفحة" class="w-full py-1 px-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 font-semibold text-slate-700 cursor-pointer">
+              <option value="all">📄 كل الصفحات</option>
+            </select>
+            <button id="next-page-btn" type="button" title="الصفحة التالية" class="py-1 px-2 text-[11px] font-bold rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-700 border border-slate-300 transition cursor-pointer">
+              ▶
             </button>
           </div>
 
-          <!-- Audio Test Button -->
-          <button
-            id="test-audio-btn"
-            type="button"
-            class="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-600 transition cursor-pointer"
-          >
-            <span>🔊</span>
-            <span class="hidden sm:inline">اختبار الصوت</span>
-          </button>
+          <!-- Rate Selector -->
+          <div class="lg:col-span-2">
+            <select id="rate-select" aria-label="سرعة النطق" class="w-full py-1 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 font-semibold text-slate-700 cursor-pointer">
+              <option value="0.95">🎙️ سرعة: عادية (0.95x)</option>
+              <option value="0.8">🎙️ سرعة: هادئة (0.80x)</option>
+              <option value="0.65">🎙️ سرعة: بطيئة (0.65x)</option>
+              <option value="1.1">🎙️ سرعة: سريعة (1.10x)</option>
+            </select>
+          </div>
+
+          <!-- View Mode Switcher -->
+          <div class="lg:col-span-1 flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+            <button id="view-cards-btn" type="button" title="عرض البطاقات" class="flex-1 py-0.5 px-1 text-xs font-bold rounded bg-white text-sky-700 shadow-sm transition cursor-pointer text-center">
+              🗂️
+            </button>
+            <button id="view-table-btn" type="button" title="عرض الجدول" class="flex-1 py-0.5 px-1 text-xs font-bold rounded text-slate-600 hover:text-slate-900 transition cursor-pointer text-center">
+              📋
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact Filter Pills & Counter Row -->
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="flex flex-wrap items-center gap-1" id="status-filters">
+            <button type="button" data-status="all" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-slate-900 text-white border-slate-900 ring-1 ring-slate-900">
+              📚 الكل (<span id="filter-all-count">0</span>)
+            </button>
+            <button type="button" data-status="akk" id="filter-akk-btn" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-sky-50 text-sky-900 border-sky-300 hover:bg-sky-100 hidden">
+              🎯 الأكوزاتيف (<span id="filter-akk-count">0</span>)
+            </button>
+            <button type="button" data-status="dat" id="filter-dat-btn" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-purple-50 text-purple-900 border-purple-300 hover:bg-purple-100 hidden">
+              💎 الداتيف (<span id="filter-dat-count">0</span>)
+            </button>
+            <button type="button" data-status="both" id="filter-both-btn" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-indigo-50 text-indigo-900 border-indigo-300 hover:bg-indigo-100 hidden">
+              🎯+💎 كلاهما (<span id="filter-both-count">0</span>)
+            </button>
+            <button type="button" data-status="verbs" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-teal-50 text-teal-900 border-teal-300 hover:bg-teal-100">
+              ⏳ الأفعال والبيرفكت (<span id="filter-verbs-count">0</span>)
+            </button>
+            <button type="button" data-status="review" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100">
+              ⭐ للمراجعة (<span id="filter-review-count">0</span>)
+            </button>
+            <button type="button" data-status="learned" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100">
+              ✅ المحفوظة (<span id="filter-learned-count">0</span>)
+            </button>
+            <button type="button" data-status="unlearned" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-sky-50 text-sky-800 border-sky-300 hover:bg-sky-100">
+              ⏳ غير المحفوظة (<span id="filter-unlearned-count">0</span>)
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="toggle-all-examples-btn" type="button" class="px-2 py-0.5 rounded-lg text-[11px] font-bold border border-indigo-300 bg-indigo-50 text-indigo-900 hover:bg-indigo-100 transition cursor-pointer">
+              📖 إظهار كل الأمثلة المحلية
+            </button>
+            <span id="results-counter" class="bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-600">
+              المعروض: <strong class="text-sky-700">0</strong>
+            </span>
+          </div>
         </div>
       </div>
     </div>
-  </header>
+  </div>
+
+  <!-- Fixed-height layout spacer matching expanded #top-chrome-wrapper (prevents scroll jump on collapse) -->
+  <div id="top-chrome-spacer" class="no-print" aria-hidden="true"></div>
+
+  <!-- Minimal Floating Pill to Expand Collapsed Header -->
+  <button id="vocab-restore-chrome-pill" type="button" class="no-print" title="إظهار الشريط والقائمة">▼ القائمة</button>
 
   <!-- ========================================== -->
   <!-- VIEW 1: LIBRARY VIEW (صفحة مكتبة الملفات والكتب) -->
@@ -556,194 +756,8 @@
   <!-- VIEW 2: STUDY VIEW (صفحة دراسة الملف المحدد) -->
   <!-- ========================================== -->
   <div id="view-study" class="hidden flex-1 flex flex-col">
-    <!-- Top Study Header Banner -->
-    <section class="bg-slate-900 text-white shadow-lg border-b-4 border-sky-500">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4">
-        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <a href="#/" class="inline-flex items-center gap-1.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 text-xs font-bold px-3 py-1 rounded-full transition cursor-pointer">
-                <span>🔙</span>
-                <span>العودة لمكتبة الملفات</span>
-              </a>
-              <span id="study-doc-badge" class="bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-xs font-bold px-2.5 py-1 rounded-full">جارٍ التحميل...</span>
-              <span class="bg-teal-500/20 text-teal-300 border border-teal-400/30 text-xs font-bold px-2.5 py-1 rounded-full">⏳ البيرفكت (Perfekt)</span>
-              <span class="bg-purple-500/20 text-purple-300 border border-purple-400/30 text-xs font-bold px-2.5 py-1 rounded-full">🔊 نطق المرادفات</span>
-              <span class="bg-rose-500/20 text-rose-300 border border-rose-400/30 text-xs font-bold px-2.5 py-1 rounded-full">🎬 YouGlish + 🖼️ صور</span>
-              <span class="bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-bold px-2.5 py-1 rounded-full">🌐 أمثلة حية</span>
-            </div>
-            <h1 id="study-main-title" class="text-2xl sm:text-3xl font-extrabold mt-2.5 tracking-tight">
-              قاموس ومُعلّم النطق التفاعلي — جارٍ التحميل...
-            </h1>
-            <p class="text-slate-300 text-sm mt-1">
-              أنت الآن في <strong class="text-sky-300">صفحة هذا الملف المستقلة</strong> (لا تختلط كلماته مع أي ملف آخر) • اضغط على أي كلمة أو مرادف للنطق، وادرس البيرفكت والأمثلة السياقية.
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 no-print self-stretch md:self-auto">
-            <a href="#/" class="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-600 font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl transition cursor-pointer">
-              <span>📚</span>
-              <span>تبديل الملف</span>
-            </a>
-            <button id="study-export-btn" type="button" title="تنزيل صفحة مستقلة تعمل بدون إنترنت" class="flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow transition cursor-pointer">
-              <span>📥</span>
-              <span>تصدير HTML أوفلاين</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Progress Bar Card -->
-        <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3.5 sm:p-4 no-print">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div class="flex items-center gap-2">
-              <span class="text-base">🎯</span>
-              <span class="text-xs sm:text-sm font-bold text-slate-200">مستوى حفظ وإنجاز هذا الملف:</span>
-              <span id="study-progress-badge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-xs font-extrabold px-2.5 py-0.5 rounded-full">0%</span>
-            </div>
-            <div class="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-300">
-              <span>✅ المحفوظة: <strong id="learned-total-count" class="text-emerald-400">0</strong></span>
-              <span>⭐ للمراجعة: <strong id="review-total-count" class="text-amber-400">0</strong></span>
-              <span>⏳ المتبقية: <strong id="remaining-total-count" class="text-sky-300">0</strong></span>
-              <span>📚 إجمالي كلمات هذا الملف: <strong id="total-words-count" class="text-white">0</strong></span>
-            </div>
-          </div>
-          <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-700">
-            <div id="study-progress-bar-fill" class="h-full bg-gradient-to-l from-emerald-400 via-teal-500 to-sky-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-700/70 text-[11px] text-slate-400">
-            <span>💾 يتم الحفظ التلقائي في قاعدة البيانات والمزامنة الحية على متصفحك</span>
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="mark-visible-btn" type="button" class="text-emerald-300 hover:text-emerald-200 bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/50 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer">
-                ✅ تحديد المعروض كمحفوظ
-              </button>
-              <button id="clear-review-btn" type="button" class="text-amber-300 hover:text-amber-200 bg-amber-950/50 hover:bg-amber-900/60 border border-amber-800/50 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer">
-                ⭐ إخلاء قائمة المراجعة
-              </button>
-              <button id="reset-progress-btn" type="button" class="text-rose-300 hover:text-rose-200 bg-rose-950/50 hover:bg-rose-900/60 border border-rose-800/50 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer">
-                🗑️ تصفير التقدم
-              </button>
-              <button id="backup-btn" type="button" class="text-sky-300 hover:text-sky-200 bg-sky-950/60 hover:bg-sky-900/70 border border-sky-700/50 px-2.5 py-1 rounded-lg font-bold transition cursor-pointer" title="أخذ نسخة احتياطية وإرسالها للتليجرام">
-                💾 نسخ احتياطي
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Sticky Control & Filter Bar -->
-    <section class="sticky top-[69px] z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm no-print">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 space-y-2.5">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 items-center">
-          <!-- Search Input -->
-          <div class="relative lg:col-span-3">
-            <input
-              id="search-input"
-              type="search"
-              placeholder="ابحث في هذا الملف بالكلمة، البيرفكت، الترجمة..."
-              class="w-full pl-9 pr-10 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white transition"
-            >
-            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">🔍</span>
-            <button id="clear-search-btn" type="button" title="مسح البحث" class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs bg-slate-200 px-2 py-0.5 rounded-md">✕</button>
-          </div>
-
-          <!-- Document Quick Switcher -->
-          <div class="lg:col-span-2">
-            <select id="study-doc-select" aria-label="تبديل الملف" class="w-full py-2 px-3 text-sm bg-sky-50 border border-sky-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 font-bold text-sky-900 cursor-pointer">
-              <option value="">📚 تحميل المستندات...</option>
-            </select>
-          </div>
-
-          <!-- Sort & Case Filter Selector -->
-          <div class="lg:col-span-2">
-            <select id="sort-select" aria-label="ترتيب الكلمات وتصفية الحالات" class="w-full py-2 px-2 text-sm bg-sky-50/70 border border-sky-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 font-bold text-sky-950 cursor-pointer">
-              <option value="alpha" selected>🔤 أبجدي (A - Z)</option>
-              <option value="akk_only" class="case-option">🎯 أفعال Akkusativ فقط</option>
-              <option value="dat_only" class="case-option">💎 أفعال Dativ فقط</option>
-              <option value="both_only" class="case-option">🎯+💎 أفعال Dativ + Akkusativ معاً</option>
-              <option value="akk_then_dat" class="case-option">🎯 الأكوزاتيف أولاً ثم 💎 الداتيف (مجمّع)</option>
-              <option value="alpha_desc">🔤 أبجدي عكسي (Z - A)</option>
-              <option value="original">📄 حسب ورود الكلمات</option>
-            </select>
-          </div>
-
-          <!-- Page Filter -->
-          <div class="lg:col-span-2 flex items-center gap-1">
-            <button id="prev-page-btn" type="button" title="الصفحة السابقة" class="py-2 px-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-700 border border-slate-300 transition cursor-pointer">
-              ◀
-            </button>
-            <select id="page-select" aria-label="تصفية حسب الصفحة" class="w-full py-2 px-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 font-semibold text-slate-700 cursor-pointer">
-              <option value="all">📄 كل الصفحات</option>
-            </select>
-            <button id="next-page-btn" type="button" title="الصفحة التالية" class="py-2 px-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-700 border border-slate-300 transition cursor-pointer">
-              ▶
-            </button>
-          </div>
-
-          <!-- Rate Selector -->
-          <div class="lg:col-span-2">
-            <select id="rate-select" aria-label="سرعة النطق" class="w-full py-2 px-3 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 font-semibold text-slate-700 cursor-pointer">
-              <option value="0.95">🎙️ سرعة: عادية (0.95x)</option>
-              <option value="0.8">🎙️ سرعة: هادئة (0.80x)</option>
-              <option value="0.65">🎙️ سرعة: بطيئة (0.65x)</option>
-              <option value="1.1">🎙️ سرعة: سريعة (1.10x)</option>
-            </select>
-          </div>
-
-          <!-- View Mode Switcher -->
-          <div class="lg:col-span-1 flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-            <button id="view-cards-btn" type="button" title="عرض البطاقات" class="flex-1 py-1 px-1.5 text-xs font-bold rounded-lg bg-white text-sky-700 shadow-sm transition cursor-pointer text-center">
-              🗂️
-            </button>
-            <button id="view-table-btn" type="button" title="عرض الجدول" class="flex-1 py-1 px-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer text-center">
-              📋
-            </button>
-          </div>
-        </div>
-
-        <!-- Filter Pills Row -->
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <div class="flex flex-wrap items-center gap-1.5" id="status-filters">
-            <button type="button" data-status="all" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-slate-900 text-white border-slate-900 ring-2 ring-offset-1 ring-slate-900">
-              📚 الكل (<span id="filter-all-count">0</span>)
-            </button>
-            <button type="button" data-status="akk" id="filter-akk-btn" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-sky-50 text-sky-900 border-sky-300 hover:bg-sky-100 hidden">
-              🎯 الأكوزاتيف (<span id="filter-akk-count">0</span>)
-            </button>
-            <button type="button" data-status="dat" id="filter-dat-btn" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-purple-50 text-purple-900 border-purple-300 hover:bg-purple-100 hidden">
-              💎 الداتيف (<span id="filter-dat-count">0</span>)
-            </button>
-            <button type="button" data-status="both" id="filter-both-btn" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-indigo-50 text-indigo-900 border-indigo-300 hover:bg-indigo-100 hidden">
-              🎯+💎 كلاهما (<span id="filter-both-count">0</span>)
-            </button>
-            <button type="button" data-status="verbs" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-teal-50 text-teal-900 border-teal-300 hover:bg-teal-100">
-              ⏳ الأفعال والبيرفكت (<span id="filter-verbs-count">0</span>)
-            </button>
-            <button type="button" data-status="review" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100">
-              ⭐ للمراجعة (<span id="filter-review-count">0</span>)
-            </button>
-            <button type="button" data-status="learned" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100">
-              ✅ المحفوظة (<span id="filter-learned-count">0</span>)
-            </button>
-            <button type="button" data-status="unlearned" class="status-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-sky-50 text-sky-800 border-sky-300 hover:bg-sky-100">
-              ⏳ غير المحفوظة (<span id="filter-unlearned-count">0</span>)
-            </button>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="toggle-all-examples-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-300 bg-indigo-50 text-indigo-900 hover:bg-indigo-100 transition cursor-pointer">
-              📖 إظهار كل الأمثلة المحلية
-            </button>
-            <span id="results-counter" class="bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600">
-              المعروض: <strong class="text-sky-700">0</strong>
-            </span>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- Main Content Area -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4">
       <!-- Cards View -->
       <div id="cards-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
 
@@ -1265,15 +1279,77 @@
 
       window.addEventListener('hashchange', handleRouting);
 
+      // Compact Chrome & Scroll Auto-Collapse Helpers
+      const topChromeWrapper = document.getElementById('top-chrome-wrapper');
+      const topChromeSpacer = document.getElementById('top-chrome-spacer');
+      const studyCompactBar = document.getElementById('study-compact-bar');
+      const restoreChromePill = document.getElementById('vocab-restore-chrome-pill');
+      let isChromeCollapsed = false;
+      let chromeToggleAt = 0;
+
+      function updateTopChromeSpacer() {
+        if (!topChromeWrapper || !topChromeSpacer) return;
+        const h = topChromeWrapper.offsetHeight;
+        if (h > 0) {
+          topChromeSpacer.style.height = `${h}px`;
+        }
+      }
+
+      function setChromeCollapsed(collapsed, force = false) {
+        if (!topChromeWrapper) return;
+        if (!force && isChromeCollapsed === collapsed) return;
+        isChromeCollapsed = collapsed;
+        chromeToggleAt = Date.now();
+        topChromeWrapper.classList.toggle('collapsed', collapsed);
+        if (restoreChromePill) {
+          restoreChromePill.classList.toggle('visible', collapsed);
+        }
+        if (window.parent && window.parent !== window) {
+          try {
+            window.parent.postMessage({ type: 'vocab-header-collapse', collapsed: collapsed }, '*');
+          } catch (_) {}
+        }
+      }
+
+      function populateStudyDocSelect(docs) {
+        if (!studyDocSelect || !Array.isArray(docs)) return;
+        studyDocSelect.innerHTML = '';
+        docs.forEach(d => {
+          const opt = document.createElement('option');
+          opt.value = String(d.id);
+          opt.textContent = `📚 ${d.title} (${d.total_words} كلمة)`;
+          studyDocSelect.appendChild(opt);
+        });
+      }
+
+      async function ensureDocumentsLoaded() {
+        if (Array.isArray(documentsList) && documentsList.length > 0 && studyDocSelect && studyDocSelect.options.length > 0 && studyDocSelect.options[0].value !== '') {
+          return documentsList;
+        }
+        try {
+          const res = await fetch('/api/documents');
+          if (res.ok) {
+            documentsList = await res.json();
+            populateStudyDocSelect(documentsList);
+          }
+        } catch (e) {
+          console.warn('Could not preload documents list:', e);
+        }
+        return documentsList;
+      }
+
       // ==========================================
       // 1. LIBRARY VIEW FUNCTIONS
       // ==========================================
       async function showLibraryView() {
         viewStudy.classList.add('hidden');
+        if (studyCompactBar) studyCompactBar.classList.add('hidden');
         viewLibrary.classList.remove('hidden');
         navBackToLibraryBtn.classList.add('hidden');
         navBackToLibraryBtn.classList.remove('inline-flex');
         navStudyActions.classList.add('hidden');
+        setChromeCollapsed(false, true);
+        updateTopChromeSpacer();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         await loadLibraryDocuments();
       }
@@ -1292,13 +1368,7 @@
           libTotalWordsCount.textContent = `${totalLearned} من ${totalWords}`;
 
           // Also populate study quick switcher dropdown
-          studyDocSelect.innerHTML = '';
-          documentsList.forEach(d => {
-            const opt = document.createElement('option');
-            opt.value = String(d.id);
-            opt.textContent = `📚 ${d.title} (${d.total_words} كلمة)`;
-            studyDocSelect.appendChild(opt);
-          });
+          populateStudyDocSelect(documentsList);
 
           if (totalDocs === 0) {
             libraryBooksGrid.innerHTML = '';
@@ -1430,9 +1500,12 @@
         currentDocumentId = docId;
         viewLibrary.classList.add('hidden');
         viewStudy.classList.remove('hidden');
+        if (studyCompactBar) studyCompactBar.classList.remove('hidden');
         navBackToLibraryBtn.classList.remove('hidden');
         navBackToLibraryBtn.classList.add('inline-flex');
         navStudyActions.classList.remove('hidden');
+        setChromeCollapsed(false, true);
+        updateTopChromeSpacer();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         await loadDocumentWords(docId);
       }
@@ -1588,7 +1661,10 @@
           studyDocBadge.textContent = 'جارٍ التحميل...';
           studyMainTitle.textContent = 'جارٍ تحميل كلمات الملف...';
 
-          const res = await fetch(`/api/documents/${docId}/words`);
+          const [res] = await Promise.all([
+            fetch(`/api/documents/${docId}/words`),
+            ensureDocumentsLoaded()
+          ]);
           if (!res.ok) {
             localStorage.removeItem('vocab_tutor_last_doc_id');
             window.location.hash = '#/';
@@ -1604,8 +1680,10 @@
           applySortingAndNumbering();
 
           studyDocBadge.textContent = currentDocInfo.title;
-          studyMainTitle.textContent = `قاموس ${currentDocInfo.title} — النطق، البيرفكت، والأمثلة`;
-          studyDocSelect.value = String(docId);
+          studyMainTitle.textContent = currentDocInfo.title;
+          if (studyDocSelect && studyDocSelect.querySelector(`option[value="${docId}"]`)) {
+            studyDocSelect.value = String(docId);
+          }
 
           learnedSet.clear();
           reviewSet.clear();
@@ -2717,11 +2795,13 @@
         }
       });
 
-      studyExportBtn.addEventListener('click', function () {
-        if (currentDocumentId) {
-          window.open(`/api/documents/${currentDocumentId}/export/html`, '_blank');
-        }
-      });
+      if (studyExportBtn) {
+        studyExportBtn.addEventListener('click', function () {
+          if (currentDocumentId) {
+            window.open(`/api/documents/${currentDocumentId}/export/html`, '_blank');
+          }
+        });
+      }
 
       // ==========================================
       // UPLOAD HANDLING (FROM LIBRARY PAGE & MODAL)
@@ -3639,6 +3719,70 @@
         }
       }
 
+      function setupScrollCollapseChrome() {
+        updateTopChromeSpacer();
+
+        if (typeof ResizeObserver !== 'undefined' && topChromeWrapper) {
+          const ro = new ResizeObserver(() => updateTopChromeSpacer());
+          ro.observe(topChromeWrapper);
+        }
+        window.addEventListener('resize', updateTopChromeSpacer);
+
+        let lastScrollY = window.scrollY || 0;
+        let upwardScrollAccum = 0;
+        const COLLAPSE_THRESHOLD = 60;
+        const EXPAND_TOP_THRESHOLD = 16;
+        const UPWARD_GESTURE_DELTA = 180;
+        const COOLDOWN_MS = 260;
+
+        window.addEventListener('scroll', () => {
+          const currentY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+          const delta = currentY - lastScrollY;
+          lastScrollY = currentY;
+
+          // Only auto-collapse in Study View when reading cards
+          const inStudyView = viewStudy && !viewStudy.classList.contains('hidden');
+          if (!inStudyView) {
+            if (isChromeCollapsed) setChromeCollapsed(false);
+            return;
+          }
+
+          // Always expand cleanly when scrolled back near the top of the page
+          if (currentY <= EXPAND_TOP_THRESHOLD) {
+            upwardScrollAccum = 0;
+            if (isChromeCollapsed) setChromeCollapsed(false);
+            return;
+          }
+
+          // Ignore tiny jitter right after a state transition
+          if (Date.now() - chromeToggleAt < COOLDOWN_MS) {
+            return;
+          }
+
+          if (delta > 0) {
+            // Scrolling down
+            upwardScrollAccum = 0;
+            if (!isChromeCollapsed && currentY > COLLAPSE_THRESHOLD) {
+              setChromeCollapsed(true);
+            }
+          } else if (delta < 0) {
+            // Deliberate upward scroll gesture restores bars
+            upwardScrollAccum += Math.abs(delta);
+            if (isChromeCollapsed && upwardScrollAccum >= UPWARD_GESTURE_DELTA) {
+              upwardScrollAccum = 0;
+              setChromeCollapsed(false);
+            }
+          }
+        }, { passive: true });
+
+        if (restoreChromePill) {
+          restoreChromePill.addEventListener('click', () => {
+            upwardScrollAccum = 0;
+            setChromeCollapsed(false, true);
+          });
+        }
+      }
+
       // Cross-window / iframe real-time synchronization
       window.addEventListener('storage', (e) => {
         if (e.key === 'german_clips_updated') {
@@ -3647,6 +3791,7 @@
       });
 
       // Initial Bootstrap
+      setupScrollCollapseChrome();
       setupSelectionPopup();
       loadVocabClips();
       handleRouting();
