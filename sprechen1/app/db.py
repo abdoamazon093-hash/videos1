@@ -63,6 +63,7 @@ def init_db() -> None:
             perfekt TEXT DEFAULT '',
             praeteritum TEXT DEFAULT '',
             grammatical_case TEXT DEFAULT 'none',
+            is_special BOOLEAN DEFAULT 0,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
@@ -100,6 +101,8 @@ def init_db() -> None:
         # Migration: ensure grammatical_case column exists in vocabulary_words
         if "grammatical_case" not in cols:
             conn.execute("ALTER TABLE vocabulary_words ADD COLUMN grammatical_case TEXT DEFAULT 'none'")
+        if "is_special" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN is_special BOOLEAN DEFAULT 0")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_vocab_case ON vocabulary_words(grammatical_case)")
 
         # Backfill grammatical_case for any existing vocabulary rows

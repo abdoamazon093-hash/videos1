@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v20)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v21)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -189,6 +189,18 @@
       transform: translateY(-1px);
     }
 
+    .selection-btn-special {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #FDE68A;
+    }
+
+    .selection-btn-special:hover {
+      background: rgba(245, 158, 11, 0.42);
+      border-color: #FBBF24;
+      color: #FFFFFF;
+    }
+
     /* Clip Cards inside Drawer */
     .clip-card {
       background: rgba(15, 23, 42, 0.95);
@@ -199,6 +211,64 @@
     }
     .clip-card:hover {
       border-color: rgba(129, 140, 248, 0.45);
+    }
+    .clip-card.clip-card-special {
+      background: linear-gradient(to left, rgba(120, 53, 15, 0.35), rgba(15, 23, 42, 0.96) 55%);
+      border-color: rgba(251, 191, 36, 0.6);
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.14);
+    }
+    .special-clip-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: rgba(245, 158, 11, 0.22);
+      color: #FDE68A;
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      padding: 1px 7px;
+      border-radius: 9999px;
+      font-size: 0.68rem;
+      font-weight: 800;
+    }
+    .btn-star-clip {
+      color: #94A3B8;
+    }
+    .btn-star-clip:hover {
+      color: #FBBF24;
+      border-color: rgba(251, 191, 36, 0.55);
+      background: rgba(245, 158, 11, 0.18);
+    }
+    .btn-star-clip.active {
+      color: #FBBF24;
+      border-color: rgba(251, 191, 36, 0.65);
+      background: rgba(245, 158, 11, 0.25);
+    }
+    .drawer-filter-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.8);
+      color: #CBD5E1;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .drawer-filter-tab.active {
+      background: #4F46E5;
+      border-color: #6366F1;
+      color: #FFFFFF;
+    }
+    .drawer-filter-tab.special-tab {
+      border-color: rgba(251, 191, 36, 0.35);
+      color: #FDE68A;
+    }
+    .drawer-filter-tab.special-tab.active {
+      background: linear-gradient(135deg, #D97706, #F59E0B);
+      border-color: #FBBF24;
+      color: #FFFFFF;
     }
     .clip-main-row {
       display: flex;
@@ -377,7 +447,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v20</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v21</span>
               </span>
             </a>
           </div>
@@ -877,6 +947,7 @@
     <div class="sel-actions-group">
       <button type="button" class="selection-btn" id="sel-btn-copy" title="نسخ">📋 نسخ</button>
       <button type="button" class="selection-btn" id="sel-btn-clip" title="حفظ بالحافظة وإضافة للقاموس">📌 للحافظة</button>
+      <button type="button" class="selection-btn selection-btn-special" id="sel-btn-special" title="حفظ في مميز جداً وإضافة للقاموس">⭐ مميز جداً</button>
       <button type="button" class="selection-btn" id="sel-btn-speak" title="استمع">🔊 نطق</button>
       <button type="button" class="selection-btn" id="sel-btn-ask" title="اسأل المساعد">🤖 اسأل</button>
     </div>
@@ -909,6 +980,18 @@
           </button>
           <button type="button" id="btn-clear-clips-drawer" class="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer">
             تفريغ الحافظة 🗑️
+          </button>
+        </div>
+
+        <!-- Drawer Filter Tabs (All vs Very Special) -->
+        <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center gap-2 flex-wrap">
+          <button type="button" id="drawer-filter-all-btn" class="drawer-filter-tab active" data-clips-filter="all">
+            <span>📌 الكل</span>
+            <span id="drawer-filter-all-count" class="bg-black/25 px-1.5 py-0.2 rounded-full text-[10px]">0</span>
+          </button>
+          <button type="button" id="drawer-filter-special-btn" class="drawer-filter-tab special-tab" data-clips-filter="special">
+            <span>⭐ مميز جداً</span>
+            <span id="drawer-filter-special-count" class="bg-black/25 px-1.5 py-0.2 rounded-full text-[10px]">0</span>
           </button>
         </div>
 
@@ -2201,6 +2284,7 @@
                       <span class="bg-slate-900 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-lg shadow-sm" title="الترتيب #${itemNum} في العرض الحالي">#${itemNum}</span>
                       <span class="bg-slate-100 text-slate-700 text-xs font-bold px-2 py-0.5 rounded-lg border border-slate-200">صفحة ${item.page}</span>
                       ${item.from_clipboard ? '<span class="bg-indigo-100 text-indigo-900 text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-indigo-200">📌 من الحافظة</span>' : ''}
+                      ${item.is_special ? '<span class="bg-amber-100 text-amber-900 text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-amber-300">⭐ مميز جداً</span>' : ''}
                       ${renderCaseBadgeHTML(item)}
                     </div>
 
@@ -2915,6 +2999,10 @@
       // ============================================================================
       const vocabClipsCountBadge = document.getElementById('vocab-clips-count-badge');
       const drawerClipsCountBadge = document.getElementById('drawer-clips-count-badge');
+      const drawerFilterAllBtn = document.getElementById('drawer-filter-all-btn');
+      const drawerFilterSpecialBtn = document.getElementById('drawer-filter-special-btn');
+      const drawerFilterAllCount = document.getElementById('drawer-filter-all-count');
+      const drawerFilterSpecialCount = document.getElementById('drawer-filter-special-count');
       const clipsDrawer = document.getElementById('vocab-clips-drawer');
       const clipsListContainer = document.getElementById('vocab-clips-list-container');
       const btnVocabClips = document.getElementById('btn-vocab-clips');
@@ -2924,106 +3012,169 @@
       const btnClearClipsDrawer = document.getElementById('btn-clear-clips-drawer');
 
       let sharedClipsCount = 0;
+      let cachedVocabClips = [];
+      let currentClipsFilter = 'all';
+
+      function broadcastClipsSync() {
+        try { localStorage.setItem('german_clips_updated', String(Date.now())); } catch (_) {}
+      }
+
+      function renderVocabClipsDrawer() {
+        const items = cachedVocabClips || [];
+        const totalCount = items.length;
+        const specialCount = items.filter(c => Boolean(c.is_special)).length;
+        sharedClipsCount = totalCount;
+
+        if (vocabClipsCountBadge) vocabClipsCountBadge.textContent = totalCount;
+        if (drawerClipsCountBadge) drawerClipsCountBadge.textContent = totalCount;
+        if (drawerFilterAllCount) drawerFilterAllCount.textContent = totalCount;
+        if (drawerFilterSpecialCount) drawerFilterSpecialCount.textContent = specialCount;
+
+        if (drawerFilterAllBtn) drawerFilterAllBtn.classList.toggle('active', currentClipsFilter === 'all');
+        if (drawerFilterSpecialBtn) drawerFilterSpecialBtn.classList.toggle('active', currentClipsFilter === 'special');
+
+        if (!clipsListContainer) return;
+
+        const visibleItems = currentClipsFilter === 'special'
+          ? items.filter(c => Boolean(c.is_special))
+          : items;
+
+        if (visibleItems.length === 0) {
+          if (currentClipsFilter === 'special' && totalCount > 0) {
+            clipsListContainer.innerHTML = `
+              <div class="text-center py-10 px-4 space-y-2">
+                <div class="text-3xl">⭐</div>
+                <p class="text-amber-200 text-xs font-bold">لا توجد كلمات في قائمة «مميز جداً» بعد.</p>
+                <p class="text-slate-400 text-[11px]">حدد أي كلمة واضغط "⭐ مميز جداً" أو اضغط النجمة ☆ بجانب أي عنصر في قائمة الكل.</p>
+              </div>
+            `;
+          } else {
+            clipsListContainer.innerHTML = `
+              <div class="text-center py-10 px-4 space-y-2">
+                <div class="text-3xl">📌</div>
+                <p class="text-slate-300 text-xs font-bold">الحافظة الذكية فارغة حالياً.</p>
+                <p class="text-slate-400 text-[11px]">حدد أي كلمة أو جملة واضغط "📌 للحافظة" أو "⭐ مميز جداً" لحفظها هنا وإضافتها للقاموس تلقائياً.</p>
+              </div>
+            `;
+          }
+          return;
+        }
+
+        clipsListContainer.innerHTML = '';
+        visibleItems.forEach(clip => {
+          const isSpecial = Boolean(clip.is_special);
+          const card = document.createElement('div');
+          card.className = `clip-card${isSpecial ? ' clip-card-special' : ''}`;
+          card.innerHTML = `
+            <div class="clip-main-row">
+              <div class="clip-texts">
+                ${isSpecial ? `<span class="special-clip-badge" title="كلمة مميزة جداً للمراجعة اليومية">⭐ مميز جداً</span>` : ''}
+                <span class="clip-de font-german">${escapeHTML(clip.text)}</span>
+                ${clip.arabic_meaning ? `<span class="clip-ar">— ${escapeHTML(clip.arabic_meaning)}</span>` : ''}
+              </div>
+              <div class="clip-actions">
+                <button type="button" class="clip-btn btn-star-clip${isSpecial ? ' active' : ''}" title="${isSpecial ? 'إزالة من مميز جداً' : 'إضافة إلى مميز جداً'}">${isSpecial ? '⭐' : '☆'}</button>
+                <button type="button" class="clip-btn btn-speak-clip" title="استمع للنطق">🔊</button>
+                <button type="button" class="clip-btn btn-ask-clip" title="اسأل المساعد عن التعبير">🤖</button>
+                <button type="button" class="clip-btn btn-explain-clip" title="توليد شرح وأمثلة بالذكاء الاصطناعي">✨</button>
+                <button type="button" class="clip-btn btn-copy-clip" title="نسخ">📋</button>
+                <button type="button" class="clip-btn btn-toggle-clip" title="عرض التفاصيل والأمثلة">▼</button>
+                <button type="button" class="clip-btn btn-del-clip text-rose-400 hover:text-rose-300" title="حذف">🗑️</button>
+              </div>
+            </div>
+            <div class="clip-details-drawer">
+              ${clip.grammar_explanation ? `<div class="mb-2 text-indigo-300 font-semibold leading-relaxed">📖 ${escapeHTML(clip.grammar_explanation)}</div>` : ''}
+              ${clip.synonyms && clip.synonyms.length > 0 ? `
+                <div class="mb-2 text-xs">
+                  <strong class="text-slate-300">مرادفات:</strong> <span class="text-emerald-400 font-german">${escapeHTML(clip.synonyms.join(', '))}</span>
+                </div>
+              ` : ''}
+              <div class="space-y-1.5 mt-2">
+                ${(clip.examples || []).map(ex => `
+                  <div class="p-2 bg-slate-950/70 rounded-lg border border-slate-800 text-xs">
+                    <div class="font-german text-emerald-300 font-bold" dir="ltr">${escapeHTML(ex.de || ex)}</div>
+                    ${ex.ar ? `<div class="text-slate-300 mt-0.5">${escapeHTML(ex.ar)}</div>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+
+          const drawer = card.querySelector('.clip-details-drawer');
+          card.querySelector('.btn-star-clip').onclick = async (e) => {
+            e.stopPropagation();
+            const nextVal = !isSpecial;
+            const patchRes = await fetch(`/api/clips/${clip.id}/special`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ is_special: nextVal })
+            });
+            if (patchRes.ok) {
+              await loadVocabClips();
+              broadcastClipsSync();
+              showToast(nextVal ? `⭐ تمت إضافة "${clip.text}" إلى «مميز جداً»!` : `تمت إزالة "${clip.text}" من «مميز جداً».`);
+            }
+          };
+          card.querySelector('.btn-speak-clip').onclick = (e) => {
+            e.stopPropagation();
+            speakGermanText(null, clip.text);
+          };
+          card.querySelector('.btn-ask-clip').onclick = (e) => {
+            e.stopPropagation();
+            closeClipsDrawer();
+            openAssistantDrawer(clip.text, clip.text);
+          };
+          card.querySelector('.btn-copy-clip').onclick = (e) => {
+            e.stopPropagation();
+            navigator.clipboard?.writeText(clip.text);
+            showToast(`📋 تم نسخ "${clip.text}"`);
+          };
+          card.querySelector('.btn-toggle-clip').onclick = (e) => {
+            e.stopPropagation();
+            drawer.classList.toggle('open');
+          };
+          card.querySelector('.btn-del-clip').onclick = async (e) => {
+            e.stopPropagation();
+            await fetch(`/api/clips/${clip.id}`, { method: 'DELETE' });
+            await loadVocabClips();
+            showToast('تم حذف العنصر من الحافظة.');
+            broadcastClipsSync();
+          };
+          card.querySelector('.btn-explain-clip').onclick = async (e) => {
+            e.stopPropagation();
+            showToast('جاري توليد شرح وأمثلة سياقية بالذكاء الاصطناعي... ⏳', 3500);
+            const expRes = await fetch(`/api/clips/${clip.id}/explain`, { method: 'POST' });
+            if (expRes.ok) {
+              await loadVocabClips();
+              broadcastClipsSync();
+              showToast('✅ تم تحديث الشرح والأمثلة بنجاح!');
+            }
+          };
+
+          clipsListContainer.appendChild(card);
+        });
+      }
+
+      if (drawerFilterAllBtn) {
+        drawerFilterAllBtn.addEventListener('click', () => {
+          currentClipsFilter = 'all';
+          renderVocabClipsDrawer();
+        });
+      }
+      if (drawerFilterSpecialBtn) {
+        drawerFilterSpecialBtn.addEventListener('click', () => {
+          currentClipsFilter = 'special';
+          renderVocabClipsDrawer();
+        });
+      }
 
       async function loadVocabClips() {
         try {
           const res = await fetch('/api/clips');
           if (!res.ok) return;
           const data = await res.json();
-          const items = data.items || [];
-          sharedClipsCount = items.length;
-
-          if (vocabClipsCountBadge) vocabClipsCountBadge.textContent = sharedClipsCount;
-          if (drawerClipsCountBadge) drawerClipsCountBadge.textContent = sharedClipsCount;
-
-          if (!clipsListContainer) return;
-
-          if (items.length === 0) {
-            clipsListContainer.innerHTML = `
-              <div class="text-center py-10 px-4 space-y-2">
-                <div class="text-3xl">📌</div>
-                <p class="text-slate-300 text-xs font-bold">الحافظة الذكية فارغة حالياً.</p>
-                <p class="text-slate-400 text-[11px]">حدد أي كلمة أو جملة واضغط "📌 للحافظة" لحفظها هنا وإضافتها للقاموس تلقائياً.</p>
-              </div>
-            `;
-            return;
-          }
-
-          clipsListContainer.innerHTML = '';
-          items.forEach(clip => {
-            const card = document.createElement('div');
-            card.className = 'clip-card';
-            card.innerHTML = `
-              <div class="clip-main-row">
-                <div class="clip-texts">
-                  <span class="clip-de font-german">${escapeHTML(clip.text)}</span>
-                  ${clip.arabic_meaning ? `<span class="clip-ar">— ${escapeHTML(clip.arabic_meaning)}</span>` : ''}
-                </div>
-                <div class="clip-actions">
-                  <button type="button" class="clip-btn btn-speak-clip" title="استمع للنطق">🔊</button>
-                  <button type="button" class="clip-btn btn-ask-clip" title="اسأل المساعد عن التعبير">🤖</button>
-                  <button type="button" class="clip-btn btn-explain-clip" title="توليد شرح وأمثلة بالذكاء الاصطناعي">✨</button>
-                  <button type="button" class="clip-btn btn-copy-clip" title="نسخ">📋</button>
-                  <button type="button" class="clip-btn btn-toggle-clip" title="عرض التفاصيل والأمثلة">▼</button>
-                  <button type="button" class="clip-btn btn-del-clip text-rose-400 hover:text-rose-300" title="حذف">🗑️</button>
-                </div>
-              </div>
-              <div class="clip-details-drawer">
-                ${clip.grammar_explanation ? `<div class="mb-2 text-indigo-300 font-semibold leading-relaxed">📖 ${escapeHTML(clip.grammar_explanation)}</div>` : ''}
-                ${clip.synonyms && clip.synonyms.length > 0 ? `
-                  <div class="mb-2 text-xs">
-                    <strong class="text-slate-300">مرادفات:</strong> <span class="text-emerald-400 font-german">${escapeHTML(clip.synonyms.join(', '))}</span>
-                  </div>
-                ` : ''}
-                <div class="space-y-1.5 mt-2">
-                  ${(clip.examples || []).map(ex => `
-                    <div class="p-2 bg-slate-950/70 rounded-lg border border-slate-800 text-xs">
-                      <div class="font-german text-emerald-300 font-bold" dir="ltr">${escapeHTML(ex.de || ex)}</div>
-                      ${ex.ar ? `<div class="text-slate-300 mt-0.5">${escapeHTML(ex.ar)}</div>` : ''}
-                    </div>
-                  `).join('')}
-                </div>
-              </div>
-            `;
-
-            const drawer = card.querySelector('.clip-details-drawer');
-            card.querySelector('.btn-speak-clip').onclick = (e) => {
-              e.stopPropagation();
-              speakGermanText(null, clip.text);
-            };
-            card.querySelector('.btn-ask-clip').onclick = (e) => {
-              e.stopPropagation();
-              closeClipsDrawer();
-              openAssistantDrawer(clip.text, clip.text);
-            };
-            card.querySelector('.btn-copy-clip').onclick = (e) => {
-              e.stopPropagation();
-              navigator.clipboard?.writeText(clip.text);
-              showToast(`📋 تم نسخ "${clip.text}"`);
-            };
-            card.querySelector('.btn-toggle-clip').onclick = (e) => {
-              e.stopPropagation();
-              drawer.classList.toggle('open');
-            };
-            card.querySelector('.btn-del-clip').onclick = async (e) => {
-              e.stopPropagation();
-              await fetch(`/api/clips/${clip.id}`, { method: 'DELETE' });
-              await loadVocabClips();
-              showToast('تم حذف العنصر من الحافظة.');
-              try { localStorage.setItem('german_clips_updated', Date.now()); } catch (_) {}
-            };
-            card.querySelector('.btn-explain-clip').onclick = async (e) => {
-              e.stopPropagation();
-              showToast('جاري توليد شرح وأمثلة سياقية بالذكاء الاصطناعي... ⏳', 3500);
-              const expRes = await fetch(`/api/clips/${clip.id}/explain`, { method: 'POST' });
-              if (expRes.ok) {
-                await loadVocabClips();
-                showToast('✅ تم تحديث الشرح والأمثلة بنجاح!');
-              }
-            };
-
-            clipsListContainer.appendChild(card);
-          });
+          cachedVocabClips = data.items || [];
+          renderVocabClipsDrawer();
         } catch (err) {
           console.error('Failed to load shared clips:', err);
         }
@@ -3197,11 +3348,16 @@
       // ============================================================================
       // AUTO-ADD TO VOCAB TUTOR DICTIONARY & SHARED CLIPBOARD
       // ============================================================================
-      async function saveToSharedClipboard(text, meaning = '') {
+      async function saveToSharedClipboard(text, meaning = '', isSpecial = false) {
         const cleanText = (text || '').trim();
         if (!cleanText) return;
 
-        showToast(`⏳ جاري حفظ وترجمة "${cleanText}"...`, 3000);
+        showToast(
+          isSpecial
+            ? `⭐ جاري إضافة وترجمة "${cleanText}" إلى «مميز جداً»...`
+            : `⏳ جاري حفظ وترجمة "${cleanText}"...`,
+          3000
+        );
 
         try {
           // 1. Save to German Coach shared clips endpoint
@@ -3211,13 +3367,15 @@
             body: JSON.stringify({
               text: cleanText,
               arabic_meaning: meaning,
-              label: 'مضافة من القاموس'
+              label: 'مضافة من القاموس',
+              is_special: Boolean(isSpecial)
             })
           });
 
           let savedMeaning = meaning;
+          let clipData = {};
           if (clipRes.ok) {
-            const clipData = await clipRes.json();
+            clipData = await clipRes.json();
             if (clipData.arabic_meaning) savedMeaning = clipData.arabic_meaning;
           }
 
@@ -3228,7 +3386,8 @@
             body: JSON.stringify({
               text: cleanText,
               arabic: savedMeaning,
-              document_id: currentDocInfo ? currentDocInfo.id : null
+              document_id: currentDocInfo ? currentDocInfo.id : null,
+              is_special: Boolean(isSpecial)
             })
           });
 
@@ -3239,17 +3398,39 @@
 
           // 4. Notify user and dynamically update active study view
           if (dictData.status === 'already_exists') {
-            showToast(`📌 الكلمة موجودة بالفعل بالقاموس، وتم حفظها بالحافظة!`, 3000);
+            if (isSpecial) {
+              if (clipData.upgraded_to_special || dictData.upgraded_to_special) {
+                showToast(`⭐ تمت ترقية "${cleanText}" إلى «مميز جداً» بنجاح!`, 3200);
+              } else {
+                showToast(`⭐ "${cleanText}" موجود بالفعل ضمن «مميز جداً»!`, 2800);
+              }
+            } else if (clipData.was_special) {
+              showToast(`⭐ "${cleanText}" محفوظ بالفعل ضمن «مميز جداً» بالقاموس والحافظة!`, 3000);
+            } else {
+              showToast(`📌 الكلمة موجودة بالفعل بالقاموس، وتم حفظها بالحافظة!`, 3000);
+            }
+
             if (dictData.word && dictData.word.id) {
+              const existingItem = vocabItems.find(it => it.id === dictData.word.id);
+              if (existingItem && dictData.word.is_special) {
+                existingItem.is_special = true;
+                renderList();
+              }
               const cardEl = document.querySelector(`[data-word-card="${dictData.word.id}"]`);
               if (cardEl) {
                 cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                cardEl.classList.add('ring-4', 'ring-indigo-500');
-                setTimeout(() => cardEl.classList.remove('ring-4', 'ring-indigo-500'), 2500);
+                cardEl.classList.add('ring-4', isSpecial ? 'ring-amber-400' : 'ring-indigo-500');
+                setTimeout(() => cardEl.classList.remove('ring-4', 'ring-indigo-500', 'ring-amber-400'), 2500);
               }
             }
           } else if (dictData.status === 'added') {
-            showToast(`✅ تم حفظ "${cleanText}" بالحافظة وإضافتها ككارت بالقاموس!`, 3500);
+            if (isSpecial) {
+              showToast(`⭐ تمت الإضافة إلى «مميز جداً» وإضافتها ككارت بالقاموس!`, 3500);
+            } else if (clipData.was_special) {
+              showToast(`⭐ "${cleanText}" محفوظ بالفعل ضمن «مميز جداً» وأُضيف ككارت بالقاموس!`, 3500);
+            } else {
+              showToast(`✅ تم حفظ "${cleanText}" بالحافظة وإضافتها ككارت بالقاموس!`, 3500);
+            }
             if (dictData.word) {
               const normalizedWord = {
                 ...dictData.word,
@@ -3265,7 +3446,7 @@
           }
 
           // 5. Broadcast real-time sync event to other tabs / iframes
-          try { localStorage.setItem('german_clips_updated', Date.now()); } catch (_) {}
+          broadcastClipsSync();
         } catch (err) {
           console.error('Failed to save to shared clipboard/dictionary:', err);
           showToast(`⚠️ تعذر الحفظ: ${err.message}`, 3000);
@@ -3282,6 +3463,7 @@
         const wordArEl = document.getElementById('sel-word-ar');
         const btnCopy = document.getElementById('sel-btn-copy');
         const btnClip = document.getElementById('sel-btn-clip');
+        const btnSpecial = document.getElementById('sel-btn-special');
         const btnSpeak = document.getElementById('sel-btn-speak');
         const btnAsk = document.getElementById('sel-btn-ask');
 
@@ -3691,7 +3873,19 @@
             const meaning = currentLookupMeaning || '';
             hidePopup();
             if (text) {
-              await saveToSharedClipboard(text, meaning);
+              await saveToSharedClipboard(text, meaning, false);
+            }
+          };
+        }
+
+        if (btnSpecial) {
+          btnSpecial.onclick = async (e) => {
+            e.stopPropagation();
+            const text = currentLookupWord || (window.getSelection() ? window.getSelection().toString().trim() : '');
+            const meaning = currentLookupMeaning || '';
+            hidePopup();
+            if (text) {
+              await saveToSharedClipboard(text, meaning, true);
             }
           };
         }

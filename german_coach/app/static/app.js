@@ -42,6 +42,8 @@
     autoSaveTurnEnabled: false,
     deletedTurnsCache: [],
     clipsCount: 0,
+    clipsFilter: 'all',
+    clipsList: [],
     micRestartTimer: null,
     audioContext: null,
     audioAnalyser: null,
@@ -122,6 +124,7 @@
   const selWordAr = document.getElementById('sel-word-ar');
   const selBtnCopy = document.getElementById('sel-btn-copy');
   const selBtnClip = document.getElementById('sel-btn-clip');
+  const selBtnSpecial = document.getElementById('sel-btn-special');
   const selBtnSpeak = document.getElementById('sel-btn-speak');
   const selBtnAsk = document.getElementById('sel-btn-ask');
 
@@ -141,6 +144,10 @@
 
   // Section 6
   const clipsListContainer = document.getElementById('clips-list-container');
+  const clipsFilterAllBtn = document.getElementById('clips-filter-all-btn');
+  const clipsFilterSpecialBtn = document.getElementById('clips-filter-special-btn');
+  const clipsFilterAllCount = document.getElementById('clips-filter-all-count');
+  const clipsFilterSpecialCount = document.getElementById('clips-filter-special-count');
   const btnAddClipManual = document.getElementById('btn-add-clip-manual');
   const btnPasteExplainClip = document.getElementById('btn-paste-explain-clip');
   const btnExportClipsDocx = document.getElementById('btn-export-clips-docx');
@@ -1769,9 +1776,18 @@
     selBtnClip.onclick = () => {
       const selected = state.currentSelectedWord || window.getSelection().toString().trim();
       const meaning = state.currentSelectedMeaning || '';
-      if (selected) saveClipDirect(selected, meaning);
+      if (selected) saveClipDirect(selected, meaning, '', false);
       selectionPopup.classList.remove('show');
     };
+
+    if (selBtnSpecial) {
+      selBtnSpecial.onclick = () => {
+        const selected = state.currentSelectedWord || window.getSelection().toString().trim();
+        const meaning = state.currentSelectedMeaning || '';
+        if (selected) saveClipDirect(selected, meaning, '', true);
+        selectionPopup.classList.remove('show');
+      };
+    }
 
     selBtnSpeak.onclick = () => {
       const selected = state.currentSelectedWord || window.getSelection().toString().trim();
@@ -1840,80 +1856,123 @@
   // ============================================================================
   // Section 6: Persistent Smart Clips (/api/clips)
   // ============================================================================
+  function broadcastClipsUpdate() {
+    try { localStorage.setItem('german_clips_updated', String(Date.now())); } catch (_) {}
+  }
+
+  function renderClips() {
+    const items = state.clipsList || [];
+    const totalCount = items.length;
+    const specialCount = items.filter((c) => Boolean(c.is_special)).length;
+
+    state.clipsCount = totalCount;
+    clipsCountBadge.textContent = totalCount;
+    if (clipsFilterAllCount) clipsFilterAllCount.textContent = totalCount;
+    if (clipsFilterSpecialCount) clipsFilterSpecialCount.textContent = specialCount;
+
+    if (clipsFilterAllBtn) clipsFilterAllBtn.classList.toggle('active', state.clipsFilter === 'all');
+    if (clipsFilterSpecialBtn) clipsFilterSpecialBtn.classList.toggle('active', state.clipsFilter === 'special');
+
+    const visibleItems = state.clipsFilter === 'special'
+      ? items.filter((c) => Boolean(c.is_special))
+      : items;
+
+    if (visibleItems.length === 0) {
+      if (state.clipsFilter === 'special' && totalCount > 0) {
+        clipsListContainer.innerHTML = `<p style="color: #B45309; font-size: 0.9rem;">لا توجد كلمات في قائمة «مميز جداً» بعد. حدد أي كلمة واضغط "⭐ مميز جداً" أو اضغط النجمة ☆ بجانب أي عنصر.</p>`;
+      } else {
+        clipsListContainer.innerHTML = `<p style="color: #6D28D9; font-size: 0.9rem;">الحافظة فارغة حالياً. اضغط "حفظ بالحافظة" على أي جملة أو كلمة لحفظها هنا بشكل دائم.</p>`;
+      }
+      return;
+    }
+
+    clipsListContainer.innerHTML = '';
+    visibleItems.forEach((clip) => {
+      const isSpecial = Boolean(clip.is_special);
+      const card = document.createElement('div');
+      card.className = `clip-card${isSpecial ? ' clip-card-special' : ''}`;
+      card.innerHTML = `
+        <div class="clip-main-row">
+          <div class="clip-texts">
+            ${isSpecial ? `<span class="special-clip-badge" title="كلمة مميزة جداً للمراجعة اليومية">⭐ مميز جداً</span>` : ''}
+            <span class="clip-de de-text">${escapeHtml(clip.text)}</span>
+            ${clip.arabic_meaning ? `<span class="clip-ar">— ${escapeHtml(clip.arabic_meaning)}</span>` : ''}
+            ${clip.label ? `<span class="rep-category-badge" style="background:#EDE9FE; color:#5B21B6;">${escapeHtml(clip.label)}</span>` : ''}
+          </div>
+          <div class="clip-actions">
+            <button type="button" class="btn-icon-sm btn-star-clip${isSpecial ? ' active' : ''}" title="${isSpecial ? 'إزالة من مميز جداً' : 'إضافة إلى مميز جداً'}">${isSpecial ? '⭐' : '☆'}</button>
+            <button type="button" class="btn-icon-sm btn-speak-clip" title="استمع">🔊</button>
+            <button type="button" class="btn-icon-sm btn-toggle-clip" title="عرض التفاصيل والأمثلة">▼</button>
+            <button type="button" class="btn-icon-sm btn-explain-clip" title="توليد أمثلة وشرح جديد">✨</button>
+            <button type="button" class="btn-icon-sm btn-copy-clip" title="نسخ">📋</button>
+            <button type="button" class="btn-icon-sm btn-del-clip" title="حذف" style="color:#DC2626;">🗑️</button>
+          </div>
+        </div>
+        <div class="clip-details-drawer ${clip.is_open ? 'open' : ''}">
+          ${clip.grammar_explanation ? `<div style="font-weight:600; margin-bottom:6px;">📖 ${escapeHtml(clip.grammar_explanation)}</div>` : ''}
+          ${clip.synonyms && clip.synonyms.length > 0 ? `<div style="font-size:0.85rem; margin-bottom:4px;"><strong>مرادفات:</strong> <span class="de-text">${escapeHtml(clip.synonyms.join(', '))}</span></div>` : ''}
+          <div class="clip-examples-list">
+            ${(clip.examples || [])
+              .map((ex) => `<div class="rule-example-box"><span class="de-text" style="font-weight:600;">${escapeHtml(ex.de || ex)}</span> ${ex.ar ? `<span>— ${escapeHtml(ex.ar)}</span>` : ''}</div>`)
+              .join('')}
+          </div>
+        </div>
+      `;
+
+      const drawer = card.querySelector('.clip-details-drawer');
+      card.querySelector('.btn-star-clip').onclick = async () => {
+        const nextState = !isSpecial;
+        const patchRes = await fetch(`/api/clips/${clip.id}/special`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_special: nextState }),
+        });
+        if (patchRes.ok) {
+          await loadClips();
+          broadcastClipsUpdate();
+          showToast(nextState ? `⭐ تمت إضافة "${clip.text}" إلى «مميز جداً».` : `تمت إزالة "${clip.text}" من «مميز جداً».`, 2000);
+        }
+      };
+      card.querySelector('.btn-speak-clip').onclick = () => speakGerman(clip.text);
+      card.querySelector('.btn-copy-clip').onclick = () => copyToClipboard(clip.text);
+      card.querySelector('.btn-toggle-clip').onclick = () => drawer.classList.toggle('open');
+      card.querySelector('.btn-del-clip').onclick = async () => {
+        await fetch(`/api/clips/${clip.id}`, { method: 'DELETE' });
+        await loadClips();
+        broadcastClipsUpdate();
+        showToast('تم حذف العنصر من الحافظة.', 1800);
+      };
+      card.querySelector('.btn-explain-clip').onclick = async () => {
+        showToast('جاري توليد شرح وأمثلة سياقية بالذكاء الاصطناعي... ⏳', 3000);
+        const expRes = await fetch(`/api/clips/${clip.id}/explain`, { method: 'POST' });
+        if (expRes.ok) {
+          await loadClips();
+          broadcastClipsUpdate();
+          showToast('✅ تم تحديث الشرح والأمثلة بنجاح!', 2000);
+        }
+      };
+
+      clipsListContainer.appendChild(card);
+    });
+  }
+
   async function loadClips() {
     try {
       const res = await fetch('/api/clips');
       if (!res.ok) return;
       const data = await res.json();
-      const items = data.items || [];
-      state.clipsCount = items.length;
-      clipsCountBadge.textContent = state.clipsCount;
-
-      if (items.length === 0) {
-        clipsListContainer.innerHTML = `<p style="color: #6D28D9; font-size: 0.9rem;">الحافظة فارغة حالياً. اضغط "حفظ بالحافظة" على أي جملة أو كلمة لحفظها هنا بشكل دائم.</p>`;
-        return;
-      }
-
-      clipsListContainer.innerHTML = '';
-      items.forEach((clip) => {
-        const card = document.createElement('div');
-        card.className = 'clip-card';
-        card.innerHTML = `
-          <div class="clip-main-row">
-            <div class="clip-texts">
-              <span class="clip-de de-text">${escapeHtml(clip.text)}</span>
-              ${clip.arabic_meaning ? `<span class="clip-ar">— ${escapeHtml(clip.arabic_meaning)}</span>` : ''}
-              ${clip.label ? `<span class="rep-category-badge" style="background:#EDE9FE; color:#5B21B6;">${escapeHtml(clip.label)}</span>` : ''}
-            </div>
-            <div class="clip-actions">
-              <button type="button" class="btn-icon-sm btn-speak-clip" title="استمع">🔊</button>
-              <button type="button" class="btn-icon-sm btn-toggle-clip" title="عرض التفاصيل والأمثلة">▼</button>
-              <button type="button" class="btn-icon-sm btn-explain-clip" title="توليد أمثلة وشرح جديد">✨</button>
-              <button type="button" class="btn-icon-sm btn-copy-clip" title="نسخ">📋</button>
-              <button type="button" class="btn-icon-sm btn-del-clip" title="حذف" style="color:#DC2626;">🗑️</button>
-            </div>
-          </div>
-          <div class="clip-details-drawer ${clip.is_open ? 'open' : ''}">
-            ${clip.grammar_explanation ? `<div style="font-weight:600; margin-bottom:6px;">📖 ${escapeHtml(clip.grammar_explanation)}</div>` : ''}
-            ${clip.synonyms && clip.synonyms.length > 0 ? `<div style="font-size:0.85rem; margin-bottom:4px;"><strong>مرادفات:</strong> <span class="de-text">${escapeHtml(clip.synonyms.join(', '))}</span></div>` : ''}
-            <div class="clip-examples-list">
-              ${(clip.examples || [])
-                .map((ex) => `<div class="rule-example-box"><span class="de-text" style="font-weight:600;">${escapeHtml(ex.de || ex)}</span> ${ex.ar ? `<span>— ${escapeHtml(ex.ar)}</span>` : ''}</div>`)
-                .join('')}
-            </div>
-          </div>
-        `;
-
-        const drawer = card.querySelector('.clip-details-drawer');
-        card.querySelector('.btn-speak-clip').onclick = () => speakGerman(clip.text);
-        card.querySelector('.btn-copy-clip').onclick = () => copyToClipboard(clip.text);
-        card.querySelector('.btn-toggle-clip').onclick = () => drawer.classList.toggle('open');
-        card.querySelector('.btn-del-clip').onclick = async () => {
-          await fetch(`/api/clips/${clip.id}`, { method: 'DELETE' });
-          loadClips();
-          showToast('تم حذف العنصر من الحافظة.', 1800);
-        };
-        card.querySelector('.btn-explain-clip').onclick = async () => {
-          showToast('جاري توليد شرح وأمثلة سياقية بالذكاء الاصطناعي... ⏳', 3000);
-          const expRes = await fetch(`/api/clips/${clip.id}/explain`, { method: 'POST' });
-          if (expRes.ok) {
-            loadClips();
-            showToast('✅ تم تحديث الشرح والأمثلة بنجاح!', 2000);
-          }
-        };
-
-        clipsListContainer.appendChild(card);
-      });
+      state.clipsList = data.items || [];
+      renderClips();
     } catch (e) {
       console.warn('Failed to load clips:', e);
     }
   }
 
-  async function saveClipDirect(text, arabicMeaning = '', label = '') {
+  async function saveClipDirect(text, arabicMeaning = '', label = '', isSpecial = false) {
     if (!text || !text.trim()) return;
     try {
       if (!arabicMeaning) {
-        showToast('جاري حفظ وترجمة التعبير بالذكاء الاصطناعي... ⏳', 3500);
+        showToast(isSpecial ? 'جاري إضافة وترجمة الكلمة إلى «مميز جداً»... ⏳' : 'جاري حفظ وترجمة التعبير بالذكاء الاصطناعي... ⏳', 3500);
       }
       const res = await fetch('/api/clips', {
         method: 'POST',
@@ -1922,12 +1981,26 @@
           text: text.trim(),
           arabic_meaning: arabicMeaning,
           label: label,
+          is_special: Boolean(isSpecial),
         }),
       });
       if (res.ok) {
         const savedClip = await res.json();
-        loadClips();
-        if (savedClip.arabic_meaning) {
+        await loadClips();
+        broadcastClipsUpdate();
+        if (isSpecial) {
+          if (savedClip.upgraded_to_special) {
+            showToast(`⭐ تمت ترقية "${savedClip.text}" إلى «مميز جداً» بنجاح!`, 2500);
+          } else if (savedClip.already_existed && savedClip.was_special) {
+            showToast(`⭐ "${savedClip.text}" موجود بالفعل في «مميز جداً»!`, 2200);
+          } else {
+            showToast(`⭐ تمت الإضافة إلى «مميز جداً»${savedClip.arabic_meaning ? `: ${savedClip.arabic_meaning}` : ''}!`, 2600);
+          }
+        } else if (savedClip.already_existed && savedClip.was_special) {
+          showToast(`⭐ "${savedClip.text}" محفوظ بالفعل ضمن «مميز جداً»!`, 2200);
+        } else if (savedClip.already_existed) {
+          showToast(`📌 "${savedClip.text}" محفوظ بالفعل في الحافظة.`, 2000);
+        } else if (savedClip.arabic_meaning) {
           showToast(`📌 تم حفظ وترجمة "${savedClip.text}" بنجاح!`, 2500);
         } else {
           showToast('📌 تم حفظ التعبير في الحافظة الدائمة.', 2000);
@@ -2524,10 +2597,24 @@
       reader.readAsText(file);
     });
 
+    if (clipsFilterAllBtn) {
+      clipsFilterAllBtn.addEventListener('click', () => {
+        state.clipsFilter = 'all';
+        renderClips();
+      });
+    }
+    if (clipsFilterSpecialBtn) {
+      clipsFilterSpecialBtn.addEventListener('click', () => {
+        state.clipsFilter = 'special';
+        renderClips();
+      });
+    }
+
     btnClearAllClips.addEventListener('click', async () => {
       if (confirm('هل أنت متأكد من رغبتك في تفريغ الحافظة بالكامل؟')) {
         await fetch('/api/clips', { method: 'DELETE' });
-        loadClips();
+        await loadClips();
+        broadcastClipsUpdate();
         showToast('تم تفريغ الحافظة.', 2000);
       }
     });
@@ -2561,5 +2648,10 @@
     loadTurns();
     loadClips();
     loadRadarStats();
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'german_clips_updated') {
+        loadClips();
+      }
+    });
   });
 })();

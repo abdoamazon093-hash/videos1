@@ -138,6 +138,11 @@ class ClipCreateRequest(BaseModel):
     examples: Optional[List[Dict[str, str]]] = None
     synonyms: Optional[List[str]] = None
     is_open: bool = False
+    is_special: bool = False
+
+
+class ClipSpecialUpdateRequest(BaseModel):
+    is_special: Optional[bool] = Field(None, description="Set true/false, or omit to toggle.")
 
 
 class ClipImportRequest(BaseModel):
@@ -389,7 +394,8 @@ async def bulk_turns_endpoint(payload: TurnBulkRequest):
 async def get_clips_endpoint():
     """Retrieves all saved smart clips."""
     clips = get_clips()
-    return {"total": len(clips), "items": clips}
+    special_total = sum(1 for c in clips if c.get("is_special"))
+    return {"total": len(clips), "special_total": special_total, "items": clips}
 
 
 @app.post("/api/clips", tags=["Clips"])
@@ -434,8 +440,25 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
         examples=examples,
         synonyms=synonyms,
         is_open=payload.is_open,
+        is_special=payload.is_special,
     )
     return saved
+
+
+@app.patch("/api/clips/{clip_id}/special", tags=["Clips"])
+@app.post("/api/clips/{clip_id}/special", tags=["Clips"])
+async def toggle_clip_special_endpoint(
+    clip_id: int = Path(..., ge=1),
+    payload: Optional[ClipSpecialUpdateRequest] = None,
+):
+    """Marks or unmarks a clip as 'مميز جداً' (is_special)."""
+    clip = get_clip_by_id(clip_id)
+    if not clip:
+        raise HTTPException(status_code=404, detail="Clip not found")
+
+    next_val = (not clip["is_special"]) if (payload is None or payload.is_special is None) else bool(payload.is_special)
+    updated = update_clip(clip_id=clip_id, is_special=next_val)
+    return updated
 
 
 @app.post("/api/clips/{clip_id}/explain", tags=["Clips"])

@@ -133,6 +133,7 @@ def get_document_words(
                 "praeteritum": r["praeteritum"] or "" if "praeteritum" in r.keys() else "",
                 "is_learned": bool(r["is_learned"]),
                 "is_review": bool(r["is_review"]),
+                "is_special": bool(r["is_special"]) if "is_special" in r.keys() else False,
                 "from_clipboard": is_clip_doc,
                 "custom_example_de": r["custom_example_de"],
                 "custom_example_ar": r["custom_example_ar"],
@@ -421,14 +422,15 @@ class AddFromClipboardRequest(BaseModel):
     arabic: Optional[str] = ""
     label: Optional[str] = "مضافة من الحافظة"
     document_id: Optional[int] = None
+    is_special: bool = False
 
 
 @router.post("/vocab/add-from-clipboard")
 async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
     """
     Saves a word or phrase from the smart clipboard into the Vocab Tutor dictionary.
-    Handles deduplication, persistent storage in the dedicated smart clipboard document,
-    and returns full word card data.
+    Handles deduplication, upgrading to is_special without duplicating or downgrading,
+    persistent storage in the dedicated smart clipboard document, and returns full word card data.
     """
     clean_text = payload.text.strip()
     if not clean_text:
@@ -436,6 +438,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
 
     clean_arabic = (payload.arabic or "").strip()
     clean_lower = clean_text.lower()
+    req_special = bool(payload.is_special)
 
     # If Arabic meaning is missing, attempt quick dictionary lookup
     if not clean_arabic:
@@ -453,7 +456,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
         # 1. Deduplication check across all vocabulary_words
         existing = conn.execute(
             """
-            SELECT id, document_id, word, spoken_word, arabic
+            SELECT id, document_id, word, spoken_word, arabic, COALESCE(is_special, 0) AS is_special
             FROM vocabulary_words
             WHERE lower(word) = ? OR lower(spoken_word) = ?
             LIMIT 1
@@ -462,11 +465,27 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
         ).fetchone()
 
         if existing:
+            prev_special = bool(existing["is_special"])
+            upgraded = False
+            if req_special and not prev_special:
+                conn.execute(
+                    "UPDATE vocabulary_words SET is_special = 1 WHERE id = ?",
+                    (existing["id"],)
+                )
+                upgraded = True
+            existing_dict = dict(existing)
+            existing_dict["is_special"] = bool(prev_special or req_special)
+            existing_dict["spokenWord"] = existing_dict.get("spoken_word", existing_dict["word"])
             return {
                 "status": "already_exists",
                 "exists": True,
-                "word": dict(existing),
-                "message": f"الكلمة '{existing['word']}' موجودة بالفعل في القاموس!"
+                "upgraded_to_special": upgraded,
+                "word": existing_dict,
+                "message": (
+                    f"تمت ترقية '{existing['word']}' إلى مميز جداً!"
+                    if upgraded
+                    else f"الكلمة '{existing['word']}' موجودة بالفعل في القاموس!"
+                )
             }
 
         # 2. Get or create dedicated Smart Clipboard Document
@@ -495,8 +514,8 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
             INSERT INTO vocabulary_words (
                 document_id, page_number, word, spoken_word, youglish_query,
                 arabic, synonym, synonym_list_json, is_verb, perfekt,
-                created_at, praeteritum, grammatical_case
-            ) VALUES (?, 1, ?, ?, ?, ?, '', '[]', ?, '', CURRENT_TIMESTAMP, '', ?)
+                created_at, praeteritum, grammatical_case, is_special
+            ) VALUES (?, 1, ?, ?, ?, ?, '', '[]', ?, '', CURRENT_TIMESTAMP, '', ?, ?)
             """,
             (
                 clip_doc_id,
@@ -505,7 +524,8 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
                 clean_text,
                 clean_arabic,
                 is_verb,
-                case_info
+                case_info,
+                1 if req_special else 0
             )
         )
         new_word_id = cursor.lastrowid
@@ -538,6 +558,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
             "synonymList": [],
             "examples": [],
             "from_clipboard": True,
+            "is_special": req_special,
             "is_learned": False,
             "is_review": False
         }
@@ -545,6 +566,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
         return {
             "status": "added",
             "exists": False,
+            "upgraded_to_special": False,
             "word": word_data,
             "message": f"تمت إضافة '{clean_text}' إلى القاموس والحافظة بنجاح!"
         }

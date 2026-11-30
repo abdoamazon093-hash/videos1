@@ -109,6 +109,7 @@ def init_db() -> None:
                     examples_json TEXT DEFAULT '[]',
                     synonyms_json TEXT DEFAULT '[]',
                     is_open INTEGER DEFAULT 0,
+                    is_special INTEGER DEFAULT 0,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
@@ -140,6 +141,11 @@ def init_db() -> None:
             for col in ["direct_correction", "native_version", "tone", "direct_arabic_meaning", "native_arabic_meaning"]:
                 if col not in existing_corr_cols:
                     conn.execute(f"ALTER TABLE corrections ADD COLUMN {col} TEXT DEFAULT '';")
+
+            cursor.execute("PRAGMA table_info(clips);")
+            existing_clip_cols = {row["name"] for row in cursor.fetchall()}
+            if "is_special" not in existing_clip_cols:
+                conn.execute("ALTER TABLE clips ADD COLUMN is_special INTEGER DEFAULT 0;")
 
             # Indexes for maximum query performance
             conn.execute("CREATE INDEX IF NOT EXISTS idx_corrections_created ON corrections(created_at DESC);")
@@ -715,7 +721,9 @@ def get_clips() -> List[Dict[str, Any]]:
         cursor.execute(
             """
             SELECT id, text, arabic_meaning, label, grammar_explanation,
-                   examples_json, synonyms_json, is_open, created_at, updated_at
+                   examples_json, synonyms_json, is_open,
+                   COALESCE(is_special, 0) AS is_special,
+                   created_at, updated_at
             FROM clips
             ORDER BY id DESC
             """
@@ -731,6 +739,7 @@ def get_clips() -> List[Dict[str, Any]]:
                 "examples": json.loads(r["examples_json"] or "[]"),
                 "synonyms": json.loads(r["synonyms_json"] or "[]"),
                 "is_open": bool(r["is_open"]),
+                "is_special": bool(r["is_special"]),
                 "created_at": r["created_at"],
                 "updated_at": r["updated_at"],
             }
@@ -748,7 +757,9 @@ def get_clip_by_id(clip_id: int) -> Optional[Dict[str, Any]]:
         cursor.execute(
             """
             SELECT id, text, arabic_meaning, label, grammar_explanation,
-                   examples_json, synonyms_json, is_open, created_at, updated_at
+                   examples_json, synonyms_json, is_open,
+                   COALESCE(is_special, 0) AS is_special,
+                   created_at, updated_at
             FROM clips
             WHERE id = ?
             """,
@@ -766,6 +777,7 @@ def get_clip_by_id(clip_id: int) -> Optional[Dict[str, Any]]:
             "examples": json.loads(r["examples_json"] or "[]"),
             "synonyms": json.loads(r["synonyms_json"] or "[]"),
             "is_open": bool(r["is_open"]),
+            "is_special": bool(r["is_special"]),
             "created_at": r["created_at"],
             "updated_at": r["updated_at"],
         }
@@ -781,23 +793,36 @@ def save_clip(
     examples: Optional[List[Dict[str, str]]] = None,
     synonyms: Optional[List[str]] = None,
     is_open: bool = False,
+    is_special: bool = False,
 ) -> Dict[str, Any]:
-    """Saves or updates a clip by its unique German text."""
+    """Saves or updates a clip by its unique German text. Never downgrades an existing special clip."""
     clean_text = text.strip()
     examples = examples or []
     synonyms = synonyms or []
     now_iso = datetime.now(timezone.utc).isoformat()
+    req_special = 1 if is_special else 0
 
     conn = get_connection()
     try:
+        already_existed = False
+        was_special = False
         with conn:
             cursor = conn.cursor()
+            cursor.execute(
+                "SELECT id, COALESCE(is_special, 0) AS is_special FROM clips WHERE text = ? COLLATE NOCASE",
+                (clean_text,),
+            )
+            prev_row = cursor.fetchone()
+            if prev_row:
+                already_existed = True
+                was_special = bool(prev_row["is_special"])
+
             cursor.execute(
                 """
                 INSERT INTO clips (
                     text, arabic_meaning, label, grammar_explanation,
-                    examples_json, synonyms_json, is_open, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    examples_json, synonyms_json, is_open, is_special, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(text COLLATE NOCASE) DO UPDATE SET
                     arabic_meaning = CASE WHEN excluded.arabic_meaning != '' THEN excluded.arabic_meaning ELSE clips.arabic_meaning END,
                     label = CASE WHEN excluded.label != '' THEN excluded.label ELSE clips.label END,
@@ -805,6 +830,7 @@ def save_clip(
                     examples_json = CASE WHEN excluded.examples_json != '[]' THEN excluded.examples_json ELSE clips.examples_json END,
                     synonyms_json = CASE WHEN excluded.synonyms_json != '[]' THEN excluded.synonyms_json ELSE clips.synonyms_json END,
                     is_open = excluded.is_open,
+                    is_special = CASE WHEN excluded.is_special = 1 THEN 1 ELSE COALESCE(clips.is_special, 0) END,
                     updated_at = excluded.updated_at
                 """,
                 (
@@ -815,6 +841,7 @@ def save_clip(
                     json.dumps(examples, ensure_ascii=False),
                     json.dumps(synonyms, ensure_ascii=False),
                     1 if is_open else 0,
+                    req_special,
                     now_iso,
                     now_iso,
                 ),
@@ -824,7 +851,7 @@ def save_clip(
             row = cursor.fetchone()
             clip_id = row["id"] if row else cursor.lastrowid
 
-        return get_clip_by_id(clip_id) or {
+        result = get_clip_by_id(clip_id) or {
             "id": clip_id,
             "text": clean_text,
             "arabic_meaning": arabic_meaning or "",
@@ -833,9 +860,14 @@ def save_clip(
             "examples": examples,
             "synonyms": synonyms,
             "is_open": is_open,
+            "is_special": bool(req_special or was_special),
             "created_at": now_iso,
             "updated_at": now_iso,
         }
+        result["already_existed"] = already_existed
+        result["was_special"] = was_special
+        result["upgraded_to_special"] = bool(already_existed and not was_special and req_special == 1)
+        return result
     finally:
         conn.close()
 
@@ -853,6 +885,7 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
     examples = fields.get("examples", existing["examples"])
     synonyms = fields.get("synonyms", existing["synonyms"])
     is_open = 1 if fields.get("is_open", existing["is_open"]) else 0
+    is_special = 1 if fields.get("is_special", existing["is_special"]) else 0
 
     conn = get_connection()
     try:
@@ -866,6 +899,7 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     examples_json = ?,
                     synonyms_json = ?,
                     is_open = ?,
+                    is_special = ?,
                     updated_at = ?
                 WHERE id = ?
                 """,
@@ -876,6 +910,7 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     json.dumps(examples, ensure_ascii=False),
                     json.dumps(synonyms, ensure_ascii=False),
                     is_open,
+                    is_special,
                     now_iso,
                     clip_id,
                 ),
@@ -924,6 +959,7 @@ def bulk_import_clips(clips_list: List[Dict[str, Any]]) -> int:
             examples=c.get("examples") or [],
             synonyms=c.get("synonyms") or [],
             is_open=bool(c.get("is_open", False)),
+            is_special=bool(c.get("is_special", False)),
         )
         imported_count += 1
     return imported_count

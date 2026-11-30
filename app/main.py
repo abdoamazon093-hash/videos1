@@ -256,9 +256,9 @@ async def get_version(request: Request):
     # Proxy to vocab version or return unified version info
     return {
         "platform": "Unified Deutsch Platform",
-        "vocab_tutor_version": "v20",
-        "german_coach_version": "v23",
-        "current_tag": "v13"
+        "vocab_tutor_version": "v21",
+        "german_coach_version": "v24",
+        "current_tag": "v14"
     }
 
 # ============================================================================
@@ -281,7 +281,7 @@ async def proxy_ask(request: Request):
 async def proxy_turns(path: str, request: Request):
     return await forward_request(COACH_URL, request)
 
-@app.api_route("/api/clips{path:path}", methods=["GET", "POST", "DELETE", "OPTIONS"])
+@app.api_route("/api/clips{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
 async def proxy_clips(path: str, request: Request):
     return await forward_request(COACH_URL, request)
 

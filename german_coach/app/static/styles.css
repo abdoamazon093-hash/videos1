@@ -1145,6 +1145,19 @@ body {
   background: rgba(255, 255, 255, 0.2);
 }
 
+.selection-btn-special {
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #FDE68A;
+  font-weight: 700;
+}
+
+.selection-btn-special:hover {
+  background: rgba(245, 158, 11, 0.42);
+  border-color: #FBBF24;
+  color: #FFFFFF;
+}
+
 @media (max-width: 600px) {
   .selection-popup {
     padding: 6px 10px;
@@ -1439,6 +1452,69 @@ body {
   margin-bottom: 14px;
 }
 
+.clips-filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.clip-filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1px solid #DDD6FE;
+  background: #FFFFFF;
+  color: #5B21B6;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.clip-filter-tab:hover {
+  background: #EDE9FE;
+}
+
+.clip-filter-tab.active {
+  background: #6D28D9;
+  border-color: #5B21B6;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(109, 40, 217, 0.25);
+}
+
+.clip-filter-tab.special-tab {
+  border-color: #FCD34D;
+  color: #92400E;
+  background: #FFFBEB;
+}
+
+.clip-filter-tab.special-tab:hover {
+  background: #FEF3C7;
+}
+
+.clip-filter-tab.special-tab.active {
+  background: linear-gradient(135deg, #D97706, #F59E0B);
+  border-color: #B45309;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.3);
+}
+
+.clip-filter-count {
+  background: rgba(0, 0, 0, 0.12);
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.clip-filter-tab.active .clip-filter-count {
+  background: rgba(255, 255, 255, 0.25);
+}
+
 .clips-list {
   display: flex;
   flex-direction: column;
@@ -1451,6 +1527,42 @@ body {
   border-radius: var(--radius-md);
   padding: 14px 16px;
   transition: all 0.15s ease;
+}
+
+.clip-card.clip-card-special {
+  background: linear-gradient(to left, #FFFBEB, #FFFFFF 45%);
+  border: 1.5px solid #F59E0B;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.12);
+}
+
+.special-clip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FCD34D;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.btn-star-clip {
+  color: #9CA3AF;
+  border-color: #E5E7EB;
+}
+
+.btn-star-clip:hover {
+  color: #D97706;
+  border-color: #FCD34D;
+  background: #FFFBEB;
+}
+
+.btn-star-clip.active {
+  color: #D97706;
+  border-color: #F59E0B;
+  background: #FEF3C7;
 }
 
 .clip-main-row {

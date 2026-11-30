@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>German Coach 🇩🇪 | مُدرّب الألمانية الذكي</title>
+  <title>German Coach 🇩🇪 (v24) | مُدرّب الألمانية الذكي</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Lexend:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=28.1">
+  <link rel="stylesheet" href="/static/styles.css?v=29.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🇩🇪</text></svg>">
   <!-- JSZip for clean client-side Word (.docx) generation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -392,6 +392,18 @@
         </div>
       </div>
 
+      <!-- Clips Filter Tabs (All vs Very Special) -->
+      <div class="clips-filter-tabs" id="clips-filter-tabs" role="tablist" aria-label="تصفية الحافظة">
+        <button type="button" class="clip-filter-tab active" data-clip-filter="all" id="clips-filter-all-btn">
+          <span>📌 الكل</span>
+          <span class="clip-filter-count" id="clips-filter-all-count">0</span>
+        </button>
+        <button type="button" class="clip-filter-tab special-tab" data-clip-filter="special" id="clips-filter-special-btn">
+          <span>⭐ مميز جداً</span>
+          <span class="clip-filter-count" id="clips-filter-special-count">0</span>
+        </button>
+      </div>
+
       <!-- Clips List -->
       <div id="clips-list-container" class="clips-list">
         <p style="color: #6D28D9; font-size: 0.9rem;">الحافظة فارغة حالياً. اضغط "حفظ بالحافظة" على أي جملة أو كلمة لحفظها هنا بشكل دائم.</p>
@@ -410,6 +422,7 @@
     <div class="sel-actions-group">
       <button type="button" class="selection-btn" id="sel-btn-copy" title="نسخ">📋 نسخ</button>
       <button type="button" class="selection-btn" id="sel-btn-clip" title="حفظ بالحافظة">📌 للحافظة</button>
+      <button type="button" class="selection-btn selection-btn-special" id="sel-btn-special" title="حفظ في مميز جداً">⭐ مميز جداً</button>
       <button type="button" class="selection-btn" id="sel-btn-speak" title="استمع">🔊 نطق</button>
       <button type="button" class="selection-btn" id="sel-btn-ask" title="اسأل المساعد">🤖 اسأل</button>
     </div>
@@ -439,6 +452,6 @@
   </div>
 
   <!-- Main Application Script -->
-  <script src="/static/app.js?v=28.1"></script>
+  <script src="/static/app.js?v=29.0"></script>
 </body>
 </html>
