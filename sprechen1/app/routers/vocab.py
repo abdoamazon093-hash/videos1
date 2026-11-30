@@ -142,6 +142,13 @@ def get_document_words(
                     preposition_meta = json.loads(raw_prep)
                 except Exception:
                     preposition_meta = None
+            raw_deep = r["deep_explain_json"] if "deep_explain_json" in r.keys() else ""
+            deep_explain = None
+            if raw_deep:
+                try:
+                    deep_explain = json.loads(raw_deep)
+                except Exception:
+                    deep_explain = None
             all_items.append({
                 "id": wid,
                 "document_id": r["document_id"],
@@ -162,6 +169,7 @@ def get_document_words(
                 "from_clipboard": is_clip_doc,
                 "usage_meta": usage_meta,
                 "preposition_meta": preposition_meta,
+                "deep_explain": deep_explain,
                 "custom_example_de": r["custom_example_de"],
                 "custom_example_ar": r["custom_example_ar"],
                 "examples": ex_map.get(wid, [])
@@ -608,7 +616,7 @@ async def enrich_vocab_preposition_batch(payload: UsageBatchRequest):
             if raw:
                 try:
                     parsed = json.loads(raw)
-                    if isinstance(parsed, dict) and parsed.get("schema_version") == 2:
+                    if isinstance(parsed, dict) and parsed.get("schema_version") == 3:
                         prep_map[str(wid)] = parsed
                         continue
                 except Exception:
@@ -627,6 +635,52 @@ async def enrich_vocab_preposition_batch(payload: UsageBatchRequest):
                 prep_map[str(wid)] = meta
 
     return {"preposition_map": prep_map}
+
+
+@router.post("/words/{word_id}/explain-deeper")
+async def explain_word_deeper(word_id: int):
+    """
+    Returns permanent SQLite-cached deep Arabic explanation ('فهمني أكتر') for a vocabulary word.
+    Generates via Gemini on first click and caches permanently in deep_explain_json.
+    """
+    from app.services.preposition_analyzer import generate_deep_explain
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT id, word, arabic,
+                   COALESCE(preposition_meta_json, '') AS preposition_meta_json,
+                   COALESCE(deep_explain_json, '') AS deep_explain_json
+            FROM vocabulary_words
+            WHERE id = ?
+            """,
+            (word_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Word not found")
+
+        raw_deep = row["deep_explain_json"]
+        if raw_deep:
+            try:
+                parsed = json.loads(raw_deep)
+                if isinstance(parsed, dict) and parsed.get("summary_ar"):
+                    return {"word_id": word_id, "deep_explain": parsed, "cached": True}
+            except Exception:
+                pass
+
+        prep_meta = None
+        if row["preposition_meta_json"]:
+            try:
+                prep_meta = json.loads(row["preposition_meta_json"])
+            except Exception:
+                prep_meta = None
+
+    generated = await asyncio.to_thread(generate_deep_explain, row["word"], row["arabic"], prep_meta)
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE vocabulary_words SET deep_explain_json = ? WHERE id = ?",
+            (json.dumps(generated, ensure_ascii=False), word_id),
+        )
+    return {"word_id": word_id, "deep_explain": generated, "cached": False}
 
 
 @router.post("/vocab/add-from-clipboard")

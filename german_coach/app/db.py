@@ -112,6 +112,7 @@ def init_db() -> None:
                     is_special INTEGER DEFAULT 0,
                     usage_meta_json TEXT DEFAULT '',
                     preposition_meta_json TEXT DEFAULT '',
+                    deep_explain_json TEXT DEFAULT '',
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
@@ -152,6 +153,8 @@ def init_db() -> None:
                 conn.execute("ALTER TABLE clips ADD COLUMN usage_meta_json TEXT DEFAULT '';")
             if "preposition_meta_json" not in existing_clip_cols:
                 conn.execute("ALTER TABLE clips ADD COLUMN preposition_meta_json TEXT DEFAULT '';")
+            if "deep_explain_json" not in existing_clip_cols:
+                conn.execute("ALTER TABLE clips ADD COLUMN deep_explain_json TEXT DEFAULT '';")
 
             # Indexes for maximum query performance
             conn.execute("CREATE INDEX IF NOT EXISTS idx_corrections_created ON corrections(created_at DESC);")
@@ -746,6 +749,7 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         "is_special": bool(r["is_special"]),
         "usage_meta": _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""),
         "preposition_meta": _parse_usage_meta_json(r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else ""),
+        "deep_explain": _parse_usage_meta_json(r["deep_explain_json"] if "deep_explain_json" in r.keys() else ""),
         "created_at": r["created_at"],
         "updated_at": r["updated_at"],
     }
@@ -763,6 +767,7 @@ def get_clips() -> List[Dict[str, Any]]:
                    COALESCE(is_special, 0) AS is_special,
                    COALESCE(usage_meta_json, '') AS usage_meta_json,
                    COALESCE(preposition_meta_json, '') AS preposition_meta_json,
+                   COALESCE(deep_explain_json, '') AS deep_explain_json,
                    created_at, updated_at
             FROM clips
             ORDER BY id DESC
@@ -785,6 +790,7 @@ def get_clip_by_id(clip_id: int) -> Optional[Dict[str, Any]]:
                    COALESCE(is_special, 0) AS is_special,
                    COALESCE(usage_meta_json, '') AS usage_meta_json,
                    COALESCE(preposition_meta_json, '') AS preposition_meta_json,
+                   COALESCE(deep_explain_json, '') AS deep_explain_json,
                    created_at, updated_at
             FROM clips
             WHERE id = ?
@@ -921,6 +927,8 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
     usage_json = json.dumps(usage_meta, ensure_ascii=False) if isinstance(usage_meta, dict) and usage_meta else ""
     prep_meta = fields.get("preposition_meta", existing.get("preposition_meta"))
     prep_json = json.dumps(prep_meta, ensure_ascii=False) if isinstance(prep_meta, dict) and prep_meta else ""
+    deep_exp = fields.get("deep_explain", existing.get("deep_explain"))
+    deep_json = json.dumps(deep_exp, ensure_ascii=False) if isinstance(deep_exp, dict) and deep_exp else ""
 
     conn = get_connection()
     try:
@@ -937,6 +945,7 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     is_special = ?,
                     usage_meta_json = ?,
                     preposition_meta_json = ?,
+                    deep_explain_json = ?,
                     updated_at = ?
                 WHERE id = ?
                 """,
@@ -950,6 +959,7 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     is_special,
                     usage_json,
                     prep_json,
+                    deep_json,
                     now_iso,
                     clip_id,
                 ),

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v25)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v26)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -397,10 +397,10 @@
       color: #44403C;
     }
     .prep-mode-hybrid {
-      background: #FFF7ED;
-      border: 1px solid #FDBA74;
-      border-inline-start: 4px solid #EA580C;
-      color: #7C2D12;
+      background: #F5F3FF;
+      border: 1px solid #C4B5FD;
+      border-inline-start: 4px solid #6D28D9;
+      color: #3B0764;
     }
     .prep-mode-required {
       background: #ECFEFF;
@@ -429,9 +429,9 @@
       border: 1px solid #A8A29E;
     }
     .prep-mode-badge-hybrid {
-      background: #FFEDD5;
-      color: #9A3412;
-      border: 1px solid #FB923C;
+      background: #EDE9FE;
+      color: #5B21B6;
+      border: 1px solid #8B5CF6;
     }
     .prep-mode-badge-required {
       background: #CFFAFE;
@@ -530,15 +530,129 @@
       font-size: 11px;
       line-height: 1.45;
     }
+    .prep-refl-badge {
+      background: #FCE7F3;
+      color: #831843;
+      border: 1px solid #F9A8D4;
+      border-radius: 9999px;
+      padding: 1px 7px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .prep-formula-pill {
+      background: rgba(109, 40, 217, 0.08);
+      color: #4C1D95;
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .prep-ex-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      width: 100%;
+      margin-top: 2px;
+    }
+    .prep-ex-ar {
+      color: #334155;
+      font-size: 11px;
+      font-weight: 600;
+      padding-inline-start: 4px;
+    }
+    .prep-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .btn-explain-deeper {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: linear-gradient(135deg, #6D28D9, #4F46E5);
+      color: #FFFFFF;
+      border: 1px solid #7C3AED;
+      padding: 3px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-explain-deeper:hover {
+      filter: brightness(1.08);
+    }
+    .deep-explain-drawer {
+      display: none;
+      margin-top: 6px;
+      padding: 9px 11px;
+      background: #FFFFFF;
+      border: 1px solid #C4B5FD;
+      border-radius: 9px;
+      font-size: 11px;
+      color: #1E293B;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .deep-explain-drawer.open {
+      display: flex;
+    }
+    .deep-explain-summary {
+      font-weight: 700;
+      color: #1E1B4B;
+      line-height: 1.5;
+    }
+    .deep-explain-meaning-card {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .deep-explain-trap {
+      background: #FFF1F2;
+      color: #881337;
+      border: 1px solid #FECDD3;
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-weight: 700;
+    }
     #vocab-clips-drawer .prep-mode-direct {
       background: rgba(120, 113, 108, 0.22);
       border-color: rgba(168, 162, 158, 0.35);
       color: #E7E5E4;
     }
     #vocab-clips-drawer .prep-mode-hybrid {
-      background: rgba(234, 88, 12, 0.18);
-      border-color: rgba(251, 146, 60, 0.38);
-      color: #FED7AA;
+      background: rgba(109, 40, 217, 0.22);
+      border-color: rgba(167, 139, 250, 0.45);
+      color: #EDE9FE;
+    }
+    #vocab-clips-drawer .prep-ex-ar {
+      color: #CBD5E1;
+    }
+    #vocab-clips-drawer .prep-formula-pill {
+      background: rgba(167, 139, 250, 0.18);
+      color: #DDD6FE;
+      border-color: rgba(167, 139, 250, 0.35);
+    }
+    #vocab-clips-drawer .deep-explain-drawer {
+      background: rgba(15, 23, 42, 0.85);
+      border-color: rgba(167, 139, 250, 0.4);
+      color: #F1F5F9;
+    }
+    #vocab-clips-drawer .deep-explain-summary {
+      color: #EDE9FE;
+    }
+    #vocab-clips-drawer .deep-explain-meaning-card {
+      background: rgba(30, 41, 59, 0.85);
+      border-color: rgba(148, 163, 184, 0.28);
     }
     #vocab-clips-drawer .prep-mode-required {
       background: rgba(14, 116, 144, 0.22);
@@ -744,7 +858,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v25</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v26</span>
               </span>
             </a>
           </div>
@@ -2677,7 +2791,30 @@
       const prepEnrichAttemptedIds = new Set();
       let prepBatchRunning = false;
 
-      function renderPrepositionMetaHTML(meta) {
+      function renderDeepExplainBodyHTML(deep) {
+        if (!deep || typeof deep !== 'object') return '';
+        const meaningsHtml = (deep.meanings || []).map(m => `
+          <div class="deep-explain-meaning-card">
+            ${m.title_ar ? `<div class="font-extrabold text-violet-700">${escapeHTML(m.title_ar)}</div>` : ''}
+            ${m.pattern ? `<div><span class="prep-formula-pill font-german" dir="ltr">${escapeHTML(m.pattern)}</span></div>` : ''}
+            ${m.example_de ? `
+              <div class="prep-ex-wrap">
+                <div><button type="button" class="prep-mini-ex-btn font-german" data-speak-prep-ex="${escapeHTML(m.example_de)}" title="استمع للمثال">${escapeHTML(m.example_de)} 🔊</button></div>
+                ${m.example_ar ? `<div class="prep-ex-ar">${escapeHTML(m.example_ar)}</div>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `).join('');
+
+        return `
+          ${deep.summary_ar ? `<div class="deep-explain-summary">${escapeHTML(deep.summary_ar)}</div>` : ''}
+          ${meaningsHtml}
+          ${deep.reflexive_note_ar ? `<div class="prep-pattern-tip">🔄 ${escapeHTML(deep.reflexive_note_ar)}</div>` : ''}
+          ${deep.common_mistake_ar ? `<div class="deep-explain-trap">⚠️ خطأ شائع: ${escapeHTML(deep.common_mistake_ar)}</div>` : ''}
+        `;
+      }
+
+      function renderPrepositionMetaHTML(meta, opts = {}) {
         if (!meta || typeof meta !== 'object') return '';
         const hasPrep = Boolean(meta.has_preposition && Array.isArray(meta.items) && meta.items.length > 0);
         const mode = meta.usage_mode || (hasPrep ? 'required_prep' : 'direct_only');
@@ -2688,26 +2825,40 @@
               ? { boxCls: 'prep-mode-hybrid', badgeCls: 'prep-mode-badge-hybrid', label: '🔀 مباشرة + حرف جر شائع' }
               : { boxCls: 'prep-mode-direct', badgeCls: 'prep-mode-badge-direct', label: '✅ تُستخدم مباشرة بدون حرف جر' });
 
+        const reflBadge = meta.is_reflexive ? `<span class="prep-refl-badge">🔄 انعكاسي (sich)</span>` : '';
         const patternPill = meta.direct_pattern
           ? `<span class="prep-direct-pattern font-german" dir="ltr">${escapeHTML(meta.direct_pattern)}</span>`
           : '';
         const directNote = meta.direct_note_ar
           ? `<span class="prep-direct-note">${escapeHTML(meta.direct_note_ar)}</span>`
           : '';
+        const directExHtml = meta.direct_example
+          ? `<div class="prep-ex-wrap">
+               <div><button type="button" class="prep-mini-ex-btn font-german" data-speak-prep-ex="${escapeHTML(meta.direct_example)}" title="استمع للجملة">${escapeHTML(meta.direct_example)} 🔊</button></div>
+               ${meta.direct_example_ar ? `<div class="prep-ex-ar">${escapeHTML(meta.direct_example_ar)}</div>` : ''}
+             </div>`
+          : '';
 
         const itemsHtml = hasPrep ? meta.items.map(it => {
           const cShort = (it.case_short || '').trim() || (it.case === 'Dativ' ? '+D' : (it.case === 'Genitiv' ? '+G' : '+A'));
           const cClass = cShort === '+D' ? 'prep-case-dat' : (cShort === '+G' ? 'prep-case-gen' : 'prep-case-akk');
           const strengthLabel = it.strength === 'common' ? 'شائع' : 'ثابت';
-          const exBtn = it.mini_example
-            ? `<button type="button" class="prep-mini-ex-btn font-german" data-speak-prep-ex="${escapeHTML(it.mini_example)}" title="استمع للمثال">${escapeHTML(it.mini_example)} 🔊</button>`
+          const formulaHtml = it.formula && it.formula !== `${it.preposition} (${cShort})`
+            ? `<span class="prep-formula-pill font-german" dir="ltr">${escapeHTML(it.formula)}</span>`
+            : '';
+          const exHtml = it.mini_example
+            ? `<div class="prep-ex-wrap">
+                 <div><button type="button" class="prep-mini-ex-btn font-german" data-speak-prep-ex="${escapeHTML(it.mini_example)}" title="استمع للمثال">${escapeHTML(it.mini_example)} 🔊</button></div>
+                 ${it.mini_example_ar ? `<div class="prep-ex-ar">${escapeHTML(it.mini_example_ar)}</div>` : ''}
+               </div>`
             : '';
           return `
             <div class="prep-item-row">
               <span class="prep-pill ${cClass}" dir="ltr">${escapeHTML(it.preposition)} (${escapeHTML(cShort)})</span>
               <span class="prep-strength-tag">${strengthLabel}</span>
+              ${formulaHtml}
               ${it.when_ar ? `<span class="prep-when-ar">${escapeHTML(it.when_ar)}</span>` : ''}
-              ${exBtn}
+              ${exHtml}
             </div>
           `;
         }).join('') : '';
@@ -2716,22 +2867,53 @@
           ? `<div class="prep-pattern-tip">${escapeHTML(meta.pattern_tip_ar)}</div>`
           : '';
 
+        const wordId = opts.wordId;
+        const clipId = opts.clipId;
+        const deepCached = opts.deepExplain;
+        let deeperHtml = '';
+        if (wordId) {
+          deeperHtml = `
+            <div class="prep-footer-bar no-print">
+              <button type="button" class="btn-explain-deeper" data-explain-word="${wordId}">
+                <span>🧠</span><span>فهمني أكتر${deepCached ? ' ✓' : ''}</span>
+              </button>
+            </div>
+            <div class="deep-explain-drawer${opts.isDeepOpen ? ' open' : ''}" data-deep-word-box="${wordId}">
+              ${deepCached ? renderDeepExplainBodyHTML(deepCached) : ''}
+            </div>
+          `;
+        } else if (clipId) {
+          deeperHtml = `
+            <div class="prep-footer-bar no-print">
+              <button type="button" class="btn-explain-deeper" data-explain-clip="${clipId}">
+                <span>🧠</span><span>فهمني أكتر${deepCached ? ' ✓' : ''}</span>
+              </button>
+            </div>
+            <div class="deep-explain-drawer${opts.isDeepOpen ? ' open' : ''}" data-deep-clip-box="${clipId}">
+              ${deepCached ? renderDeepExplainBodyHTML(deepCached) : ''}
+            </div>
+          `;
+        }
+
         return `
           <div class="prep-guide-box ${modeMeta.boxCls}">
             <div class="prep-mode-top">
               <span class="prep-mode-badge ${modeMeta.badgeCls}">${modeMeta.label}</span>
+              ${reflBadge}
               ${patternPill}
               ${directNote}
             </div>
+            ${directExHtml}
             ${itemsHtml ? `<div class="prep-items-list">${itemsHtml}</div>` : ''}
             ${tipHtml}
+            ${deeperHtml}
           </div>
         `;
       }
 
       async function enqueueMissingPrepositionEnrichment(docId, items) {
         if (!docId || prepBatchRunning || !Array.isArray(items) || items.length === 0) return;
-        const missing = items.filter(it => (!it.preposition_meta || it.preposition_meta.schema_version !== 2) && it.id && !prepEnrichAttemptedIds.has(it.id));
+        const missing = items.filter(it => (!it.preposition_meta || it.preposition_meta.schema_version !== 3) && it.id && !prepEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
 
         const batch = missing.slice(0, 15);
@@ -2758,7 +2940,7 @@
                 if (meta.has_preposition) prepCountChanged = true;
               }
               document.querySelectorAll(`[data-prep-slot="${wid}"]`).forEach(slot => {
-                slot.innerHTML = renderPrepositionMetaHTML(meta);
+                slot.innerHTML = renderPrepositionMetaHTML(meta, { wordId: wid, deepExplain: found ? found.deep_explain : null });
               });
             });
             if (prepCountChanged) updateProgressUI();
@@ -2767,7 +2949,7 @@
           console.warn('Vocab preposition-meta batch error:', err);
         } finally {
           prepBatchRunning = false;
-          const remaining = items.filter(it => (!it.preposition_meta || it.preposition_meta.schema_version !== 2) && it.id && !prepEnrichAttemptedIds.has(it.id));
+          const remaining = items.filter(it => (!it.preposition_meta || it.preposition_meta.schema_version !== 3) && it.id && !prepEnrichAttemptedIds.has(it.id));
           if (remaining.length > 0 && currentDocumentId === docId) {
             setTimeout(() => enqueueMissingPrepositionEnrichment(docId, items), 250);
           }
@@ -3139,7 +3321,7 @@
                   <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
 
                   <!-- Fixed Prepositions & Smart Pattern Guide -->
-                  <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta)}</div>
+                  <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta, { wordId: item.id, deepExplain: item.deep_explain })}</div>
 
                   <!-- Accordion Examples Box -->
                   ${renderExampleBoxHTML(item)}
@@ -3275,7 +3457,7 @@
                 <td class="py-3 px-4 align-top">
                   <div class="font-bold text-slate-900 text-sm">${escapeHTML(item.arabic)}</div>
                   <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
-                  <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta)}</div>
+                  <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta, { wordId: item.id, deepExplain: item.deep_explain })}</div>
                 </td>
                 <td class="py-3 px-4 align-top" dir="ltr">
                   <div class="flex flex-wrap gap-1">
@@ -3305,7 +3487,85 @@
       // ==========================================
       // GLOBAL EVENT DELEGATION FOR CARDS & TABLE
       // ==========================================
-      document.body.addEventListener('click', function (e) {
+      document.body.addEventListener('click', async function (e) {
+        // Explain Deeper (Word Card)
+        const explainWordBtn = e.target.closest('[data-explain-word]');
+        if (explainWordBtn) {
+          e.stopPropagation();
+          const wid = parseInt(explainWordBtn.getAttribute('data-explain-word'), 10);
+          const box = document.querySelector(`[data-deep-word-box="${wid}"]`);
+          if (!box) return;
+          if (box.classList.contains('open')) {
+            box.classList.remove('open');
+            return;
+          }
+          const item = vocabItems.find(x => x.id === wid);
+          if (item && item.deep_explain && item.deep_explain.summary_ar) {
+            box.innerHTML = renderDeepExplainBodyHTML(item.deep_explain);
+            box.classList.add('open');
+            return;
+          }
+          explainWordBtn.disabled = true;
+          explainWordBtn.innerHTML = '<span>⏳</span><span>جاري الشرح...</span>';
+          try {
+            const res = await fetch(`/api/words/${wid}/explain-deeper`, { method: 'POST' });
+            if (res.ok) {
+              const data = await res.json();
+              if (item) item.deep_explain = data.deep_explain;
+              explainWordBtn.innerHTML = '<span>🧠</span><span>فهمني أكتر ✓</span>';
+              box.innerHTML = renderDeepExplainBodyHTML(data.deep_explain);
+              box.classList.add('open');
+            } else {
+              explainWordBtn.innerHTML = '<span>🧠</span><span>فهمني أكتر</span>';
+              showToast('⚠️ تعذر تحميل الشرح العميق حالياً.');
+            }
+          } catch (_) {
+            explainWordBtn.innerHTML = '<span>🧠</span><span>فهمني أكتر</span>';
+          } finally {
+            explainWordBtn.disabled = false;
+          }
+          return;
+        }
+
+        // Explain Deeper (Clipboard Drawer Card)
+        const explainClipBtn = e.target.closest('[data-explain-clip]');
+        if (explainClipBtn) {
+          e.stopPropagation();
+          const cid = parseInt(explainClipBtn.getAttribute('data-explain-clip'), 10);
+          const box = document.querySelector(`[data-deep-clip-box="${cid}"]`);
+          if (!box) return;
+          if (box.classList.contains('open')) {
+            box.classList.remove('open');
+            return;
+          }
+          const clip = (cachedVocabClips || []).find(c => c.id === cid);
+          if (clip && clip.deep_explain && clip.deep_explain.summary_ar) {
+            box.innerHTML = renderDeepExplainBodyHTML(clip.deep_explain);
+            box.classList.add('open');
+            return;
+          }
+          explainClipBtn.disabled = true;
+          explainClipBtn.innerHTML = '<span>⏳</span><span>جاري الشرح...</span>';
+          try {
+            const res = await fetch(`/api/clips/${cid}/explain-deeper`, { method: 'POST' });
+            if (res.ok) {
+              const data = await res.json();
+              if (clip) clip.deep_explain = data.deep_explain;
+              explainClipBtn.innerHTML = '<span>🧠</span><span>فهمني أكتر ✓</span>';
+              box.innerHTML = renderDeepExplainBodyHTML(data.deep_explain);
+              box.classList.add('open');
+            } else {
+              explainClipBtn.innerHTML = '<span>🧠</span><span>فهمني أكتر</span>';
+              showToast('⚠️ تعذر تحميل الشرح العميق حالياً.');
+            }
+          } catch (_) {
+            explainClipBtn.innerHTML = '<span>🧠</span><span>فهمني أكتر</span>';
+          } finally {
+            explainClipBtn.disabled = false;
+          }
+          return;
+        }
+
         // Speak Fixed Preposition Mini Example
         const speakPrepBtn = e.target.closest('[data-speak-prep-ex]');
         if (speakPrepBtn) {
@@ -3893,7 +4153,7 @@
               </div>
             </div>
             ${renderUsageMetaHTML(clip.usage_meta)}
-            ${renderPrepositionMetaHTML(clip.preposition_meta)}
+            ${renderPrepositionMetaHTML(clip.preposition_meta, { clipId: clip.id, deepExplain: clip.deep_explain })}
             <div class="clip-details-drawer">
               ${clip.grammar_explanation ? `<div class="mb-2 text-indigo-300 font-semibold leading-relaxed">📖 ${escapeHTML(clip.grammar_explanation)}</div>` : ''}
               ${clip.synonyms && clip.synonyms.length > 0 ? `
@@ -4016,7 +4276,7 @@
               .finally(() => { clipsUsageEnrichPending = false; });
           }
 
-          const missingPreps = cachedVocabClips.filter(c => !c.preposition_meta || c.preposition_meta.schema_version !== 2);
+          const missingPreps = cachedVocabClips.filter(c => !c.preposition_meta || c.preposition_meta.schema_version !== 3);
           if (missingPreps.length > 0 && !clipsPrepEnrichPending) {
             clipsPrepEnrichPending = true;
             fetch('/api/clips/enrich-prepositions', {

@@ -52,6 +52,7 @@ from app.gemini_service import (
 )
 from app.preposition_service import (
     analyze_prepositions_batch,
+    generate_deep_explain,
     lookup_known_preposition,
     normalize_preposition_meta,
 )
@@ -543,7 +544,7 @@ async def enrich_clips_usage_endpoint():
 async def enrich_clips_prepositions_endpoint():
     """Enriches any saved clips missing preposition_meta in SQLite via strict valency analysis."""
     clips = get_clips()
-    missing = [c for c in clips if not c.get("preposition_meta") or c["preposition_meta"].get("schema_version") != 2]
+    missing = [c for c in clips if not c.get("preposition_meta") or c["preposition_meta"].get("schema_version") != 3]
     if not missing:
         return {"status": "ok", "enriched_count": 0, "items": clips}
 
@@ -611,6 +612,27 @@ async def explain_clip_endpoint(clip_id: int = Path(..., ge=1)):
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(kme))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Explain clip error: {str(e)}")
+
+
+@app.post("/api/clips/{clip_id}/explain-deeper", tags=["Clips"])
+async def explain_clip_deeper_endpoint(clip_id: int = Path(..., ge=1)):
+    """Returns permanently cached deep Arabic explanation ('فهمني أكتر') for a saved clip."""
+    clip = get_clip_by_id(clip_id)
+    if not clip:
+        raise HTTPException(status_code=404, detail="Clip not found")
+
+    existing = clip.get("deep_explain")
+    if isinstance(existing, dict) and existing.get("summary_ar"):
+        return {"clip_id": clip_id, "deep_explain": existing, "cached": True}
+
+    generated = await asyncio.to_thread(
+        generate_deep_explain,
+        clip["text"],
+        clip.get("arabic_meaning", ""),
+        clip.get("preposition_meta"),
+    )
+    update_clip(clip_id=clip_id, deep_explain=generated)
+    return {"clip_id": clip_id, "deep_explain": generated, "cached": False}
 
 
 @app.delete("/api/clips/{clip_id}", tags=["Clips"])

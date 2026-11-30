@@ -291,12 +291,12 @@
     <nav class="nav-tabs-container">
       <button id="tab-btn-vocab" class="nav-tab-btn tab-vocab active" title="بنك المفردات التفاعلي، استخراج الجداول، النطق وتصنيف Akkusativ/Dativ (Alt+1)">
         <span>📚 بنك المفردات التفاعلي</span>
-        <span class="tab-badge">v25</span>
+        <span class="tab-badge">v26</span>
       </button>
 
       <button id="tab-btn-coach" class="nav-tab-btn tab-coach" title="مدرب المحادثة والنطق الصوتي المباشر بالذكاء الاصطناعي (Alt+2)">
         <span>🎙️ مدرب المحادثة والنطق</span>
-        <span class="tab-badge">v28</span>
+        <span class="tab-badge">v29</span>
       </button>
     </nav>
 
@@ -334,20 +334,20 @@
 
   <!-- Main Viewport Holding Both 100% Unaltered Apps -->
   <main id="viewport-container">
-    <!-- Frame 1: Vocab Tutor (sprechen1 v25) -->
+    <!-- Frame 1: Vocab Tutor (sprechen1 v26) -->
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      src="/vocab/?v=4.7"
+      src="/vocab/?v=4.8"
       allow="microphone *; camera *; clipboard-read *; clipboard-write *; display-capture *"
       title="Vocab Tutor Platform"
     ></iframe>
 
-    <!-- Frame 2: German Coach (v28) -->
+    <!-- Frame 2: German Coach (v29) -->
     <iframe
       id="frame-coach"
       class="app-frame"
-      src="/coach/?v=33.0"
+      src="/coach/?v=34.0"
       allow="microphone *; camera *; clipboard-read *; clipboard-write *; display-capture *"
       title="German Speaking Coach"
     ></iframe>
@@ -379,7 +379,7 @@
           frameVocab.classList.add('active');
           frameCoach.classList.remove('active');
           btnExternal.href = '/vocab/';
-          document.title = 'بنك المفردات التفاعلي (v25) | Deutsch All-in-One';
+          document.title = 'بنك المفردات التفاعلي (v26) | Deutsch All-in-One';
         } else {
           masterHeader.classList.remove('scroll-collapsed');
           tabBtnCoach.classList.add('active');
@@ -387,7 +387,7 @@
           frameCoach.classList.add('active');
           frameVocab.classList.remove('active');
           btnExternal.href = '/coach/';
-          document.title = 'مدرب المحادثة والنطق الصوتي (v28) | Deutsch All-in-One';
+          document.title = 'مدرب المحادثة والنطق الصوتي (v29) | Deutsch All-in-One';
         }
       }
 

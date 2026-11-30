@@ -1067,10 +1067,10 @@ body {
 }
 
 .prep-mode-hybrid {
-  background: #FFF7ED;
-  border: 1px solid #FDBA74;
-  border-inline-start: 4px solid #EA580C;
-  color: #7C2D12;
+  background: #F5F3FF;
+  border: 1px solid #C4B5FD;
+  border-inline-start: 4px solid #6D28D9;
+  color: #3B0764;
 }
 
 .prep-mode-required {
@@ -1104,9 +1104,9 @@ body {
 }
 
 .prep-mode-badge-hybrid {
-  background: #FFEDD5;
-  color: #9A3412;
-  border: 1px solid #FB923C;
+  background: #EDE9FE;
+  color: #5B21B6;
+  border: 1px solid #8B5CF6;
 }
 
 .prep-mode-badge-required {
@@ -1218,6 +1218,112 @@ body {
   font-weight: 700;
   font-size: 0.75rem;
   line-height: 1.45;
+}
+
+.prep-refl-badge {
+  background: #FCE7F3;
+  color: #831843;
+  border: 1px solid #F9A8D4;
+  border-radius: 9999px;
+  padding: 1px 7px;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.prep-formula-pill {
+  background: rgba(109, 40, 217, 0.08);
+  color: #4C1D95;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-family: 'Lexend', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.prep-ex-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.prep-ex-ar {
+  color: #334155;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding-inline-start: 4px;
+}
+
+.prep-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.btn-explain-deeper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(135deg, #6D28D9, #4F46E5);
+  color: #FFFFFF;
+  border: 1px solid #7C3AED;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-size: 0.73rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-explain-deeper:hover {
+  filter: brightness(1.08);
+}
+
+.deep-explain-drawer {
+  display: none;
+  margin-top: 6px;
+  padding: 9px 11px;
+  background: #FFFFFF;
+  border: 1px solid #C4B5FD;
+  border-radius: 9px;
+  font-size: 0.77rem;
+  color: #1E293B;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.deep-explain-drawer.open {
+  display: flex;
+}
+
+.deep-explain-summary {
+  font-weight: 700;
+  color: #1E1B4B;
+  line-height: 1.5;
+}
+
+.deep-explain-meaning-card {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.deep-explain-trap {
+  background: #FFF1F2;
+  color: #881337;
+  border: 1px solid #FECDD3;
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-weight: 700;
 }
 
 /* Real Fluorescent Yellow Highlighter for Section 3 Corrected Words */

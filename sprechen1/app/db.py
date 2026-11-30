@@ -66,6 +66,7 @@ def init_db() -> None:
             is_special BOOLEAN DEFAULT 0,
             usage_meta_json TEXT DEFAULT '',
             preposition_meta_json TEXT DEFAULT '',
+            deep_explain_json TEXT DEFAULT '',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
@@ -109,6 +110,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE vocabulary_words ADD COLUMN usage_meta_json TEXT DEFAULT ''")
         if "preposition_meta_json" not in cols:
             conn.execute("ALTER TABLE vocabulary_words ADD COLUMN preposition_meta_json TEXT DEFAULT ''")
+        if "deep_explain_json" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN deep_explain_json TEXT DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_vocab_case ON vocabulary_words(grammatical_case)")
 
         # Backfill grammatical_case for any existing vocabulary rows

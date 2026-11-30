@@ -2031,7 +2031,30 @@
     `;
   }
 
-  function renderPrepositionMetaHTML(meta) {
+  function renderDeepExplainBodyHTML(deep) {
+    if (!deep || typeof deep !== 'object') return '';
+    const meaningsHtml = (deep.meanings || []).map((m) => `
+      <div class="deep-explain-meaning-card">
+        ${m.title_ar ? `<div style="font-weight:800; color:#4C1D95;">${escapeHtml(m.title_ar)}</div>` : ''}
+        ${m.pattern ? `<div><span class="prep-formula-pill de-text" dir="ltr">${escapeHtml(m.pattern)}</span></div>` : ''}
+        ${m.example_de ? `
+          <div class="prep-ex-wrap">
+            <div><button type="button" class="prep-mini-ex-btn de-text" data-speak-prep-ex="${escapeHtml(m.example_de)}" title="استمع للمثال">${escapeHtml(m.example_de)} 🔊</button></div>
+            ${m.example_ar ? `<div class="prep-ex-ar">${escapeHtml(m.example_ar)}</div>` : ''}
+          </div>
+        ` : ''}
+      </div>
+    `).join('');
+
+    return `
+      ${deep.summary_ar ? `<div class="deep-explain-summary">${escapeHtml(deep.summary_ar)}</div>` : ''}
+      ${meaningsHtml}
+      ${deep.reflexive_note_ar ? `<div class="prep-pattern-tip">🔄 ${escapeHtml(deep.reflexive_note_ar)}</div>` : ''}
+      ${deep.common_mistake_ar ? `<div class="deep-explain-trap">⚠️ خطأ شائع: ${escapeHtml(deep.common_mistake_ar)}</div>` : ''}
+    `;
+  }
+
+  function renderPrepositionMetaHTML(meta, opts = {}) {
     if (!meta || typeof meta !== 'object') return '';
     const hasPrep = Boolean(meta.has_preposition && Array.isArray(meta.items) && meta.items.length > 0);
     const mode = meta.usage_mode || (hasPrep ? 'required_prep' : 'direct_only');
@@ -2042,26 +2065,40 @@
           ? { boxCls: 'prep-mode-hybrid', badgeCls: 'prep-mode-badge-hybrid', label: '🔀 مباشرة + حرف جر شائع' }
           : { boxCls: 'prep-mode-direct', badgeCls: 'prep-mode-badge-direct', label: '✅ تُستخدم مباشرة بدون حرف جر' });
 
+    const reflBadge = meta.is_reflexive ? `<span class="prep-refl-badge">🔄 انعكاسي (sich)</span>` : '';
     const patternPill = meta.direct_pattern
       ? `<span class="prep-direct-pattern de-text" dir="ltr">${escapeHtml(meta.direct_pattern)}</span>`
       : '';
     const directNote = meta.direct_note_ar
       ? `<span class="prep-direct-note">${escapeHtml(meta.direct_note_ar)}</span>`
       : '';
+    const directExHtml = meta.direct_example
+      ? `<div class="prep-ex-wrap">
+           <div><button type="button" class="prep-mini-ex-btn de-text" data-speak-prep-ex="${escapeHtml(meta.direct_example)}" title="استمع للجملة">${escapeHtml(meta.direct_example)} 🔊</button></div>
+           ${meta.direct_example_ar ? `<div class="prep-ex-ar">${escapeHtml(meta.direct_example_ar)}</div>` : ''}
+         </div>`
+      : '';
 
     const itemsHtml = hasPrep ? meta.items.map((it) => {
       const cShort = (it.case_short || '').trim() || (it.case === 'Dativ' ? '+D' : (it.case === 'Genitiv' ? '+G' : '+A'));
       const cClass = cShort === '+D' ? 'prep-case-dat' : (cShort === '+G' ? 'prep-case-gen' : 'prep-case-akk');
       const strengthLabel = it.strength === 'common' ? 'شائع' : 'ثابت';
-      const exBtn = it.mini_example
-        ? `<button type="button" class="prep-mini-ex-btn de-text" data-speak-prep-ex="${escapeHtml(it.mini_example)}" title="استمع للمثال">${escapeHtml(it.mini_example)} 🔊</button>`
+      const formulaHtml = it.formula && it.formula !== `${it.preposition} (${cShort})`
+        ? `<span class="prep-formula-pill de-text" dir="ltr">${escapeHtml(it.formula)}</span>`
+        : '';
+      const exHtml = it.mini_example
+        ? `<div class="prep-ex-wrap">
+             <div><button type="button" class="prep-mini-ex-btn de-text" data-speak-prep-ex="${escapeHtml(it.mini_example)}" title="استمع للمثال">${escapeHtml(it.mini_example)} 🔊</button></div>
+             ${it.mini_example_ar ? `<div class="prep-ex-ar">${escapeHtml(it.mini_example_ar)}</div>` : ''}
+           </div>`
         : '';
       return `
         <div class="prep-item-row">
           <span class="prep-pill ${cClass}" dir="ltr">${escapeHtml(it.preposition)} (${escapeHtml(cShort)})</span>
           <span class="prep-strength-tag">${strengthLabel}</span>
+          ${formulaHtml}
           ${it.when_ar ? `<span class="prep-when-ar">${escapeHtml(it.when_ar)}</span>` : ''}
-          ${exBtn}
+          ${exHtml}
         </div>
       `;
     }).join('') : '';
@@ -2070,15 +2107,31 @@
       ? `<div class="prep-pattern-tip">${escapeHtml(meta.pattern_tip_ar)}</div>`
       : '';
 
+    const clipId = opts.clipId;
+    const deepCached = opts.deepExplain;
+    const deeperBtnHtml = clipId
+      ? `<div class="prep-footer-bar">
+           <button type="button" class="btn-explain-deeper" data-explain-clip="${clipId}">
+             <span>🧠</span><span>فهمني أكتر${deepCached ? ' ✓' : ''}</span>
+           </button>
+         </div>
+         <div class="deep-explain-drawer${opts.isDeepOpen ? ' open' : ''}" data-deep-clip-box="${clipId}">
+           ${deepCached ? renderDeepExplainBodyHTML(deepCached) : ''}
+         </div>`
+      : '';
+
     return `
       <div class="prep-guide-box ${modeMeta.boxCls}">
         <div class="prep-mode-top">
           <span class="prep-mode-badge ${modeMeta.badgeCls}">${modeMeta.label}</span>
+          ${reflBadge}
           ${patternPill}
           ${directNote}
         </div>
+        ${directExHtml}
         ${itemsHtml ? `<div class="prep-items-list">${itemsHtml}</div>` : ''}
         ${tipHtml}
+        ${deeperBtnHtml}
       </div>
     `;
   }
@@ -2132,7 +2185,7 @@
           </div>
         </div>
         ${renderUsageMetaHTML(clip.usage_meta)}
-        ${renderPrepositionMetaHTML(clip.preposition_meta)}
+        ${renderPrepositionMetaHTML(clip.preposition_meta, { clipId: clip.id, deepExplain: clip.deep_explain })}
         <div class="clip-details-drawer ${clip.is_open ? 'open' : ''}">
           ${clip.grammar_explanation ? `<div style="font-weight:600; margin-bottom:6px;">📖 ${escapeHtml(clip.grammar_explanation)}</div>` : ''}
           ${clip.synonyms && clip.synonyms.length > 0 ? `<div style="font-size:0.85rem; margin-bottom:4px;"><strong>مرادفات:</strong> <span class="de-text">${escapeHtml(clip.synonyms.join(', '))}</span></div>` : ''}
@@ -2157,6 +2210,48 @@
           speakGerman(btn.getAttribute('data-speak-prep-ex'));
         };
       });
+      const deeperBtn = card.querySelector('.btn-explain-deeper');
+      if (deeperBtn) {
+        deeperBtn.onclick = async (e) => {
+          e.stopPropagation();
+          const box = card.querySelector(`[data-deep-clip-box="${clip.id}"]`);
+          if (!box) return;
+          if (box.classList.contains('open')) {
+            box.classList.remove('open');
+            return;
+          }
+          if (clip.deep_explain && clip.deep_explain.summary_ar) {
+            box.innerHTML = renderDeepExplainBodyHTML(clip.deep_explain);
+            box.querySelectorAll('.prep-mini-ex-btn').forEach((b) => {
+              b.onclick = (ev) => { ev.stopPropagation(); speakGerman(b.getAttribute('data-speak-prep-ex')); };
+            });
+            box.classList.add('open');
+            return;
+          }
+          deeperBtn.disabled = true;
+          deeperBtn.innerHTML = '<span>⏳</span><span>جاري الشرح...</span>';
+          try {
+            const res = await fetch(`/api/clips/${clip.id}/explain-deeper`, { method: 'POST' });
+            if (res.ok) {
+              const data = await res.json();
+              clip.deep_explain = data.deep_explain;
+              deeperBtn.innerHTML = '<span>🧠</span><span>فهمني أكتر ✓</span>';
+              box.innerHTML = renderDeepExplainBodyHTML(clip.deep_explain);
+              box.querySelectorAll('.prep-mini-ex-btn').forEach((b) => {
+                b.onclick = (ev) => { ev.stopPropagation(); speakGerman(b.getAttribute('data-speak-prep-ex')); };
+              });
+              box.classList.add('open');
+            } else {
+              deeperBtn.innerHTML = '<span>🧠</span><span>فهمني أكتر</span>';
+              showToast('تعذر تحميل الشرح العميق حالياً.', 2200);
+            }
+          } catch (_) {
+            deeperBtn.innerHTML = '<span>🧠</span><span>فهمني أكتر</span>';
+          } finally {
+            deeperBtn.disabled = false;
+          }
+        };
+      }
       card.querySelector('.btn-star-clip').onclick = async () => {
         const nextState = !isSpecial;
         const patchRes = await fetch(`/api/clips/${clip.id}/special`, {
@@ -2218,7 +2313,7 @@
           .finally(() => { isEnrichingClipUsage = false; });
       }
 
-      const hasMissingPreps = state.clipsList.some((c) => !c.preposition_meta || c.preposition_meta.schema_version !== 2);
+      const hasMissingPreps = state.clipsList.some((c) => !c.preposition_meta || c.preposition_meta.schema_version !== 3);
       if (hasMissingPreps && !isEnrichingClipPreps) {
         isEnrichingClipPreps = true;
         fetch('/api/clips/enrich-prepositions', { method: 'POST' })
