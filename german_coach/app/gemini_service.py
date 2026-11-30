@@ -7,6 +7,7 @@ from google import genai
 from google.genai import types
 from google.genai.errors import APIError
 from app.config import GEMINI_API_KEY, GEMINI_MODEL
+from app.preposition_service import normalize_preposition_meta
 
 logger = logging.getLogger(__name__)
 
@@ -436,6 +437,10 @@ Erkläre das angegebene deutsche Wort präzise:
   - "context": genau "street", "work", "news_politics", "literary" oder "technical"
   - "spoken_note": Sehr kurze arabische Notiz zur realen Verwendung (max 8-10 Wörter)
   - "street_alternative": Natürliche gesprochene Alltags-Alternative auf Deutsch falls das Wort selten/gehoben/formell ist, sonst null
+- "preposition_meta": Feste Präpositionen Objekt (NUR bei Verben/Adjektiven/Nomen mit ECHTER fester Präposition wie "warten auf +A", "stolz auf +A", "die Angst vor +D"; bei normalen Akkusativ/Dativ-Objekten oder normalen Nomen "has_preposition": false, "items": [], "pattern_tip_ar": null):
+  - "has_preposition": boolean
+  - "items": Liste von {"preposition": "...", "case": "Akkusativ|Dativ|Genitiv", "case_short": "+A|+D|+G", "when_ar": "...", "mini_example": "...", "pattern_key": "..."}
+  - "pattern_tip_ar": Kurze arabische Merkregel beginnend mit "💡 قاعدة سريعة: ..." (oder null)
 
 Antworte ausschließlich im JSON-Format:
 {
@@ -451,6 +456,11 @@ Antworte ausschließlich im JSON-Format:
     "context": "street",
     "spoken_note": "...",
     "street_alternative": null
+  },
+  "preposition_meta": {
+    "has_preposition": false,
+    "items": [],
+    "pattern_tip_ar": null
   }
 }
 """
@@ -483,6 +493,7 @@ def explain_word(word: str) -> Dict[str, Any]:
             "arabic_meaning": parsed.get("arabic_meaning", ""),
             "examples": parsed.get("examples") or [],
             "usage_meta": normalize_usage_meta(parsed.get("usage_meta"), clean_word),
+            "preposition_meta": normalize_preposition_meta(parsed.get("preposition_meta"), clean_word),
         }
     except Exception as e:
         logger.error(f"Explain word failed: {e}")
@@ -505,6 +516,7 @@ Du bist ein deutscher Sprachexperte. Analysiere den gespeicherten deutschen Ausd
   - "context": genau "street", "work", "news_politics", "literary" oder "technical"
   - "spoken_note": Sehr kurze arabische Notiz zur realen Verwendung im Alltag (max 8-10 Wörter)
   - "street_alternative": Natürliche gesprochene Alltags-Alternative auf Deutsch falls das Wort selten/formell/literarisch ist, sonst null
+- "preposition_meta": Feste Präpositionen Objekt (NUR bei Verben/Adjektiven/Nomen mit ECHTER fester Präposition wie "warten auf +A", "stolz auf +A"; sonst "has_preposition": false, "items": [], "pattern_tip_ar": null).
 
 Antworte ausschließlich im JSON-Format:
 {
@@ -521,6 +533,11 @@ Antworte ausschließlich im JSON-Format:
     "context": "street",
     "spoken_note": "...",
     "street_alternative": null
+  },
+  "preposition_meta": {
+    "has_preposition": false,
+    "items": [],
+    "pattern_tip_ar": null
   }
 }
 """
@@ -554,6 +571,7 @@ def explain_clip(text: str) -> Dict[str, Any]:
             "synonyms": parsed.get("synonyms") or [],
             "examples": parsed.get("examples") or [],
             "usage_meta": normalize_usage_meta(parsed.get("usage_meta"), clean_text),
+            "preposition_meta": normalize_preposition_meta(parsed.get("preposition_meta"), clean_text),
         }
     except Exception as e:
         logger.error(f"Explain clip failed: {e}")

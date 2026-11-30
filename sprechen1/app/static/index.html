@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v23)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v24)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -379,6 +379,116 @@
     #vocab-clips-drawer .usage-note-text {
       color: #cbd5e1;
     }
+
+    /* Fixed Prepositions & Smart Pattern Guide */
+    .prep-guide-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 10px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .prep-guide-header {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 800;
+      color: #0f766e;
+      font-size: 11px;
+    }
+    .prep-items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .prep-item-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .prep-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-family: 'Inter', sans-serif;
+      font-weight: 800;
+      font-size: 11px;
+    }
+    .prep-case-akk {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #7dd3fc;
+    }
+    .prep-case-dat {
+      background: #ede9fe;
+      color: #5b21b6;
+      border: 1px solid #c4b5fd;
+    }
+    .prep-case-gen {
+      background: #fce7f3;
+      color: #9d174d;
+      border: 1px solid #f9a8d4;
+    }
+    .prep-when-ar {
+      color: #1e293b;
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .prep-mini-ex-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .prep-mini-ex-btn:hover {
+      background: #e0f2fe;
+      border-color: #38bdf8;
+    }
+    .prep-pattern-tip {
+      background: #eef2ff;
+      color: #312e81;
+      border: 1px solid #c7d2fe;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-weight: 700;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    #vocab-clips-drawer .prep-guide-box {
+      background: rgba(15, 118, 110, 0.16);
+      border-color: rgba(94, 234, 212, 0.3);
+    }
+    #vocab-clips-drawer .prep-guide-header {
+      color: #5eead4;
+    }
+    #vocab-clips-drawer .prep-when-ar {
+      color: #e2e8f0;
+    }
+    #vocab-clips-drawer .prep-mini-ex-btn {
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+    #vocab-clips-drawer .prep-pattern-tip {
+      background: rgba(99, 102, 241, 0.2);
+      color: #c7d2fe;
+      border-color: rgba(129, 140, 248, 0.35);
+    }
     .clip-main-row {
       display: flex;
       align-items: center;
@@ -556,7 +666,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v23</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v24</span>
               </span>
             </a>
           </div>
@@ -752,6 +862,9 @@
             </button>
             <button type="button" data-status="verbs" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-teal-50 text-teal-900 border-teal-300 hover:bg-teal-100">
               ⏳ الأفعال والبيرفكت (<span id="filter-verbs-count">0</span>)
+            </button>
+            <button type="button" data-status="prep" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-cyan-50 text-cyan-900 border-cyan-300 hover:bg-cyan-100" title="الكلمات التي تأخذ حرف جر ثابت">
+              🔗 حروف جر ثابتة (<span id="filter-prep-count">0</span>)
             </button>
             <button type="button" data-status="special" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100">
               ⭐ مميز جداً (<span id="filter-special-count">0</span>)
@@ -1874,6 +1987,7 @@
           currentDocInfo = data.document;
           vocabItems = data.words || [];
           usageEnrichAttemptedIds.clear();
+          prepEnrichAttemptedIds.clear();
           vocabItems.forEach(it => learnGenderFromGermanTerm(it.word));
 
           // Sort alphabetically by default and number sequentially from 1 to N
@@ -1958,6 +2072,7 @@
         const total = vocabItems.length;
         const learnedCount = learnedSet.size;
         const specialCount = vocabItems.filter(i => Boolean(i.is_special)).length;
+        const prepCount = vocabItems.filter(i => Boolean(i.preposition_meta && i.preposition_meta.has_preposition)).length;
         const verbsCount = vocabItems.filter(i => Boolean(i.perfekt || i.praeteritum || i.is_verb)).length;
         const remainingCount = Math.max(0, total - learnedCount);
         const percent = total > 0 ? Math.round((learnedCount / total) * 100) : 0;
@@ -1974,6 +2089,8 @@
 
         document.getElementById('filter-all-count').textContent = total;
         document.getElementById('filter-verbs-count').textContent = verbsCount;
+        const filterPrepEl = document.getElementById('filter-prep-count');
+        if (filterPrepEl) filterPrepEl.textContent = prepCount;
         const filterSpecialEl = document.getElementById('filter-special-count');
         if (filterSpecialEl) filterSpecialEl.textContent = specialCount;
         const filterRevEl = document.getElementById('filter-review-count');
@@ -2040,6 +2157,7 @@
 
           // Status filter pills:
           if (currentStatus === 'verbs' && !item.perfekt && !item.praeteritum && !item.is_verb) return false;
+          if (currentStatus === 'prep' && !(item.preposition_meta && item.preposition_meta.has_preposition)) return false;
           if (currentStatus === 'special' && !item.is_special) return false;
           if (currentStatus === 'review' && !reviewSet.has(item.id)) return false;
           if (currentStatus === 'learned' && !learnedSet.has(item.id)) return false;
@@ -2174,6 +2292,7 @@
                   synonyms: item.synonymList || [],
                   examples: clipExamples,
                   usage_meta: item.usage_meta || null,
+                  preposition_meta: item.preposition_meta || null,
                   is_special: true
                 })
               });
@@ -2470,6 +2589,92 @@
           const remaining = items.filter(it => !it.usage_meta && it.id && !usageEnrichAttemptedIds.has(it.id));
           if (remaining.length > 0 && currentDocumentId === docId) {
             setTimeout(() => enqueueMissingUsageEnrichment(docId, items), 250);
+          }
+        }
+      }
+
+      // ==========================================
+      // FIXED PREPOSITIONS & SMART PATTERN GUIDE
+      // ==========================================
+      const prepEnrichAttemptedIds = new Set();
+      let prepBatchRunning = false;
+
+      function renderPrepositionMetaHTML(meta) {
+        if (!meta || typeof meta !== 'object' || !meta.has_preposition || !Array.isArray(meta.items) || meta.items.length === 0) {
+          return '';
+        }
+        const itemsHtml = meta.items.map(it => {
+          const cShort = (it.case_short || '').trim() || (it.case === 'Dativ' ? '+D' : (it.case === 'Genitiv' ? '+G' : '+A'));
+          const cClass = cShort === '+D' ? 'prep-case-dat' : (cShort === '+G' ? 'prep-case-gen' : 'prep-case-akk');
+          const exBtn = it.mini_example
+            ? `<button type="button" class="prep-mini-ex-btn font-german" data-speak-prep-ex="${escapeHTML(it.mini_example)}" title="استمع للمثال">${escapeHTML(it.mini_example)} 🔊</button>`
+            : '';
+          return `
+            <div class="prep-item-row">
+              <span class="prep-pill ${cClass}" dir="ltr">${escapeHTML(it.preposition)} (${escapeHTML(cShort)})</span>
+              ${it.when_ar ? `<span class="prep-when-ar">${escapeHTML(it.when_ar)}</span>` : ''}
+              ${exBtn}
+            </div>
+          `;
+        }).join('');
+
+        const tipHtml = meta.pattern_tip_ar
+          ? `<div class="prep-pattern-tip">${escapeHTML(meta.pattern_tip_ar)}</div>`
+          : '';
+
+        return `
+          <div class="prep-guide-box">
+            <div class="prep-guide-header">
+              <span>🔗</span>
+              <span>حروف الجر الثابتة والقاعدة الذكية</span>
+            </div>
+            <div class="prep-items-list">${itemsHtml}</div>
+            ${tipHtml}
+          </div>
+        `;
+      }
+
+      async function enqueueMissingPrepositionEnrichment(docId, items) {
+        if (!docId || prepBatchRunning || !Array.isArray(items) || items.length === 0) return;
+        const missing = items.filter(it => (it.preposition_meta === null || it.preposition_meta === undefined) && it.id && !prepEnrichAttemptedIds.has(it.id));
+        if (missing.length === 0) return;
+
+        const batch = missing.slice(0, 15);
+        batch.forEach(it => prepEnrichAttemptedIds.add(it.id));
+        prepBatchRunning = true;
+
+        try {
+          const res = await fetch('/api/vocab/preposition-meta/batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              word_ids: batch.map(it => it.id)
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const map = data.preposition_map || {};
+            let prepCountChanged = false;
+            Object.entries(map).forEach(([idStr, meta]) => {
+              const wid = parseInt(idStr, 10);
+              const found = vocabItems.find(x => x.id === wid);
+              if (found && meta) {
+                found.preposition_meta = meta;
+                if (meta.has_preposition) prepCountChanged = true;
+              }
+              document.querySelectorAll(`[data-prep-slot="${wid}"]`).forEach(slot => {
+                slot.innerHTML = renderPrepositionMetaHTML(meta);
+              });
+            });
+            if (prepCountChanged) updateProgressUI();
+          }
+        } catch (err) {
+          console.warn('Vocab preposition-meta batch error:', err);
+        } finally {
+          prepBatchRunning = false;
+          const remaining = items.filter(it => (it.preposition_meta === null || it.preposition_meta === undefined) && it.id && !prepEnrichAttemptedIds.has(it.id));
+          if (remaining.length > 0 && currentDocumentId === docId) {
+            setTimeout(() => enqueueMissingPrepositionEnrichment(docId, items), 250);
           }
         }
       }
@@ -2838,6 +3043,9 @@
                   <!-- Native Usage & Context Badges -->
                   <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
 
+                  <!-- Fixed Prepositions & Smart Pattern Guide -->
+                  <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta)}</div>
+
                   <!-- Accordion Examples Box -->
                   ${renderExampleBoxHTML(item)}
 
@@ -2972,6 +3180,7 @@
                 <td class="py-3 px-4 align-top">
                   <div class="font-bold text-slate-900 text-sm">${escapeHTML(item.arabic)}</div>
                   <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
+                  <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta)}</div>
                 </td>
                 <td class="py-3 px-4 align-top" dir="ltr">
                   <div class="flex flex-wrap gap-1">
@@ -2995,12 +3204,22 @@
         }
 
         enqueueMissingUsageEnrichment(currentDocumentId, filtered);
+        enqueueMissingPrepositionEnrichment(currentDocumentId, filtered);
       }
 
       // ==========================================
       // GLOBAL EVENT DELEGATION FOR CARDS & TABLE
       // ==========================================
       document.body.addEventListener('click', function (e) {
+        // Speak Fixed Preposition Mini Example
+        const speakPrepBtn = e.target.closest('[data-speak-prep-ex]');
+        if (speakPrepBtn) {
+          e.stopPropagation();
+          const exText = speakPrepBtn.getAttribute('data-speak-prep-ex');
+          if (exText) speakGermanText(null, exText);
+          return;
+        }
+
         // Speak Street Alternative (Usage Meta)
         const speakAltBtn = e.target.closest('[data-speak-alt]');
         if (speakAltBtn) {
@@ -3579,6 +3798,7 @@
               </div>
             </div>
             ${renderUsageMetaHTML(clip.usage_meta)}
+            ${renderPrepositionMetaHTML(clip.preposition_meta)}
             <div class="clip-details-drawer">
               ${clip.grammar_explanation ? `<div class="mb-2 text-indigo-300 font-semibold leading-relaxed">📖 ${escapeHTML(clip.grammar_explanation)}</div>` : ''}
               ${clip.synonyms && clip.synonyms.length > 0 ? `
@@ -3666,6 +3886,7 @@
       }
 
       let clipsUsageEnrichPending = false;
+      let clipsPrepEnrichPending = false;
       async function loadVocabClips() {
         try {
           const res = await fetch('/api/clips');
@@ -3698,6 +3919,24 @@
               })
               .catch(() => {})
               .finally(() => { clipsUsageEnrichPending = false; });
+          }
+
+          const missingPreps = cachedVocabClips.filter(c => c.preposition_meta === null || c.preposition_meta === undefined);
+          if (missingPreps.length > 0 && !clipsPrepEnrichPending) {
+            clipsPrepEnrichPending = true;
+            fetch('/api/clips/enrich-prepositions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' }
+            })
+              .then(r => (r.ok ? r.json() : null))
+              .then(info => {
+                if (info && Array.isArray(info.items)) {
+                  cachedVocabClips = info.items;
+                  renderVocabClipsDrawer();
+                }
+              })
+              .catch(() => {})
+              .finally(() => { clipsPrepEnrichPending = false; });
           }
         } catch (err) {
           console.error('Failed to load shared clips:', err);

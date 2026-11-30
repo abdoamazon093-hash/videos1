@@ -135,6 +135,13 @@ def get_document_words(
                     usage_meta = json.loads(raw_usage)
                 except Exception:
                     usage_meta = None
+            raw_prep = r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else ""
+            preposition_meta = None
+            if raw_prep:
+                try:
+                    preposition_meta = json.loads(raw_prep)
+                except Exception:
+                    preposition_meta = None
             all_items.append({
                 "id": wid,
                 "document_id": r["document_id"],
@@ -154,6 +161,7 @@ def get_document_words(
                 "is_special": bool(r["is_special"]) if "is_special" in r.keys() else False,
                 "from_clipboard": is_clip_doc,
                 "usage_meta": usage_meta,
+                "preposition_meta": preposition_meta,
                 "custom_example_de": r["custom_example_de"],
                 "custom_example_ar": r["custom_example_ar"],
                 "examples": ex_map.get(wid, [])
@@ -518,6 +526,7 @@ class AddFromClipboardRequest(BaseModel):
     document_id: Optional[int] = None
     is_special: bool = False
     usage_meta: Optional[Dict[str, Any]] = None
+    preposition_meta: Optional[Dict[str, Any]] = None
 
 
 class UsageBatchRequest(BaseModel):
@@ -572,6 +581,54 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
     return {"usage_map": usage_map}
 
 
+@router.post("/vocab/preposition-meta/batch")
+async def enrich_vocab_preposition_batch(payload: UsageBatchRequest):
+    """
+    Returns Fixed Prepositions & Smart Pattern Guide metadata for requested word_ids,
+    strictly distinguishing fixed prepositions from plain Akkusativ/Dativ objects and caching in SQLite.
+    """
+    from app.services.preposition_analyzer import enrich_preposition_batch_ai
+    clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:25]
+    if not clean_ids:
+        return {"preposition_map": {}}
+
+    prep_map: Dict[str, Any] = {}
+    missing_items: List[Dict[str, Any]] = []
+
+    with get_db() as conn:
+        placeholders = ",".join("?" for _ in clean_ids)
+        rows = conn.execute(
+            f"SELECT id, word, arabic, COALESCE(preposition_meta_json, '') AS preposition_meta_json FROM vocabulary_words WHERE id IN ({placeholders})",
+            clean_ids
+        ).fetchall()
+
+        for r in rows:
+            wid = r["id"]
+            raw = r["preposition_meta_json"]
+            if raw:
+                try:
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, dict) and "has_preposition" in parsed:
+                        prep_map[str(wid)] = parsed
+                        continue
+                except Exception:
+                    pass
+            missing_items.append({"id": wid, "word": r["word"], "arabic": r["arabic"]})
+
+    if missing_items:
+        enriched = await asyncio.to_thread(enrich_preposition_batch_ai, missing_items)
+        with get_db() as conn:
+            for wid, meta in enriched.items():
+                meta_json = json.dumps(meta, ensure_ascii=False)
+                conn.execute(
+                    "UPDATE vocabulary_words SET preposition_meta_json = ? WHERE id = ?",
+                    (meta_json, wid)
+                )
+                prep_map[str(wid)] = meta
+
+    return {"preposition_map": prep_map}
+
+
 @router.post("/vocab/add-from-clipboard")
 async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
     """
@@ -580,6 +637,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
     persistent storage in the dedicated smart clipboard document, and returns full word card data.
     """
     from app.services.usage_analyzer import normalize_usage_meta, enrich_usage_batch_ai
+    from app.services.preposition_analyzer import normalize_preposition_meta, enrich_preposition_batch_ai
     clean_text = payload.text.strip()
     if not clean_text:
         raise HTTPException(status_code=400, detail="Text cannot be empty")
@@ -588,9 +646,10 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
     clean_lower = clean_text.lower()
     req_special = bool(payload.is_special)
     usage_meta = normalize_usage_meta(payload.usage_meta, clean_text, clean_arabic) if payload.usage_meta else None
+    preposition_meta = normalize_preposition_meta(payload.preposition_meta, clean_text) if payload.preposition_meta else None
 
     # If Arabic meaning is missing, attempt quick dictionary lookup
-    if not clean_arabic or not usage_meta:
+    if not clean_arabic or not usage_meta or not preposition_meta:
         try:
             import httpx
             async with httpx.AsyncClient(timeout=2.5) as client:
@@ -601,6 +660,8 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
                         clean_arabic = data.get("arabic_meaning", "").strip()
                     if not usage_meta and data.get("usage_meta"):
                         usage_meta = normalize_usage_meta(data["usage_meta"], clean_text, clean_arabic)
+                    if not preposition_meta and data.get("preposition_meta"):
+                        preposition_meta = normalize_preposition_meta(data["preposition_meta"], clean_text)
         except Exception:
             pass
 
@@ -611,7 +672,15 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
         except Exception:
             usage_meta = None
 
+    if not preposition_meta:
+        try:
+            prep_res = await asyncio.to_thread(enrich_preposition_batch_ai, [{"id": 0, "word": clean_text, "arabic": clean_arabic}])
+            preposition_meta = prep_res.get(0)
+        except Exception:
+            preposition_meta = None
+
     usage_meta_json = json.dumps(usage_meta, ensure_ascii=False) if isinstance(usage_meta, dict) else ""
+    prep_meta_json = json.dumps(preposition_meta, ensure_ascii=False) if isinstance(preposition_meta, dict) else ""
 
     with get_db() as conn:
         # 1. Deduplication check across all vocabulary_words
@@ -619,7 +688,8 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
             """
             SELECT id, document_id, word, spoken_word, arabic,
                    COALESCE(is_special, 0) AS is_special,
-                   COALESCE(usage_meta_json, '') AS usage_meta_json
+                   COALESCE(usage_meta_json, '') AS usage_meta_json,
+                   COALESCE(preposition_meta_json, '') AS preposition_meta_json
             FROM vocabulary_words
             WHERE lower(word) = ? OR lower(spoken_word) = ?
             LIMIT 1
@@ -641,6 +711,11 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
                     "UPDATE vocabulary_words SET usage_meta_json = ? WHERE id = ?",
                     (usage_meta_json, existing["id"])
                 )
+            if prep_meta_json and not existing["preposition_meta_json"]:
+                conn.execute(
+                    "UPDATE vocabulary_words SET preposition_meta_json = ? WHERE id = ?",
+                    (prep_meta_json, existing["id"])
+                )
             existing_dict = dict(existing)
             existing_dict["is_special"] = bool(prev_special or req_special)
             existing_dict["spokenWord"] = existing_dict.get("spoken_word", existing_dict["word"])
@@ -651,6 +726,13 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
                     existing_dict["usage_meta"] = usage_meta
             else:
                 existing_dict["usage_meta"] = usage_meta
+            if existing["preposition_meta_json"]:
+                try:
+                    existing_dict["preposition_meta"] = json.loads(existing["preposition_meta_json"])
+                except Exception:
+                    existing_dict["preposition_meta"] = preposition_meta
+            else:
+                existing_dict["preposition_meta"] = preposition_meta
             return {
                 "status": "already_exists",
                 "exists": True,
@@ -689,8 +771,8 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
             INSERT INTO vocabulary_words (
                 document_id, page_number, word, spoken_word, youglish_query,
                 arabic, synonym, synonym_list_json, is_verb, perfekt,
-                created_at, praeteritum, grammatical_case, is_special, usage_meta_json
-            ) VALUES (?, 1, ?, ?, ?, ?, '', '[]', ?, '', CURRENT_TIMESTAMP, '', ?, ?, ?)
+                created_at, praeteritum, grammatical_case, is_special, usage_meta_json, preposition_meta_json
+            ) VALUES (?, 1, ?, ?, ?, ?, '', '[]', ?, '', CURRENT_TIMESTAMP, '', ?, ?, ?, ?)
             """,
             (
                 clip_doc_id,
@@ -701,7 +783,8 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
                 is_verb,
                 case_info,
                 1 if req_special else 0,
-                usage_meta_json
+                usage_meta_json,
+                prep_meta_json
             )
         )
         new_word_id = cursor.lastrowid
@@ -736,6 +819,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
             "from_clipboard": True,
             "is_special": req_special,
             "usage_meta": usage_meta,
+            "preposition_meta": preposition_meta,
             "is_learned": False,
             "is_review": False
         }

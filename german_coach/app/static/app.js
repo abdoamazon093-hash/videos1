@@ -109,6 +109,7 @@
   const btnInspSpeak = document.getElementById('btn-insp-speak');
   const btnInspSaveClip = document.getElementById('btn-insp-save-clip');
   const btnInspCopy = document.getElementById('btn-insp-copy');
+  const inspPrepSlot = document.getElementById('insp-prep-slot');
   const correctedHeroBox = document.getElementById('corrected-hero-box');
   const sentenceArabicMeaning = document.getElementById('sentence-arabic-meaning');
   const btnSpeakCorrected = document.getElementById('btn-speak-corrected');
@@ -1282,6 +1283,15 @@
         learnGenderFromGermanTerm(data.german_word);
         inspWordDe.textContent = data.german_word || word;
         inspWordAr.textContent = data.arabic_meaning ? `— ${data.arabic_meaning}` : '';
+        if (inspPrepSlot) {
+          inspPrepSlot.innerHTML = renderPrepositionMetaHTML(data.preposition_meta);
+          inspPrepSlot.querySelectorAll('.prep-mini-ex-btn').forEach((btn) => {
+            btn.onclick = (e) => {
+              e.stopPropagation();
+              speakGerman(btn.getAttribute('data-speak-prep-ex'));
+            };
+          });
+        }
         wordInspector.classList.add('show');
       }
     } catch (e) {
@@ -2021,6 +2031,41 @@
     `;
   }
 
+  function renderPrepositionMetaHTML(meta) {
+    if (!meta || typeof meta !== 'object' || !meta.has_preposition || !Array.isArray(meta.items) || meta.items.length === 0) {
+      return '';
+    }
+    const itemsHtml = meta.items.map((it) => {
+      const cShort = (it.case_short || '').trim() || (it.case === 'Dativ' ? '+D' : (it.case === 'Genitiv' ? '+G' : '+A'));
+      const cClass = cShort === '+D' ? 'prep-case-dat' : (cShort === '+G' ? 'prep-case-gen' : 'prep-case-akk');
+      const exBtn = it.mini_example
+        ? `<button type="button" class="prep-mini-ex-btn de-text" data-speak-prep-ex="${escapeHtml(it.mini_example)}" title="استمع للمثال">${escapeHtml(it.mini_example)} 🔊</button>`
+        : '';
+      return `
+        <div class="prep-item-row">
+          <span class="prep-pill ${cClass}" dir="ltr">${escapeHtml(it.preposition)} (${escapeHtml(cShort)})</span>
+          ${it.when_ar ? `<span class="prep-when-ar">${escapeHtml(it.when_ar)}</span>` : ''}
+          ${exBtn}
+        </div>
+      `;
+    }).join('');
+
+    const tipHtml = meta.pattern_tip_ar
+      ? `<div class="prep-pattern-tip">${escapeHtml(meta.pattern_tip_ar)}</div>`
+      : '';
+
+    return `
+      <div class="prep-guide-box">
+        <div class="prep-guide-header">
+          <span>🔗</span>
+          <span>حروف الجر الثابتة والقاعدة الذكية</span>
+        </div>
+        <div class="prep-items-list">${itemsHtml}</div>
+        ${tipHtml}
+      </div>
+    `;
+  }
+
   function renderClips() {
     const items = state.clipsList || [];
     const totalCount = items.length;
@@ -2070,6 +2115,7 @@
           </div>
         </div>
         ${renderUsageMetaHTML(clip.usage_meta)}
+        ${renderPrepositionMetaHTML(clip.preposition_meta)}
         <div class="clip-details-drawer ${clip.is_open ? 'open' : ''}">
           ${clip.grammar_explanation ? `<div style="font-weight:600; margin-bottom:6px;">📖 ${escapeHtml(clip.grammar_explanation)}</div>` : ''}
           ${clip.synonyms && clip.synonyms.length > 0 ? `<div style="font-size:0.85rem; margin-bottom:4px;"><strong>مرادفات:</strong> <span class="de-text">${escapeHtml(clip.synonyms.join(', '))}</span></div>` : ''}
@@ -2086,6 +2132,12 @@
         btn.onclick = (e) => {
           e.stopPropagation();
           speakGerman(btn.getAttribute('data-speak-alt'));
+        };
+      });
+      card.querySelectorAll('.prep-mini-ex-btn').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          speakGerman(btn.getAttribute('data-speak-prep-ex'));
         };
       });
       card.querySelector('.btn-star-clip').onclick = async () => {
@@ -2125,6 +2177,7 @@
   }
 
   let isEnrichingClipUsage = false;
+  let isEnrichingClipPreps = false;
   async function loadClips() {
     try {
       const res = await fetch('/api/clips');
@@ -2146,6 +2199,21 @@
           })
           .catch(() => {})
           .finally(() => { isEnrichingClipUsage = false; });
+      }
+
+      const hasMissingPreps = state.clipsList.some((c) => c.preposition_meta === null || c.preposition_meta === undefined);
+      if (hasMissingPreps && !isEnrichingClipPreps) {
+        isEnrichingClipPreps = true;
+        fetch('/api/clips/enrich-prepositions', { method: 'POST' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((enriched) => {
+            if (enriched && Array.isArray(enriched.items)) {
+              state.clipsList = enriched.items;
+              renderClips();
+            }
+          })
+          .catch(() => {})
+          .finally(() => { isEnrichingClipPreps = false; });
       }
     } catch (e) {
       console.warn('Failed to load clips:', e);

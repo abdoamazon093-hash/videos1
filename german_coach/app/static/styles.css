@@ -1048,6 +1048,107 @@ body {
   background: #D1FAE5;
 }
 
+/* Fixed Prepositions & Smart Pattern Guide */
+.prep-guide-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prep-guide-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  color: #0F766E;
+  font-size: 0.76rem;
+}
+
+.prep-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.prep-item-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.prep-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  font-family: 'Lexend', sans-serif;
+  font-weight: 800;
+  font-size: 0.75rem;
+}
+
+.prep-case-akk {
+  background: #E0F2FE;
+  color: #0369A1;
+  border: 1px solid #7DD3FC;
+}
+
+.prep-case-dat {
+  background: #EDE9FE;
+  color: #5B21B6;
+  border: 1px solid #C4B5FD;
+}
+
+.prep-case-gen {
+  background: #FCE7F3;
+  color: #9D174D;
+  border: 1px solid #F9A8D4;
+}
+
+.prep-when-ar {
+  color: #1E293B;
+  font-weight: 600;
+  font-size: 0.76rem;
+}
+
+.prep-mini-ex-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #CBD5E1;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.prep-mini-ex-btn:hover {
+  background: #E0F2FE;
+  border-color: #38BDF8;
+}
+
+.prep-pattern-tip {
+  background: #EEF2FF;
+  color: #312E81;
+  border: 1px solid #C7D2FE;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-weight: 700;
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
 /* Real Fluorescent Yellow Highlighter for Section 3 Corrected Words */
 .diff-corrected-highlight {
   background-color: #FEF08A !important; /* Authentic highlighter yellow */

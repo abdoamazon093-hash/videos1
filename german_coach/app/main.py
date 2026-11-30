@@ -50,6 +50,11 @@ from app.gemini_service import (
     explain_word,
     normalize_usage_meta,
 )
+from app.preposition_service import (
+    analyze_prepositions_batch,
+    lookup_known_preposition,
+    normalize_preposition_meta,
+)
 from app.telegram_backup import (
     TelegramBackupError,
     TelegramConfigMissingError,
@@ -143,6 +148,7 @@ class ClipCreateRequest(BaseModel):
     is_open: bool = False
     is_special: bool = False
     usage_meta: Optional[Dict[str, Any]] = None
+    preposition_meta: Optional[Dict[str, Any]] = None
 
 
 class ClipSpecialUpdateRequest(BaseModel):
@@ -286,7 +292,8 @@ async def word_lookup_endpoint(payload: WordRequest):
     cached = get_cached_word(clean_word)
     if cached:
         elapsed_ms = round((time.perf_counter() - t_start) * 1000, 2)
-        return {**cached, "cached": True, "elapsed_ms": elapsed_ms}
+        prep_meta = lookup_known_preposition(cached.get("german_word") or clean_word)
+        return {**cached, "preposition_meta": prep_meta, "cached": True, "elapsed_ms": elapsed_ms}
 
     try:
         data = await asyncio.to_thread(explain_word, clean_word)
@@ -298,7 +305,13 @@ async def word_lookup_endpoint(payload: WordRequest):
             arabic_meaning=data["arabic_meaning"],
             examples=data.get("examples", []),
         )
-        return {**saved, "cached": False, "elapsed_ms": elapsed_ms}
+        return {
+            **saved,
+            "usage_meta": data.get("usage_meta"),
+            "preposition_meta": data.get("preposition_meta"),
+            "cached": False,
+            "elapsed_ms": elapsed_ms,
+        }
 
     except GeminiKeyMissingError as kme:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(kme))
@@ -416,6 +429,7 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
     examples = payload.examples or []
     synonyms = payload.synonyms or []
     usage_meta = normalize_usage_meta(payload.usage_meta, clean_text) if payload.usage_meta else None
+    preposition_meta = normalize_preposition_meta(payload.preposition_meta, clean_text) if payload.preposition_meta else None
 
     # If Arabic translation is missing, auto-fetch via AI (or word cache for single words)
     if not arabic_meaning:
@@ -441,6 +455,8 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
                     examples = analysis["examples"]
                 if not usage_meta and analysis.get("usage_meta"):
                     usage_meta = analysis["usage_meta"]
+                if not preposition_meta and analysis.get("preposition_meta"):
+                    preposition_meta = analysis["preposition_meta"]
             except Exception as e:
                 logger.warning(f"Auto-translate clip failed for '{clean_text}': {e}")
 
@@ -452,6 +468,14 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
         except Exception:
             usage_meta = None
 
+    # Ensure preposition_meta is populated when creating/saving a clip
+    if not preposition_meta:
+        try:
+            prep_map = await asyncio.to_thread(analyze_prepositions_batch, [clean_text])
+            preposition_meta = prep_map.get(clean_text)
+        except Exception:
+            preposition_meta = None
+
     saved = save_clip(
         text=clean_text,
         arabic_meaning=arabic_meaning,
@@ -462,6 +486,7 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
         is_open=payload.is_open,
         is_special=payload.is_special,
         usage_meta=usage_meta,
+        preposition_meta=preposition_meta,
     )
     if saved and saved.get("is_special"):
         await asyncio.to_thread(_sync_vocab_special_sync, saved["text"], True)
@@ -514,6 +539,26 @@ async def enrich_clips_usage_endpoint():
     return {"status": "ok", "enriched_count": len(target_batch), "items": updated_clips}
 
 
+@app.post("/api/clips/enrich-prepositions", tags=["Clips"])
+async def enrich_clips_prepositions_endpoint():
+    """Enriches any saved clips missing preposition_meta in SQLite via strict valency analysis."""
+    clips = get_clips()
+    missing = [c for c in clips if c.get("preposition_meta") is None]
+    if not missing:
+        return {"status": "ok", "enriched_count": 0, "items": clips}
+
+    target_batch = missing[:30]
+    texts = [c["text"] for c in target_batch]
+    prep_map = await asyncio.to_thread(analyze_prepositions_batch, texts)
+    for c in target_batch:
+        meta = prep_map.get(c["text"])
+        if meta is not None:
+            update_clip(clip_id=c["id"], preposition_meta=meta)
+
+    updated_clips = get_clips()
+    return {"status": "ok", "enriched_count": len(target_batch), "items": updated_clips}
+
+
 @app.patch("/api/clips/by-text/special", tags=["Clips"])
 @app.post("/api/clips/by-text/special", tags=["Clips"])
 async def update_clip_special_by_text_endpoint(payload: ClipTextSpecialUpdateRequest):
@@ -559,6 +604,7 @@ async def explain_clip_endpoint(clip_id: int = Path(..., ge=1)):
             synonyms=analysis.get("synonyms") or clip["synonyms"],
             examples=analysis.get("examples") or clip["examples"],
             usage_meta=analysis.get("usage_meta") or clip.get("usage_meta"),
+            preposition_meta=analysis.get("preposition_meta") or clip.get("preposition_meta"),
         )
         return updated
     except GeminiKeyMissingError as kme:

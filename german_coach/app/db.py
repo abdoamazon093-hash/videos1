@@ -111,6 +111,7 @@ def init_db() -> None:
                     is_open INTEGER DEFAULT 0,
                     is_special INTEGER DEFAULT 0,
                     usage_meta_json TEXT DEFAULT '',
+                    preposition_meta_json TEXT DEFAULT '',
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
@@ -149,6 +150,8 @@ def init_db() -> None:
                 conn.execute("ALTER TABLE clips ADD COLUMN is_special INTEGER DEFAULT 0;")
             if "usage_meta_json" not in existing_clip_cols:
                 conn.execute("ALTER TABLE clips ADD COLUMN usage_meta_json TEXT DEFAULT '';")
+            if "preposition_meta_json" not in existing_clip_cols:
+                conn.execute("ALTER TABLE clips ADD COLUMN preposition_meta_json TEXT DEFAULT '';")
 
             # Indexes for maximum query performance
             conn.execute("CREATE INDEX IF NOT EXISTS idx_corrections_created ON corrections(created_at DESC);")
@@ -742,6 +745,7 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         "is_open": bool(r["is_open"]),
         "is_special": bool(r["is_special"]),
         "usage_meta": _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""),
+        "preposition_meta": _parse_usage_meta_json(r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else ""),
         "created_at": r["created_at"],
         "updated_at": r["updated_at"],
     }
@@ -758,6 +762,7 @@ def get_clips() -> List[Dict[str, Any]]:
                    examples_json, synonyms_json, is_open,
                    COALESCE(is_special, 0) AS is_special,
                    COALESCE(usage_meta_json, '') AS usage_meta_json,
+                   COALESCE(preposition_meta_json, '') AS preposition_meta_json,
                    created_at, updated_at
             FROM clips
             ORDER BY id DESC
@@ -779,6 +784,7 @@ def get_clip_by_id(clip_id: int) -> Optional[Dict[str, Any]]:
                    examples_json, synonyms_json, is_open,
                    COALESCE(is_special, 0) AS is_special,
                    COALESCE(usage_meta_json, '') AS usage_meta_json,
+                   COALESCE(preposition_meta_json, '') AS preposition_meta_json,
                    created_at, updated_at
             FROM clips
             WHERE id = ?
@@ -801,12 +807,14 @@ def save_clip(
     is_open: bool = False,
     is_special: bool = False,
     usage_meta: Optional[Dict[str, Any]] = None,
+    preposition_meta: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Saves or updates a clip by its unique German text. Never downgrades an existing special clip."""
     clean_text = text.strip()
     examples = examples or []
     synonyms = synonyms or []
     usage_json = json.dumps(usage_meta, ensure_ascii=False) if isinstance(usage_meta, dict) and usage_meta else ""
+    prep_json = json.dumps(preposition_meta, ensure_ascii=False) if isinstance(preposition_meta, dict) and preposition_meta else ""
     now_iso = datetime.now(timezone.utc).isoformat()
     req_special = 1 if is_special else 0
 
@@ -838,8 +846,8 @@ def save_clip(
                 """
                 INSERT INTO clips (
                     text, arabic_meaning, label, grammar_explanation,
-                    examples_json, synonyms_json, is_open, is_special, usage_meta_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    examples_json, synonyms_json, is_open, is_special, usage_meta_json, preposition_meta_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(text COLLATE NOCASE) DO UPDATE SET
                     arabic_meaning = CASE WHEN excluded.arabic_meaning != '' THEN excluded.arabic_meaning ELSE clips.arabic_meaning END,
                     label = CASE WHEN excluded.label != '' THEN excluded.label ELSE clips.label END,
@@ -849,6 +857,7 @@ def save_clip(
                     is_open = excluded.is_open,
                     is_special = CASE WHEN excluded.is_special = 1 THEN 1 ELSE COALESCE(clips.is_special, 0) END,
                     usage_meta_json = CASE WHEN excluded.usage_meta_json != '' THEN excluded.usage_meta_json ELSE COALESCE(clips.usage_meta_json, '') END,
+                    preposition_meta_json = CASE WHEN excluded.preposition_meta_json != '' THEN excluded.preposition_meta_json ELSE COALESCE(clips.preposition_meta_json, '') END,
                     updated_at = excluded.updated_at
                 """,
                 (
@@ -861,6 +870,7 @@ def save_clip(
                     1 if is_open else 0,
                     req_special,
                     usage_json,
+                    prep_json,
                     now_iso,
                     now_iso,
                 ),
@@ -881,6 +891,7 @@ def save_clip(
             "is_open": is_open,
             "is_special": bool(req_special or was_special),
             "usage_meta": usage_meta if isinstance(usage_meta, dict) else None,
+            "preposition_meta": preposition_meta if isinstance(preposition_meta, dict) else None,
             "created_at": now_iso,
             "updated_at": now_iso,
         }
@@ -908,6 +919,8 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
     is_special = 1 if fields.get("is_special", existing["is_special"]) else 0
     usage_meta = fields.get("usage_meta", existing.get("usage_meta"))
     usage_json = json.dumps(usage_meta, ensure_ascii=False) if isinstance(usage_meta, dict) and usage_meta else ""
+    prep_meta = fields.get("preposition_meta", existing.get("preposition_meta"))
+    prep_json = json.dumps(prep_meta, ensure_ascii=False) if isinstance(prep_meta, dict) and prep_meta else ""
 
     conn = get_connection()
     try:
@@ -923,6 +936,7 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     is_open = ?,
                     is_special = ?,
                     usage_meta_json = ?,
+                    preposition_meta_json = ?,
                     updated_at = ?
                 WHERE id = ?
                 """,
@@ -935,6 +949,7 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     is_open,
                     is_special,
                     usage_json,
+                    prep_json,
                     now_iso,
                     clip_id,
                 ),
@@ -1019,6 +1034,7 @@ def bulk_import_clips(clips_list: List[Dict[str, Any]]) -> int:
             is_open=bool(c.get("is_open", False)),
             is_special=bool(c.get("is_special", False)),
             usage_meta=c.get("usage_meta"),
+            preposition_meta=c.get("preposition_meta"),
         )
         imported_count += 1
     return imported_count
