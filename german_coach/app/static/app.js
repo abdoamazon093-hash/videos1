@@ -2032,35 +2032,52 @@
   }
 
   function renderPrepositionMetaHTML(meta) {
-    if (!meta || typeof meta !== 'object' || !meta.has_preposition || !Array.isArray(meta.items) || meta.items.length === 0) {
-      return '';
-    }
-    const itemsHtml = meta.items.map((it) => {
+    if (!meta || typeof meta !== 'object') return '';
+    const hasPrep = Boolean(meta.has_preposition && Array.isArray(meta.items) && meta.items.length > 0);
+    const mode = meta.usage_mode || (hasPrep ? 'required_prep' : 'direct_only');
+
+    const modeMeta = mode === 'required_prep'
+      ? { boxCls: 'prep-mode-required', badgeCls: 'prep-mode-badge-required', label: '🔗 تحتاج حرف جر ثابت' }
+      : (mode === 'direct_plus_common_prep'
+          ? { boxCls: 'prep-mode-hybrid', badgeCls: 'prep-mode-badge-hybrid', label: '🔀 مباشرة + حرف جر شائع' }
+          : { boxCls: 'prep-mode-direct', badgeCls: 'prep-mode-badge-direct', label: '✅ تُستخدم مباشرة بدون حرف جر' });
+
+    const patternPill = meta.direct_pattern
+      ? `<span class="prep-direct-pattern de-text" dir="ltr">${escapeHtml(meta.direct_pattern)}</span>`
+      : '';
+    const directNote = meta.direct_note_ar
+      ? `<span class="prep-direct-note">${escapeHtml(meta.direct_note_ar)}</span>`
+      : '';
+
+    const itemsHtml = hasPrep ? meta.items.map((it) => {
       const cShort = (it.case_short || '').trim() || (it.case === 'Dativ' ? '+D' : (it.case === 'Genitiv' ? '+G' : '+A'));
       const cClass = cShort === '+D' ? 'prep-case-dat' : (cShort === '+G' ? 'prep-case-gen' : 'prep-case-akk');
+      const strengthLabel = it.strength === 'common' ? 'شائع' : 'ثابت';
       const exBtn = it.mini_example
         ? `<button type="button" class="prep-mini-ex-btn de-text" data-speak-prep-ex="${escapeHtml(it.mini_example)}" title="استمع للمثال">${escapeHtml(it.mini_example)} 🔊</button>`
         : '';
       return `
         <div class="prep-item-row">
           <span class="prep-pill ${cClass}" dir="ltr">${escapeHtml(it.preposition)} (${escapeHtml(cShort)})</span>
+          <span class="prep-strength-tag">${strengthLabel}</span>
           ${it.when_ar ? `<span class="prep-when-ar">${escapeHtml(it.when_ar)}</span>` : ''}
           ${exBtn}
         </div>
       `;
-    }).join('');
+    }).join('') : '';
 
-    const tipHtml = meta.pattern_tip_ar
+    const tipHtml = hasPrep && meta.pattern_tip_ar
       ? `<div class="prep-pattern-tip">${escapeHtml(meta.pattern_tip_ar)}</div>`
       : '';
 
     return `
-      <div class="prep-guide-box">
-        <div class="prep-guide-header">
-          <span>🔗</span>
-          <span>حروف الجر الثابتة والقاعدة الذكية</span>
+      <div class="prep-guide-box ${modeMeta.boxCls}">
+        <div class="prep-mode-top">
+          <span class="prep-mode-badge ${modeMeta.badgeCls}">${modeMeta.label}</span>
+          ${patternPill}
+          ${directNote}
         </div>
-        <div class="prep-items-list">${itemsHtml}</div>
+        ${itemsHtml ? `<div class="prep-items-list">${itemsHtml}</div>` : ''}
         ${tipHtml}
       </div>
     `;
@@ -2201,7 +2218,7 @@
           .finally(() => { isEnrichingClipUsage = false; });
       }
 
-      const hasMissingPreps = state.clipsList.some((c) => c.preposition_meta === null || c.preposition_meta === undefined);
+      const hasMissingPreps = state.clipsList.some((c) => !c.preposition_meta || c.preposition_meta.schema_version !== 2);
       if (hasMissingPreps && !isEnrichingClipPreps) {
         isEnrichingClipPreps = true;
         fetch('/api/clips/enrich-prepositions', { method: 'POST' })

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v24)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v25)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -380,25 +380,86 @@
       color: #cbd5e1;
     }
 
-    /* Fixed Prepositions & Smart Pattern Guide */
+    /* Fixed Prepositions & Direct-Usage Mode Guide (Schema v2 - Unused Palette) */
     .prep-guide-box {
       margin-top: 8px;
-      padding: 8px 10px;
-      background: #f0fdfa;
-      border: 1px solid #99f6e4;
+      padding: 7px 10px;
       border-radius: 10px;
       font-size: 11px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
-    .prep-guide-header {
+    .prep-mode-direct {
+      background: #F5F5F4;
+      border: 1px solid #D6D3D1;
+      border-inline-start: 4px solid #78716C;
+      color: #44403C;
+    }
+    .prep-mode-hybrid {
+      background: #FFF7ED;
+      border: 1px solid #FDBA74;
+      border-inline-start: 4px solid #EA580C;
+      color: #7C2D12;
+    }
+    .prep-mode-required {
+      background: #ECFEFF;
+      border: 1px solid #67E8F9;
+      border-inline-start: 4px solid #0E7490;
+      color: #155E75;
+    }
+    .prep-mode-top {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 5px;
+    }
+    .prep-mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
       font-weight: 800;
-      color: #0f766e;
       font-size: 11px;
+    }
+    .prep-mode-badge-direct {
+      background: #E7E5E4;
+      color: #292524;
+      border: 1px solid #A8A29E;
+    }
+    .prep-mode-badge-hybrid {
+      background: #FFEDD5;
+      color: #9A3412;
+      border: 1px solid #FB923C;
+    }
+    .prep-mode-badge-required {
+      background: #CFFAFE;
+      color: #164E63;
+      border: 1px solid #22D3EE;
+    }
+    .prep-direct-pattern {
+      background: #FAFAF9;
+      color: #1C1917;
+      border: 1px solid #D6D3D1;
+      border-radius: 6px;
+      padding: 1px 7px;
+      font-family: 'Inter', sans-serif;
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .prep-direct-note {
+      font-weight: 700;
+      font-size: 11px;
+      opacity: 0.95;
+    }
+    .prep-strength-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.08);
+      color: #334155;
     }
     .prep-items-list {
       display: flex;
@@ -469,12 +530,29 @@
       font-size: 11px;
       line-height: 1.45;
     }
-    #vocab-clips-drawer .prep-guide-box {
-      background: rgba(15, 118, 110, 0.16);
-      border-color: rgba(94, 234, 212, 0.3);
+    #vocab-clips-drawer .prep-mode-direct {
+      background: rgba(120, 113, 108, 0.22);
+      border-color: rgba(168, 162, 158, 0.35);
+      color: #E7E5E4;
     }
-    #vocab-clips-drawer .prep-guide-header {
-      color: #5eead4;
+    #vocab-clips-drawer .prep-mode-hybrid {
+      background: rgba(234, 88, 12, 0.18);
+      border-color: rgba(251, 146, 60, 0.38);
+      color: #FED7AA;
+    }
+    #vocab-clips-drawer .prep-mode-required {
+      background: rgba(14, 116, 144, 0.22);
+      border-color: rgba(34, 211, 238, 0.35);
+      color: #A5F3FC;
+    }
+    #vocab-clips-drawer .prep-direct-pattern {
+      background: rgba(15, 23, 42, 0.75);
+      color: #F8FAFC;
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+    #vocab-clips-drawer .prep-strength-tag {
+      background: rgba(255, 255, 255, 0.15);
+      color: #E2E8F0;
     }
     #vocab-clips-drawer .prep-when-ar {
       color: #e2e8f0;
@@ -666,7 +744,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v24</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v25</span>
               </span>
             </a>
           </div>
@@ -2600,35 +2678,52 @@
       let prepBatchRunning = false;
 
       function renderPrepositionMetaHTML(meta) {
-        if (!meta || typeof meta !== 'object' || !meta.has_preposition || !Array.isArray(meta.items) || meta.items.length === 0) {
-          return '';
-        }
-        const itemsHtml = meta.items.map(it => {
+        if (!meta || typeof meta !== 'object') return '';
+        const hasPrep = Boolean(meta.has_preposition && Array.isArray(meta.items) && meta.items.length > 0);
+        const mode = meta.usage_mode || (hasPrep ? 'required_prep' : 'direct_only');
+
+        const modeMeta = mode === 'required_prep'
+          ? { boxCls: 'prep-mode-required', badgeCls: 'prep-mode-badge-required', label: '🔗 تحتاج حرف جر ثابت' }
+          : (mode === 'direct_plus_common_prep'
+              ? { boxCls: 'prep-mode-hybrid', badgeCls: 'prep-mode-badge-hybrid', label: '🔀 مباشرة + حرف جر شائع' }
+              : { boxCls: 'prep-mode-direct', badgeCls: 'prep-mode-badge-direct', label: '✅ تُستخدم مباشرة بدون حرف جر' });
+
+        const patternPill = meta.direct_pattern
+          ? `<span class="prep-direct-pattern font-german" dir="ltr">${escapeHTML(meta.direct_pattern)}</span>`
+          : '';
+        const directNote = meta.direct_note_ar
+          ? `<span class="prep-direct-note">${escapeHTML(meta.direct_note_ar)}</span>`
+          : '';
+
+        const itemsHtml = hasPrep ? meta.items.map(it => {
           const cShort = (it.case_short || '').trim() || (it.case === 'Dativ' ? '+D' : (it.case === 'Genitiv' ? '+G' : '+A'));
           const cClass = cShort === '+D' ? 'prep-case-dat' : (cShort === '+G' ? 'prep-case-gen' : 'prep-case-akk');
+          const strengthLabel = it.strength === 'common' ? 'شائع' : 'ثابت';
           const exBtn = it.mini_example
             ? `<button type="button" class="prep-mini-ex-btn font-german" data-speak-prep-ex="${escapeHTML(it.mini_example)}" title="استمع للمثال">${escapeHTML(it.mini_example)} 🔊</button>`
             : '';
           return `
             <div class="prep-item-row">
               <span class="prep-pill ${cClass}" dir="ltr">${escapeHTML(it.preposition)} (${escapeHTML(cShort)})</span>
+              <span class="prep-strength-tag">${strengthLabel}</span>
               ${it.when_ar ? `<span class="prep-when-ar">${escapeHTML(it.when_ar)}</span>` : ''}
               ${exBtn}
             </div>
           `;
-        }).join('');
+        }).join('') : '';
 
-        const tipHtml = meta.pattern_tip_ar
+        const tipHtml = hasPrep && meta.pattern_tip_ar
           ? `<div class="prep-pattern-tip">${escapeHTML(meta.pattern_tip_ar)}</div>`
           : '';
 
         return `
-          <div class="prep-guide-box">
-            <div class="prep-guide-header">
-              <span>🔗</span>
-              <span>حروف الجر الثابتة والقاعدة الذكية</span>
+          <div class="prep-guide-box ${modeMeta.boxCls}">
+            <div class="prep-mode-top">
+              <span class="prep-mode-badge ${modeMeta.badgeCls}">${modeMeta.label}</span>
+              ${patternPill}
+              ${directNote}
             </div>
-            <div class="prep-items-list">${itemsHtml}</div>
+            ${itemsHtml ? `<div class="prep-items-list">${itemsHtml}</div>` : ''}
             ${tipHtml}
           </div>
         `;
@@ -2636,7 +2731,7 @@
 
       async function enqueueMissingPrepositionEnrichment(docId, items) {
         if (!docId || prepBatchRunning || !Array.isArray(items) || items.length === 0) return;
-        const missing = items.filter(it => (it.preposition_meta === null || it.preposition_meta === undefined) && it.id && !prepEnrichAttemptedIds.has(it.id));
+        const missing = items.filter(it => (!it.preposition_meta || it.preposition_meta.schema_version !== 2) && it.id && !prepEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
 
         const batch = missing.slice(0, 15);
@@ -2672,7 +2767,7 @@
           console.warn('Vocab preposition-meta batch error:', err);
         } finally {
           prepBatchRunning = false;
-          const remaining = items.filter(it => (it.preposition_meta === null || it.preposition_meta === undefined) && it.id && !prepEnrichAttemptedIds.has(it.id));
+          const remaining = items.filter(it => (!it.preposition_meta || it.preposition_meta.schema_version !== 2) && it.id && !prepEnrichAttemptedIds.has(it.id));
           if (remaining.length > 0 && currentDocumentId === docId) {
             setTimeout(() => enqueueMissingPrepositionEnrichment(docId, items), 250);
           }
@@ -3921,7 +4016,7 @@
               .finally(() => { clipsUsageEnrichPending = false; });
           }
 
-          const missingPreps = cachedVocabClips.filter(c => c.preposition_meta === null || c.preposition_meta === undefined);
+          const missingPreps = cachedVocabClips.filter(c => !c.preposition_meta || c.preposition_meta.schema_version !== 2);
           if (missingPreps.length > 0 && !clipsPrepEnrichPending) {
             clipsPrepEnrichPending = true;
             fetch('/api/clips/enrich-prepositions', {

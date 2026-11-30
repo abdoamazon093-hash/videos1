@@ -543,7 +543,7 @@ async def enrich_clips_usage_endpoint():
 async def enrich_clips_prepositions_endpoint():
     """Enriches any saved clips missing preposition_meta in SQLite via strict valency analysis."""
     clips = get_clips()
-    missing = [c for c in clips if c.get("preposition_meta") is None]
+    missing = [c for c in clips if not c.get("preposition_meta") or c["preposition_meta"].get("schema_version") != 2]
     if not missing:
         return {"status": "ok", "enriched_count": 0, "items": clips}
 

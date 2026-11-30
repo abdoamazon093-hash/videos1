@@ -608,7 +608,7 @@ async def enrich_vocab_preposition_batch(payload: UsageBatchRequest):
             if raw:
                 try:
                     parsed = json.loads(raw)
-                    if isinstance(parsed, dict) and "has_preposition" in parsed:
+                    if isinstance(parsed, dict) and parsed.get("schema_version") == 2:
                         prep_map[str(wid)] = parsed
                         continue
                 except Exception:
