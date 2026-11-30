@@ -8,13 +8,25 @@ from app.config import GEMINI_API_KEY
 
 logger = logging.getLogger("preposition_analyzer")
 
-CANDIDATE_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+CANDIDATE_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
 SCHEMA_VERSION = 3
+DEEP_EXPLAIN_SCHEMA_VERSION = 2
 VALID_POS = {"verb", "adjective", "noun", "phrase"}
 VALID_MODES = {"direct_only", "direct_plus_common_prep", "required_prep"}
 
 # Forbidden pseudo-prepositions (AI sometimes writes 'ohne' meaning 'without preposition')
 FORBIDDEN_PSEUDO_PREPS = {"", "ohne", "none", "null", "n/a", "-", "kein", "keine", "بدون", "لا يوجد"}
+BANNED_SYNTHETIC_FRAGMENTS = (
+    "حرف جر انعكاسي",
+    "يأتي مفعولاً به",
+    "الفعل يأتي مفعولاً به",
+    "etwas / jemanden sich",
+    "die Aufgabe sorgfältig",
+    "heute ruhig.",
+    "ist sehr nützlich",
+    "مثال متصرف للفعل الانعكاسي",
+    "مثال متصرف للفعل مع مفعول به مباشر",
+)
 
 # Strict deterministic case validation for non-Wechsel prepositions (note: 'ohne' intentionally excluded)
 FIXED_PREPOSITION_CASES = {
@@ -121,105 +133,74 @@ def _strip_leading_sich_and_slashes(raw_word: str) -> str:
     return re.sub(r"^(?:sich\s+)+", "", base, flags=re.IGNORECASE).strip()
 
 
-def _conjugate_3rd_sg_present(verb_infinitive: str) -> Optional[str]:
-    """Produces simple 3rd-person singular present form for basic German fallback examples."""
-    v = (verb_infinitive or "").strip().lower()
-    if not v or " " in v or not v.endswith("en"):
-        return None
-    # Handle common separable prefixes (ab, an, auf, aus, bei, ein, mit, nach, vor, zu)
-    sep_prefixes = ("zurück", "zusammen", "weiter", "wieder", "unter", "durch", "über", "aus", "auf", "ein", "mit", "vor", "nach", "bei", "ab", "an", "zu")
-    prefix = ""
-    stem_inf = v
-    for p in sep_prefixes:
-        if v.startswith(p) and len(v) > len(p) + 3:
-            prefix = p
-            stem_inf = v[len(p):]
-            break
-
-    if stem_inf.endswith("ieren"):
-        conj = stem_inf[:-2] + "t"
-    elif stem_inf.endswith("en"):
-        root = stem_inf[:-2]
-        if root.endswith(("t", "d")):
-            conj = root + "et"
-        elif root.endswith(("s", "ß", "z", "x")):
-            conj = root + "t"
-        else:
-            conj = root + "t"
-    else:
-        return None
-    return (conj, prefix)
+def _looks_like_conjugated_sentence(sentence: Any) -> bool:
+    """Checks that an example looks like a complete sentence rather than a bare word/infinitive fragment."""
+    s = str(sentence or "").strip()
+    if not s or len(s) < 8:
+        return False
+    words = [w for w in s.split() if w]
+    if len(words) < 3:
+        return False
+    return s[-1] in ".!?"
 
 
-def build_direct_only_meta(
-    word: str = "",
-    arabic: str = "",
-    pos: Optional[str] = None,
-    direct_pattern: Optional[str] = None,
-    direct_note_ar: Optional[str] = None,
-    direct_example: Optional[str] = None,
-    direct_example_ar: Optional[str] = None,
-    is_reflexive: Optional[bool] = None,
+def is_preposition_meta_valid_v3(meta: Any) -> bool:
+    """Strict runtime/DB guard rejecting schema < 3, 'ohne', broken Arabic, or missing conjugated examples."""
+    if not isinstance(meta, dict) or meta.get("schema_version") != SCHEMA_VERSION:
+        return False
+    mode = str(meta.get("usage_mode") or "").strip()
+    if mode not in VALID_MODES:
+        return False
+
+    serialized = json.dumps(meta, ensure_ascii=False)
+    for bad in BANNED_SYNTHETIC_FRAGMENTS:
+        if bad in serialized:
+            return False
+
+    dp = str(meta.get("direct_pattern") or "").strip()
+    dn = str(meta.get("direct_note_ar") or "").strip()
+    de = str(meta.get("direct_example") or "").strip()
+    dea = str(meta.get("direct_example_ar") or "").strip()
+    if dp and re.search(r"^etwas\s*/\s*jemanden\s+\S+$", dp, re.IGNORECASE):
+        return False
+
+    items = meta.get("items")
+    if not isinstance(items, list):
+        return False
+    for it in items:
+        if not isinstance(it, dict):
+            return False
+        prep = str(it.get("preposition") or "").strip().lower()
+        if not prep or prep in FORBIDDEN_PSEUDO_PREPS:
+            return False
+        if not _looks_like_conjugated_sentence(it.get("mini_example")) or not str(it.get("mini_example_ar") or "").strip():
+            return False
+
+    if mode == "required_prep":
+        return bool(meta.get("has_preposition")) and len(items) > 0
+
+    if not dp or not dn or not _looks_like_conjugated_sentence(de) or not dea:
+        return False
+    if mode == "direct_plus_common_prep":
+        return bool(meta.get("has_preposition")) and len(items) > 0
+    return (not meta.get("has_preposition")) and len(items) == 0
+
+
+def _curated_direct(
+    word: str,
+    arabic: str,
+    pos: str,
+    direct_pattern: str,
+    direct_note_ar: str,
+    direct_example: str,
+    direct_example_ar: str,
+    is_reflexive: bool = False,
 ) -> Dict[str, Any]:
-    detected_pos = pos if pos in VALID_POS else infer_pos(word)
-    refl = detect_reflexive(word) if is_reflexive is None else bool(is_reflexive)
-    clean_base = _strip_leading_sich_and_slashes(word)
-    ar_short = (arabic or "").strip()
-
-    # Reject broken reflexive patterns if passed from old cache
-    if direct_pattern and re.search(r"(etwas|jemanden|jemandem)\s*/\s*(jemanden|jemandem|etwas)\s+sich\b", direct_pattern, re.IGNORECASE):
-        direct_pattern = None
-    if direct_note_ar and ("حرف جر انعكاسي" in direct_note_ar or "يأتي مفعولاً به" in direct_note_ar):
-        direct_note_ar = None
-
-    if not direct_pattern:
-        if detected_pos == "verb":
-            if refl:
-                direct_pattern = f"sich (+A/+D) {clean_base}" if clean_base else "sich (+A/+D)"
-            else:
-                direct_pattern = f"etwas / jemanden {clean_base}" if clean_base else "etwas (+A)"
-        elif detected_pos == "noun":
-            direct_pattern = clean_base or "Nomen direkt im Satz"
-        elif detected_pos == "adjective":
-            direct_pattern = f"etwas / jemand ist {clean_base}" if clean_base else "Adjektiv direkt"
-        else:
-            direct_pattern = re.split(r"[,;(]", (word or "").strip())[0].strip().replace("/", "") or None
-
-    if not direct_note_ar:
-        if detected_pos == "verb":
-            if refl:
-                direct_note_ar = "فعل انعكاسي (sich) يأخذ مفعولاً مباشراً بدون حرف جر ثابت."
-            else:
-                direct_note_ar = "يأخذ مفعولاً به مباشراً في الجملة بدون حرف جر ثابت."
-        elif detected_pos == "noun":
-            direct_note_ar = "اسم يُستخدم مباشرة في الجملة بدون حرف جر ثابت."
-        elif detected_pos == "adjective":
-            direct_note_ar = "صفة تُستخدم مباشرة لوصف الاسم بدون حرف جر ثابت."
-        else:
-            direct_note_ar = "تعبير يُستخدم مباشرة في الجملة بدون حرف جر ثابت."
-
-    if not direct_example and clean_base:
-        if detected_pos == "adjective":
-            direct_example = f"Die Situation ist heute {clean_base}."
-            direct_example_ar = f"الوضع اليوم ({ar_short})." if ar_short else "جملة توضيحية مباشرة بالصفة."
-        elif detected_pos == "noun":
-            direct_example = f"Wir sprechen heute über {clean_base}." if clean_base.lower().startswith(("der ", "die ", "das ")) else f"Das Wort «{clean_base}» ist sehr nützlich."
-            direct_example_ar = f"مثال لاستخدام الاسم ({clean_base}) مباشرة."
-        elif detected_pos == "verb":
-            parts = _conjugate_3rd_sg_present(clean_base)
-            if parts:
-                conj, pref = parts
-                if refl:
-                    direct_example = f"Er {conj} sich heute ruhig{' ' + pref if pref else ''}."
-                    direct_example_ar = f"مثال متصرف للفعل الانعكاسي ({clean_base})."
-                else:
-                    direct_example = f"Sie {conj} die Aufgabe sorgfältig{' ' + pref if pref else ''}."
-                    direct_example_ar = f"هي تنفذ المهمة بدقة ({ar_short})." if ar_short else "مثال متصرف للفعل مع مفعول به مباشر."
-
+    """Builder exclusively for curated hand-verified direct_only entries in KNOWN_USAGE_PATTERNS."""
     return {
         "schema_version": SCHEMA_VERSION,
-        "pos": detected_pos,
-        "is_reflexive": refl,
+        "pos": pos if pos in VALID_POS else infer_pos(word),
+        "is_reflexive": bool(is_reflexive) or detect_reflexive(word),
         "usage_mode": "direct_only",
         "direct_pattern": direct_pattern,
         "direct_note_ar": direct_note_ar,
@@ -244,7 +225,7 @@ KNOWN_USAGE_PATTERNS: Dict[str, Dict[str, Any]] = {
                 "an",
                 "Dativ",
                 "+D",
-                "لانتقاد شيء أو إبداء ملاحظات عليه (غالباً مع haben + zu).",
+                "لانتقاد شيء أو إبداء ملاحظات عليه (غالباً تأتي مع haben + zu).",
                 "Ich habe an seiner Arbeit nichts auszusetzen.",
                 "mental_connection_an",
                 "common",
@@ -261,7 +242,7 @@ KNOWN_USAGE_PATTERNS: Dict[str, Dict[str, Any]] = {
         "verb",
         "direct_only",
         "sich (+A) einer Gefahr (+D) aussetzen",
-        "فعل انعكاسي (sich) يأخذ المفعول المجرور (Dativ) مباشرةً بدون حرف جر.",
+        "فعل انعكاسي (sich) يأخذ المجرور (Dativ) مباشرة بدون حرف جر؛ انتبه: بالعربية نقول يعرّض نفسه «لـ»، لكن بالألمانية نضع Dativ مباشرة بدون für أو zu.",
         [],
         None,
         is_reflexive=True,
@@ -494,14 +475,15 @@ KNOWN_USAGE_PATTERNS: Dict[str, Dict[str, Any]] = {
     ),
 
     # --- Direct-Only Known Words ---
-    "abarbeiten": build_direct_only_meta("abarbeiten", "ينجز عملاً متراكماً", "verb", "Aufgaben / Schulden (+A) abarbeiten", "يأخذ مفعولاً به مباشراً (+A) بدون حرف جر ثابت.", "Ich arbeite heute alle alten E-Mails ab.", "أنجز اليوم كل رسائل البريد المتراكمة."),
-    "abkürzen": build_direct_only_meta("abkürzen", "يختصر", "verb", "etwas (+A) abkürzen", "يأخذ مفعولاً به مباشراً (+A) بدون حرف جر ثابت.", "Wir kürzen die lange Besprechung ab.", "نختصر الاجتماع الطويل."),
-    "abbrennen": build_direct_only_meta("abbrennen", "يحترق بالكامل", "verb", "etwas (+A) abbrennen", "فعل يُستخدم مباشرة بدون حرف جر ثابت.", "Das alte Holzhaus brennt leider ab.", "يحترق المنزل الخشبي القديم للأسف."),
-    "ausgleichen": build_direct_only_meta("ausgleichen", "يعوّض / يوازن", "verb", "einen Verlust / Nachteil (+A) ausgleichen", "يأخذ مفعولاً به مباشراً (+A) بدون حرف جر ثابت.", "Die Firma gleicht den Verlust schnell aus.", "تعوّض الشركة الخسارة بسرعة."),
-    "eingestehen": build_direct_only_meta("eingestehen", "يعترف بـ", "verb", "einen Fehler (+A) eingestehen", "يأخذ مفعولاً به مباشراً (+A) بدون حرف جر ثابت.", "Er gesteht seinen Fehler ehrlich ein.", "هو يعترف بخطئه بصدق."),
-    "helfen": build_direct_only_meta("helfen", "يساعد", "verb", "jemandem (+D) helfen", "يأخذ المجرور (Dativ) مباشرة للشخص بدون حرف جر ثابت.", "Ich helfe meinem Freund beim Umzug.", "أساعد صديقي في الانتقال."),
-    "insolvent": build_direct_only_meta("insolvent", "مفلس / معسر", "adjective", "insolvent sein / werden", "صفة تُستخدم مباشرة في الجملة بدون حرف جر ثابت.", "Das Unternehmen ist leider insolvent.", "الشركة مفلسة للأسف."),
-    "verlegen": build_direct_only_meta("verlegen", "مرتبك / يؤجل", "adjective", "verlegen sein / einen Termin (+A) verlegen", "تُستخدم مباشرة كصفة أو فعل متعدٍ (+A) بدون حرف جر ثابت.", "Wir verlegen das Treffen auf morgen.", "نؤجل الاجتماع إلى الغد."),
+    "abarbeiten": _curated_direct("abarbeiten", "ينجز عملاً متراكماً", "verb", "Aufgaben / Schulden (+A) abarbeiten", "يأخذ مفعولاً به مباشراً (+A) بدون حرف جر ثابت.", "Ich arbeite heute alle alten E-Mails ab.", "أنجز اليوم كل رسائل البريد المتراكمة."),
+    "abkürzen": _curated_direct("abkürzen", "يختصر", "verb", "etwas (+A) abkürzen", "يأخذ مفعولاً به مباشراً (+A) بدون حرف جر ثابت.", "Wir kürzen die lange Besprechung ab.", "نختصر الاجتماع الطويل."),
+    "abbrennen": _curated_direct("abbrennen", "يحترق بالكامل", "verb", "etwas (+A) abbrennen", "فعل يُستخدم مباشرة بدون حرف جر ثابت.", "Das alte Holzhaus brennt leider ab.", "يحترق المنزل الخشبي القديم للأسف."),
+    "ausgleichen": _curated_direct("ausgleichen", "يعوّض / يوازن", "verb", "einen Verlust / Nachteil (+A) ausgleichen", "يأخذ مفعولاً به مباشراً (+A) بدون حرف جر ثابت.", "Die Firma gleicht den Verlust schnell aus.", "تعوّض الشركة الخسارة بسرعة."),
+    "eingestehen": _curated_direct("eingestehen", "يعترف بـ", "verb", "einen Fehler (+A) eingestehen", "يأخذ المفعول (+A) مباشرة بدون حرف جر؛ انتبه: بالعربية نقول يعترف «بـ»، لكن بالألمانية نضعه مباشرةً بدون mit.", "Er gesteht seinen Fehler ehrlich ein.", "هو يعترف بخطئه بصدق."),
+    "helfen": _curated_direct("helfen", "يساعد", "verb", "jemandem (+D) helfen", "يأخذ المجرور (Dativ) مباشرة للشخص بدون حرف جر ثابت.", "Ich helfe meinem Freund beim Umzug.", "أساعد صديقي في الانتقال."),
+    "insolvent": _curated_direct("insolvent", "مفلس / معسر", "adjective", "insolvent sein / werden", "صفة تُستخدم مباشرة في الجملة بدون حرف جر ثابت.", "Das Unternehmen ist leider insolvent.", "الشركة مفلسة للأسف."),
+    "verlegen": _curated_direct("verlegen", "مرتبك / يؤجل", "adjective", "verlegen sein / einen Termin (+A) verlegen", "تُستخدم مباشرة كصفة أو فعل متعدٍ (+A) بدون حرف جر ثابت.", "Wir verlegen das Treffen auf morgen.", "نؤجل الاجتماع إلى الغد."),
+    "tisch": _curated_direct("der Tisch", "الطاولة", "noun", "der Tisch", "اسم يُستخدم مباشرة في الجملة بدون حرف جر ثابت.", "Der Tisch steht im Wohnzimmer.", "الطاولة موجودة في غرفة المعيشة."),
 
     # --- Required Fixed Prepositions ---
     "freuen": _meta(
@@ -827,7 +809,6 @@ KNOWN_USAGE_PATTERNS: Dict[str, Dict[str, Any]] = {
 }
 
 KNOWN_FIXED_PREPOSITIONS = KNOWN_USAGE_PATTERNS
-NO_PREPOSITION_DEFAULT = build_direct_only_meta("")
 
 
 def _extract_lookup_candidates(raw_word: str) -> List[str]:
@@ -899,14 +880,14 @@ def _clean_tip(raw_tip: Any, normalized_items: List[Dict[str, str]]) -> str:
     return tip if tip.startswith("💡") else f"💡 {tip}"
 
 
-def normalize_preposition_meta(raw: Any, word: str = "", arabic: str = "") -> Dict[str, Any]:
-    """Validates and normalizes AI-returned or v1/v2 preposition_meta into strict schema_version=3."""
+def normalize_preposition_meta(raw: Any, word: str = "", arabic: str = "") -> Optional[Dict[str, Any]]:
+    """Validates and normalizes AI-returned preposition_meta into strict schema_version=3, or returns None."""
     known = lookup_known_preposition(word)
     if known:
         return known
 
     if not isinstance(raw, dict):
-        return build_direct_only_meta(word, arabic=arabic)
+        return None
 
     raw_pos = str(raw.get("pos") or "").strip().lower()
     pos = raw_pos if raw_pos in VALID_POS else infer_pos(word)
@@ -922,7 +903,6 @@ def normalize_preposition_meta(raw: Any, word: str = "", arabic: str = "") -> Di
                 continue
             prep_raw = str(entry.get("preposition") or "").strip().lower()
             prep = re.split(r"[\s(+/]", prep_raw)[0].strip()
-            # Strictly block fake 'ohne' / 'none' / 'بدون' pseudo-prepositions!
             if not prep or prep in FORBIDDEN_PSEUDO_PREPS or prep not in (set(FIXED_PREPOSITION_CASES) | WECHSEL_PREPOSITIONS):
                 continue
 
@@ -944,6 +924,9 @@ def normalize_preposition_meta(raw: Any, word: str = "", arabic: str = "") -> Di
             mini_example_ar = str(entry.get("mini_example_ar") or "").strip()
             pattern_key = str(entry.get("pattern_key") or f"prep_{prep}").strip()
 
+            if not _looks_like_conjugated_sentence(mini_example) or not mini_example_ar:
+                continue
+
             normalized_items.append({
                 "preposition": prep,
                 "case": case_name,
@@ -956,31 +939,50 @@ def normalize_preposition_meta(raw: Any, word: str = "", arabic: str = "") -> Di
                 "pattern_key": pattern_key,
             })
 
-    raw_dp = raw.get("direct_pattern")
-    dp = str(raw_dp).strip() if raw_dp and str(raw_dp).strip().lower() not in ("null", "none", "-") else None
-    raw_dn = raw.get("direct_note_ar")
-    dn = str(raw_dn).strip() if raw_dn and str(raw_dn).strip().lower() not in ("null", "none", "-") else None
-    raw_de = raw.get("direct_example")
-    de = str(raw_de).strip() if raw_de and str(raw_de).strip().lower() not in ("null", "none", "-") else None
-    raw_dea = raw.get("direct_example_ar")
-    dea = str(raw_dea).strip() if raw_dea and str(raw_dea).strip().lower() not in ("null", "none", "-") else None
+    def _clean_opt(val: Any) -> Optional[str]:
+        s = str(val or "").strip()
+        if not s or s.lower() in ("null", "none", "-", "n/a"):
+            return None
+        if any(bad in s for bad in BANNED_SYNTHETIC_FRAGMENTS):
+            return None
+        return s
+
+    dp = _clean_opt(raw.get("direct_pattern"))
+    if dp and (
+        re.search(r"(etwas|jemanden|jemandem)\s*/\s*(jemanden|jemandem|etwas)\s+sich\b", dp, re.IGNORECASE)
+        or re.search(r"^etwas\s*/\s*jemanden\s+\S+$", dp, re.IGNORECASE)
+    ):
+        dp = None
+    dn = _clean_opt(raw.get("direct_note_ar"))
+    de = _clean_opt(raw.get("direct_example"))
+    if de and not _looks_like_conjugated_sentence(de):
+        de = None
+    dea = _clean_opt(raw.get("direct_example_ar"))
+
+    has_complete_direct = bool(dp and dn and de and dea)
 
     if not normalized_items:
-        return build_direct_only_meta(
-            word,
-            arabic=arabic,
-            pos=pos,
-            direct_pattern=dp,
-            direct_note_ar=dn,
-            direct_example=de,
-            direct_example_ar=dea,
-            is_reflexive=refl,
-        )
+        if not has_complete_direct:
+            return None
+        candidate = {
+            "schema_version": SCHEMA_VERSION,
+            "pos": pos,
+            "is_reflexive": refl,
+            "usage_mode": "direct_only",
+            "direct_pattern": dp,
+            "direct_note_ar": dn,
+            "direct_example": de,
+            "direct_example_ar": dea,
+            "has_preposition": False,
+            "items": [],
+            "pattern_tip_ar": None,
+        }
+        return candidate if is_preposition_meta_valid_v3(candidate) else None
 
     raw_mode = str(raw.get("usage_mode") or "").strip().lower()
-    if raw_mode in ("direct_plus_common_prep", "required_prep"):
-        usage_mode = raw_mode
-    elif dp or de or any(it["strength"] == "common" for it in normalized_items):
+    if raw_mode == "direct_plus_common_prep" and has_complete_direct:
+        usage_mode = "direct_plus_common_prep"
+    elif has_complete_direct and any(it["strength"] == "common" for it in normalized_items):
         usage_mode = "direct_plus_common_prep"
     else:
         usage_mode = "required_prep"
@@ -989,21 +991,11 @@ def normalize_preposition_meta(raw: Any, word: str = "", arabic: str = "") -> Di
         dp = None
         de = None
         dea = None
-        if not dn or "حرف جر انعكاسي" in dn:
+        if not dn:
             first = normalized_items[0]
             dn = f"تتطلب حرف الجر الثابت ({first['preposition']} {first['case_short']})."
-    else:
-        clean_base = _strip_leading_sich_and_slashes(word)
-        if not dp or re.search(r"(etwas|jemanden)\s*/\s*(jemanden|etwas)\s+sich\b", dp, re.IGNORECASE):
-            dp = f"etwas (+A) {clean_base}" if pos == "verb" else clean_base
-        if not dn or "حرف جر انعكاسي" in dn or "يأتي مفعولاً به" in dn:
-            dn = "تُستخدم مباشرة في الجملة، وتأخذ أيضاً حرف الجر الشائع حسب المعنى."
-        if not de:
-            fb = build_direct_only_meta(word, arabic=arabic, pos=pos, is_reflexive=refl)
-            de = fb.get("direct_example")
-            dea = dea or fb.get("direct_example_ar")
 
-    return {
+    candidate = {
         "schema_version": SCHEMA_VERSION,
         "pos": pos,
         "is_reflexive": refl,
@@ -1016,6 +1008,7 @@ def normalize_preposition_meta(raw: Any, word: str = "", arabic: str = "") -> Di
         "items": normalized_items,
         "pattern_tip_ar": _clean_tip(raw.get("pattern_tip_ar"), normalized_items),
     }
+    return candidate if is_preposition_meta_valid_v3(candidate) else None
 
 
 def _strip_json_fences(raw_text: str) -> str:
@@ -1028,7 +1021,7 @@ def enrich_preposition_batch_ai(items: List[Dict[str, Any]]) -> Dict[int, Dict[s
     """
     Analyzes Schema v3 preposition & direct-usage metadata for a batch of vocab items:
     [{"id": 1, "word": "...", "arabic": "..."}].
-    Ensures zero fake 'ohne' prepositions, conjugated full sentences, and Arabic translations.
+    NEVER generates lazy fallback strings — failed/unvalidated items are omitted so SQLite stays NULL.
     """
     if not items:
         return {}
@@ -1047,8 +1040,6 @@ def enrich_preposition_batch_ai(items: List[Dict[str, Any]]) -> Dict[int, Dict[s
             ai_needed.append({"id": wid, "word": word, "arabic": arabic})
 
     if not ai_needed or not GEMINI_API_KEY:
-        for it in ai_needed:
-            result[int(it["id"])] = build_direct_only_meta(it.get("word", ""), arabic=it.get("arabic", ""))
         return result
 
     prompt = f"""Du bist ein hochpräziser deutscher Grammatik-Experte für DaF (Goethe/Duden B1-C2) mit perfektem Hocharabisch.
@@ -1056,18 +1047,20 @@ Klassifiziere jedes deutsche Wort/Ausdruck exakt im Schema v3:
 
 STRENGE VERBOTE & REGELN:
 1. NIEMALS "ohne", "none", "null" oder "بدون" als Präposition in "items" angeben! Wenn das Wort ohne Präposition verwendet wird, gehört das in "direct_pattern" + "direct_example" (und "has_preposition": false / "items": [] bei direct_only).
-2. Reflexivpronomen "sich" ist KEINE Präposition ("ضمير انعكاسي", NIEMALS "حرف جر انعكاسي")! Bei reflexiven Verben ohne feste Präposition wie "sich aussetzen": "usage_mode": "direct_only", "is_reflexive": true, "direct_pattern": "sich (+A/D) ... aussetzen".
+2. Reflexivpronomen "sich" ist KEINE Präposition ("ضمير انعكاسي", NIEMALS "حرف جر انعكاسي")! Bei reflexiven Verben ohne feste Präposition wie "sich aussetzen": "usage_mode": "direct_only", "is_reflexive": true, "direct_pattern": "sich (+A) einer Gefahr (+D) aussetzen".
 3. JEDES Beispiel ("direct_example" und "items[].mini_example") MUSS ein vollständiger, konjugierter deutscher Aussagesatz mit Subjekt und konjugiertem Verb sein (z.B. "Die Bank setzt die Zahlung aus."), NIEMALS ein Infinitiv-Fragment wie "Die Zahlung aussetzen."!
 4. JEDES Beispiel braucht eine präzise arabische Übersetzung ("direct_example_ar", "mini_example_ar").
 5. Für direkte Verben auf Arabisch richtig formulieren: "يأخذ مفعولاً به مباشراً" (NICHT "الفعل يأتي مفعولاً به").
+6. Arabisch-Deutsch-Falle: Wenn Arabisch eine Präposition benutzt (مثل لـ / بـ / عن / على) بينما الألمانية تستعمل Dativ أو Akkusativ مباشرة بدون حرف جر، نبه على ذلك في "direct_note_ar" بجملة قصيرة واضحة.
+7. "direct_pattern" muss konkret den echten Kasus zeigen (z.B. "etwas (+A) / jemanden (+A) / jemandem (+D) + Verb"), NIEMALS faul "etwas / jemanden <verb>" ohne Kasus!
 
 Felder pro Item:
 - "id": exakt Input-ID
 - "pos": "verb" | "adjective" | "noun" | "phrase"
 - "is_reflexive": boolean
 - "usage_mode": "direct_only" | "direct_plus_common_prep" | "required_prep"
-- "direct_pattern": deutsches Muster (z.B. "etwas (+A) abarbeiten"), oder null wenn NUR required_prep
-- "direct_note_ar": klare kurze arabische Erklärung (max 12 Wörter)
+- "direct_pattern": deutsches Muster mit Kasus (+A/+D), oder null bei required_prep
+- "direct_note_ar": klare kurze arabische Erklärung inkl. Warnung vor falscher Präposition falls nötig
 - "direct_example": vollständiger konjugierter deutscher Satz (oder null bei required_prep)
 - "direct_example_ar": arabische Übersetzung von direct_example (oder null)
 - "has_preposition": boolean (false bei direct_only)
@@ -1105,74 +1098,98 @@ Antworte ausschließlich als JSON: {{"items": [...]}}"""
                             continue
                         wid = int(entry["id"])
                         src = src_by_id.get(wid, {})
-                        result[wid] = normalize_preposition_meta(entry, src.get("word", ""), src.get("arabic", ""))
+                        normalized = normalize_preposition_meta(entry, src.get("word", ""), src.get("arabic", ""))
+                        if normalized:
+                            result[wid] = normalized
                     break
         except Exception as err:
             logger.warning(f"Preposition analyzer model '{model_name}' failed: {err}. Trying fallback...")
             continue
 
-    for it in ai_needed:
-        wid = int(it["id"])
-        if wid not in result:
-            result[wid] = build_direct_only_meta(it.get("word", ""), arabic=it.get("arabic", ""))
     return result
 
 
 def fallback_deep_explain(word: str, arabic: str = "", preposition_meta: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Deterministic fallback explanation if Gemini is temporarily unavailable."""
-    meta = preposition_meta or lookup_known_preposition(word) or build_direct_only_meta(word, arabic=arabic)
+    """Deterministic explanation derived strictly from validated preposition_meta if Gemini is unavailable."""
+    meta = preposition_meta if is_preposition_meta_valid_v3(preposition_meta) else lookup_known_preposition(word)
     clean_w = (word or "").replace("/", "").strip()
     meanings: List[Dict[str, str]] = []
+    extra_examples: List[Dict[str, str]] = []
 
-    if meta.get("direct_pattern"):
-        meanings.append({
-            "title_ar": "الاستخدام المباشر (بدون حرف جر)",
-            "pattern": meta["direct_pattern"],
-            "example_de": meta.get("direct_example") or clean_w,
-            "example_ar": meta.get("direct_example_ar") or (arabic or "استخدام مباشر في الجملة."),
-        })
-    for it in (meta.get("items") or []):
-        meanings.append({
-            "title_ar": f"مع حرف الجر ({it.get('preposition')} {it.get('case_short')})",
-            "pattern": it.get("formula") or f"{it.get('preposition')} ({it.get('case_short')})",
-            "example_de": it.get("mini_example") or "",
-            "example_ar": it.get("mini_example_ar") or it.get("when_ar") or "",
-        })
+    if meta:
+        if meta.get("direct_pattern"):
+            meanings.append({
+                "title_ar": "الاستخدام المباشر (بدون حرف جر)",
+                "pattern": meta["direct_pattern"],
+                "example_de": meta.get("direct_example") or "",
+                "example_ar": meta.get("direct_example_ar") or "",
+            })
+            if meta.get("direct_example") and meta.get("direct_example_ar"):
+                extra_examples.append({"de": meta["direct_example"], "ar": meta["direct_example_ar"]})
+        for it in (meta.get("items") or []):
+            meanings.append({
+                "title_ar": f"مع حرف الجر ({it.get('preposition')} {it.get('case_short')})",
+                "pattern": it.get("formula") or f"{it.get('preposition')} ({it.get('case_short')})",
+                "example_de": it.get("mini_example") or "",
+                "example_ar": it.get("mini_example_ar") or it.get("when_ar") or "",
+            })
+            if it.get("mini_example") and it.get("mini_example_ar") and len(extra_examples) < 2:
+                extra_examples.append({"de": it["mini_example"], "ar": it["mini_example_ar"]})
 
-    refl_note = None
-    if meta.get("is_reflexive") or detect_reflexive(word):
-        refl_note = "تنبيه: «sich» هنا ضمير انعكاسي وليس حرف جر؛ يتغير تصريفه مع الفاعل (mich / dich / sich / uns / euch)."
+    is_refl = bool(meta.get("is_reflexive")) if meta else detect_reflexive(word)
+    refl_note = (
+        "«sich» هنا ضمير انعكاسي وليس حرف جر؛ يتغير تصريفه مع الفاعل (mich / dich / sich / uns / euch)."
+        if is_refl
+        else None
+    )
+
+    correct_ex = (meta or {}).get("direct_example") or (
+        ((meta or {}).get("items") or [{}])[0].get("mini_example") if meta and meta.get("items") else ""
+    )
+    mistake_pair = {
+        "wrong_de": "",
+        "reason_ar": "انتبه لاختيار الحالة الإعرابية الصحيحة (Akkusativ أم Dativ) وتصريف الفعل مع الفاعل وعدم ترجمة حروف الجر حرفياً من العربية.",
+        "correct_de": correct_ex or clean_w,
+    }
 
     return {
-        "summary_ar": meta.get("pattern_tip_ar") or meta.get("direct_note_ar") or f"شرح استخدام «{clean_w}» ({arabic}).",
+        "schema_version": DEEP_EXPLAIN_SCHEMA_VERSION,
+        "summary_ar": (meta or {}).get("pattern_tip_ar") or (meta or {}).get("direct_note_ar") or f"استخدام «{clean_w}» ({arabic}).",
         "meanings": meanings,
         "reflexive_note_ar": refl_note,
-        "common_mistake_ar": "تأكّد من تصريف الفعل مع الفاعل ومن حالة الاسم بعد حرف الجر (Akkusativ أم Dativ) أو المفعول المباشر.",
+        "mistake_pair": mistake_pair,
+        "extra_examples": extra_examples[:2],
+        "common_mistake_ar": mistake_pair["reason_ar"],
     }
 
 
 def generate_deep_explain(word: str, arabic: str = "", preposition_meta: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Generates a deep, crystal-clear learner-friendly Arabic breakdown with examples and mistakes."""
+    """Generates a deep, concise 3-part teacher guide ('فهمني أكتر') with trap comparison & 2 extra examples."""
     clean_w = (word or "").strip()
-    if not clean_w:
+    if not clean_w or not GEMINI_API_KEY:
         return fallback_deep_explain(word, arabic, preposition_meta)
 
-    if not GEMINI_API_KEY:
-        return fallback_deep_explain(word, arabic, preposition_meta)
+    meta_hint = json.dumps(preposition_meta, ensure_ascii=False) if isinstance(preposition_meta, dict) else "{}"
+    prompt = f"""أنت معلم لغة ألمانية محترف للناطقين بالعربية. اشرح باختصار وتركيز شديد الكلمة/التعبير: "{clean_w}" (المعنى: "{arabic or ''}").
+مرجع النمط المخزن: {meta_hint}
 
-    prompt = f"""اشرح للمتعلم العربي بأسلوب مبسط وعملي جداً كلمة/تعبير: "{clean_w}" (المعنى: "{arabic or ''}").
-أريد شرحاً أعمق من البطاقة العادية بدون إطالة مملة:
-- "summary_ar": ملخص ذكي وواضح بالعربية السهلة يوضح الفكرة الأساسية والفرق بين معانيها إن تعددت (2-3 جمل قصيرة).
-- "meanings": مصفوفة (1 إلى 3 عناصر) توضح كل استخدام أو حرف جر:
-  - "title_ar": اسم المعنى/الاستخدام بالعربية
-  - "pattern": التركيب الألماني مثل "etwas (+A) aussetzen" أو "etwas an (+D) auszusetzen haben"
-  - "example_de": جملة ألمانية كاملة متصرفة وطبيعية
-  - "example_ar": ترجمة عربية دقيقة للجملة
-- "reflexive_note_ar": ملاحظة مختصرة إن كان للفعل صيغة انعكاسية مع sich والفرق في المعنى، وإلا null.
-- "common_mistake_ar": خطأ شائع يقع فيه متعلمو الألمانية مع هذه الكلمة وكيف تتجنبه في جملة واحدة.
+المطلوب شرح تعليمي مركز من 3 أجزاء بالضبط (بدون حشو أو فقرات طويلة):
+1. "summary_ar": ملخص التركيب والفرق ببساطة (1-2 جمل قصيرة توضح كيف تُركّب الجملة: الفاعل + الفعل + الإعراب/حرف الجر، وإذا كان للكلمة توأم مربك مثل aussetzen vs sich aussetzen وضّح الفرق بجملة واحدة).
+2. "meanings": مصفوفة (1 إلى 3 عناصر) توضح كل استخدام أساسي:
+   - "title_ar": اسم المعنى بالعربية
+   - "pattern": التركيب مثل "sich (+A) einer Gefahr (+D) aussetzen" أو "etwas an (+D) auszusetzen haben"
+   - "example_de": جملة ألمانية كاملة متصرفة
+   - "example_ar": ترجمتها العربية
+3. "reflexive_note_ar": ملاحظة مختصرة لو فيه ضمير انعكاسي sich (أو null لو لا ينطبق).
+4. "mistake_pair": فخ الترجمة الحرفية من العربية:
+   - "wrong_de": جملة ألمانية خاطئة يقع فيها المتعلم العربي بسبب الترجمة الحرفية لحرف الجر (مثلاً: "Ich setze mich für die Gefahr aus.")
+   - "reason_ar": سبب الخطأ في سطر عربي واحد
+   - "correct_de": الجملة الألمانية الصحيحة المقابلة لها
+5. "extra_examples": مثالان إضافيان قصيران وطبيعيان من الحياة اليومية بجمل متصرفة كاملة:
+   [{{"de": "...", "ar": "..."}}, {{"de": "...", "ar": "..."}}]
 
-أجب حصراً بصيغة JSON مطابقة:
-{{"summary_ar": "...", "meanings": [{{"title_ar": "...", "pattern": "...", "example_de": "...", "example_ar": "..."}}], "reflexive_note_ar": null, "common_mistake_ar": "..."}}"""
+أجب حصراً بصيغة JSON:
+{{"summary_ar": "...", "meanings": [{{"title_ar": "...", "pattern": "...", "example_de": "...", "example_ar": "..."}}], "reflexive_note_ar": null, "mistake_pair": {{"wrong_de": "...", "reason_ar": "...", "correct_de": "..."}}, "extra_examples": [{{"de": "...", "ar": "..."}}, {{"de": "...", "ar": "..."}}]}}"""
 
     client = genai.Client(
         api_key=GEMINI_API_KEY,
@@ -1205,11 +1222,27 @@ def generate_deep_explain(word: str, arabic: str = "", preposition_meta: Optiona
                     refl = parsed.get("reflexive_note_ar")
                     if refl and str(refl).strip().lower() in ("null", "none", "-"):
                         refl = None
+                    raw_mp = parsed.get("mistake_pair") if isinstance(parsed.get("mistake_pair"), dict) else {}
+                    mistake_pair = {
+                        "wrong_de": str(raw_mp.get("wrong_de") or "").strip(),
+                        "reason_ar": str(raw_mp.get("reason_ar") or parsed.get("common_mistake_ar") or "").strip(),
+                        "correct_de": str(raw_mp.get("correct_de") or "").strip(),
+                    }
+                    extra_examples = []
+                    for ex in (parsed.get("extra_examples") or [])[:2]:
+                        if isinstance(ex, dict) and ex.get("de") and ex.get("ar"):
+                            extra_examples.append({
+                                "de": str(ex["de"]).strip(),
+                                "ar": str(ex["ar"]).strip(),
+                            })
                     return {
+                        "schema_version": DEEP_EXPLAIN_SCHEMA_VERSION,
                         "summary_ar": str(parsed.get("summary_ar") or "").strip(),
                         "meanings": meanings,
                         "reflexive_note_ar": str(refl).strip() if refl else None,
-                        "common_mistake_ar": str(parsed.get("common_mistake_ar") or "").strip(),
+                        "mistake_pair": mistake_pair,
+                        "extra_examples": extra_examples,
+                        "common_mistake_ar": mistake_pair["reason_ar"],
                     }
         except Exception as err:
             logger.warning(f"Deep explain model '{model_name}' failed: {err}. Trying fallback...")
@@ -1221,7 +1254,7 @@ def generate_deep_explain(word: str, arabic: str = "", preposition_meta: Optiona
 def analyze_prepositions_batch(texts: List[str]) -> Dict[str, Dict[str, Any]]:
     """
     Batch-analyzes Schema v3 preposition & direct-usage metadata for a list of German clip strings.
-    Returns {original_text: preposition_meta}.
+    Returns {original_text: preposition_meta} only for strictly validated entries (NEVER lazy fallbacks).
     """
     clean_texts = [t.strip() for t in texts if t and t.strip()]
     if not clean_texts:
@@ -1229,4 +1262,4 @@ def analyze_prepositions_batch(texts: List[str]) -> Dict[str, Dict[str, Any]]:
 
     payload_items = [{"id": idx, "word": txt, "arabic": ""} for idx, txt in enumerate(clean_texts)]
     by_id = enrich_preposition_batch_ai(payload_items)
-    return {txt: by_id.get(idx, build_direct_only_meta(txt)) for idx, txt in enumerate(clean_texts)}
+    return {txt: by_id[idx] for idx, txt in enumerate(clean_texts) if idx in by_id}

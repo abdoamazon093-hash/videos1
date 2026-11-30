@@ -135,11 +135,14 @@ def get_document_words(
                     usage_meta = json.loads(raw_usage)
                 except Exception:
                     usage_meta = None
+            from app.services.preposition_analyzer import is_preposition_meta_valid_v3
             raw_prep = r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else ""
             preposition_meta = None
             if raw_prep:
                 try:
-                    preposition_meta = json.loads(raw_prep)
+                    parsed_prep = json.loads(raw_prep)
+                    if is_preposition_meta_valid_v3(parsed_prep):
+                        preposition_meta = parsed_prep
                 except Exception:
                     preposition_meta = None
             raw_deep = r["deep_explain_json"] if "deep_explain_json" in r.keys() else ""
@@ -595,7 +598,7 @@ async def enrich_vocab_preposition_batch(payload: UsageBatchRequest):
     Returns Fixed Prepositions & Smart Pattern Guide metadata for requested word_ids,
     strictly distinguishing fixed prepositions from plain Akkusativ/Dativ objects and caching in SQLite.
     """
-    from app.services.preposition_analyzer import enrich_preposition_batch_ai
+    from app.services.preposition_analyzer import enrich_preposition_batch_ai, is_preposition_meta_valid_v3
     clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:25]
     if not clean_ids:
         return {"preposition_map": {}}
@@ -616,7 +619,7 @@ async def enrich_vocab_preposition_batch(payload: UsageBatchRequest):
             if raw:
                 try:
                     parsed = json.loads(raw)
-                    if isinstance(parsed, dict) and parsed.get("schema_version") == 3:
+                    if is_preposition_meta_valid_v3(parsed):
                         prep_map[str(wid)] = parsed
                         continue
                 except Exception:
@@ -627,6 +630,8 @@ async def enrich_vocab_preposition_batch(payload: UsageBatchRequest):
         enriched = await asyncio.to_thread(enrich_preposition_batch_ai, missing_items)
         with get_db() as conn:
             for wid, meta in enriched.items():
+                if not is_preposition_meta_valid_v3(meta):
+                    continue
                 meta_json = json.dumps(meta, ensure_ascii=False)
                 conn.execute(
                     "UPDATE vocabulary_words SET preposition_meta_json = ? WHERE id = ?",
@@ -691,7 +696,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
     persistent storage in the dedicated smart clipboard document, and returns full word card data.
     """
     from app.services.usage_analyzer import normalize_usage_meta, enrich_usage_batch_ai
-    from app.services.preposition_analyzer import normalize_preposition_meta, enrich_preposition_batch_ai
+    from app.services.preposition_analyzer import normalize_preposition_meta, enrich_preposition_batch_ai, is_preposition_meta_valid_v3
     clean_text = payload.text.strip()
     if not clean_text:
         raise HTTPException(status_code=400, detail="Text cannot be empty")
@@ -765,7 +770,15 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
                     "UPDATE vocabulary_words SET usage_meta_json = ? WHERE id = ?",
                     (usage_meta_json, existing["id"])
                 )
-            if prep_meta_json and not existing["preposition_meta_json"]:
+            existing_prep = None
+            if existing["preposition_meta_json"]:
+                try:
+                    parsed_ep = json.loads(existing["preposition_meta_json"])
+                    if is_preposition_meta_valid_v3(parsed_ep):
+                        existing_prep = parsed_ep
+                except Exception:
+                    existing_prep = None
+            if prep_meta_json and not existing_prep:
                 conn.execute(
                     "UPDATE vocabulary_words SET preposition_meta_json = ? WHERE id = ?",
                     (prep_meta_json, existing["id"])
@@ -780,13 +793,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
                     existing_dict["usage_meta"] = usage_meta
             else:
                 existing_dict["usage_meta"] = usage_meta
-            if existing["preposition_meta_json"]:
-                try:
-                    existing_dict["preposition_meta"] = json.loads(existing["preposition_meta_json"])
-                except Exception:
-                    existing_dict["preposition_meta"] = preposition_meta
-            else:
-                existing_dict["preposition_meta"] = preposition_meta
+            existing_dict["preposition_meta"] = existing_prep or preposition_meta
             return {
                 "status": "already_exists",
                 "exists": True,

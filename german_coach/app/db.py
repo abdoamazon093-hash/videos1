@@ -748,7 +748,9 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         "is_open": bool(r["is_open"]),
         "is_special": bool(r["is_special"]),
         "usage_meta": _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""),
-        "preposition_meta": _parse_usage_meta_json(r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else ""),
+        "preposition_meta": (lambda p: p if p and __import__("app.preposition_service", fromlist=["is_preposition_meta_valid_v3"]).is_preposition_meta_valid_v3(p) else None)(
+            _parse_usage_meta_json(r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else "")
+        ),
         "deep_explain": _parse_usage_meta_json(r["deep_explain_json"] if "deep_explain_json" in r.keys() else ""),
         "created_at": r["created_at"],
         "updated_at": r["updated_at"],

@@ -53,6 +53,7 @@ from app.gemini_service import (
 from app.preposition_service import (
     analyze_prepositions_batch,
     generate_deep_explain,
+    is_preposition_meta_valid_v3,
     lookup_known_preposition,
     normalize_preposition_meta,
 )
@@ -544,20 +545,22 @@ async def enrich_clips_usage_endpoint():
 async def enrich_clips_prepositions_endpoint():
     """Enriches any saved clips missing preposition_meta in SQLite via strict valency analysis."""
     clips = get_clips()
-    missing = [c for c in clips if not c.get("preposition_meta") or c["preposition_meta"].get("schema_version") != 3]
+    missing = [c for c in clips if not is_preposition_meta_valid_v3(c.get("preposition_meta"))]
     if not missing:
         return {"status": "ok", "enriched_count": 0, "items": clips}
 
     target_batch = missing[:30]
     texts = [c["text"] for c in target_batch]
     prep_map = await asyncio.to_thread(analyze_prepositions_batch, texts)
+    saved_count = 0
     for c in target_batch:
         meta = prep_map.get(c["text"])
-        if meta is not None:
+        if meta is not None and is_preposition_meta_valid_v3(meta):
             update_clip(clip_id=c["id"], preposition_meta=meta)
+            saved_count += 1
 
     updated_clips = get_clips()
-    return {"status": "ok", "enriched_count": len(target_batch), "items": updated_clips}
+    return {"status": "ok", "enriched_count": saved_count, "items": updated_clips}
 
 
 @app.patch("/api/clips/by-text/special", tags=["Clips"])

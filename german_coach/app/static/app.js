@@ -2031,7 +2031,16 @@
     `;
   }
 
-  function renderDeepExplainBodyHTML(deep) {
+  function highlightPrepInSentenceHTML(sentence, prep) {
+    const safe = escapeHtml(sentence || '');
+    const p = String(prep || '').trim();
+    if (!safe || !p) return safe;
+    const escP = p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rx = new RegExp(`(^|\\s)(${escP})(?=\\s|$|[.,!?;:])`, 'i');
+    return safe.replace(rx, '$1<span class="prep-key-hl">$2</span>');
+  }
+
+  function renderDeepExplainBodyHTML(deep, opts = {}) {
     if (!deep || typeof deep !== 'object') return '';
     const meaningsHtml = (deep.meanings || []).map((m) => `
       <div class="deep-explain-meaning-card">
@@ -2039,18 +2048,73 @@
         ${m.pattern ? `<div><span class="prep-formula-pill de-text" dir="ltr">${escapeHtml(m.pattern)}</span></div>` : ''}
         ${m.example_de ? `
           <div class="prep-ex-wrap">
-            <div><button type="button" class="prep-mini-ex-btn de-text" data-speak-prep-ex="${escapeHtml(m.example_de)}" title="استمع للمثال">${escapeHtml(m.example_de)} 🔊</button></div>
+            <div class="prep-ex-row">
+              <span class="prep-ex-text de-text" dir="ltr">${escapeHtml(m.example_de)}</span>
+              <button type="button" class="prep-mini-ex-btn" data-speak-prep-ex="${escapeHtml(m.example_de)}" title="استمع للمثال">🔊</button>
+            </div>
             ${m.example_ar ? `<div class="prep-ex-ar">${escapeHtml(m.example_ar)}</div>` : ''}
           </div>
         ` : ''}
       </div>
     `).join('');
 
+    const mp = deep.mistake_pair && typeof deep.mistake_pair === 'object' ? deep.mistake_pair : null;
+    const trapHtml = (mp && (mp.wrong_de || mp.correct_de || mp.reason_ar))
+      ? `<div class="deep-explain-trap">
+           <div class="deep-explain-sec-title" style="color:#9A3412;">2. فخ الترجمة الحرفية</div>
+           ${mp.wrong_de ? `<div>❌ <span style="font-weight:800;">خطأ شائع:</span> <span class="de-text" dir="ltr">${escapeHtml(mp.wrong_de)}</span></div>` : ''}
+           ${mp.reason_ar ? `<div style="font-size:0.73rem; font-weight:600;">${escapeHtml(mp.reason_ar)}</div>` : ''}
+           ${mp.correct_de ? `
+             <div class="prep-ex-row" style="margin-top:2px;">
+               <span>✅ <span style="font-weight:800;">الصح:</span></span>
+               <span class="prep-ex-text de-text" dir="ltr">${escapeHtml(mp.correct_de)}</span>
+               <button type="button" class="prep-mini-ex-btn" data-speak-prep-ex="${escapeHtml(mp.correct_de)}" title="استمع للصحيح">🔊</button>
+             </div>
+           ` : ''}
+         </div>`
+      : (deep.common_mistake_ar
+          ? `<div class="deep-explain-trap">
+               <div class="deep-explain-sec-title" style="color:#9A3412;">2. فخ الترجمة الحرفية</div>
+               <div>⚠️ ${escapeHtml(deep.common_mistake_ar)}</div>
+             </div>`
+          : '');
+
+    const extraList = Array.isArray(deep.extra_examples) ? deep.extra_examples.filter((x) => x && x.de) : [];
+    const extraHtml = extraList.length > 0
+      ? `<div>
+           <div class="deep-explain-sec-title">3. مثالان إضافيان من الحياة اليومية</div>
+           ${extraList.slice(0, 2).map((ex) => `
+             <div class="prep-ex-wrap" style="margin-top:4px;">
+               <div class="prep-ex-row">
+                 <span class="prep-ex-text de-text" dir="ltr">${escapeHtml(ex.de)}</span>
+                 <button type="button" class="prep-mini-ex-btn" data-speak-prep-ex="${escapeHtml(ex.de)}" title="استمع للمثال">🔊</button>
+               </div>
+               ${ex.ar ? `<div class="prep-ex-ar">${escapeHtml(ex.ar)}</div>` : ''}
+             </div>
+           `).join('')}
+         </div>`
+      : '';
+
+    const ctxAttr = escapeHtml(opts.contextText || '');
+    const askHtml = `
+      <div>
+        <div class="deep-explain-sec-title">4. اسألني لو لسه في نقطة مش واضحة</div>
+        <form class="deep-ask-form" data-deep-ask-ctx="${ctxAttr}">
+          <input type="text" class="deep-ask-input" placeholder="اكتب سؤالك هنا عن استخدام الكلمة أو حرف الجر..." />
+          <button type="submit" class="deep-ask-btn">اسأل</button>
+        </form>
+        <div class="deep-ask-answer"></div>
+      </div>
+    `;
+
     return `
+      <div class="deep-explain-sec-title">1. التركيب والفرق ببساطة</div>
       ${deep.summary_ar ? `<div class="deep-explain-summary">${escapeHtml(deep.summary_ar)}</div>` : ''}
       ${meaningsHtml}
       ${deep.reflexive_note_ar ? `<div class="prep-pattern-tip">🔄 ${escapeHtml(deep.reflexive_note_ar)}</div>` : ''}
-      ${deep.common_mistake_ar ? `<div class="deep-explain-trap">⚠️ خطأ شائع: ${escapeHtml(deep.common_mistake_ar)}</div>` : ''}
+      ${trapHtml}
+      ${extraHtml}
+      ${askHtml}
     `;
   }
 
@@ -2063,7 +2127,7 @@
       ? { boxCls: 'prep-mode-required', badgeCls: 'prep-mode-badge-required', label: '🔗 تحتاج حرف جر ثابت' }
       : (mode === 'direct_plus_common_prep'
           ? { boxCls: 'prep-mode-hybrid', badgeCls: 'prep-mode-badge-hybrid', label: '🔀 مباشرة + حرف جر شائع' }
-          : { boxCls: 'prep-mode-direct', badgeCls: 'prep-mode-badge-direct', label: '✅ تُستخدم مباشرة بدون حرف جر' });
+          : { boxCls: 'prep-mode-direct', badgeCls: 'prep-mode-badge-direct', label: '✓ تُستخدم مباشرة بدون حرف جر' });
 
     const reflBadge = meta.is_reflexive ? `<span class="prep-refl-badge">🔄 انعكاسي (sich)</span>` : '';
     const patternPill = meta.direct_pattern
@@ -2074,7 +2138,10 @@
       : '';
     const directExHtml = meta.direct_example
       ? `<div class="prep-ex-wrap">
-           <div><button type="button" class="prep-mini-ex-btn de-text" data-speak-prep-ex="${escapeHtml(meta.direct_example)}" title="استمع للجملة">${escapeHtml(meta.direct_example)} 🔊</button></div>
+           <div class="prep-ex-row">
+             <span class="prep-ex-text de-text" dir="ltr">${escapeHtml(meta.direct_example)}</span>
+             <button type="button" class="prep-mini-ex-btn" data-speak-prep-ex="${escapeHtml(meta.direct_example)}" title="استمع للجملة">🔊</button>
+           </div>
            ${meta.direct_example_ar ? `<div class="prep-ex-ar">${escapeHtml(meta.direct_example_ar)}</div>` : ''}
          </div>`
       : '';
@@ -2088,7 +2155,10 @@
         : '';
       const exHtml = it.mini_example
         ? `<div class="prep-ex-wrap">
-             <div><button type="button" class="prep-mini-ex-btn de-text" data-speak-prep-ex="${escapeHtml(it.mini_example)}" title="استمع للمثال">${escapeHtml(it.mini_example)} 🔊</button></div>
+             <div class="prep-ex-row">
+               <span class="prep-ex-text de-text" dir="ltr">${highlightPrepInSentenceHTML(it.mini_example, it.preposition)}</span>
+               <button type="button" class="prep-mini-ex-btn" data-speak-prep-ex="${escapeHtml(it.mini_example)}" title="استمع للمثال">🔊</button>
+             </div>
              ${it.mini_example_ar ? `<div class="prep-ex-ar">${escapeHtml(it.mini_example_ar)}</div>` : ''}
            </div>`
         : '';
@@ -2109,6 +2179,7 @@
 
     const clipId = opts.clipId;
     const deepCached = opts.deepExplain;
+    const contextText = opts.contextText || meta.direct_pattern || '';
     const deeperBtnHtml = clipId
       ? `<div class="prep-footer-bar">
            <button type="button" class="btn-explain-deeper" data-explain-clip="${clipId}">
@@ -2116,7 +2187,7 @@
            </button>
          </div>
          <div class="deep-explain-drawer${opts.isDeepOpen ? ' open' : ''}" data-deep-clip-box="${clipId}">
-           ${deepCached ? renderDeepExplainBodyHTML(deepCached) : ''}
+           ${deepCached ? renderDeepExplainBodyHTML(deepCached, { contextText }) : ''}
          </div>`
       : '';
 
@@ -2185,7 +2256,7 @@
           </div>
         </div>
         ${renderUsageMetaHTML(clip.usage_meta)}
-        ${renderPrepositionMetaHTML(clip.preposition_meta, { clipId: clip.id, deepExplain: clip.deep_explain })}
+        ${renderPrepositionMetaHTML(clip.preposition_meta, { clipId: clip.id, deepExplain: clip.deep_explain, contextText: `${clip.text}${clip.arabic_meaning ? ' — ' + clip.arabic_meaning : ''}` })}
         <div class="clip-details-drawer ${clip.is_open ? 'open' : ''}">
           ${clip.grammar_explanation ? `<div style="font-weight:600; margin-bottom:6px;">📖 ${escapeHtml(clip.grammar_explanation)}</div>` : ''}
           ${clip.synonyms && clip.synonyms.length > 0 ? `<div style="font-size:0.85rem; margin-bottom:4px;"><strong>مرادفات:</strong> <span class="de-text">${escapeHtml(clip.synonyms.join(', '))}</span></div>` : ''}
@@ -2220,8 +2291,9 @@
             box.classList.remove('open');
             return;
           }
+          const clipCtx = `${clip.text}${clip.arabic_meaning ? ' — ' + clip.arabic_meaning : ''}`;
           if (clip.deep_explain && clip.deep_explain.summary_ar) {
-            box.innerHTML = renderDeepExplainBodyHTML(clip.deep_explain);
+            box.innerHTML = renderDeepExplainBodyHTML(clip.deep_explain, { contextText: clipCtx });
             box.querySelectorAll('.prep-mini-ex-btn').forEach((b) => {
               b.onclick = (ev) => { ev.stopPropagation(); speakGerman(b.getAttribute('data-speak-prep-ex')); };
             });
@@ -2236,7 +2308,7 @@
               const data = await res.json();
               clip.deep_explain = data.deep_explain;
               deeperBtn.innerHTML = '<span>🧠</span><span>فهمني أكتر ✓</span>';
-              box.innerHTML = renderDeepExplainBodyHTML(clip.deep_explain);
+              box.innerHTML = renderDeepExplainBodyHTML(clip.deep_explain, { contextText: clipCtx });
               box.querySelectorAll('.prep-mini-ex-btn').forEach((b) => {
                 b.onclick = (ev) => { ev.stopPropagation(); speakGerman(b.getAttribute('data-speak-prep-ex')); };
               });
@@ -2287,6 +2359,41 @@
       clipsListContainer.appendChild(card);
     });
   }
+
+  document.addEventListener('submit', async (ev) => {
+    const form = ev.target && ev.target.closest ? ev.target.closest('.deep-ask-form') : null;
+    if (!form) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const input = form.querySelector('.deep-ask-input');
+    const ansBox = form.parentElement ? form.parentElement.querySelector('.deep-ask-answer') : null;
+    const q = (input && input.value ? input.value : '').trim();
+    if (!q || !ansBox) return;
+    const ctx = form.getAttribute('data-deep-ask-ctx') || '';
+    const btn = form.querySelector('.deep-ask-btn');
+    if (btn) btn.disabled = true;
+    ansBox.classList.add('open');
+    ansBox.innerHTML = '<span>⏳ جاري الإجابة...</span>';
+    try {
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q, current_sentence: ctx }),
+      });
+      if (!res.ok) throw new Error('تعذر الاتصال بالمساعد الذكي');
+      const data = await res.json();
+      let html = `<div>${escapeHtml(data.answer_ar || '')}</div>`;
+      if (data.german_highlight) {
+        html += `<div class="de-text" dir="ltr" style="margin-top:4px; font-weight:700; color:#4C1D95;">✨ ${escapeHtml(data.german_highlight)}</div>`;
+      }
+      ansBox.innerHTML = html;
+      if (input) input.value = '';
+    } catch (err) {
+      ansBox.innerHTML = `<span style="color:#B91C1C;">⚠️ ${escapeHtml(err.message)}</span>`;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 
   let isEnrichingClipUsage = false;
   let isEnrichingClipPreps = false;
