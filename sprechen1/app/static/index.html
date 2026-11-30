@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v21)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v22)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -270,6 +270,114 @@
       border-color: #FBBF24;
       color: #FFFFFF;
     }
+
+    /* 3-Color German Noun Gender Highlighter Palette */
+    .gender-der {
+      background-color: #dbeafe !important;
+      color: #1e40af !important;
+      border-bottom: 2px solid #60a5fa !important;
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-weight: 700;
+    }
+    .gender-das {
+      background-color: #bbf7d0 !important;
+      color: #14532d !important;
+      border-bottom: 2px solid #4ade80 !important;
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-weight: 700;
+    }
+    .gender-die {
+      background-color: #ffe4e6 !important;
+      color: #be123c !important;
+      border-bottom: 2px solid #fb7185 !important;
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-weight: 700;
+    }
+    .gender-legend-chip {
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 1px 7px !important;
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    /* Native Usage & Context Badges */
+    .usage-badges-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed #e2e8f0;
+      font-size: 11px;
+    }
+    .usage-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-weight: 800;
+      font-size: 11px;
+    }
+    .usage-freq-daily {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .usage-freq-medium {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+    }
+    .usage-freq-rare {
+      background: #f3e8ff;
+      color: #6b21a8;
+      border: 1px solid #ddd6fe;
+    }
+    .usage-ctx-badge {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .usage-note-text {
+      color: #475569;
+      font-weight: 600;
+      font-size: 11px;
+    }
+    .usage-street-alt-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #6ee7b7;
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .usage-street-alt-btn:hover {
+      background: #d1fae5;
+    }
+    #vocab-clips-drawer .usage-badges-row {
+      border-top-color: rgba(148, 163, 184, 0.22);
+    }
+    #vocab-clips-drawer .usage-ctx-badge {
+      background: rgba(148, 163, 184, 0.15);
+      color: #e2e8f0;
+      border-color: rgba(148, 163, 184, 0.28);
+    }
+    #vocab-clips-drawer .usage-note-text {
+      color: #cbd5e1;
+    }
     .clip-main-row {
       display: flex;
       align-items: center;
@@ -447,7 +555,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v21</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v22</span>
               </span>
             </a>
           </div>
@@ -656,6 +764,12 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-0.5 text-[11px]" title="تمييز أدوات التعريف للأجناس الألمانية">
+              <span class="font-bold text-slate-600">الأدوات:</span>
+              <span class="gender-der gender-legend-chip" dir="ltr">der (أزرق)</span>
+              <span class="gender-das gender-legend-chip" dir="ltr">das (أخضر)</span>
+              <span class="gender-die gender-legend-chip" dir="ltr">die (بمبي)</span>
+            </div>
             <button id="toggle-all-examples-btn" type="button" class="px-2 py-0.5 rounded-lg text-[11px] font-bold border border-indigo-300 bg-indigo-50 text-indigo-900 hover:bg-indigo-100 transition cursor-pointer">
               📖 إظهار كل الأمثلة المحلية
             </button>
@@ -1758,6 +1872,8 @@
           const data = await res.json();
           currentDocInfo = data.document;
           vocabItems = data.words || [];
+          usageEnrichAttemptedIds.clear();
+          vocabItems.forEach(it => learnGenderFromGermanTerm(it.word));
 
           // Sort alphabetically by default and number sequentially from 1 to N
           applySortingAndNumbering();
@@ -2002,6 +2118,235 @@
         `;
       }
 
+      // ==========================================
+      // 3-COLOR GERMAN NOUN GENDER HIGHLIGHTER
+      // ==========================================
+      const NOUN_GENDER_MAP = {
+        // Neuter (das -> Crisp Fresh Green)
+        badezimmer: 'das', zimmer: 'das', wohnzimmer: 'das', schlafzimmer: 'das', klassenzimmer: 'das',
+        haus: 'das', krankenhaus: 'das', rathaus: 'das', kaufhaus: 'das', buch: 'das', kind: 'das',
+        auto: 'das', wasser: 'das', brot: 'das', geld: 'das', jahr: 'das', leben: 'das', essen: 'das',
+        problem: 'das', thema: 'das', projekt: 'das', ziel: 'das', beispiel: 'das', fenster: 'das',
+        bett: 'das', bild: 'das', land: 'das', wort: 'das', gefühl: 'das', gespräch: 'das',
+        ergebnis: 'das', angebot: 'das', geschäft: 'das', büro: 'das', handy: 'das', wetter: 'das',
+        gerät: 'das', gebäude: 'das', gesetz: 'das', gewicht: 'das', gepäck: 'das', ereignis: 'das',
+        erlebnis: 'das', gedächtnis: 'das', verständnis: 'das', verhältnis: 'das', dokument: 'das',
+        medikament: 'das', instrument: 'das', apartment: 'das', zentrum: 'das', museum: 'das',
+        studium: 'das', datum: 'das', praktikum: 'das', mädchen: 'das', brötchen: 'das',
+        märchen: 'das', zeichen: 'das', treffen: 'das', schwimmen: 'das', rauchen: 'das',
+        studieren: 'das', wochenende: 'das', hotel: 'das', café: 'das', restaurant: 'das',
+        kino: 'das', theater: 'das', konzert: 'das', fahrrad: 'das', flugzeug: 'das',
+        schiff: 'das', telefon: 'das', internet: 'das', licht: 'das', feuer: 'das', papier: 'das',
+        // Masculine (der -> Blue)
+        mann: 'der', baum: 'der', schatten: 'der', tisch: 'der', stuhl: 'der', tag: 'der',
+        monat: 'der', weg: 'der', beruf: 'der', platz: 'der', bahnhof: 'der', zug: 'der',
+        koffer: 'der', name: 'der', fehler: 'der', grund: 'der', erfolg: 'der', stress: 'der',
+        laptop: 'der', computer: 'der', kaffee: 'der', tee: 'der', apfel: 'der', hund: 'der',
+        freund: 'der', bruder: 'der', vater: 'der', sohn: 'der', arzt: 'der', lehrer: 'der',
+        chef: 'der', kollege: 'der', nachbar: 'der', garten: 'der', park: 'der', markt: 'der',
+        supermarkt: 'der', laden: 'der', schlüssel: 'der', spiegel: 'der', schrank: 'der',
+        bodensee: 'der', film: 'der', sport: 'der', urlaub: 'der', termin: 'der', vertrag: 'der',
+        antrag: 'der', beitrag: 'der', vorschlag: 'der', anfang: 'der', schluss: 'der', moment: 'der',
+        augenblick: 'der', kopf: 'der', körper: 'der', rücken: 'der', fuß: 'der', arm: 'der',
+        hunger: 'der', durst: 'der', regen: 'der', schnee: 'der', wind: 'der', himmel: 'der',
+        // Feminine (die -> Pink/Rose-Red)
+        frau: 'die', zeit: 'die', arbeit: 'die', stadt: 'die', straße: 'die', schule: 'die',
+        sprache: 'die', frage: 'die', antwort: 'die', aufgabe: 'die', stunde: 'die', woche: 'die',
+        nacht: 'die', tür: 'die', küche: 'die', musik: 'die', natur: 'die', welt: 'die',
+        familie: 'die', idee: 'die', stelle: 'die', hilfe: 'die', regel: 'die', pause: 'die',
+        reise: 'die', karte: 'die', wohnung: 'die', zeitung: 'die', übung: 'die', prüfung: 'die',
+        erfahrung: 'die', meinung: 'die', lösung: 'die', bedeutung: 'die', entscheidung: 'die',
+        umgebung: 'die', verantwortung: 'die', gesundheit: 'die', freiheit: 'die', wahrheit: 'die',
+        sicherheit: 'die', gelegenheit: 'die', möglichkeit: 'die', fähigkeit: 'die', schwierigkeit: 'die',
+        gesellschaft: 'die', wirtschaft: 'die', freundschaft: 'die', wissenschaft: 'die',
+        information: 'die', situation: 'die', diskussion: 'die', organisation: 'die',
+        universität: 'die', qualität: 'die', politik: 'die', technik: 'die', kritik: 'die',
+        polizei: 'die', bäckerei: 'die', datei: 'die', reparatur: 'die', kultur: 'die',
+        mutter: 'die', schwester: 'die', tochter: 'die', freundin: 'die', ärztin: 'die',
+        lehrerin: 'die', kollegin: 'die', katze: 'die', blume: 'die', sonne: 'die', luft: 'die',
+        hand: 'die', tasche: 'die', brille: 'die', uhr: 'die', milch: 'die', suppe: 'die',
+        pizza: 'die', bananen: 'die', liebe: 'die', angst: 'die', lust: 'die', ruhe: 'die'
+      };
+      const dynamicGenderCache = {};
+      const NON_NOUN_CAPITALS = new Set([
+        'ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'man', 'der', 'die', 'das', 'den', 'dem', 'des',
+        'ein', 'eine', 'einen', 'einem', 'einer', 'eines', 'kein', 'keine', 'keinen', 'keinem', 'keiner',
+        'mein', 'meine', 'dein', 'deine', 'sein', 'seine', 'ihr', 'ihre', 'unser', 'unsere', 'euer',
+        'und', 'oder', 'aber', 'denn', 'sondern', 'weil', 'obwohl', 'dass', 'wenn', 'als', 'wie', 'wo',
+        'wann', 'warum', 'was', 'wer', 'wen', 'wem', 'wessen', 'welcher', 'welche', 'welches',
+        'in', 'im', 'an', 'am', 'auf', 'unter', 'über', 'vor', 'hinter', 'neben', 'zwischen', 'bei',
+        'beim', 'mit', 'nach', 'seit', 'von', 'vom', 'zu', 'zum', 'zur', 'aus', 'für', 'gegen', 'ohne',
+        'um', 'durch', 'ins', 'ans', 'aufs', 'heute', 'morgen', 'gestern', 'jetzt', 'hier', 'dort',
+        'bitte', 'danke', 'hallo', 'guten', 'gute', 'gutes', 'guter', 'sehr', 'viele', 'viel', 'alle',
+        'alles', 'immer', 'oft', 'manchmal', 'nie', 'schon', 'noch', 'nicht', 'ja', 'nein', 'vielleicht'
+      ]);
+      const DAT_GEN_FEM_PREPS = new Set(['in', 'an', 'auf', 'mit', 'zu', 'von', 'bei', 'aus', 'nach', 'seit', 'gegenüber', 'wegen', 'trotz', 'während', 'unter', 'über', 'vor', 'hinter', 'neben', 'zwischen']);
+
+      function learnGenderFromGermanTerm(term) {
+        const clean = (term || '').trim();
+        const m = clean.match(/^(der|das|die)\s+([A-ZÄÖÜ][a-zäöüßA-ZÄÖÜ-]+)/);
+        if (m) {
+          dynamicGenderCache[m[2].toLowerCase()] = m[1].toLowerCase();
+        }
+      }
+
+      function inferNounGenderByMorphology(lower) {
+        if (/(chen|lein|ment|tum|um|zimmer|haus)$/.test(lower)) return 'das';
+        if (/(ung|heit|keit|schaft|tion|sion|tät|ik|anz|enz|ei|ur|in)$/.test(lower) && lower.length > 4) return 'die';
+        if (/(ismus|ling|ich|ig)$/.test(lower) && lower.length > 4) return 'der';
+        return null;
+      }
+
+      function detectGermanNounGender(word, prevWord = '', prevPrevWord = '') {
+        if (!word || !/^[A-ZÄÖÜ][a-zäöüßA-ZÄÖÜ-]+$/.test(word)) return null;
+        const lower = word.toLowerCase();
+        if (NON_NOUN_CAPITALS.has(lower)) return null;
+
+        if (dynamicGenderCache[lower]) return dynamicGenderCache[lower];
+        if (NOUN_GENDER_MAP[lower]) return NOUN_GENDER_MAP[lower];
+
+        const morph = inferNounGenderByMorphology(lower);
+        if (morph) return morph;
+
+        const prev = (prevWord || '').toLowerCase();
+        const prev2 = (prevPrevWord || '').toLowerCase();
+        if (prev === 'das' || prev === 'ins' || prev === 'ans' || prev === 'aufs') return 'das';
+        if (prev === 'zur' || prev === 'eine' || prev === 'keine' || prev === 'meine' || prev === 'deine' || prev === 'ihre' || prev === 'unsere') return 'die';
+        if (prev === 'die') return 'die';
+        if (prev === 'der') {
+          if (DAT_GEN_FEM_PREPS.has(prev2)) return 'die';
+          return 'der';
+        }
+        if (prev === 'den' || prev === 'einen' || prev === 'keinen' || prev === 'meinen' || prev === 'deinen') return 'der';
+        return null;
+      }
+
+      function highlightGermanGendersHtml(text) {
+        const str = String(text || '');
+        if (!str) return '';
+        const tokenRegex = /[\w\u00C0-\u017F]+|[^\w\s\u00C0-\u017F]+|\s+/g;
+        const rawTokens = [];
+        let match;
+        while ((match = tokenRegex.exec(str)) !== null) {
+          rawTokens.push({ token: match[0] });
+        }
+
+        const wordIndices = [];
+        rawTokens.forEach((t, idx) => {
+          if (/^[\w\u00C0-\u017F]+$/.test(t.token)) {
+            t.isWord = true;
+            wordIndices.push(idx);
+          } else {
+            t.isWord = false;
+          }
+        });
+
+        for (let i = 0; i < wordIndices.length; i++) {
+          const tokIdx = wordIndices[i];
+          const word = rawTokens[tokIdx].token;
+          const prevWord = i > 0 ? rawTokens[wordIndices[i - 1]].token : '';
+          const prevPrevWord = i > 1 ? rawTokens[wordIndices[i - 2]].token : '';
+          const gender = detectGermanNounGender(word, prevWord, prevPrevWord);
+          if (gender) {
+            rawTokens[tokIdx].gender = gender;
+            const pLower = prevWord.toLowerCase();
+            if (i > 0 && (pLower === 'der' || pLower === 'das' || pLower === 'die')) {
+              if ((pLower === 'das' && gender === 'das') || (pLower === 'der' && (gender === 'der' || gender === 'die')) || (pLower === 'die' && gender === 'die')) {
+                rawTokens[wordIndices[i - 1]].gender = gender;
+              }
+            }
+          }
+        }
+
+        return rawTokens.map(t => {
+          if (t.isWord && t.gender) {
+            return `<span class="gender-${t.gender}">${escapeHTML(t.token)}</span>`;
+          }
+          return escapeHTML(t.token);
+        }).join('');
+      }
+
+      // ==========================================
+      // NATIVE USAGE & CONTEXT BADGE RENDERER
+      // ==========================================
+      const usageEnrichAttemptedIds = new Set();
+      let usageBatchRunning = false;
+
+      function renderUsageMetaHTML(meta) {
+        if (!meta || typeof meta !== 'object') return '';
+        const freqMap = {
+          daily: { label: '🟢 يومي شائع', cls: 'usage-freq-daily' },
+          medium: { label: '🔵 متداول', cls: 'usage-freq-medium' },
+          rare: { label: '🟣 نادر / رسمي', cls: 'usage-freq-rare' },
+        };
+        const ctxMap = {
+          street: '🗣️ شارع / محادثة',
+          work: '💼 عمل / رسمي',
+          news_politics: '📰 أخبار / سياسة',
+          literary: '📖 أدبي / مكتوب',
+          technical: '⚙️ تقني / متخصص',
+        };
+        const freq = freqMap[meta.frequency] || freqMap.medium;
+        const ctxLabel = ctxMap[meta.context] || ctxMap.work;
+        const altHtml = meta.street_alternative
+          ? `<button type="button" class="usage-street-alt-btn font-german" data-speak-alt="${escapeHTML(meta.street_alternative)}" title="بديل شائع في الشارع الألماني — اضغط للاستماع">💡 في الشارع: ${escapeHTML(meta.street_alternative)} 🔊</button>`
+          : '';
+        const noteHtml = meta.spoken_note
+          ? `<span class="usage-note-text">• ${escapeHTML(meta.spoken_note)}</span>`
+          : '';
+
+        return `
+          <div class="usage-badges-row">
+            <span class="usage-badge ${freq.cls}">${freq.label}</span>
+            <span class="usage-badge usage-ctx-badge">${ctxLabel}</span>
+            ${noteHtml}
+            ${altHtml}
+          </div>
+        `;
+      }
+
+      async function enqueueMissingUsageEnrichment(docId, items) {
+        if (!docId || usageBatchRunning || !Array.isArray(items) || items.length === 0) return;
+        const missing = items.filter(it => !it.usage_meta && it.id && !usageEnrichAttemptedIds.has(it.id));
+        if (missing.length === 0) return;
+
+        const batch = missing.slice(0, 15);
+        batch.forEach(it => usageEnrichAttemptedIds.add(it.id));
+        usageBatchRunning = true;
+
+        try {
+          const res = await fetch('/api/vocab/usage-meta/batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              word_ids: batch.map(it => it.id)
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const map = data.usage_map || {};
+            Object.entries(map).forEach(([idStr, meta]) => {
+              const wid = parseInt(idStr, 10);
+              const found = vocabItems.find(x => x.id === wid);
+              if (found && meta) {
+                found.usage_meta = meta;
+              }
+              document.querySelectorAll(`[data-usage-slot="${wid}"]`).forEach(slot => {
+                slot.innerHTML = renderUsageMetaHTML(meta);
+              });
+            });
+          }
+        } catch (err) {
+          console.warn('Vocab usage-meta batch error:', err);
+        } finally {
+          usageBatchRunning = false;
+          const remaining = items.filter(it => !it.usage_meta && it.id && !usageEnrichAttemptedIds.has(it.id));
+          if (remaining.length > 0 && currentDocumentId === docId) {
+            setTimeout(() => enqueueMissingUsageEnrichment(docId, items), 250);
+          }
+        }
+      }
+
       function renderSynonymsInteractiveHTML(item) {
         if (!item.synonym) return '';
         const allSpokenSynonyms = (item.synonymList || []).join(', ');
@@ -2109,7 +2454,7 @@
                   </button>
                 </div>
                 <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed" dir="ltr">
-                  ${escapeHTML(customEx.de)}
+                  ${highlightGermanGendersHtml(customEx.de)}
                 </p>
                 ${customEx.ar ? `
                   <p class="text-xs font-semibold text-indigo-950 leading-relaxed border-t border-indigo-100 pt-1">
@@ -2152,7 +2497,7 @@
                       </div>
                     </div>
                     <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed" dir="ltr">
-                      ${escapeHTML(ex.german)}
+                      ${highlightGermanGendersHtml(ex.german)}
                     </p>
                     ${ex.arabic ? `
                       <p class="text-xs font-semibold text-amber-950 leading-relaxed border-t border-amber-100 pt-1">
@@ -2328,7 +2673,7 @@
                   >
                     <div class="min-w-0">
                       <span class="text-base sm:text-lg font-black font-german text-slate-900 group-hover:text-sky-700 transition truncate block">
-                        ${escapeHTML(item.word)}
+                        ${highlightGermanGendersHtml(item.word)}
                       </span>
                     </div>
                     <span class="text-sm font-bold text-sky-600 shrink-0 flex items-center gap-1 bg-white group-hover:bg-sky-600 group-hover:text-white px-2 py-1 rounded-lg border border-slate-200 group-hover:border-sky-600 transition">
@@ -2362,6 +2707,9 @@
                       ${escapeHTML(item.arabic)}
                     </p>
                   </div>
+
+                  <!-- Native Usage & Context Badges -->
+                  <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
 
                   <!-- Accordion Examples Box -->
                   ${renderExampleBoxHTML(item)}
@@ -2459,7 +2807,7 @@
                       data-spoken-word="${escapeHTML(item.spokenWord)}"
                       class="text-left font-black font-german text-slate-900 hover:text-sky-600 text-sm sm:text-base flex items-center gap-1.5 cursor-pointer"
                     >
-                      <span>${escapeHTML(item.word)}</span>
+                      <span>${highlightGermanGendersHtml(item.word)}</span>
                       <span class="text-xs text-sky-600">🔊</span>
                     </button>
                     ${renderCaseBadgeHTML(item)}
@@ -2496,6 +2844,7 @@
                 </td>
                 <td class="py-3 px-4 align-top">
                   <div class="font-bold text-slate-900 text-sm">${escapeHTML(item.arabic)}</div>
+                  <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
                 </td>
                 <td class="py-3 px-4 align-top" dir="ltr">
                   <div class="flex flex-wrap gap-1">
@@ -2517,12 +2866,23 @@
 
           tableBody.innerHTML = trs.join('');
         }
+
+        enqueueMissingUsageEnrichment(currentDocumentId, filtered);
       }
 
       // ==========================================
       // GLOBAL EVENT DELEGATION FOR CARDS & TABLE
       // ==========================================
       document.body.addEventListener('click', function (e) {
+        // Speak Street Alternative (Usage Meta)
+        const speakAltBtn = e.target.closest('[data-speak-alt]');
+        if (speakAltBtn) {
+          e.stopPropagation();
+          const altText = speakAltBtn.getAttribute('data-speak-alt');
+          if (altText) speakGermanText(null, altText);
+          return;
+        }
+
         // Speak Word
         const speakWordBtn = e.target.closest('[data-spoken-word]');
         if (speakWordBtn) {
@@ -3062,6 +3422,7 @@
 
         clipsListContainer.innerHTML = '';
         visibleItems.forEach(clip => {
+          learnGenderFromGermanTerm(clip.text);
           const isSpecial = Boolean(clip.is_special);
           const card = document.createElement('div');
           card.className = `clip-card${isSpecial ? ' clip-card-special' : ''}`;
@@ -3069,7 +3430,7 @@
             <div class="clip-main-row">
               <div class="clip-texts">
                 ${isSpecial ? `<span class="special-clip-badge" title="كلمة مميزة جداً للمراجعة اليومية">⭐ مميز جداً</span>` : ''}
-                <span class="clip-de font-german">${escapeHTML(clip.text)}</span>
+                <span class="clip-de font-german">${highlightGermanGendersHtml(clip.text)}</span>
                 ${clip.arabic_meaning ? `<span class="clip-ar">— ${escapeHTML(clip.arabic_meaning)}</span>` : ''}
               </div>
               <div class="clip-actions">
@@ -3082,6 +3443,7 @@
                 <button type="button" class="clip-btn btn-del-clip text-rose-400 hover:text-rose-300" title="حذف">🗑️</button>
               </div>
             </div>
+            ${renderUsageMetaHTML(clip.usage_meta)}
             <div class="clip-details-drawer">
               ${clip.grammar_explanation ? `<div class="mb-2 text-indigo-300 font-semibold leading-relaxed">📖 ${escapeHTML(clip.grammar_explanation)}</div>` : ''}
               ${clip.synonyms && clip.synonyms.length > 0 ? `
@@ -3168,13 +3530,35 @@
         });
       }
 
+      let clipsUsageEnrichPending = false;
       async function loadVocabClips() {
         try {
           const res = await fetch('/api/clips');
           if (!res.ok) return;
           const data = await res.json();
           cachedVocabClips = data.items || [];
+          cachedVocabClips.forEach(c => learnGenderFromGermanTerm(c.text));
           renderVocabClipsDrawer();
+
+          const missing = cachedVocabClips.filter(c => !c.usage_meta);
+          if (missing.length > 0 && !clipsUsageEnrichPending) {
+            clipsUsageEnrichPending = true;
+            fetch('/api/clips/enrich-usage', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ limit: 40 })
+            })
+              .then(r => (r.ok ? r.json() : null))
+              .then(info => {
+                if (info && Array.isArray(info.items)) {
+                  cachedVocabClips = info.items;
+                  cachedVocabClips.forEach(c => learnGenderFromGermanTerm(c.text));
+                  renderVocabClipsDrawer();
+                }
+              })
+              .catch(() => {})
+              .finally(() => { clipsUsageEnrichPending = false; });
+          }
         } catch (err) {
           console.error('Failed to load shared clips:', err);
         }
@@ -3655,6 +4039,7 @@
               const data = await res.json();
               if (reqId !== lookupSeq) return;
               const germanTerm = data.german_word || text;
+              learnGenderFromGermanTerm(germanTerm);
               const arabicMeaning = (data.arabic_meaning || '').trim();
               if (arabicMeaning) {
                 memoryCache[cleanLower] = { german: germanTerm, arabic: arabicMeaning };

@@ -64,6 +64,7 @@ def init_db() -> None:
             praeteritum TEXT DEFAULT '',
             grammatical_case TEXT DEFAULT 'none',
             is_special BOOLEAN DEFAULT 0,
+            usage_meta_json TEXT DEFAULT '',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
@@ -103,6 +104,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE vocabulary_words ADD COLUMN grammatical_case TEXT DEFAULT 'none'")
         if "is_special" not in cols:
             conn.execute("ALTER TABLE vocabulary_words ADD COLUMN is_special BOOLEAN DEFAULT 0")
+        if "usage_meta_json" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN usage_meta_json TEXT DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_vocab_case ON vocabulary_words(grammatical_case)")
 
         # Backfill grammatical_case for any existing vocabulary rows

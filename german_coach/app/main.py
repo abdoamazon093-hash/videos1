@@ -42,10 +42,12 @@ from app.db import (
 from app.gemini_service import (
     GeminiKeyMissingError,
     GeminiServiceError,
+    analyze_usage_batch,
     ask_assistant,
     correct_sentence,
     explain_clip,
     explain_word,
+    normalize_usage_meta,
 )
 from app.telegram_backup import (
     TelegramBackupError,
@@ -139,6 +141,7 @@ class ClipCreateRequest(BaseModel):
     synonyms: Optional[List[str]] = None
     is_open: bool = False
     is_special: bool = False
+    usage_meta: Optional[Dict[str, Any]] = None
 
 
 class ClipSpecialUpdateRequest(BaseModel):
@@ -400,12 +403,13 @@ async def get_clips_endpoint():
 
 @app.post("/api/clips", tags=["Clips"])
 async def create_clip_endpoint(payload: ClipCreateRequest):
-    """Saves or updates a smart clip by text, automatically fetching AI Arabic translation and context if missing."""
+    """Saves or updates a smart clip by text, automatically fetching AI Arabic translation, usage_meta, and context if missing."""
     clean_text = payload.text.strip()
     arabic_meaning = (payload.arabic_meaning or "").strip()
     grammar_explanation = (payload.grammar_explanation or "").strip()
     examples = payload.examples or []
     synonyms = payload.synonyms or []
+    usage_meta = normalize_usage_meta(payload.usage_meta, clean_text) if payload.usage_meta else None
 
     # If Arabic translation is missing, auto-fetch via AI (or word cache for single words)
     if not arabic_meaning:
@@ -429,8 +433,18 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
                     synonyms = analysis["synonyms"]
                 if not examples and analysis.get("examples"):
                     examples = analysis["examples"]
+                if not usage_meta and analysis.get("usage_meta"):
+                    usage_meta = analysis["usage_meta"]
             except Exception as e:
                 logger.warning(f"Auto-translate clip failed for '{clean_text}': {e}")
+
+    # Ensure usage_meta is populated when creating/saving a clip
+    if not usage_meta:
+        try:
+            usage_map = await asyncio.to_thread(analyze_usage_batch, [clean_text])
+            usage_meta = usage_map.get(clean_text)
+        except Exception:
+            usage_meta = None
 
     saved = save_clip(
         text=clean_text,
@@ -441,8 +455,29 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
         synonyms=synonyms,
         is_open=payload.is_open,
         is_special=payload.is_special,
+        usage_meta=usage_meta,
     )
     return saved
+
+
+@app.post("/api/clips/enrich-usage", tags=["Clips"])
+async def enrich_clips_usage_endpoint():
+    """Enriches any saved clips missing usage_meta in SQLite via a fast batch AI call."""
+    clips = get_clips()
+    missing = [c for c in clips if not c.get("usage_meta")]
+    if not missing:
+        return {"status": "ok", "enriched_count": 0, "items": clips}
+
+    target_batch = missing[:30]
+    texts = [c["text"] for c in target_batch]
+    usage_map = await asyncio.to_thread(analyze_usage_batch, texts)
+    for c in target_batch:
+        meta = usage_map.get(c["text"])
+        if meta:
+            update_clip(clip_id=c["id"], usage_meta=meta)
+
+    updated_clips = get_clips()
+    return {"status": "ok", "enriched_count": len(target_batch), "items": updated_clips}
 
 
 @app.patch("/api/clips/{clip_id}/special", tags=["Clips"])
@@ -476,6 +511,7 @@ async def explain_clip_endpoint(clip_id: int = Path(..., ge=1)):
             grammar_explanation=analysis.get("grammar_explanation") or clip["grammar_explanation"],
             synonyms=analysis.get("synonyms") or clip["synonyms"],
             examples=analysis.get("examples") or clip["examples"],
+            usage_meta=analysis.get("usage_meta") or clip.get("usage_meta"),
         )
         return updated
     except GeminiKeyMissingError as kme:

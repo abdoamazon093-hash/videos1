@@ -364,6 +364,66 @@ def ask_assistant(question: str, current_sentence: Optional[str] = None) -> Dict
 # 3. Word Explanation (Section 2 Clickable Word Lookup)
 # ============================================================================
 
+VALID_FREQUENCIES = {"daily", "medium", "rare"}
+VALID_CONTEXTS = {"street", "work", "news_politics", "literary", "technical"}
+
+
+def fallback_usage_meta(text: str = "") -> Dict[str, Any]:
+    """Deterministic lightweight fallback for usage_meta when AI is unavailable."""
+    clean = (text or "").strip()
+    words = clean.split()
+    if len(words) >= 4:
+        return {
+            "frequency": "daily",
+            "context": "street",
+            "spoken_note": "تعبير عملي شائع في المحادثات اليومية.",
+            "street_alternative": None,
+        }
+    return {
+        "frequency": "medium",
+        "context": "work",
+        "spoken_note": "كلمة متداولة في الحياة اليومية والعمل.",
+        "street_alternative": None,
+    }
+
+
+def normalize_usage_meta(raw: Any, text: str = "") -> Dict[str, Any]:
+    """Validates and normalizes AI-returned usage_meta into the strict 4-field schema."""
+    if not isinstance(raw, dict):
+        return fallback_usage_meta(text)
+
+    freq = str(raw.get("frequency", "medium")).strip().lower()
+    if freq not in VALID_FREQUENCIES:
+        freq = "medium"
+
+    ctx = str(raw.get("context", "work")).strip().lower()
+    if ctx not in VALID_CONTEXTS:
+        ctx = "work"
+
+    note = str(raw.get("spoken_note") or "").strip()
+    if not note:
+        note = fallback_usage_meta(text)["spoken_note"]
+    # Keep concise (max ~10-12 words)
+    note_words = note.split()
+    if len(note_words) > 12:
+        note = " ".join(note_words[:12])
+
+    alt = raw.get("street_alternative")
+    if alt is not None:
+        alt_str = str(alt).strip()
+        if not alt_str or alt_str.lower() in ("null", "none", "-", "n/a", (text or "").strip().lower()):
+            alt = None
+        else:
+            alt = alt_str
+
+    return {
+        "frequency": freq,
+        "context": ctx,
+        "spoken_note": note,
+        "street_alternative": alt,
+    }
+
+
 WORD_SYSTEM_PROMPT = """
 Du bist ein deutsches Fachwörterbuch für arabischsprachige Deutschlerner.
 Erkläre das angegebene deutsche Wort präzise:
@@ -371,6 +431,11 @@ Erkläre das angegebene deutsche Wort präzise:
 - "german_word": Das Wort mit bestimmtem Artikel (falls Substantiv, z.B. "das Ergebnis, -se") oder Grundform
 - "arabic_meaning": Die genaueste deutsche Bedeutung auf Arabisch (1-3 Wörter)
 - "examples": 2 kurze, alltagsnahe Beispielsätze auf Deutsch mit präziser arabischer Übersetzung.
+- "usage_meta": Real-Life Native Usage & Register Objekt:
+  - "frequency": genau "daily", "medium" oder "rare"
+  - "context": genau "street", "work", "news_politics", "literary" oder "technical"
+  - "spoken_note": Sehr kurze arabische Notiz zur realen Verwendung (max 8-10 Wörter)
+  - "street_alternative": Natürliche gesprochene Alltags-Alternative auf Deutsch falls das Wort selten/gehoben/formell ist, sonst null
 
 Antworte ausschließlich im JSON-Format:
 {
@@ -380,14 +445,20 @@ Antworte ausschließlich im JSON-Format:
   "examples": [
     {"de": "Beispielsatz 1...", "ar": "الترجمة 1..."},
     {"de": "Beispielsatz 2...", "ar": "الترجمة 2..."}
-  ]
+  ],
+  "usage_meta": {
+    "frequency": "daily",
+    "context": "street",
+    "spoken_note": "...",
+    "street_alternative": null
+  }
 }
 """
 
 
 def explain_word(word: str) -> Dict[str, Any]:
     """
-    Retrieves the meaning, article, and examples for a German word.
+    Retrieves the meaning, article, usage_meta, and examples for a German word.
     """
     if not GEMINI_API_KEY:
         raise GeminiKeyMissingError("GEMINI_API_KEY is not configured in .env.")
@@ -411,6 +482,7 @@ def explain_word(word: str) -> Dict[str, Any]:
             "german_word": parsed.get("german_word", clean_word),
             "arabic_meaning": parsed.get("arabic_meaning", ""),
             "examples": parsed.get("examples") or [],
+            "usage_meta": normalize_usage_meta(parsed.get("usage_meta"), clean_word),
         }
     except Exception as e:
         logger.error(f"Explain word failed: {e}")
@@ -424,10 +496,15 @@ def explain_word(word: str) -> Dict[str, Any]:
 CLIP_SYSTEM_PROMPT = """
 Du bist ein deutscher Sprachexperte. Analysiere den gespeicherten deutschen Ausdruck/Satz für die persönliche Lern-Hafitha (Clipboard):
 - "german_text": Der deutsche Ausdruck in korrekter Form
-- "arabic_translation": Präzise arabische Übersetzung
+- "arabic_translation": Präise arabische Übersetzung
 - "grammar_explanation": Kurze grammatikalische / idiomatische Erklärung auf Arabisch (2-3 Zeilen)
 - "synonyms": 2-3 nützliche Synonyme oder alternative Ausdrücke
 - "examples": 2 Mustersätze mit arabischer Übersetzung
+- "usage_meta": Real-Life Native Usage & Register Objekt:
+  - "frequency": genau "daily", "medium" oder "rare"
+  - "context": genau "street", "work", "news_politics", "literary" oder "technical"
+  - "spoken_note": Sehr kurze arabische Notiz zur realen Verwendung im Alltag (max 8-10 Wörter)
+  - "street_alternative": Natürliche gesprochene Alltags-Alternative auf Deutsch falls das Wort selten/formell/literarisch ist, sonst null
 
 Antworte ausschließlich im JSON-Format:
 {
@@ -438,14 +515,20 @@ Antworte ausschließlich im JSON-Format:
   "examples": [
     {"de": "Beispielsatz 1...", "ar": "الترجمة 1..."},
     {"de": "Beispielsatz 2...", "ar": "الترجمة 2..."}
-  ]
+  ],
+  "usage_meta": {
+    "frequency": "daily",
+    "context": "street",
+    "spoken_note": "...",
+    "street_alternative": null
+  }
 }
 """
 
 
 def explain_clip(text: str) -> Dict[str, Any]:
     """
-    Deeply analyzes and annotates a saved clip with grammar explanation, synonyms, and examples.
+    Deeply analyzes and annotates a saved clip with grammar explanation, synonyms, examples, and usage_meta.
     """
     if not GEMINI_API_KEY:
         raise GeminiKeyMissingError("GEMINI_API_KEY is not configured in .env.")
@@ -470,7 +553,62 @@ def explain_clip(text: str) -> Dict[str, Any]:
             "grammar_explanation": parsed.get("grammar_explanation", ""),
             "synonyms": parsed.get("synonyms") or [],
             "examples": parsed.get("examples") or [],
+            "usage_meta": normalize_usage_meta(parsed.get("usage_meta"), clean_text),
         }
     except Exception as e:
         logger.error(f"Explain clip failed: {e}")
         raise GeminiServiceError(f"Explain clip error: {str(e)}") from e
+
+
+def analyze_usage_batch(texts: List[str]) -> Dict[str, Dict[str, Any]]:
+    """
+    Batch-analyzes Real-Life Native Usage & Register metadata for a list of German words/phrases.
+    Returns a mapping {original_text: normalized usage_meta}. Falls back cleanly if AI fails.
+    """
+    clean_texts = [t.strip() for t in texts if t and t.strip()]
+    if not clean_texts:
+        return {}
+
+    if not GEMINI_API_KEY:
+        return {t: fallback_usage_meta(t) for t in clean_texts}
+
+    system_prompt = """
+Du bist ein deutscher Muttersprachler und Linguist für DACH-Alltagsdeutsch.
+Bewerte für jeden deutschen Begriff/Ausdruck aus der Liste die echte Nutzung im Alltag:
+- "text": Der exakt gleiche Eingabetext
+- "frequency": genau "daily" (Alltag täglich), "medium" (häufig/normal) oder "rare" (selten/gehoben)
+- "context": genau "street" (Umgangssprache/Alltag), "work" (Beruf/Büro), "news_politics" (Medien/Nachrichten), "literary" (gehoben/schriftsprachlich) oder "technical" (Fachsprache)
+- "spoken_note": Sehr kurze prägnante arabische Notiz zur realen Nutzung (max 8-10 Wörter)
+- "street_alternative": Kurze natürliche Alltagsalternative auf Deutsch NUR wenn das Wort rare/literary/sehr formell ist, sonst null.
+
+Antworte ausschließlich als JSON-Objekt: {"items": [ ... ]}
+"""
+    try:
+        client = _get_client()
+        prompt = f"Analysiere diese Liste:\n{json.dumps(clean_texts, ensure_ascii=False)}"
+        raw_response = _call_gemini_json(
+            client=client,
+            prompt=prompt,
+            system_instruction=system_prompt,
+            temperature=0.1,
+        )
+        parsed = json.loads(raw_response or "{}")
+        arr = parsed.get("items") if isinstance(parsed, dict) else parsed
+        result: Dict[str, Dict[str, Any]] = {}
+        if isinstance(arr, list):
+            for idx, entry in enumerate(arr):
+                if not isinstance(entry, dict):
+                    continue
+                key = str(entry.get("text") or "").strip()
+                if not key and idx < len(clean_texts):
+                    key = clean_texts[idx]
+                if key:
+                    result[key.lower()] = normalize_usage_meta(entry, key)
+
+        final_map: Dict[str, Dict[str, Any]] = {}
+        for t in clean_texts:
+            final_map[t] = result.get(t.lower()) or fallback_usage_meta(t)
+        return final_map
+    except Exception as e:
+        logger.warning(f"analyze_usage_batch fallback triggered: {e}")
+        return {t: fallback_usage_meta(t) for t in clean_texts}

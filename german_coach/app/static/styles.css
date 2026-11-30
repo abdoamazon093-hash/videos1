@@ -903,7 +903,7 @@ body {
   margin-bottom: 14px;
   font-size: 1.35rem;
   font-weight: 600;
-  color: #065F46;
+  color: #1e293b;
   line-height: 1.9;
   word-wrap: break-word;
   position: relative;
@@ -918,9 +918,134 @@ body {
 }
 
 .clickable-word:hover {
-  background: #DCFCE7;
-  color: #047857;
+  background: #f1f5f9;
+  color: #0f172a;
   transform: translateY(-1px);
+}
+
+/* 3-Color German Noun Gender Highlighter Palette */
+.gender-der {
+  background-color: #dbeafe !important;
+  color: #1e40af !important;
+  border-bottom: 2px solid #60a5fa !important;
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-weight: 700;
+}
+
+.gender-das {
+  background-color: #bbf7d0 !important;
+  color: #14532d !important;
+  border-bottom: 2px solid #4ade80 !important;
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-weight: 700;
+}
+
+.gender-die {
+  background-color: #ffe4e6 !important;
+  color: #be123c !important;
+  border-bottom: 2px solid #fb7185 !important;
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-weight: 700;
+}
+
+.gender-legend-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 5px 10px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  font-size: 0.78rem;
+}
+
+.gender-legend-title {
+  font-weight: 800;
+  color: #334155;
+}
+
+.gender-legend-chip {
+  font-family: 'Lexend', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 1px 8px !important;
+  border-radius: 6px;
+}
+
+/* Native Usage & Context Badges */
+.usage-badges-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed #E2E8F0;
+  font-size: 0.76rem;
+}
+
+.usage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-weight: 700;
+  font-size: 0.73rem;
+}
+
+.usage-freq-daily {
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #A7F3D0;
+}
+
+.usage-freq-medium {
+  background: #E0F2FE;
+  color: #0369A1;
+  border: 1px solid #BAE6FD;
+}
+
+.usage-freq-rare {
+  background: #F3E8FF;
+  color: #6B21A8;
+  border: 1px solid #DDD6FE;
+}
+
+.usage-ctx-badge {
+  background: #F1F5F9;
+  color: #334155;
+  border: 1px solid #CBD5E1;
+}
+
+.usage-note-text {
+  color: #475569;
+  font-weight: 600;
+  font-size: 0.76rem;
+}
+
+.usage-street-alt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #6EE7B7;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.usage-street-alt-btn:hover {
+  background: #D1FAE5;
 }
 
 /* Real Fluorescent Yellow Highlighter for Section 3 Corrected Words */

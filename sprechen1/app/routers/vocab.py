@@ -1,7 +1,8 @@
 import re
 import json
+import asyncio
 import logging
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from app.db import get_db
@@ -117,6 +118,13 @@ def get_document_words(
             syn_list = json.loads(r["synonym_list_json"] or "[]")
             is_v = bool(r["is_verb"])
             c_case = r["grammatical_case"] if ("grammatical_case" in r.keys() and r["grammatical_case"] and r["grammatical_case"] != "none") else classify_case(r["synonym"], r["word"], is_v)
+            raw_usage = r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""
+            usage_meta = None
+            if raw_usage:
+                try:
+                    usage_meta = json.loads(raw_usage)
+                except Exception:
+                    usage_meta = None
             all_items.append({
                 "id": wid,
                 "document_id": r["document_id"],
@@ -135,6 +143,7 @@ def get_document_words(
                 "is_review": bool(r["is_review"]),
                 "is_special": bool(r["is_special"]) if "is_special" in r.keys() else False,
                 "from_clipboard": is_clip_doc,
+                "usage_meta": usage_meta,
                 "custom_example_de": r["custom_example_de"],
                 "custom_example_ar": r["custom_example_ar"],
                 "examples": ex_map.get(wid, [])
@@ -423,6 +432,59 @@ class AddFromClipboardRequest(BaseModel):
     label: Optional[str] = "مضافة من الحافظة"
     document_id: Optional[int] = None
     is_special: bool = False
+    usage_meta: Optional[Dict[str, Any]] = None
+
+
+class UsageBatchRequest(BaseModel):
+    word_ids: List[int]
+
+
+@router.post("/vocab/usage-meta/batch")
+async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
+    """
+    Returns Real-Life Native Usage & Context metadata for requested word_ids,
+    enriching any missing entries via Gemini AI and caching them permanently in SQLite.
+    """
+    from app.services.usage_analyzer import enrich_usage_batch_ai
+    clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:25]
+    if not clean_ids:
+        return {"usage_map": {}}
+
+    usage_map: Dict[str, Any] = {}
+    missing_items: List[Dict[str, Any]] = []
+
+    with get_db() as conn:
+        placeholders = ",".join("?" for _ in clean_ids)
+        rows = conn.execute(
+            f"SELECT id, word, arabic, COALESCE(usage_meta_json, '') AS usage_meta_json FROM vocabulary_words WHERE id IN ({placeholders})",
+            clean_ids
+        ).fetchall()
+
+        for r in rows:
+            wid = r["id"]
+            raw = r["usage_meta_json"]
+            if raw:
+                try:
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, dict) and parsed:
+                        usage_map[str(wid)] = parsed
+                        continue
+                except Exception:
+                    pass
+            missing_items.append({"id": wid, "word": r["word"], "arabic": r["arabic"]})
+
+    if missing_items:
+        enriched = await asyncio.to_thread(enrich_usage_batch_ai, missing_items)
+        with get_db() as conn:
+            for wid, meta in enriched.items():
+                meta_json = json.dumps(meta, ensure_ascii=False)
+                conn.execute(
+                    "UPDATE vocabulary_words SET usage_meta_json = ? WHERE id = ?",
+                    (meta_json, wid)
+                )
+                usage_map[str(wid)] = meta
+
+    return {"usage_map": usage_map}
 
 
 @router.post("/vocab/add-from-clipboard")
@@ -432,6 +494,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
     Handles deduplication, upgrading to is_special without duplicating or downgrading,
     persistent storage in the dedicated smart clipboard document, and returns full word card data.
     """
+    from app.services.usage_analyzer import normalize_usage_meta, enrich_usage_batch_ai
     clean_text = payload.text.strip()
     if not clean_text:
         raise HTTPException(status_code=400, detail="Text cannot be empty")
@@ -439,24 +502,39 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
     clean_arabic = (payload.arabic or "").strip()
     clean_lower = clean_text.lower()
     req_special = bool(payload.is_special)
+    usage_meta = normalize_usage_meta(payload.usage_meta, clean_text, clean_arabic) if payload.usage_meta else None
 
     # If Arabic meaning is missing, attempt quick dictionary lookup
-    if not clean_arabic:
+    if not clean_arabic or not usage_meta:
         try:
             import httpx
             async with httpx.AsyncClient(timeout=2.5) as client:
                 res = await client.post("http://localhost:8000/api/word", json={"word": clean_text})
                 if res.status_code == 200:
                     data = res.json()
-                    clean_arabic = data.get("arabic_meaning", "").strip()
+                    if not clean_arabic:
+                        clean_arabic = data.get("arabic_meaning", "").strip()
+                    if not usage_meta and data.get("usage_meta"):
+                        usage_meta = normalize_usage_meta(data["usage_meta"], clean_text, clean_arabic)
         except Exception:
             pass
+
+    if not usage_meta:
+        try:
+            res_map = await asyncio.to_thread(enrich_usage_batch_ai, [{"id": 0, "word": clean_text, "arabic": clean_arabic}])
+            usage_meta = res_map.get(0)
+        except Exception:
+            usage_meta = None
+
+    usage_meta_json = json.dumps(usage_meta, ensure_ascii=False) if isinstance(usage_meta, dict) else ""
 
     with get_db() as conn:
         # 1. Deduplication check across all vocabulary_words
         existing = conn.execute(
             """
-            SELECT id, document_id, word, spoken_word, arabic, COALESCE(is_special, 0) AS is_special
+            SELECT id, document_id, word, spoken_word, arabic,
+                   COALESCE(is_special, 0) AS is_special,
+                   COALESCE(usage_meta_json, '') AS usage_meta_json
             FROM vocabulary_words
             WHERE lower(word) = ? OR lower(spoken_word) = ?
             LIMIT 1
@@ -473,9 +551,21 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
                     (existing["id"],)
                 )
                 upgraded = True
+            if usage_meta_json and not existing["usage_meta_json"]:
+                conn.execute(
+                    "UPDATE vocabulary_words SET usage_meta_json = ? WHERE id = ?",
+                    (usage_meta_json, existing["id"])
+                )
             existing_dict = dict(existing)
             existing_dict["is_special"] = bool(prev_special or req_special)
             existing_dict["spokenWord"] = existing_dict.get("spoken_word", existing_dict["word"])
+            if existing["usage_meta_json"]:
+                try:
+                    existing_dict["usage_meta"] = json.loads(existing["usage_meta_json"])
+                except Exception:
+                    existing_dict["usage_meta"] = usage_meta
+            else:
+                existing_dict["usage_meta"] = usage_meta
             return {
                 "status": "already_exists",
                 "exists": True,
@@ -514,8 +604,8 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
             INSERT INTO vocabulary_words (
                 document_id, page_number, word, spoken_word, youglish_query,
                 arabic, synonym, synonym_list_json, is_verb, perfekt,
-                created_at, praeteritum, grammatical_case, is_special
-            ) VALUES (?, 1, ?, ?, ?, ?, '', '[]', ?, '', CURRENT_TIMESTAMP, '', ?, ?)
+                created_at, praeteritum, grammatical_case, is_special, usage_meta_json
+            ) VALUES (?, 1, ?, ?, ?, ?, '', '[]', ?, '', CURRENT_TIMESTAMP, '', ?, ?, ?)
             """,
             (
                 clip_doc_id,
@@ -525,7 +615,8 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
                 clean_arabic,
                 is_verb,
                 case_info,
-                1 if req_special else 0
+                1 if req_special else 0,
+                usage_meta_json
             )
         )
         new_word_id = cursor.lastrowid
@@ -559,6 +650,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
             "examples": [],
             "from_clipboard": True,
             "is_special": req_special,
+            "usage_meta": usage_meta,
             "is_learned": False,
             "is_review": False
         }

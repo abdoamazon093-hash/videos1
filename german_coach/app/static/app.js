@@ -990,13 +990,179 @@
     }
   }
 
+  // ============================================================================
+  // 3-Color German Noun Gender Highlighter Engine (der=Blue, das=Green, die=Pink)
+  // ============================================================================
+  const NOUN_GENDER_MAP = {
+    // Neuter (das -> Crisp Green)
+    badezimmer: 'das', zimmer: 'das', wohnzimmer: 'das', schlafzimmer: 'das', klassenzimmer: 'das',
+    haus: 'das', krankenhaus: 'das', rathaus: 'das', kaufhaus: 'das', buch: 'das', kind: 'das',
+    auto: 'das', wasser: 'das', brot: 'das', geld: 'das', jahr: 'das', leben: 'das', essen: 'das',
+    problem: 'das', thema: 'das', projekt: 'das', ziel: 'das', beispiel: 'das', fenster: 'das',
+    bett: 'das', bild: 'das', land: 'das', wort: 'das', gefühl: 'das', gespräch: 'das',
+    ergebnis: 'das', angebot: 'das', geschäft: 'das', büro: 'das', handy: 'das', wetter: 'das',
+    gerät: 'das', gebäude: 'das', gesetz: 'das', gewicht: 'das', gepäck: 'das', ereignis: 'das',
+    erlebnis: 'das', gedächtnis: 'das', verständnis: 'das', verhältnis: 'das', dokument: 'das',
+    medikament: 'das', instrument: 'das', apartment: 'das', zentrum: 'das', museum: 'das',
+    studium: 'das', datum: 'das', praktikum: 'das', mädchen: 'das', brötchen: 'das',
+    märchen: 'das', zeichen: 'das', treffen: 'das', schwimmen: 'das', rauchen: 'das',
+    studieren: 'das', wochenende: 'das', hotel: 'das', café: 'das', restaurant: 'das',
+    kino: 'das', theater: 'das', konzert: 'das', fahrrad: 'das', flugzeug: 'das',
+    schiff: 'das', telefon: 'das', internet: 'das', licht: 'das', feuer: 'das', papier: 'das',
+    // Masculine (der -> Blue)
+    mann: 'der', baum: 'der', schatten: 'der', tisch: 'der', stuhl: 'der', tag: 'der',
+    monat: 'der', weg: 'der', beruf: 'der', platz: 'der', bahnhof: 'der', zug: 'der',
+    koffer: 'der', name: 'der', fehler: 'der', grund: 'der', erfolg: 'der', stress: 'der',
+    laptop: 'der', computer: 'der', kaffee: 'der', tee: 'der', apfel: 'der', hund: 'der',
+    freund: 'der', bruder: 'der', vater: 'der', sohn: 'der', arzt: 'der', lehrer: 'der',
+    chef: 'der', kollege: 'der', nachbar: 'der', garten: 'der', park: 'der', markt: 'der',
+    supermarkt: 'der', laden: 'der', schlüssel: 'der', spiegel: 'der', schrank: 'der',
+    bodensee: 'der', film: 'der', sport: 'der', urlaub: 'der', termin: 'der', vertrag: 'der',
+    antrag: 'der', beitrag: 'der', vorschlag: 'der', anfang: 'der', schluss: 'der', moment: 'der',
+    augenblick: 'der', kopf: 'der', körper: 'der', rücken: 'der', fuß: 'der', arm: 'der',
+    hunger: 'der', durst: 'der', regen: 'der', schnee: 'der', wind: 'der', himmel: 'der',
+    // Feminine (die -> Pink/Rose-Red)
+    frau: 'die', zeit: 'die', arbeit: 'die', stadt: 'die', straße: 'die', schule: 'die',
+    sprache: 'die', frage: 'die', antwort: 'die', aufgabe: 'die', stunde: 'die', woche: 'die',
+    nacht: 'die', tür: 'die', küche: 'die', musik: 'die', natur: 'die', welt: 'die',
+    familie: 'die', idee: 'die', stelle: 'die', hilfe: 'die', regel: 'die', pause: 'die',
+    reise: 'die', karte: 'die', wohnung: 'die', zeitung: 'die', übung: 'die', prüfung: 'die',
+    erfahrung: 'die', meinung: 'die', lösung: 'die', bedeutung: 'die', entscheidung: 'die',
+    umgebung: 'die', verantwortung: 'die', gesundheit: 'die', freiheit: 'die', wahrheit: 'die',
+    sicherheit: 'die', gelegenheit: 'die', möglichkeit: 'die', fähigkeit: 'die', schwierigkeit: 'die',
+    gesellschaft: 'die', wirtschaft: 'die', freundschaft: 'die', wissenschaft: 'die',
+    information: 'die', situation: 'die', diskussion: 'die', organisation: 'die',
+    universität: 'die', qualität: 'die', politik: 'die', technik: 'die', kritik: 'die',
+    polizei: 'die', bäckerei: 'die', datei: 'die', reparatur: 'die', kultur: 'die',
+    mutter: 'die', schwester: 'die', tochter: 'die', freundin: 'die', ärztin: 'die',
+    lehrerin: 'die', kollegin: 'die', katze: 'die', blume: 'die', sonne: 'die', luft: 'die',
+    hand: 'die', tasche: 'die', brille: 'die', uhr: 'die', milch: 'die', suppe: 'die',
+    pizza: 'die', bananen: 'die', liebe: 'die', angst: 'die', lust: 'die', ruhe: 'die'
+  };
+  const dynamicGenderCache = {};
+  const NON_NOUN_CAPITALS = new Set([
+    'ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'man', 'der', 'die', 'das', 'den', 'dem', 'des',
+    'ein', 'eine', 'einen', 'einem', 'einer', 'eines', 'kein', 'keine', 'keinen', 'keinem', 'keiner',
+    'mein', 'meine', 'dein', 'deine', 'sein', 'seine', 'ihr', 'ihre', 'unser', 'unsere', 'euer',
+    'und', 'oder', 'aber', 'denn', 'sondern', 'weil', 'obwohl', 'dass', 'wenn', 'als', 'wie', 'wo',
+    'wann', 'warum', 'was', 'wer', 'wen', 'wem', 'wessen', 'welcher', 'welche', 'welches',
+    'in', 'im', 'an', 'am', 'auf', 'unter', 'über', 'vor', 'hinter', 'neben', 'zwischen', 'bei',
+    'beim', 'mit', 'nach', 'seit', 'von', 'vom', 'zu', 'zum', 'zur', 'aus', 'für', 'gegen', 'ohne',
+    'um', 'durch', 'ins', 'ans', 'aufs', 'heute', 'morgen', 'gestern', 'jetzt', 'hier', 'dort',
+    'bitte', 'danke', 'hallo', 'guten', 'gute', 'gutes', 'guter', 'sehr', 'viele', 'viel', 'alle',
+    'alles', 'immer', 'oft', 'manchmal', 'nie', 'schon', 'noch', 'nicht', 'ja', 'nein', 'vielleicht'
+  ]);
+  const DAT_GEN_FEM_PREPS = new Set(['in', 'an', 'auf', 'mit', 'zu', 'von', 'bei', 'aus', 'nach', 'seit', 'gegenüber', 'wegen', 'trotz', 'während', 'unter', 'über', 'vor', 'hinter', 'neben', 'zwischen']);
+
+  function learnGenderFromGermanTerm(term) {
+    const clean = (term || '').trim();
+    const m = clean.match(/^(der|das|die)\s+([A-ZÄÖÜ][a-zäöüßA-ZÄÖÜ-]+)/);
+    if (m) {
+      dynamicGenderCache[m[2].toLowerCase()] = m[1].toLowerCase();
+    }
+  }
+
+  function inferNounGenderByMorphology(lower) {
+    if (/(chen|lein|ment|tum|um|zimmer|haus)$/.test(lower)) return 'das';
+    if (/(ung|heit|keit|schaft|tion|sion|tät|ik|anz|enz|ei|ur|in)$/.test(lower) && lower.length > 4) return 'die';
+    if (/(ismus|ling|ich|ig)$/.test(lower) && lower.length > 4) return 'der';
+    return null;
+  }
+
+  function detectGermanNounGender(word, prevWord = '', prevPrevWord = '') {
+    if (!word || !/^[A-ZÄÖÜ][a-zäöüßA-ZÄÖÜ-]+$/.test(word)) return null;
+    const lower = word.toLowerCase();
+    if (NON_NOUN_CAPITALS.has(lower)) return null;
+
+    if (dynamicGenderCache[lower]) return dynamicGenderCache[lower];
+    if (NOUN_GENDER_MAP[lower]) return NOUN_GENDER_MAP[lower];
+
+    const morph = inferNounGenderByMorphology(lower);
+    if (morph) return morph;
+
+    const prev = (prevWord || '').toLowerCase();
+    const prev2 = (prevPrevWord || '').toLowerCase();
+    if (prev === 'das' || prev === 'ins' || prev === 'ans' || prev === 'aufs') return 'das';
+    if (prev === 'zur' || prev === 'eine' || prev === 'keine' || prev === 'meine' || prev === 'deine' || prev === 'ihre' || prev === 'unsere') return 'die';
+    if (prev === 'die') return 'die';
+    if (prev === 'der') {
+      if (DAT_GEN_FEM_PREPS.has(prev2)) return 'die';
+      return 'der';
+    }
+    if (prev === 'den' || prev === 'einen' || prev === 'keinen' || prev === 'meinen' || prev === 'deinen') return 'der';
+    return null;
+  }
+
+  function renderTokenizedGermanWithGenders(text, { clickable = false, spans = null } = {}) {
+    const tokenRegex = /[\w\u00C0-\u017F]+|[^\w\s\u00C0-\u017F]+|\s+/g;
+    const rawTokens = [];
+    let match;
+    while ((match = tokenRegex.exec(text)) !== null) {
+      rawTokens.push({ token: match[0], start: match.index, end: match.index + match[0].length });
+    }
+
+    const wordIndices = [];
+    rawTokens.forEach((t, idx) => {
+      if (/^[\w\u00C0-\u017F]+$/.test(t.token)) {
+        t.isWord = true;
+        t.wordOrder = wordIndices.length;
+        wordIndices.push(idx);
+      } else {
+        t.isWord = false;
+      }
+    });
+
+    // Assign gender to nouns and explicit singular articles (der/das/die) immediately before a gendered noun
+    for (let i = 0; i < wordIndices.length; i++) {
+      const tokIdx = wordIndices[i];
+      const word = rawTokens[tokIdx].token;
+      const prevWord = i > 0 ? rawTokens[wordIndices[i - 1]].token : '';
+      const prevPrevWord = i > 1 ? rawTokens[wordIndices[i - 2]].token : '';
+      const gender = detectGermanNounGender(word, prevWord, prevPrevWord);
+      if (gender) {
+        rawTokens[tokIdx].gender = gender;
+        const pLower = prevWord.toLowerCase();
+        if (i > 0 && (pLower === 'der' || pLower === 'das' || pLower === 'die')) {
+          if ((pLower === 'das' && gender === 'das') || (pLower === 'der' && (gender === 'der' || gender === 'die')) || (pLower === 'die' && gender === 'die')) {
+            rawTokens[wordIndices[i - 1]].gender = gender;
+          }
+        }
+      }
+    }
+
+    let html = '';
+    for (const t of rawTokens) {
+      const genderClass = t.gender ? `gender-${t.gender}` : '';
+      const matchedSpan = spans ? spans.find((s) => s.start <= t.start && t.end <= s.end) : null;
+
+      if (t.isWord) {
+        if (clickable) {
+          const classes = ['clickable-word'];
+          if (genderClass) classes.push(genderClass);
+          else if (matchedSpan) classes.push('diff-corrected-highlight');
+          const titleAttr = matchedSpan && matchedSpan.tooltip ? ` title="${escapeHtml(matchedSpan.tooltip)}"` : '';
+          html += `<span class="${classes.join(' ')}" data-word="${escapeHtml(t.token)}"${titleAttr}>${escapeHtml(t.token)}</span>`;
+        } else if (genderClass) {
+          html += `<span class="${genderClass}">${escapeHtml(t.token)}</span>`;
+        } else {
+          html += escapeHtml(t.token);
+        }
+      } else if (clickable && matchedSpan && !genderClass) {
+        html += `<span class="diff-highlight-connector">${escapeHtml(t.token)}</span>`;
+      } else {
+        html += escapeHtml(t.token);
+      }
+    }
+    return html;
+  }
+
   // Render Section 3: Correct German Text (Unified Passage - قطعة متصلة with Clickable Words & Highlighter on Corrections)
   function renderSection3() {
     if (!correctedHeroBox) return;
 
     if (state.sessionPassages.length === 0) {
       correctedHeroBox.innerHTML = `
-        <span style="color: #6EE7B7;">القطعة الألمانية المصححة ستظهر هنا (كل كلمة قابلة للضغط للاستماع ومعرفة المعنى)...</span>
+        <span style="color: #64748B;">القطعة الألمانية المصححة ستظهر هنا (كل كلمة قابلة للضغط للاستماع ومعرفة المعنى)...</span>
         <div id="sentence-arabic-meaning" class="sentence-translation-sub" style="display: none;"></div>
       `;
       return;
@@ -1010,23 +1176,10 @@
       const replacements = p.replacements || [];
 
       if (isNativeTab) {
-        // Native tab: Clean natural formulation with clickable words for lookup
-        const tokenRegex = /[\w\u00C0-\u017F]+|[^\w\s\u00C0-\u017F]+|\s+/g;
-        let match;
-        let passageHtml = '';
-        while ((match = tokenRegex.exec(activeGermanText)) !== null) {
-          const token = match[0];
-          const isWord = /^[\w\u00C0-\u017F]+$/.test(token);
-          if (isWord) {
-            passageHtml += `<span class="clickable-word" data-word="${escapeHtml(token)}">${escapeHtml(token)}</span>`;
-          } else {
-            passageHtml += escapeHtml(token);
-          }
-        }
+        const passageHtml = renderTokenizedGermanWithGenders(activeGermanText, { clickable: true });
         if (fullHtml) fullHtml += ' ';
         fullHtml += passageHtml;
       } else {
-        // Direct tab: Highlight replacements with yellow continuous highlighter
         const spans = [];
         replacements.forEach((rep) => {
           const rawRight = (rep.right || rep.correction || '').trim();
@@ -1082,34 +1235,7 @@
           }
         });
 
-        const tokenRegex = /[\w\u00C0-\u017F]+|[^\w\s\u00C0-\u017F]+|\s+/g;
-        let match;
-        let passageHtml = '';
-
-        while ((match = tokenRegex.exec(activeGermanText)) !== null) {
-          const token = match[0];
-          const start = match.index;
-          const end = start + token.length;
-
-          const isWord = /^[\w\u00C0-\u017F]+$/.test(token);
-          const matchedSpan = spans.find((s) => s.start <= start && end <= s.end);
-
-          if (matchedSpan) {
-            if (isWord) {
-              const tooltip = matchedSpan.tooltip || 'تم تصحيح هذه الكلمة';
-              passageHtml += `<span class="clickable-word diff-corrected-highlight" data-word="${escapeHtml(token)}" title="${escapeHtml(tooltip)}">${escapeHtml(token)}</span>`;
-            } else {
-              passageHtml += `<span class="diff-highlight-connector">${escapeHtml(token)}</span>`;
-            }
-          } else {
-            if (isWord) {
-              passageHtml += `<span class="clickable-word" data-word="${escapeHtml(token)}">${escapeHtml(token)}</span>`;
-            } else {
-              passageHtml += escapeHtml(token);
-            }
-          }
-        }
-
+        const passageHtml = renderTokenizedGermanWithGenders(activeGermanText, { clickable: true, spans });
         if (fullHtml) fullHtml += ' ';
         fullHtml += passageHtml;
       }
@@ -1153,6 +1279,7 @@
       if (res.ok) {
         const data = await res.json();
         state.currentWordData = data;
+        learnGenderFromGermanTerm(data.german_word);
         inspWordDe.textContent = data.german_word || word;
         inspWordAr.textContent = data.arabic_meaning ? `— ${data.arabic_meaning}` : '';
         wordInspector.classList.add('show');
@@ -1587,6 +1714,7 @@
           const data = await res.json();
           if (currentLookupWord === text) {
             const germanTerm = data.german_word || text;
+            learnGenderFromGermanTerm(germanTerm);
             const arabicMeaning = data.arabic_meaning || fastMeaning || '—';
             state.currentSelectedMeaning = data.arabic_meaning || fastMeaning || '';
 
@@ -1860,6 +1988,39 @@
     try { localStorage.setItem('german_clips_updated', String(Date.now())); } catch (_) {}
   }
 
+  function renderUsageMetaHTML(meta) {
+    if (!meta || typeof meta !== 'object') return '';
+    const freqMap = {
+      daily: { label: '🟢 يومي شائع', cls: 'usage-freq-daily' },
+      medium: { label: '🔵 متداول', cls: 'usage-freq-medium' },
+      rare: { label: '🟣 نادر / رسمي', cls: 'usage-freq-rare' },
+    };
+    const ctxMap = {
+      street: '🗣️ شارع / محادثة',
+      work: '💼 عمل / رسمي',
+      news_politics: '📰 أخبار / سياسة',
+      literary: '📖 أدبي / مكتوب',
+      technical: '⚙️ تقني / متخصص',
+    };
+    const freq = freqMap[meta.frequency] || freqMap.medium;
+    const ctxLabel = ctxMap[meta.context] || ctxMap.work;
+    const altHtml = meta.street_alternative
+      ? `<button type="button" class="usage-street-alt-btn de-text" data-speak-alt="${escapeHtml(meta.street_alternative)}" title="بديل شائع في الشارع الألماني — اضغط للاستماع">💡 في الشارع: ${escapeHtml(meta.street_alternative)} 🔊</button>`
+      : '';
+    const noteHtml = meta.spoken_note
+      ? `<span class="usage-note-text">• ${escapeHtml(meta.spoken_note)}</span>`
+      : '';
+
+    return `
+      <div class="usage-badges-row">
+        <span class="usage-badge ${freq.cls}">${freq.label}</span>
+        <span class="usage-badge usage-ctx-badge">${ctxLabel}</span>
+        ${noteHtml}
+        ${altHtml}
+      </div>
+    `;
+  }
+
   function renderClips() {
     const items = state.clipsList || [];
     const totalCount = items.length;
@@ -1895,7 +2056,7 @@
         <div class="clip-main-row">
           <div class="clip-texts">
             ${isSpecial ? `<span class="special-clip-badge" title="كلمة مميزة جداً للمراجعة اليومية">⭐ مميز جداً</span>` : ''}
-            <span class="clip-de de-text">${escapeHtml(clip.text)}</span>
+            <span class="clip-de de-text">${renderTokenizedGermanWithGenders(clip.text)}</span>
             ${clip.arabic_meaning ? `<span class="clip-ar">— ${escapeHtml(clip.arabic_meaning)}</span>` : ''}
             ${clip.label ? `<span class="rep-category-badge" style="background:#EDE9FE; color:#5B21B6;">${escapeHtml(clip.label)}</span>` : ''}
           </div>
@@ -1908,6 +2069,7 @@
             <button type="button" class="btn-icon-sm btn-del-clip" title="حذف" style="color:#DC2626;">🗑️</button>
           </div>
         </div>
+        ${renderUsageMetaHTML(clip.usage_meta)}
         <div class="clip-details-drawer ${clip.is_open ? 'open' : ''}">
           ${clip.grammar_explanation ? `<div style="font-weight:600; margin-bottom:6px;">📖 ${escapeHtml(clip.grammar_explanation)}</div>` : ''}
           ${clip.synonyms && clip.synonyms.length > 0 ? `<div style="font-size:0.85rem; margin-bottom:4px;"><strong>مرادفات:</strong> <span class="de-text">${escapeHtml(clip.synonyms.join(', '))}</span></div>` : ''}
@@ -1920,6 +2082,12 @@
       `;
 
       const drawer = card.querySelector('.clip-details-drawer');
+      card.querySelectorAll('.usage-street-alt-btn').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          speakGerman(btn.getAttribute('data-speak-alt'));
+        };
+      });
       card.querySelector('.btn-star-clip').onclick = async () => {
         const nextState = !isSpecial;
         const patchRes = await fetch(`/api/clips/${clip.id}/special`, {
@@ -1956,6 +2124,7 @@
     });
   }
 
+  let isEnrichingClipUsage = false;
   async function loadClips() {
     try {
       const res = await fetch('/api/clips');
@@ -1963,6 +2132,21 @@
       const data = await res.json();
       state.clipsList = data.items || [];
       renderClips();
+
+      const hasMissingUsage = state.clipsList.some((c) => !c.usage_meta);
+      if (hasMissingUsage && !isEnrichingClipUsage) {
+        isEnrichingClipUsage = true;
+        fetch('/api/clips/enrich-usage', { method: 'POST' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((enriched) => {
+            if (enriched && Array.isArray(enriched.items)) {
+              state.clipsList = enriched.items;
+              renderClips();
+            }
+          })
+          .catch(() => {})
+          .finally(() => { isEnrichingClipUsage = false; });
+      }
     } catch (e) {
       console.warn('Failed to load clips:', e);
     }
