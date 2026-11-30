@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v22)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v23)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -55,7 +55,8 @@
       border-top: 4px solid #10b981 !important;
     }
 
-    .card-review {
+    .card-review,
+    .card-special {
       background-color: #fffbeb !important;
       border-color: #fcd34d !important;
       border-top: 4px solid #f59e0b !important;
@@ -555,7 +556,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v22</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v23</span>
               </span>
             </a>
           </div>
@@ -642,7 +643,7 @@
             </div>
             <div class="hidden sm:flex items-center gap-2 text-slate-300 font-semibold">
               <span>✅ <strong id="learned-total-count" class="text-emerald-400">0</strong></span>
-              <span>⭐ <strong id="review-total-count" class="text-amber-400">0</strong></span>
+              <span title="الكلمات المميزة جداً">⭐ <strong id="special-total-count" class="text-amber-400">0</strong></span>
               <span>⏳ <strong id="remaining-total-count" class="text-sky-300">0</strong></span>
               <span>📚 <strong id="total-words-count" class="text-white">0</strong></span>
             </div>
@@ -652,7 +653,7 @@
             <button id="mark-visible-btn" type="button" class="text-emerald-300 hover:text-emerald-200 bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/50 px-2 py-0.5 rounded font-bold transition cursor-pointer">
               ✅ تحديد المعروض كمحفوظ
             </button>
-            <button id="clear-review-btn" type="button" class="text-amber-300 hover:text-amber-200 bg-amber-950/50 hover:bg-amber-900/60 border border-amber-800/50 px-2 py-0.5 rounded font-bold transition cursor-pointer">
+            <button id="clear-review-btn" type="button" class="hidden text-amber-300 hover:text-amber-200 bg-amber-950/50 hover:bg-amber-900/60 border border-amber-800/50 px-2 py-0.5 rounded font-bold transition cursor-pointer">
               ⭐ إخلاء المراجعة
             </button>
             <button id="reset-progress-btn" type="button" class="text-rose-300 hover:text-rose-200 bg-rose-950/50 hover:bg-rose-900/60 border border-rose-800/50 px-2 py-0.5 rounded font-bold transition cursor-pointer">
@@ -752,8 +753,8 @@
             <button type="button" data-status="verbs" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-teal-50 text-teal-900 border-teal-300 hover:bg-teal-100">
               ⏳ الأفعال والبيرفكت (<span id="filter-verbs-count">0</span>)
             </button>
-            <button type="button" data-status="review" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100">
-              ⭐ للمراجعة (<span id="filter-review-count">0</span>)
+            <button type="button" data-status="special" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100">
+              ⭐ مميز جداً (<span id="filter-special-count">0</span>)
             </button>
             <button type="button" data-status="learned" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100">
               ✅ المحفوظة (<span id="filter-learned-count">0</span>)
@@ -1945,6 +1946,7 @@
           });
           currentPage = 'all';
 
+          syncVocabItemsWithClips();
           updateProgressUI();
           renderList();
         } catch (e) {
@@ -1955,13 +1957,16 @@
       function updateProgressUI() {
         const total = vocabItems.length;
         const learnedCount = learnedSet.size;
-        const reviewCount = reviewSet.size;
+        const specialCount = vocabItems.filter(i => Boolean(i.is_special)).length;
         const verbsCount = vocabItems.filter(i => Boolean(i.perfekt || i.praeteritum || i.is_verb)).length;
         const remainingCount = Math.max(0, total - learnedCount);
         const percent = total > 0 ? Math.round((learnedCount / total) * 100) : 0;
 
         document.getElementById('learned-total-count').textContent = learnedCount;
-        document.getElementById('review-total-count').textContent = reviewCount;
+        const specialTotalEl = document.getElementById('special-total-count');
+        if (specialTotalEl) specialTotalEl.textContent = specialCount;
+        const revTotalEl = document.getElementById('review-total-count');
+        if (revTotalEl) revTotalEl.textContent = reviewSet.size;
         document.getElementById('remaining-total-count').textContent = remainingCount;
         document.getElementById('total-words-count').textContent = total;
         studyProgressBadge.textContent = `${percent}%`;
@@ -1969,7 +1974,10 @@
 
         document.getElementById('filter-all-count').textContent = total;
         document.getElementById('filter-verbs-count').textContent = verbsCount;
-        document.getElementById('filter-review-count').textContent = reviewCount;
+        const filterSpecialEl = document.getElementById('filter-special-count');
+        if (filterSpecialEl) filterSpecialEl.textContent = specialCount;
+        const filterRevEl = document.getElementById('filter-review-count');
+        if (filterRevEl) filterRevEl.textContent = reviewSet.size;
         document.getElementById('filter-learned-count').textContent = learnedCount;
         document.getElementById('filter-unlearned-count').textContent = remainingCount;
 
@@ -2032,6 +2040,7 @@
 
           // Status filter pills:
           if (currentStatus === 'verbs' && !item.perfekt && !item.praeteritum && !item.is_verb) return false;
+          if (currentStatus === 'special' && !item.is_special) return false;
           if (currentStatus === 'review' && !reviewSet.has(item.id)) return false;
           if (currentStatus === 'learned' && !learnedSet.has(item.id)) return false;
           if (currentStatus === 'unlearned' && learnedSet.has(item.id)) return false;
@@ -2074,6 +2083,124 @@
           await fetch(`/api/words/${id}/review?state=${isNowReview}`, { method: 'POST' });
         } catch (e) {
           console.warn('Network sync failed, preserved in localStorage');
+        }
+      }
+
+      let clipsLoadedOnce = false;
+
+      function normalizeGermanMatchKey(str) {
+        return String(str || '').replace(/\//g, '').trim().toLowerCase();
+      }
+
+      function findMatchingClipForItem(item) {
+        if (!item || !Array.isArray(cachedVocabClips) || cachedVocabClips.length === 0) return null;
+        const k1 = normalizeGermanMatchKey(item.spokenWord || item.word);
+        const k2 = normalizeGermanMatchKey(item.word);
+        return cachedVocabClips.find(c => {
+          const ck = normalizeGermanMatchKey(c.text);
+          return (k1 && ck === k1) || (k2 && ck === k2);
+        }) || null;
+      }
+
+      function syncVocabItemsWithClips() {
+        if (!clipsLoadedOnce || !Array.isArray(vocabItems) || vocabItems.length === 0) return false;
+        let changed = false;
+        const clipMap = new Map();
+        (cachedVocabClips || []).forEach(c => {
+          const ck = normalizeGermanMatchKey(c.text);
+          if (ck) clipMap.set(ck, Boolean(c.is_special));
+        });
+
+        vocabItems.forEach(item => {
+          const k1 = normalizeGermanMatchKey(item.spokenWord || item.word);
+          const k2 = normalizeGermanMatchKey(item.word);
+          const hasClip = (k1 && clipMap.has(k1)) || (k2 && clipMap.has(k2));
+          const clipSpecial = hasClip ? (clipMap.get(k1) ?? clipMap.get(k2) ?? false) : false;
+          if (Boolean(item.is_special) !== clipSpecial) {
+            item.is_special = clipSpecial;
+            changed = true;
+          }
+        });
+        return changed;
+      }
+
+      async function toggleWordSpecial(id) {
+        const item = vocabItems.find(x => x.id === id);
+        if (!item) return;
+
+        const nextSpecial = !Boolean(item.is_special);
+        const targetKey = normalizeGermanMatchKey(item.spokenWord || item.word);
+
+        // Optimistically update matching items across loaded document
+        vocabItems.forEach(it => {
+          const k = normalizeGermanMatchKey(it.spokenWord || it.word);
+          if (it.id === id || (targetKey && k === targetKey)) {
+            it.is_special = nextSpecial;
+          }
+        });
+        updateProgressUI();
+        renderList();
+
+        try {
+          // 1. Persist on Vocab Tutor word record(s)
+          await fetch(`/api/words/${id}/special?state=${nextSpecial}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_special: nextSpecial })
+          });
+
+          // 2. Two-way sync with unified Clipboard ("الحافظة")
+          const cleanText = (item.spokenWord || item.word || '').trim();
+          const matchedClip = findMatchingClipForItem(item);
+
+          if (nextSpecial) {
+            if (matchedClip && matchedClip.id) {
+              await fetch(`/api/clips/${matchedClip.id}/special`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ is_special: true })
+              });
+            } else {
+              const clipExamples = Array.isArray(item.examples)
+                ? item.examples.map(ex => ({ de: ex.de || ex.german || '', ar: ex.ar || ex.arabic || '' })).filter(ex => ex.de)
+                : [];
+              await fetch('/api/clips', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  text: cleanText,
+                  arabic_meaning: item.arabic || '',
+                  label: item.perfekt ? `Perfekt: ${item.perfekt}` : 'من القاموس',
+                  synonyms: item.synonymList || [],
+                  examples: clipExamples,
+                  usage_meta: item.usage_meta || null,
+                  is_special: true
+                })
+              });
+            }
+            showToast(`⭐ تمت إضافة "${cleanText}" إلى «مميز جداً» في الحافظة!`);
+          } else {
+            if (matchedClip && matchedClip.id) {
+              await fetch(`/api/clips/${matchedClip.id}/special`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ is_special: false })
+              });
+            } else {
+              await fetch('/api/clips/by-text/special', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: cleanText, is_special: false })
+              });
+            }
+            showToast(`تمت إزالة "${cleanText}" من «مميز جداً».`);
+          }
+
+          await loadVocabClips();
+          broadcastClipsSync();
+        } catch (err) {
+          console.warn('Special sync error:', err);
+          showToast('⚠️ تعذر مزامنة «مميز جداً» مع الحافظة.');
         }
       }
 
@@ -2578,8 +2705,8 @@
 
           filtered.forEach((item, idx) => {
             const isLearned = learnedSet.has(item.id);
-            const isReview = reviewSet.has(item.id);
-            const cardStyleClass = isReview ? 'card-review' : (isLearned ? 'card-learned' : 'card-default');
+            const isSpecial = Boolean(item.is_special);
+            const cardStyleClass = isSpecial ? 'card-special' : (isLearned ? 'card-learned' : 'card-default');
             const cCase = getItemCase(item);
             const itemNum = idx + 1;
 
@@ -2629,22 +2756,22 @@
                       <span class="bg-slate-900 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-lg shadow-sm" title="الترتيب #${itemNum} في العرض الحالي">#${itemNum}</span>
                       <span class="bg-slate-100 text-slate-700 text-xs font-bold px-2 py-0.5 rounded-lg border border-slate-200">صفحة ${item.page}</span>
                       ${item.from_clipboard ? '<span class="bg-indigo-100 text-indigo-900 text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-indigo-200">📌 من الحافظة</span>' : ''}
-                      ${item.is_special ? '<span class="bg-amber-100 text-amber-900 text-[11px] font-extrabold px-2 py-0.5 rounded-lg border border-amber-300">⭐ مميز جداً</span>' : ''}
                       ${renderCaseBadgeHTML(item)}
                     </div>
 
                     <div class="flex items-center gap-1.5 no-print">
                       <button
                         type="button"
-                        data-toggle-review="${item.id}"
-                        class="toggle-review-btn text-xs font-extrabold px-2.5 py-1 rounded-xl border transition cursor-pointer flex items-center gap-1 ${
-                          isReview
-                            ? 'bg-amber-500 text-white border-amber-500 shadow-sm hover:bg-amber-600'
+                        data-toggle-special="${item.id}"
+                        class="toggle-special-btn text-xs font-extrabold px-2.5 py-1 rounded-xl border transition cursor-pointer flex items-center gap-1 ${
+                          isSpecial
+                            ? 'bg-amber-500 text-white border-amber-500 shadow-sm hover:bg-amber-600 ring-1 ring-amber-400'
                             : 'bg-slate-50 text-slate-600 border-slate-300 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300'
                         }"
+                        title="${isSpecial ? 'إزالة من مميز جداً والحافظة' : 'إضافة إلى مميز جداً والحافظة'}"
                       >
                         <span>⭐</span>
-                        <span>${isReview ? 'للمراجعة' : 'مراجعة'}</span>
+                        <span>مميز جداً</span>
                       </button>
 
                       <button
@@ -2742,8 +2869,8 @@
 
           filtered.forEach((item, idx) => {
             const isLearned = learnedSet.has(item.id);
-            const isReview = reviewSet.has(item.id);
-            const trClass = isReview ? 'bg-amber-50/70' : (isLearned ? 'bg-emerald-50/60' : 'hover:bg-slate-50');
+            const isSpecial = Boolean(item.is_special);
+            const trClass = isSpecial ? 'bg-amber-50/70' : (isLearned ? 'bg-emerald-50/60' : 'hover:bg-slate-50');
             const cCase = getItemCase(item);
             const itemNum = idx + 1;
 
@@ -2790,12 +2917,12 @@
                     </button>
                     <button
                       type="button"
-                      data-toggle-review="${item.id}"
-                      class="toggle-review-btn w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer ${
-                        isReview ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'
+                      data-toggle-special="${item.id}"
+                      class="toggle-special-btn w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer ${
+                        isSpecial ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'
                       }"
                     >
-                      ${isReview ? '⭐ للمراجعة' : 'مراجعة'}
+                      ⭐ مميز جداً
                     </button>
                   </div>
                 </td>
@@ -3048,7 +3175,15 @@
           return;
         }
 
-        // Toggle Review
+        // Toggle Special (مميز جداً -> synced with Clipboard)
+        const toggleSpecialBtn = e.target.closest('[data-toggle-special]');
+        if (toggleSpecialBtn) {
+          const id = parseInt(toggleSpecialBtn.getAttribute('data-toggle-special'), 10);
+          toggleWordSpecial(id);
+          return;
+        }
+
+        // Toggle Review (legacy)
         const toggleReviewBtn = e.target.closest('[data-toggle-review]');
         if (toggleReviewBtn) {
           const id = parseInt(toggleReviewBtn.getAttribute('data-toggle-review'), 10);
@@ -3537,8 +3672,13 @@
           if (!res.ok) return;
           const data = await res.json();
           cachedVocabClips = data.items || [];
+          clipsLoadedOnce = true;
           cachedVocabClips.forEach(c => learnGenderFromGermanTerm(c.text));
           renderVocabClipsDrawer();
+          if (syncVocabItemsWithClips()) {
+            updateProgressUI();
+            renderList();
+          }
 
           const missing = cachedVocabClips.filter(c => !c.usage_meta);
           if (missing.length > 0 && !clipsUsageEnrichPending) {

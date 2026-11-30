@@ -25,6 +25,16 @@ class CustomExampleRequest(BaseModel):
     ar: Optional[str] = ""
 
 
+class WordSpecialUpdateRequest(BaseModel):
+    is_special: Optional[bool] = None
+
+
+class SyncSpecialFromClipRequest(BaseModel):
+    text: Optional[str] = ""
+    is_special: bool = False
+    clear_all: bool = False
+
+
 class BulkProgressSync(BaseModel):
     learned_ids: List[int] = []
     review_ids: List[int] = []
@@ -272,6 +282,81 @@ def toggle_review(word_id: int, state: Optional[bool] = Query(None)):
         else:
             conn.execute("INSERT INTO user_progress (word_id, is_learned, is_review) VALUES (?, 0, ?)", (word_id, new_val))
         return {"word_id": word_id, "is_review": bool(new_val)}
+
+
+def _normalize_german_key(val: str) -> str:
+    return (val or "").replace("/", "").strip().lower()
+
+
+@router.post("/words/{word_id}/special")
+def toggle_word_special(
+    word_id: int,
+    state: Optional[bool] = Query(None),
+    payload: Optional[WordSpecialUpdateRequest] = None,
+):
+    """Persists is_special on vocabulary_words (and any matching duplicate words across docs)."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT id, word, spoken_word, COALESCE(is_special, 0) AS is_special FROM vocabulary_words WHERE id = ?",
+            (word_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Word not found")
+
+        desired = state if state is not None else (payload.is_special if payload is not None else None)
+        new_val = (0 if row["is_special"] else 1) if desired is None else (1 if desired else 0)
+
+        w_lower = (row["word"] or "").strip().lower()
+        sw_lower = (row["spoken_word"] or "").strip().lower()
+        norm_key = _normalize_german_key(row["spoken_word"] or row["word"])
+
+        conn.execute(
+            """
+            UPDATE vocabulary_words
+            SET is_special = ?
+            WHERE id = ?
+               OR lower(word) = ?
+               OR lower(spoken_word) = ?
+               OR replace(lower(word), '/', '') = ?
+               OR replace(lower(spoken_word), '/', '') = ?
+            """,
+            (new_val, word_id, w_lower, sw_lower, norm_key, norm_key),
+        )
+        return {
+            "word_id": word_id,
+            "word": row["word"],
+            "spoken_word": row["spoken_word"],
+            "is_special": bool(new_val),
+        }
+
+
+@router.post("/vocab/sync-special")
+def sync_special_from_clip(payload: SyncSpecialFromClipRequest):
+    """Receives is_special sync updates from German Coach / shared Clipboard."""
+    with get_db() as conn:
+        if payload.clear_all:
+            cur = conn.execute("UPDATE vocabulary_words SET is_special = 0 WHERE COALESCE(is_special, 0) != 0")
+            return {"status": "ok", "updated": cur.rowcount, "is_special": False}
+
+        raw = (payload.text or "").strip()
+        if not raw:
+            return {"status": "ok", "updated": 0, "is_special": bool(payload.is_special)}
+
+        raw_lower = raw.lower()
+        norm_key = _normalize_german_key(raw)
+        val = 1 if payload.is_special else 0
+        cur = conn.execute(
+            """
+            UPDATE vocabulary_words
+            SET is_special = ?
+            WHERE lower(word) = ?
+               OR lower(spoken_word) = ?
+               OR replace(lower(word), '/', '') = ?
+               OR replace(lower(spoken_word), '/', '') = ?
+            """,
+            (val, raw_lower, raw_lower, norm_key, norm_key),
+        )
+        return {"status": "ok", "updated": cur.rowcount, "is_special": bool(payload.is_special)}
 
 
 @router.post("/words/{word_id}/custom-example")

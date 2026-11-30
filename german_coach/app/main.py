@@ -38,6 +38,7 @@ from app.db import (
     set_cached_correction,
     set_cached_word,
     update_clip,
+    update_clip_special_by_text,
 )
 from app.gemini_service import (
     GeminiKeyMissingError,
@@ -146,6 +147,11 @@ class ClipCreateRequest(BaseModel):
 
 class ClipSpecialUpdateRequest(BaseModel):
     is_special: Optional[bool] = Field(None, description="Set true/false, or omit to toggle.")
+
+
+class ClipTextSpecialUpdateRequest(BaseModel):
+    text: str = Field(..., min_length=1, description="German text to match in clips.")
+    is_special: bool = False
 
 
 class ClipImportRequest(BaseModel):
@@ -457,7 +463,35 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
         is_special=payload.is_special,
         usage_meta=usage_meta,
     )
+    if saved and saved.get("is_special"):
+        await asyncio.to_thread(_sync_vocab_special_sync, saved["text"], True)
     return saved
+
+
+def _sync_vocab_special_sync(text: str = "", is_special: bool = False, clear_all: bool = False) -> None:
+    """Propagates clip is_special changes back to Vocab Tutor (:8085) when running outside /tmp tests."""
+    import json
+    import os
+    import urllib.request
+
+    if os.environ.get("DB_PATH", "").startswith("/tmp"):
+        return
+    try:
+        payload = json.dumps({
+            "text": text,
+            "is_special": bool(is_special),
+            "clear_all": bool(clear_all),
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "http://127.0.0.1:8085/api/vocab/sync-special",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=1.5):
+            pass
+    except Exception:
+        pass
 
 
 @app.post("/api/clips/enrich-usage", tags=["Clips"])
@@ -480,6 +514,17 @@ async def enrich_clips_usage_endpoint():
     return {"status": "ok", "enriched_count": len(target_batch), "items": updated_clips}
 
 
+@app.patch("/api/clips/by-text/special", tags=["Clips"])
+@app.post("/api/clips/by-text/special", tags=["Clips"])
+async def update_clip_special_by_text_endpoint(payload: ClipTextSpecialUpdateRequest):
+    """Updates is_special on a clip matched by German text (supports toggling OFF from Vocab Tutor cards)."""
+    updated = update_clip_special_by_text(payload.text, bool(payload.is_special))
+    if updated:
+        await asyncio.to_thread(_sync_vocab_special_sync, updated["text"], bool(updated["is_special"]))
+        return {"status": "ok", "found": True, "clip": updated}
+    return {"status": "ok", "found": False, "clip": None}
+
+
 @app.patch("/api/clips/{clip_id}/special", tags=["Clips"])
 @app.post("/api/clips/{clip_id}/special", tags=["Clips"])
 async def toggle_clip_special_endpoint(
@@ -493,6 +538,8 @@ async def toggle_clip_special_endpoint(
 
     next_val = (not clip["is_special"]) if (payload is None or payload.is_special is None) else bool(payload.is_special)
     updated = update_clip(clip_id=clip_id, is_special=next_val)
+    if updated:
+        await asyncio.to_thread(_sync_vocab_special_sync, updated["text"], bool(updated["is_special"]))
     return updated
 
 
@@ -523,9 +570,12 @@ async def explain_clip_endpoint(clip_id: int = Path(..., ge=1)):
 @app.delete("/api/clips/{clip_id}", tags=["Clips"])
 async def delete_clip_endpoint(clip_id: int = Path(..., ge=1)):
     """Deletes a clip by id."""
+    clip = get_clip_by_id(clip_id)
     deleted = delete_clip(clip_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Clip not found")
+    if clip:
+        await asyncio.to_thread(_sync_vocab_special_sync, clip["text"], False)
     return {"status": "success", "deleted_id": clip_id}
 
 
@@ -533,6 +583,7 @@ async def delete_clip_endpoint(clip_id: int = Path(..., ge=1)):
 async def clear_clips_endpoint():
     """Clears all smart clips."""
     count = clear_clips()
+    await asyncio.to_thread(_sync_vocab_special_sync, "", False, True)
     return {"status": "success", "cleared_count": count}
 
 

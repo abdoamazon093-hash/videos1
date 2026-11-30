@@ -817,13 +817,22 @@ def save_clip(
         with conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT id, COALESCE(is_special, 0) AS is_special FROM clips WHERE text = ? COLLATE NOCASE",
-                (clean_text,),
+                """
+                SELECT id, text, COALESCE(is_special, 0) AS is_special
+                FROM clips
+                WHERE text = ? COLLATE NOCASE
+                   OR REPLACE(LOWER(text), '/', '') = REPLACE(LOWER(?), '/', '')
+                LIMIT 1
+                """,
+                (clean_text, clean_text),
             )
             prev_row = cursor.fetchone()
             if prev_row:
                 already_existed = True
                 was_special = bool(prev_row["is_special"])
+                db_text = prev_row["text"]
+            else:
+                db_text = clean_text
 
             cursor.execute(
                 """
@@ -843,7 +852,7 @@ def save_clip(
                     updated_at = excluded.updated_at
                 """,
                 (
-                    clean_text,
+                    db_text,
                     arabic_meaning or "",
                     label or "",
                     grammar_explanation or "",
@@ -857,7 +866,7 @@ def save_clip(
                 ),
             )
             # Fetch the upserted row
-            cursor.execute("SELECT id FROM clips WHERE text = ? COLLATE NOCASE", (clean_text,))
+            cursor.execute("SELECT id FROM clips WHERE text = ? COLLATE NOCASE", (db_text,))
             row = cursor.fetchone()
             clip_id = row["id"] if row else cursor.lastrowid
 
@@ -929,6 +938,40 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     now_iso,
                     clip_id,
                 ),
+            )
+        return get_clip_by_id(clip_id)
+    finally:
+        conn.close()
+
+
+def update_clip_special_by_text(text: str, is_special: bool) -> Optional[Dict[str, Any]]:
+    """Updates is_special for a clip matched case- and slash-insensitively by German text."""
+    clean_text = (text or "").strip()
+    if not clean_text:
+        return None
+    now_iso = datetime.now(timezone.utc).isoformat()
+    val = 1 if is_special else 0
+
+    conn = get_connection()
+    try:
+        with conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id FROM clips
+                WHERE text = ? COLLATE NOCASE
+                   OR REPLACE(LOWER(text), '/', '') = REPLACE(LOWER(?), '/', '')
+                LIMIT 1
+                """,
+                (clean_text, clean_text),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            clip_id = row["id"]
+            cursor.execute(
+                "UPDATE clips SET is_special = ?, updated_at = ? WHERE id = ?",
+                (val, now_iso, clip_id),
             )
         return get_clip_by_id(clip_id)
     finally:
