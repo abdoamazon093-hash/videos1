@@ -2012,6 +2012,39 @@
     return String(raw || '').replace(/\s*\/\s*/g, ', ').replace(/\.{3}/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
+  function formatMixedArabicHTML(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    s = s.replace(/([\u0600-\u06FF])([A-Za-z\u00C0-\u017F])/g, '$1 $2')
+         .replace(/([A-Za-z\u00C0-\u017F])([\u0600-\u06FF])/g, '$1 $2')
+         .replace(/\bspruch\s+haben\b/gi, 'Anspruch haben');
+    const rx = /[A-Za-z\u00C0-\u017F][A-Za-z\u00C0-\u017F0-9\s/+._()'’-]*/g;
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = rx.exec(s)) !== null) {
+      if (m.index > last) out += escapeHtml(s.slice(last, m.index));
+      const chunk = m[0].trim();
+      const idx = m[0].indexOf(chunk);
+      const lead = m[0].slice(0, idx);
+      const trail = m[0].slice(idx + chunk.length);
+      out += escapeHtml(lead) + `<bdi class="bidi-de" dir="ltr">${escapeHtml(chunk)}</bdi>` + escapeHtml(trail);
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) out += escapeHtml(s.slice(last));
+    return out;
+  }
+
+  function isUsageMetaV4Complete(meta) {
+    if (!meta || meta.usage_schema_version !== 4) return false;
+    if (meta.street_mode !== 'original_is_natural') {
+      const alt = String(meta.street_alternative || '').trim();
+      if (!alt || alt.includes('...') || !meta.why_street_ar) return false;
+      if (meta.same_context ? !meta.same_context_note_ar : (!meta.original_situation_ar || !meta.street_situation_ar)) return false;
+    }
+    return true;
+  }
+
   function renderUsageMetaHTML(meta) {
     if (!meta || typeof meta !== 'object') return '';
     const freqMap = {
@@ -2043,40 +2076,63 @@
           ? 'street_preferred'
           : (meta.street_usage_pct && meta.street_usage_pct < 70 ? 'both_fine' : 'street_preferred'));
       const modeCls = mode === 'both_fine' ? 'mode-both' : 'mode-preferred';
-      const modeTitle = mode === 'both_fine' ? '⚖️ ممكن تتقال كده وممكن تتقال كده' : '🗣️ في الشارع بيقولوا أكتر';
-      const pctHtml = typeof meta.street_usage_pct === 'number' && meta.street_usage_pct > 0
-        ? `<span class="usage-pct-pill">تقدير ~${meta.street_usage_pct}%</span>`
+      const pctPart = typeof meta.street_usage_pct === 'number' && meta.street_usage_pct > 0
+        ? ` (تقدير ~${meta.street_usage_pct}%)`
         : '';
+      const modeTitle = mode === 'both_fine'
+        ? `⚖️ ممكن تتقال كده وممكن تتقال كده${pctPart}`
+        : `🗣️ في الشارع بيقولوا أكتر${pctPart}`;
       const posHtml = meta.street_alt_pos && posArMap[meta.street_alt_pos]
         ? `<span class="usage-pos-badge">${posArMap[meta.street_alt_pos]}</span>`
         : '';
-      const shiftHtml = meta.pos_shift_note_ar
-        ? `<span class="usage-pos-shift-note">${escapeHtml(meta.pos_shift_note_ar)}</span>`
+      const meaningHtml = meta.street_alt_meaning_ar
+        ? `<span class="usage-alt-meaning">— ${formatMixedArabicHTML(meta.street_alt_meaning_ar)}</span>`
         : '';
-      const altNoteHtml = meta.street_alt_note_ar
-        ? `<span class="usage-street-note-ar">(${escapeHtml(meta.street_alt_note_ar)})</span>`
+      const prepPrefix = meta.street_alt_preposition ? '🔗 حرف الجر: ' : '📌 ';
+      const grammarHtml = meta.street_alt_grammar
+        ? `<span class="usage-alt-grammar">${prepPrefix}${formatMixedArabicHTML(meta.street_alt_grammar)}</span>`
+        : (meta.street_alt_preposition
+          ? `<span class="usage-alt-grammar">🔗 حرف الجر: <bdi class="bidi-de" dir="ltr">${escapeHtml(meta.street_alt_preposition)}</bdi></span>`
+          : '');
+      const shiftHtml = meta.pos_shift_note_ar
+        ? `<span class="usage-pos-shift-note">${formatMixedArabicHTML(meta.pos_shift_note_ar)}</span>`
+        : '';
+      const whyHtml = meta.why_street_ar
+        ? `<div><span class="usage-sit-label">ليه؟</span> ${formatMixedArabicHTML(meta.why_street_ar)}</div>`
+        : '';
+      let sitHtml = '';
+      if (meta.same_context && meta.same_context_note_ar) {
+        sitHtml = `<div><span class="usage-sit-label">الموقف:</span> ${formatMixedArabicHTML(meta.same_context_note_ar)}</div>`;
+      } else if (meta.original_situation_ar || meta.street_situation_ar) {
+        sitHtml = `${meta.original_situation_ar ? `<div><span class="usage-sit-label">موقف الأصلية:</span> ${formatMixedArabicHTML(meta.original_situation_ar)}</div>` : ''}${meta.street_situation_ar ? `<div><span class="usage-sit-label">موقف البديل:</span> ${formatMixedArabicHTML(meta.street_situation_ar)}</div>` : ''}`;
+      }
+      const whySitBlock = (whyHtml || sitHtml)
+        ? `<div class="usage-street-why-sit">${whyHtml}${sitHtml}</div>`
         : '';
       const exDe = String(meta.street_example || '').trim();
       const exAr = String(meta.street_example_ar || '').trim();
       const exHtml = exDe
-        ? `<div class="usage-street-ex-row"><button type="button" class="usage-street-ex-speak" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button><span class="usage-street-ex-de de-text" dir="ltr">${escapeHtml(exDe)}</span>${exAr ? `<span class="usage-street-ex-ar">— ${escapeHtml(exAr)}</span>` : ''}</div>`
+        ? `<div class="usage-street-ex-row"><button type="button" class="usage-street-ex-speak" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button><span class="usage-street-ex-de de-text" dir="ltr">${escapeHtml(exDe)}</span>${exAr ? `<span class="usage-street-ex-ar">— ${formatMixedArabicHTML(exAr)}</span>` : ''}</div>`
         : '';
       streetBoxHtml = `
         <div class="usage-street-box ${modeCls}">
           <div class="usage-street-head">
             <span class="usage-street-title">${modeTitle}</span>
-            ${pctHtml}
             ${posHtml}
-            <button type="button" class="usage-street-alt-btn" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(altClean))}" title="اضغط للاستماع"><span class="de-text" dir="ltr">${escapeHtml(altClean)}</span> <span>🔊</span></button>
-            ${shiftHtml}
-            ${altNoteHtml}
           </div>
+          <div class="usage-street-head">
+            <button type="button" class="usage-street-alt-btn" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(altClean))}" title="اضغط للاستماع"><span class="de-text" dir="ltr">${escapeHtml(altClean)}</span> <span>🔊</span></button>
+            ${meaningHtml}
+            ${grammarHtml}
+            ${shiftHtml}
+          </div>
+          ${whySitBlock}
           ${exHtml}
         </div>
       `;
     }
     const noteHtml = meta.spoken_note
-      ? `<span class="usage-note-text">• ${escapeHtml(meta.spoken_note)}</span>`
+      ? `<span class="usage-note-text">• ${formatMixedArabicHTML(meta.spoken_note)}</span>`
       : '';
 
     return `
@@ -2214,7 +2270,7 @@
     }).join('');
 
     const tipHtml = meta.pattern_tip_ar
-      ? `<div class="prep-pattern-tip">${escapeHtml(meta.pattern_tip_ar)}</div>`
+      ? `<div class="prep-pattern-tip">${formatMixedArabicHTML(meta.pattern_tip_ar)}</div>`
       : '';
 
     const clipId = opts.clipId;
@@ -2442,7 +2498,7 @@
       state.clipsList = data.items || [];
       renderClips();
 
-      const hasMissingUsage = state.clipsList.some((c) => !c.usage_meta || c.usage_meta.usage_schema_version !== 3);
+      const hasMissingUsage = state.clipsList.some((c) => !isUsageMetaV4Complete(c.usage_meta));
       if (hasMissingUsage && !isEnrichingClipUsage) {
         isEnrichingClipUsage = true;
         fetch('/api/clips/enrich-usage', { method: 'POST' })

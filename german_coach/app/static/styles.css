@@ -1174,6 +1174,58 @@ body {
   font-weight: 700;
 }
 
+.usage-alt-meaning {
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.usage-alt-grammar {
+  background: rgba(15, 118, 110, 0.1);
+  color: #0f766e;
+  border: 1px solid rgba(13, 148, 136, 0.28);
+  padding: 1px 7px;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.usage-street-box.mode-both .usage-alt-grammar {
+  background: rgba(71, 85, 105, 0.1);
+  color: #334155;
+  border-color: rgba(100, 116, 139, 0.3);
+}
+
+.usage-street-why-sit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: #1e293b;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 7px;
+  padding: 4px 8px;
+  direction: rtl;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+
+.usage-sit-label {
+  font-weight: 800;
+  color: #0f766e;
+}
+
+.usage-street-box.mode-both .usage-sit-label {
+  color: #334155;
+}
+
+.bidi-de {
+  unicode-bidi: isolate;
+  direction: ltr;
+  display: inline-block;
+  font-family: 'Lexend', 'Inter', sans-serif;
+}
+
 /* Fixed Prepositions & Direct-Usage Mode Guide (Schema v2 - Unused Palette) */
 .prep-guide-box {
   margin-top: 8px;
@@ -1357,7 +1409,10 @@ body {
   padding: 5px 8px;
   font-weight: 700;
   font-size: 0.75rem;
-  line-height: 1.45;
+  line-height: 1.5;
+  direction: rtl;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
 }
 
 .prep-refl-badge {

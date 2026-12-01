@@ -877,6 +877,10 @@ def _clean_tip(raw_tip: Any, normalized_items: List[Dict[str, str]]) -> str:
     if not tip or any(bp in tip for bp in bad_phrases):
         first = normalized_items[0]
         return f"💡 قاعدة سريعة: ترتبط الكلمة في هذا المعنى بحرف الجر ({first['preposition']} {first['case_short']})."
+    # Fix accidentally glued Arabic+Latin tokens or truncated 'spruch haben' headword
+    tip = re.sub(r"([\u0600-\u06FF])([A-Za-zÄÖÜäöüß])", r"\1 \2", tip)
+    tip = re.sub(r"([A-Za-zÄÖÜäöüß])([\u0600-\u06FF])", r"\1 \2", tip)
+    tip = re.sub(r"\bspruch\s+haben\b", "Anspruch haben", tip, flags=re.IGNORECASE)
     return tip if tip.startswith("💡") else f"💡 {tip}"
 
 

@@ -738,21 +738,19 @@ def _parse_usage_meta_json(raw: Any) -> Optional[Dict[str, Any]]:
 def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
     """Maps a SQLite clip row into its API dictionary representation."""
     usage_meta = _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in r.keys() else "")
-    if isinstance(usage_meta, dict) and usage_meta.get("street_alternative"):
-        sanitize_fn = __import__("app.gemini_service", fromlist=["sanitize_street_alternative"]).sanitize_street_alternative
-        cleaned_alt = sanitize_fn(
-            usage_meta["street_alternative"],
-            r["text"],
-            usage_meta.get("headword_pos") or "phrase",
-            usage_meta.get("street_alt_pos"),
-        )
-        usage_meta["street_alternative"] = cleaned_alt
-        if not cleaned_alt or usage_meta.get("street_mode") == "original_is_natural":
-            usage_meta["street_mode"] = "original_is_natural"
-            usage_meta["street_alternative"] = None
-            usage_meta["street_usage_pct"] = None
-            usage_meta["street_example"] = None
-            usage_meta["street_example_ar"] = None
+    if isinstance(usage_meta, dict):
+        valid_fn = __import__("app.gemini_service", fromlist=["is_usage_meta_valid_v4"]).is_usage_meta_valid_v4
+        if not valid_fn(usage_meta, r["text"]):
+            usage_meta = None
+    prep_meta = _parse_usage_meta_json(r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else "")
+    if prep_meta and __import__("app.preposition_service", fromlist=["is_preposition_meta_valid_v3"]).is_preposition_meta_valid_v3(prep_meta):
+        if prep_meta.get("pattern_tip_ar"):
+            import re as _re_tip
+            tip = _re_tip.sub(r"([\u0600-\u06FF])([A-Za-zÄÖÜäöüß])", r"\1 \2", str(prep_meta["pattern_tip_ar"]))
+            tip = _re_tip.sub(r"([A-Za-zÄÖÜäöüß])([\u0600-\u06FF])", r"\1 \2", tip)
+            prep_meta["pattern_tip_ar"] = _re_tip.sub(r"\bspruch\s+haben\b", "Anspruch haben", tip, flags=_re_tip.IGNORECASE)
+    else:
+        prep_meta = None
     return {
         "id": r["id"],
         "text": r["text"],
@@ -764,9 +762,7 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         "is_open": bool(r["is_open"]),
         "is_special": bool(r["is_special"]),
         "usage_meta": usage_meta,
-        "preposition_meta": (lambda p: p if p and __import__("app.preposition_service", fromlist=["is_preposition_meta_valid_v3"]).is_preposition_meta_valid_v3(p) else None)(
-            _parse_usage_meta_json(r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else "")
-        ),
+        "preposition_meta": prep_meta,
         "deep_explain": _parse_usage_meta_json(r["deep_explain_json"] if "deep_explain_json" in r.keys() else ""),
         "created_at": r["created_at"],
         "updated_at": r["updated_at"],

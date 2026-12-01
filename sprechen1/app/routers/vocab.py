@@ -128,23 +128,14 @@ def get_document_words(
             syn_list = json.loads(r["synonym_list_json"] or "[]")
             is_v = bool(r["is_verb"])
             c_case = r["grammatical_case"] if ("grammatical_case" in r.keys() and r["grammatical_case"] and r["grammatical_case"] != "none") else classify_case(r["synonym"], r["word"], is_v)
-            from app.services.usage_analyzer import sanitize_street_alternative
+            from app.services.usage_analyzer import is_usage_meta_valid_v4
             raw_usage = r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""
             usage_meta = None
             if raw_usage:
                 try:
-                    usage_meta = json.loads(raw_usage)
-                    if isinstance(usage_meta, dict) and usage_meta.get("street_alternative"):
-                        hpos = usage_meta.get("headword_pos") or "phrase"
-                        apos = usage_meta.get("street_alt_pos")
-                        cleaned_alt = sanitize_street_alternative(usage_meta["street_alternative"], r["word"], hpos, apos)
-                        usage_meta["street_alternative"] = cleaned_alt
-                        if not cleaned_alt or usage_meta.get("street_mode") == "original_is_natural":
-                            usage_meta["street_mode"] = "original_is_natural"
-                            usage_meta["street_alternative"] = None
-                            usage_meta["street_usage_pct"] = None
-                            usage_meta["street_example"] = None
-                            usage_meta["street_example_ar"] = None
+                    parsed_usage = json.loads(raw_usage)
+                    if is_usage_meta_valid_v4(parsed_usage, r["word"]):
+                        usage_meta = parsed_usage
                 except Exception:
                     usage_meta = None
             from app.services.preposition_analyzer import is_preposition_meta_valid_v3
@@ -154,6 +145,11 @@ def get_document_words(
                 try:
                     parsed_prep = json.loads(raw_prep)
                     if is_preposition_meta_valid_v3(parsed_prep):
+                        if parsed_prep.get("pattern_tip_ar"):
+                            import re as _re_tip
+                            tip = _re_tip.sub(r"([\u0600-\u06FF])([A-Za-zÄÖÜäöüß])", r"\1 \2", str(parsed_prep["pattern_tip_ar"]))
+                            tip = _re_tip.sub(r"([A-Za-zÄÖÜäöüß])([\u0600-\u06FF])", r"\1 \2", tip)
+                            parsed_prep["pattern_tip_ar"] = _re_tip.sub(r"\bspruch\s+haben\b", "Anspruch haben", tip, flags=_re_tip.IGNORECASE)
                         preposition_meta = parsed_prep
                 except Exception:
                     preposition_meta = None
@@ -562,7 +558,7 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
     Returns Real-Life Native Usage & Context metadata for requested word_ids,
     enriching any missing entries via Gemini AI and caching them permanently in SQLite.
     """
-    from app.services.usage_analyzer import enrich_usage_batch_ai, is_usage_meta_valid_v3
+    from app.services.usage_analyzer import enrich_usage_batch_ai, is_usage_meta_valid_v4
     clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:25]
     if not clean_ids:
         return {"usage_map": {}}
@@ -583,7 +579,7 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
             if raw:
                 try:
                     parsed = json.loads(raw)
-                    if is_usage_meta_valid_v3(parsed, r["word"]):
+                    if is_usage_meta_valid_v4(parsed, r["word"]):
                         usage_map[str(wid)] = parsed
                         continue
                 except Exception:
