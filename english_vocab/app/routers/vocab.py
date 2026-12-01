@@ -1,0 +1,883 @@
+import re
+import json
+import asyncio
+import logging
+from typing import Optional, List, Dict, Any
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel
+from app.db import get_db
+from app.services.case_classifier import classify_case
+from app.services.example_generator import generate_ai_example
+
+router = APIRouter(prefix="/api", tags=["vocabulary"])
+logger = logging.getLogger(__name__)
+
+
+class GenerateExampleRequest(BaseModel):
+    word: str
+    meaning: Optional[str] = ""
+    level: Optional[str] = "B2"
+    previousExamples: Optional[List[str]] = []
+
+
+class CustomExampleRequest(BaseModel):
+    de: str
+    ar: Optional[str] = ""
+
+
+class WordSpecialUpdateRequest(BaseModel):
+    is_special: Optional[bool] = None
+
+
+class SyncSpecialFromClipRequest(BaseModel):
+    text: Optional[str] = ""
+    is_special: bool = False
+    clear_all: bool = False
+
+
+class BulkProgressSync(BaseModel):
+    learned_ids: List[int] = []
+    review_ids: List[int] = []
+
+
+def english_sort_key(text: str):
+    """Standard English alphabetical sort key stripping leading 'to ' or articles."""
+    t = (text or "").lower().strip()
+    for art in ["to ", "the ", "an ", "a "]:
+        if t.startswith(art):
+            t = t[len(art):].strip()
+            break
+    t = t.lstrip("#")
+    t_clean = re.sub(r"[/()\-\–,\.]", "", t).strip()
+    return (t_clean, t)
+
+
+def german_sort_key(text: str):
+    return english_sort_key(text)
+
+
+@router.get("/documents/{document_id}/words")
+def get_document_words(
+    document_id: int,
+    page: Optional[str] = Query("all"),
+    status: Optional[str] = Query("all"),
+    sort: Optional[str] = Query("alpha"),
+    q: Optional[str] = Query("")
+):
+    """
+    Returns vocabulary words for a given document with filtering & sorting:
+    - sort: 'alpha' (A-Z starting from 1, default), 'alpha_desc' (Z-A), 'original' (document order)
+    - page: 'all' or specific page number
+    - status: 'all', 'verbs', 'learned', 'review', 'unlearned'
+    - q: search query across word, spoken_word, arabic, synonym, perfekt, or word number
+    """
+    with get_db() as conn:
+        doc = conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+        sql = """
+            SELECT w.*, 
+                   COALESCE(p.is_learned, 0) as is_learned,
+                   COALESCE(p.is_review, 0) as is_review,
+                   p.custom_example_de,
+                   p.custom_example_ar
+            FROM vocabulary_words w
+            LEFT JOIN user_progress p ON w.id = p.word_id
+            WHERE w.document_id = ?
+            ORDER BY w.page_number ASC, w.id ASC
+        """
+        words_rows = conn.execute(sql, (document_id,)).fetchall()
+
+        if not words_rows:
+            return {"document": dict(doc), "words": [], "total_count": 0}
+
+        word_ids = [r["id"] for r in words_rows]
+        placeholders = ",".join("?" for _ in word_ids)
+        ex_rows = conn.execute(f"""
+            SELECT word_id, tag, de_sentence, ar_sentence
+            FROM word_examples
+            WHERE word_id IN ({placeholders})
+            ORDER BY word_id, order_index
+        """, word_ids).fetchall()
+
+        ex_map = {}
+        for e in ex_rows:
+            wid = e["word_id"]
+            if wid not in ex_map:
+                ex_map[wid] = []
+            ex_map[wid].append({
+                "tag": e["tag"],
+                "de": e["de_sentence"],
+                "ar": e["ar_sentence"]
+            })
+
+        is_clip_doc = bool(doc["filename"] == "__smart_clipboard__" or doc["file_type"] == "clipboard")
+        all_items = []
+        for r in words_rows:
+            wid = r["id"]
+            syn_list = json.loads(r["synonym_list_json"] or "[]")
+            is_v = bool(r["is_verb"])
+            c_case = r["grammatical_case"] if ("grammatical_case" in r.keys() and r["grammatical_case"] and r["grammatical_case"] != "none") else classify_case(r["synonym"], r["word"], is_v)
+            from app.services.usage_analyzer import is_usage_meta_valid_v6
+            raw_usage = r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""
+            usage_meta = None
+            if raw_usage:
+                try:
+                    parsed_usage = json.loads(raw_usage)
+                    if is_usage_meta_valid_v6(parsed_usage, r["word"]):
+                        usage_meta = parsed_usage
+                except Exception:
+                    usage_meta = None
+            from app.services.preposition_analyzer import is_preposition_meta_valid_v3
+            raw_prep = r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else ""
+            preposition_meta = None
+            if raw_prep:
+                try:
+                    parsed_prep = json.loads(raw_prep)
+                    if is_preposition_meta_valid_v3(parsed_prep):
+                        if parsed_prep.get("pattern_tip_ar"):
+                            import re as _re_tip
+                            tip = _re_tip.sub(r"([\u0600-\u06FF])([A-Za-zÄÖÜäöüß])", r"\1 \2", str(parsed_prep["pattern_tip_ar"]))
+                            tip = _re_tip.sub(r"([A-Za-zÄÖÜäöüß])([\u0600-\u06FF])", r"\1 \2", tip)
+                            parsed_prep["pattern_tip_ar"] = _re_tip.sub(r"\bspruch\s+haben\b", "Anspruch haben", tip, flags=_re_tip.IGNORECASE)
+                        preposition_meta = parsed_prep
+                except Exception:
+                    preposition_meta = None
+            raw_deep = r["deep_explain_json"] if "deep_explain_json" in r.keys() else ""
+            deep_explain = None
+            if raw_deep:
+                try:
+                    deep_explain = json.loads(raw_deep)
+                except Exception:
+                    deep_explain = None
+            all_items.append({
+                "id": wid,
+                "document_id": r["document_id"],
+                "page": r["page_number"],
+                "word": r["word"],
+                "spokenWord": r["spoken_word"],
+                "youglishQuery": r["youglish_query"],
+                "arabic": r["arabic"],
+                "synonym": r["synonym"],
+                "synonymList": syn_list,
+                "grammatical_case": c_case,
+                "is_verb": bool(r["is_verb"]),
+                "perfekt": r["perfekt"] or "",
+                "praeteritum": r["praeteritum"] or "" if "praeteritum" in r.keys() else "",
+                "is_learned": bool(r["is_learned"]),
+                "is_review": bool(r["is_review"]),
+                "is_special": bool(r["is_special"]) if "is_special" in r.keys() else False,
+                "from_clipboard": is_clip_doc,
+                "usage_meta": usage_meta,
+                "preposition_meta": preposition_meta,
+                "deep_explain": deep_explain,
+                "custom_example_de": r["custom_example_de"],
+                "custom_example_ar": r["custom_example_ar"],
+                "examples": ex_map.get(wid, [])
+            })
+
+        # Apply sorting and numbering (English POS & alphabetical modes)
+        if sort in ("verb", "phrasal", "noun", "adjective", "adverb", "idiom"):
+            all_items = [it for it in all_items if it["grammatical_case"] == sort]
+            all_items.sort(key=lambda x: english_sort_key(x["word"]))
+            for idx, it in enumerate(all_items, 1):
+                it["page_word_num"] = idx
+                it["alpha_num"] = idx
+        elif sort == "original":
+            all_items.sort(key=lambda x: (x["page"], x["id"]))
+            p_counters = {}
+            for it in all_items:
+                p = it["page"]
+                p_counters[p] = p_counters.get(p, 0) + 1
+                it["page_word_num"] = p_counters[p]
+                it["alpha_num"] = p_counters[p]
+        elif sort == "alpha_desc":
+            all_items.sort(key=lambda x: english_sort_key(x["word"]), reverse=True)
+            for idx, it in enumerate(all_items, 1):
+                it["page_word_num"] = idx
+                it["alpha_num"] = idx
+        else:
+            all_items.sort(key=lambda x: english_sort_key(x["word"]))
+            for idx, it in enumerate(all_items, 1):
+                it["page_word_num"] = idx
+                it["alpha_num"] = idx
+
+        if page != "all" and page.isdigit():
+            target_p = int(page)
+            filtered_items = [it for it in all_items if it["page"] == target_p]
+            if sort == "original":
+                for idx, it in enumerate(filtered_items, 1):
+                    it["page_word_num"] = idx
+        else:
+            filtered_items = all_items
+
+        if status == "verbs":
+            filtered_items = [it for it in filtered_items if it["is_verb"] or it["grammatical_case"] in ("verb", "phrasal") or it["perfekt"]]
+        elif status == "phrasal":
+            filtered_items = [it for it in filtered_items if it["grammatical_case"] == "phrasal"]
+        elif status == "idiom":
+            filtered_items = [it for it in filtered_items if it["grammatical_case"] == "idiom"]
+        elif status == "learned":
+            filtered_items = [it for it in filtered_items if it["is_learned"]]
+        elif status == "review":
+            filtered_items = [it for it in filtered_items if it["is_review"]]
+        elif status == "unlearned":
+            filtered_items = [it for it in filtered_items if not it["is_learned"]]
+        elif status in ("noun", "verb", "adjective", "adverb"):
+            filtered_items = [it for it in filtered_items if it["grammatical_case"] == status]
+
+        if q and q.strip():
+            q_clean = q.strip().lower().replace("#", "")
+            filtered_items = [
+                it for it in filtered_items
+                if q_clean in it["word"].lower()
+                or q_clean in it["spokenWord"].lower()
+                or q_clean in it["arabic"].lower()
+                or q_clean in it["synonym"].lower()
+                or q_clean in it["perfekt"].lower()
+                or str(it["page_word_num"]) == q_clean
+                or str(it["id"]) == q_clean
+            ]
+
+        return {
+            "document": dict(doc),
+            "words": filtered_items,
+            "total_count": len(filtered_items)
+        }
+
+
+@router.post("/words/{word_id}/learned")
+def toggle_learned(word_id: int, state: Optional[bool] = Query(None)):
+    with get_db() as conn:
+        prog = conn.execute("SELECT * FROM user_progress WHERE word_id = ?", (word_id,)).fetchone()
+        if state is not None:
+            new_val = 1 if state else 0
+        elif prog:
+            new_val = 0 if prog["is_learned"] else 1
+        else:
+            new_val = 1
+
+        if prog:
+            conn.execute("UPDATE user_progress SET is_learned = ?, updated_at = CURRENT_TIMESTAMP WHERE word_id = ?", (new_val, word_id))
+        else:
+            conn.execute("INSERT INTO user_progress (word_id, is_learned, is_review) VALUES (?, ?, 0)", (word_id, new_val))
+        return {"word_id": word_id, "is_learned": bool(new_val)}
+
+
+@router.post("/words/{word_id}/review")
+def toggle_review(word_id: int, state: Optional[bool] = Query(None)):
+    with get_db() as conn:
+        prog = conn.execute("SELECT * FROM user_progress WHERE word_id = ?", (word_id,)).fetchone()
+        if state is not None:
+            new_val = 1 if state else 0
+        elif prog:
+            new_val = 0 if prog["is_review"] else 1
+        else:
+            new_val = 1
+
+        if prog:
+            conn.execute("UPDATE user_progress SET is_review = ?, updated_at = CURRENT_TIMESTAMP WHERE word_id = ?", (new_val, word_id))
+        else:
+            conn.execute("INSERT INTO user_progress (word_id, is_learned, is_review) VALUES (?, 0, ?)", (word_id, new_val))
+        return {"word_id": word_id, "is_review": bool(new_val)}
+
+
+def _normalize_german_key(val: str) -> str:
+    return (val or "").replace("/", "").strip().lower()
+
+
+@router.post("/words/{word_id}/special")
+def toggle_word_special(
+    word_id: int,
+    state: Optional[bool] = Query(None),
+    payload: Optional[WordSpecialUpdateRequest] = None,
+):
+    """Persists is_special on vocabulary_words (and any matching duplicate words across docs)."""
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT id, word, spoken_word, COALESCE(is_special, 0) AS is_special FROM vocabulary_words WHERE id = ?",
+            (word_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Word not found")
+
+        desired = state if state is not None else (payload.is_special if payload is not None else None)
+        new_val = (0 if row["is_special"] else 1) if desired is None else (1 if desired else 0)
+
+        w_lower = (row["word"] or "").strip().lower()
+        sw_lower = (row["spoken_word"] or "").strip().lower()
+        norm_key = _normalize_german_key(row["spoken_word"] or row["word"])
+
+        conn.execute(
+            """
+            UPDATE vocabulary_words
+            SET is_special = ?
+            WHERE id = ?
+               OR lower(word) = ?
+               OR lower(spoken_word) = ?
+               OR replace(lower(word), '/', '') = ?
+               OR replace(lower(spoken_word), '/', '') = ?
+            """,
+            (new_val, word_id, w_lower, sw_lower, norm_key, norm_key),
+        )
+        return {
+            "word_id": word_id,
+            "word": row["word"],
+            "spoken_word": row["spoken_word"],
+            "is_special": bool(new_val),
+        }
+
+
+@router.post("/vocab/sync-special")
+def sync_special_from_clip(payload: SyncSpecialFromClipRequest):
+    """Receives is_special sync updates from German Coach / shared Clipboard."""
+    with get_db() as conn:
+        if payload.clear_all:
+            cur = conn.execute("UPDATE vocabulary_words SET is_special = 0 WHERE COALESCE(is_special, 0) != 0")
+            return {"status": "ok", "updated": cur.rowcount, "is_special": False}
+
+        raw = (payload.text or "").strip()
+        if not raw:
+            return {"status": "ok", "updated": 0, "is_special": bool(payload.is_special)}
+
+        raw_lower = raw.lower()
+        norm_key = _normalize_german_key(raw)
+        val = 1 if payload.is_special else 0
+        cur = conn.execute(
+            """
+            UPDATE vocabulary_words
+            SET is_special = ?
+            WHERE lower(word) = ?
+               OR lower(spoken_word) = ?
+               OR replace(lower(word), '/', '') = ?
+               OR replace(lower(spoken_word), '/', '') = ?
+            """,
+            (val, raw_lower, raw_lower, norm_key, norm_key),
+        )
+        return {"status": "ok", "updated": cur.rowcount, "is_special": bool(payload.is_special)}
+
+
+@router.post("/words/{word_id}/custom-example")
+def set_custom_example(word_id: int, payload: CustomExampleRequest):
+    with get_db() as conn:
+        prog = conn.execute("SELECT * FROM user_progress WHERE word_id = ?", (word_id,)).fetchone()
+        if prog:
+            conn.execute("""
+                UPDATE user_progress
+                SET custom_example_de = ?, custom_example_ar = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE word_id = ?
+            """, (payload.de.strip(), (payload.ar or "").strip(), word_id))
+        else:
+            conn.execute("""
+                INSERT INTO user_progress (word_id, is_learned, is_review, custom_example_de, custom_example_ar)
+                VALUES (?, 0, 0, ?, ?)
+            """, (word_id, payload.de.strip(), (payload.ar or "").strip()))
+        return {"status": "success", "word_id": word_id, "custom_example_de": payload.de, "custom_example_ar": payload.ar}
+
+
+@router.post("/documents/{document_id}/reset-progress")
+def reset_progress(document_id: int):
+    with get_db() as conn:
+        conn.execute("""
+            DELETE FROM user_progress 
+            WHERE word_id IN (SELECT id FROM vocabulary_words WHERE document_id = ?)
+        """, (document_id,))
+        return {"status": "success", "message": f"Progress reset for document {document_id}"}
+
+
+@router.post("/documents/{document_id}/clear-review")
+def clear_document_review(document_id: int):
+    """Clears all review marks for words in the specified document."""
+    with get_db() as conn:
+        conn.execute("""
+            UPDATE user_progress 
+            SET is_review = 0, updated_at = CURRENT_TIMESTAMP
+            WHERE word_id IN (SELECT id FROM vocabulary_words WHERE document_id = ?)
+        """, (document_id,))
+        return {"status": "success", "message": f"Review list cleared for document {document_id}"}
+
+
+@router.post("/documents/{document_id}/sync-progress")
+def sync_document_progress(document_id: int, payload: BulkProgressSync):
+    """Synchronizes client-side localStorage progress into SQLite."""
+    with get_db() as conn:
+        doc_words = set(r["id"] for r in conn.execute("SELECT id FROM vocabulary_words WHERE document_id = ?", (document_id,)).fetchall())
+        for wid in payload.learned_ids:
+            if wid in doc_words:
+                conn.execute("""
+                    INSERT INTO user_progress (word_id, is_learned, is_review)
+                    VALUES (?, 1, 0)
+                    ON CONFLICT(word_id) DO UPDATE SET is_learned = 1, updated_at = CURRENT_TIMESTAMP
+                """, (wid,))
+        for wid in payload.review_ids:
+            if wid in doc_words:
+                conn.execute("""
+                    INSERT INTO user_progress (word_id, is_learned, is_review)
+                    VALUES (?, 0, 1)
+                    ON CONFLICT(word_id) DO UPDATE SET is_review = 1, updated_at = CURRENT_TIMESTAMP
+                """, (wid,))
+        return {"status": "success", "synced_learned": len(payload.learned_ids), "synced_review": len(payload.review_ids)}
+
+
+@router.post("/documents/{document_id}/mark-all-learned")
+def mark_all_learned(document_id: int):
+    with get_db() as conn:
+        words = conn.execute("SELECT id FROM vocabulary_words WHERE document_id = ?", (document_id,)).fetchall()
+        for w in words:
+            conn.execute("""
+                INSERT INTO user_progress (word_id, is_learned, is_review)
+                VALUES (?, 1, 0)
+                ON CONFLICT(word_id) DO UPDATE SET is_learned = 1, updated_at = CURRENT_TIMESTAMP
+            """, (w["id"],))
+        return {"status": "success", "marked_count": len(words)}
+
+
+@router.post("/vocab/generate-example")
+def api_generate_example(payload: GenerateExampleRequest):
+    """Generates an authentic German contextual example for a word at a specific CEFR level using Gemini."""
+    try:
+        return generate_ai_example(
+            word=payload.word,
+            meaning=payload.meaning or "",
+            level=payload.level or "B2",
+            previous_examples=payload.previousExamples or [],
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as re:
+        logger.error(f"Generate example runtime failure: {re}")
+        raise HTTPException(status_code=503, detail=str(re))
+    except Exception as e:
+        logger.error(f"Unexpected error in api_generate_example: {e}")
+        raise HTTPException(status_code=500, detail="Failed to generate example sentence.")
+
+
+class WordLookupRequest(BaseModel):
+    word: str
+
+
+@router.post("/word")
+async def api_word_lookup(payload: WordLookupRequest):
+    """
+    Looks up a German word or phrase meaning in the local vocabulary database,
+    or falls back to the coach dictionary API on port 8000.
+    """
+    clean_word = payload.word.strip()
+    if not clean_word:
+        raise HTTPException(status_code=400, detail="Word cannot be empty")
+
+    clean_lower = clean_word.lower()
+
+    # 1. Check local vocabulary database
+    try:
+        with get_db() as conn:
+            row = conn.execute(
+                """
+                SELECT word, spoken_word, arabic
+                FROM vocabulary_words
+                WHERE lower(word) = ? OR lower(spoken_word) = ?
+                LIMIT 1
+                """,
+                (clean_lower, clean_lower)
+            ).fetchone()
+
+            if row:
+                return {
+                    "word": clean_word,
+                    "german_word": row["word"] or row["spoken_word"],
+                    "arabic_meaning": row["arabic"],
+                    "cached": True
+                }
+    except Exception as dbe:
+        logger.warning(f"Local vocab db lookup failed for {clean_word}: {dbe}")
+
+    # 2. Try querying Coach dictionary on port 8000 if available
+    try:
+        import httpx
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.post("http://localhost:8000/api/word", json={"word": clean_word})
+            if resp.status_code == 200:
+                return resp.json()
+    except Exception:
+        pass
+
+    return {
+        "word": clean_word,
+        "german_word": clean_word,
+        "arabic_meaning": "",
+        "cached": False
+    }
+
+
+class AddFromClipboardRequest(BaseModel):
+    text: str
+    arabic: Optional[str] = ""
+    label: Optional[str] = "مضافة من الحافظة"
+    document_id: Optional[int] = None
+    is_special: bool = False
+    usage_meta: Optional[Dict[str, Any]] = None
+    preposition_meta: Optional[Dict[str, Any]] = None
+
+
+class UsageBatchRequest(BaseModel):
+    word_ids: List[int]
+
+
+@router.post("/vocab/usage-meta/batch")
+async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
+    """
+    Returns Real-Life Native Usage, Starter Example, & Work-vs-Street metadata (Schema v6) for requested word_ids.
+    NEVER overwrites SQLite with dummy fallbacks — only validated v6 entries are saved.
+    """
+    from app.services.usage_analyzer import enrich_usage_batch_ai, is_usage_meta_valid_v6
+    clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:15]
+    if not clean_ids:
+        return {"usage_map": {}}
+
+    usage_map: Dict[str, Any] = {}
+    missing_items: List[Dict[str, Any]] = []
+    word_by_id: Dict[int, str] = {}
+
+    with get_db() as conn:
+        placeholders = ",".join("?" for _ in clean_ids)
+        rows = conn.execute(
+            f"SELECT id, word, arabic, COALESCE(usage_meta_json, '') AS usage_meta_json FROM vocabulary_words WHERE id IN ({placeholders})",
+            clean_ids
+        ).fetchall()
+
+        for r in rows:
+            wid = r["id"]
+            word_by_id[wid] = r["word"]
+            raw = r["usage_meta_json"]
+            if raw:
+                try:
+                    parsed = json.loads(raw)
+                    if is_usage_meta_valid_v6(parsed, r["word"]):
+                        usage_map[str(wid)] = parsed
+                        continue
+                except Exception:
+                    pass
+            missing_items.append({"id": wid, "word": r["word"], "arabic": r["arabic"]})
+
+    if missing_items:
+        enriched = await asyncio.to_thread(enrich_usage_batch_ai, missing_items)
+        with get_db() as conn:
+            for wid, meta in enriched.items():
+                if not isinstance(meta, dict):
+                    continue
+                if not is_usage_meta_valid_v6(meta, word_by_id.get(int(wid), "")):
+                    continue
+                meta_json = json.dumps(meta, ensure_ascii=False)
+                conn.execute(
+                    "UPDATE vocabulary_words SET usage_meta_json = ? WHERE id = ?",
+                    (meta_json, wid)
+                )
+                usage_map[str(wid)] = meta
+
+    return {"usage_map": usage_map}
+
+
+@router.post("/vocab/preposition-meta/batch")
+async def enrich_vocab_preposition_batch(payload: UsageBatchRequest):
+    """
+    Returns Fixed Prepositions & Smart Pattern Guide metadata for requested word_ids,
+    strictly distinguishing fixed prepositions from plain Akkusativ/Dativ objects and caching in SQLite.
+    """
+    from app.services.preposition_analyzer import enrich_preposition_batch_ai, is_preposition_meta_valid_v3
+    clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:25]
+    if not clean_ids:
+        return {"preposition_map": {}}
+
+    prep_map: Dict[str, Any] = {}
+    missing_items: List[Dict[str, Any]] = []
+
+    with get_db() as conn:
+        placeholders = ",".join("?" for _ in clean_ids)
+        rows = conn.execute(
+            f"SELECT id, word, arabic, COALESCE(preposition_meta_json, '') AS preposition_meta_json FROM vocabulary_words WHERE id IN ({placeholders})",
+            clean_ids
+        ).fetchall()
+
+        for r in rows:
+            wid = r["id"]
+            raw = r["preposition_meta_json"]
+            if raw:
+                try:
+                    parsed = json.loads(raw)
+                    if is_preposition_meta_valid_v3(parsed):
+                        prep_map[str(wid)] = parsed
+                        continue
+                except Exception:
+                    pass
+            missing_items.append({"id": wid, "word": r["word"], "arabic": r["arabic"]})
+
+    if missing_items:
+        enriched = await asyncio.to_thread(enrich_preposition_batch_ai, missing_items)
+        with get_db() as conn:
+            for wid, meta in enriched.items():
+                if not is_preposition_meta_valid_v3(meta):
+                    continue
+                meta_json = json.dumps(meta, ensure_ascii=False)
+                conn.execute(
+                    "UPDATE vocabulary_words SET preposition_meta_json = ? WHERE id = ?",
+                    (meta_json, wid)
+                )
+                prep_map[str(wid)] = meta
+
+    return {"preposition_map": prep_map}
+
+
+@router.post("/words/{word_id}/explain-deeper")
+async def explain_word_deeper(word_id: int):
+    """
+    Returns permanent SQLite-cached deep Arabic explanation ('فهمني أكتر') for a vocabulary word.
+    Generates via Gemini on first click and caches permanently in deep_explain_json.
+    """
+    from app.services.preposition_analyzer import generate_deep_explain
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT id, word, arabic,
+                   COALESCE(preposition_meta_json, '') AS preposition_meta_json,
+                   COALESCE(deep_explain_json, '') AS deep_explain_json
+            FROM vocabulary_words
+            WHERE id = ?
+            """,
+            (word_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Word not found")
+
+        raw_deep = row["deep_explain_json"]
+        if raw_deep:
+            try:
+                parsed = json.loads(raw_deep)
+                if isinstance(parsed, dict) and parsed.get("summary_ar"):
+                    return {"word_id": word_id, "deep_explain": parsed, "cached": True}
+            except Exception:
+                pass
+
+        prep_meta = None
+        if row["preposition_meta_json"]:
+            try:
+                prep_meta = json.loads(row["preposition_meta_json"])
+            except Exception:
+                prep_meta = None
+
+    generated = await asyncio.to_thread(generate_deep_explain, row["word"], row["arabic"], prep_meta)
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE vocabulary_words SET deep_explain_json = ? WHERE id = ?",
+            (json.dumps(generated, ensure_ascii=False), word_id),
+        )
+    return {"word_id": word_id, "deep_explain": generated, "cached": False}
+
+
+@router.post("/vocab/add-from-clipboard")
+async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
+    """
+    Saves a word or phrase from the smart clipboard into the Vocab Tutor dictionary.
+    Handles deduplication, upgrading to is_special without duplicating or downgrading,
+    persistent storage in the dedicated smart clipboard document, and returns full word card data.
+    """
+    from app.services.usage_analyzer import normalize_usage_meta, enrich_usage_batch_ai
+    from app.services.preposition_analyzer import normalize_preposition_meta, enrich_preposition_batch_ai, is_preposition_meta_valid_v3
+    clean_text = payload.text.strip()
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+
+    clean_arabic = (payload.arabic or "").strip()
+    clean_lower = clean_text.lower()
+    req_special = bool(payload.is_special)
+    usage_meta = normalize_usage_meta(payload.usage_meta, clean_text, clean_arabic) if payload.usage_meta else None
+    preposition_meta = normalize_preposition_meta(payload.preposition_meta, clean_text) if payload.preposition_meta else None
+
+    # If Arabic meaning is missing, attempt quick dictionary lookup on English Coach
+    if not clean_arabic or not usage_meta or not preposition_meta:
+        try:
+            import httpx
+            from app.config import COACH_URL
+            async with httpx.AsyncClient(timeout=2.5) as client:
+                res = await client.post(f"{COACH_URL}/api/word", json={"word": clean_text})
+                if res.status_code == 200:
+                    data = res.json()
+                    if not clean_arabic:
+                        clean_arabic = (data.get("arabic_meaning") or "").strip()
+                    if not usage_meta and data.get("usage_meta"):
+                        usage_meta = normalize_usage_meta(data["usage_meta"], clean_text, clean_arabic)
+                    if not preposition_meta and data.get("preposition_meta"):
+                        preposition_meta = normalize_preposition_meta(data["preposition_meta"], clean_text)
+        except Exception:
+            pass
+
+    if not usage_meta:
+        try:
+            res_map = await asyncio.to_thread(enrich_usage_batch_ai, [{"id": 0, "word": clean_text, "arabic": clean_arabic}])
+            usage_meta = res_map.get(0)
+        except Exception:
+            usage_meta = None
+
+    if not preposition_meta:
+        try:
+            prep_res = await asyncio.to_thread(enrich_preposition_batch_ai, [{"id": 0, "word": clean_text, "arabic": clean_arabic}])
+            preposition_meta = prep_res.get(0)
+        except Exception:
+            preposition_meta = None
+
+    usage_meta_json = json.dumps(usage_meta, ensure_ascii=False) if isinstance(usage_meta, dict) else ""
+    prep_meta_json = json.dumps(preposition_meta, ensure_ascii=False) if isinstance(preposition_meta, dict) else ""
+
+    with get_db() as conn:
+        # 1. Deduplication check across all vocabulary_words
+        existing = conn.execute(
+            """
+            SELECT id, document_id, word, spoken_word, arabic,
+                   COALESCE(is_special, 0) AS is_special,
+                   COALESCE(usage_meta_json, '') AS usage_meta_json,
+                   COALESCE(preposition_meta_json, '') AS preposition_meta_json
+            FROM vocabulary_words
+            WHERE lower(word) = ? OR lower(spoken_word) = ?
+            LIMIT 1
+            """,
+            (clean_lower, clean_lower)
+        ).fetchone()
+
+        if existing:
+            prev_special = bool(existing["is_special"])
+            upgraded = False
+            if req_special and not prev_special:
+                conn.execute(
+                    "UPDATE vocabulary_words SET is_special = 1 WHERE id = ?",
+                    (existing["id"],)
+                )
+                upgraded = True
+            if usage_meta_json and not existing["usage_meta_json"]:
+                conn.execute(
+                    "UPDATE vocabulary_words SET usage_meta_json = ? WHERE id = ?",
+                    (usage_meta_json, existing["id"])
+                )
+            existing_prep = None
+            if existing["preposition_meta_json"]:
+                try:
+                    parsed_ep = json.loads(existing["preposition_meta_json"])
+                    if is_preposition_meta_valid_v3(parsed_ep):
+                        existing_prep = parsed_ep
+                except Exception:
+                    existing_prep = None
+            if prep_meta_json and not existing_prep:
+                conn.execute(
+                    "UPDATE vocabulary_words SET preposition_meta_json = ? WHERE id = ?",
+                    (prep_meta_json, existing["id"])
+                )
+            existing_dict = dict(existing)
+            existing_dict["is_special"] = bool(prev_special or req_special)
+            existing_dict["spokenWord"] = existing_dict.get("spoken_word", existing_dict["word"])
+            if existing["usage_meta_json"]:
+                try:
+                    existing_dict["usage_meta"] = json.loads(existing["usage_meta_json"])
+                except Exception:
+                    existing_dict["usage_meta"] = usage_meta
+            else:
+                existing_dict["usage_meta"] = usage_meta
+            existing_dict["preposition_meta"] = existing_prep or preposition_meta
+            return {
+                "status": "already_exists",
+                "exists": True,
+                "upgraded_to_special": upgraded,
+                "word": existing_dict,
+                "message": (
+                    f"تمت ترقية '{existing['word']}' إلى مميز جداً!"
+                    if upgraded
+                    else f"الكلمة '{existing['word']}' موجودة بالفعل في القاموس!"
+                )
+            }
+
+        # 2. Get or create dedicated Smart Clipboard Document
+        clip_doc = conn.execute(
+            "SELECT id, title FROM documents WHERE filename = '__smart_clipboard__' LIMIT 1"
+        ).fetchone()
+
+        if not clip_doc:
+            cursor = conn.execute(
+                """
+                INSERT INTO documents (title, filename, file_type, total_words)
+                VALUES (?, ?, ?, 0)
+                """,
+                ("📌 كلمات الحافظة الذكية (Smart Clipboard)", "__smart_clipboard__", "clipboard")
+            )
+            clip_doc_id = cursor.lastrowid
+        else:
+            clip_doc_id = clip_doc["id"]
+
+        # 3. Classify English POS and verb properties
+        case_info = classify_case("", clean_text)
+        is_verb = 1 if case_info in ("verb", "phrasal") else 0
+
+        cursor = conn.execute(
+            """
+            INSERT INTO vocabulary_words (
+                document_id, page_number, word, spoken_word, youglish_query,
+                arabic, synonym, synonym_list_json, is_verb, perfekt,
+                created_at, praeteritum, grammatical_case, is_special, usage_meta_json, preposition_meta_json
+            ) VALUES (?, 1, ?, ?, ?, ?, '', '[]', ?, '', CURRENT_TIMESTAMP, '', ?, ?, ?, ?)
+            """,
+            (
+                clip_doc_id,
+                clean_text,
+                clean_text,
+                clean_text,
+                clean_arabic,
+                is_verb,
+                case_info,
+                1 if req_special else 0,
+                usage_meta_json,
+                prep_meta_json
+            )
+        )
+        new_word_id = cursor.lastrowid
+
+        # 4. Update total_words count in documents
+        conn.execute(
+            """
+            UPDATE documents
+            SET total_words = (SELECT COUNT(*) FROM vocabulary_words WHERE document_id = documents.id)
+            WHERE id = ?
+            """,
+            (clip_doc_id,)
+        )
+
+        word_data = {
+            "id": new_word_id,
+            "document_id": clip_doc_id,
+            "page": 1,
+            "word": clean_text,
+            "spokenWord": clean_text,
+            "spoken_word": clean_text,
+            "youglishQuery": clean_text,
+            "arabic": clean_arabic,
+            "is_verb": bool(is_verb),
+            "perfekt": "",
+            "praeteritum": "",
+            "grammatical_case": case_info,
+            "synonym": "",
+            "synonyms": "",
+            "synonymList": [],
+            "examples": [],
+            "from_clipboard": True,
+            "is_special": req_special,
+            "usage_meta": usage_meta,
+            "preposition_meta": preposition_meta,
+            "is_learned": False,
+            "is_review": False
+        }
+
+        return {
+            "status": "added",
+            "exists": False,
+            "upgraded_to_special": False,
+            "word": word_data,
+            "message": f"تمت إضافة '{clean_text}' إلى القاموس والحافظة بنجاح!"
+        }
+
+

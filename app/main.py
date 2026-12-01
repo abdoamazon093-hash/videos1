@@ -1,6 +1,6 @@
 import os
 import sys
-import time
+import subprocess
 import logging
 import asyncio
 from pathlib import Path
@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Request, Response, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
@@ -22,13 +22,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = BASE_DIR / "static"
 SPRECHEN_DIR = BASE_DIR / "sprechen1"
 COACH_DIR = BASE_DIR / "german_coach"
+EN_VOCAB_DIR = BASE_DIR / "english_vocab"
+EN_COACH_DIR = BASE_DIR / "english_coach"
 
 VOCAB_URL = os.getenv("VOCAB_TUTOR_URL", "http://127.0.0.1:8085")
 COACH_URL = os.getenv("GERMAN_COACH_URL", "http://127.0.0.1:8000")
+EN_VOCAB_URL = os.getenv("EN_VOCAB_URL", "http://127.0.0.1:8086")
+EN_COACH_URL = os.getenv("EN_COACH_URL", "http://127.0.0.1:8001")
 
-# Global HTTP client for connection pooling
 http_client: Optional[httpx.AsyncClient] = None
 child_processes: List[asyncio.subprocess.Process] = []
+
 
 async def check_service(url: str, path: str = "/health") -> bool:
     try:
@@ -38,7 +42,10 @@ async def check_service(url: str, path: str = "/health") -> bool:
     except Exception:
         return False
 
+
 async def ensure_service_running(name: str, port: int, work_dir: Path, check_path: str = "/"):
+    if not work_dir.exists():
+        return
     url = f"http://127.0.0.1:{port}"
     if await check_service(url, check_path):
         logger.info(f"Service {name} is already running on {url}")
@@ -53,8 +60,7 @@ async def ensure_service_running(name: str, port: int, work_dir: Path, check_pat
         stderr=asyncio.subprocess.PIPE
     )
     child_processes.append(proc)
-    
-    # Wait up to 5 seconds for service to bind
+
     for _ in range(25):
         await asyncio.sleep(0.2)
         if await check_service(url, check_path):
@@ -62,18 +68,19 @@ async def ensure_service_running(name: str, port: int, work_dir: Path, check_pat
             return
     logger.warning(f"Service {name} process started (PID {proc.pid}) but did not respond to health check in time.")
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global http_client
     http_client = httpx.AsyncClient(timeout=90.0, limits=httpx.Limits(max_keepalive_connections=50, max_connections=100))
-    
-    # Ensure both underlying services are running
+
     await ensure_service_running("sprechen1_vocab_tutor", 8085, SPRECHEN_DIR, "/health")
     await ensure_service_running("german_coach", 8000, COACH_DIR, "/api/health")
+    await ensure_service_running("english_vocab", 8086, EN_VOCAB_DIR, "/health")
+    await ensure_service_running("english_coach", 8001, EN_COACH_DIR, "/api/health")
 
     yield
 
-    # Shutdown
     if http_client:
         await http_client.aclose()
     for proc in child_processes:
@@ -83,10 +90,11 @@ async def lifespan(app: FastAPI):
         except Exception:
             pass
 
+
 app = FastAPI(
-    title="German Unified Platform | المنصة الألمانية المتكاملة",
-    description="Unified platform integrating Vocab Tutor (sprechen1 v16) and German Coach (v18).",
-    version="2.0.0",
+    title="Dual-Language Unified Platform | المنصة الشاملة للألماني والإنجليزي",
+    description="Unified platform integrating German (Vocab Tutor + German Coach) and English (English Vocab + English Coach) with isolated SQLite DBs.",
+    version="3.0.0",
     lifespan=lifespan,
 )
 
@@ -98,7 +106,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Helper for generic reverse proxying
+
+@app.middleware("http")
+async def enforce_no_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
 async def forward_request(target_base: str, request: Request, custom_path: Optional[str] = None) -> Response:
     global http_client
     try:
@@ -145,161 +162,200 @@ async def forward_request(target_base: str, request: Request, custom_path: Optio
             status_code=status.HTTP_502_BAD_GATEWAY
         )
 
+
+def _no_cache_file(file_path: Path, media_type: Optional[str] = None, not_found_msg: str = "Not found"):
+    if file_path.exists():
+        kwargs: Dict[str, Any] = {
+            "headers": {
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            }
+        }
+        if media_type:
+            kwargs["media_type"] = media_type
+        return FileResponse(file_path, **kwargs)
+    raise HTTPException(status_code=404, detail=not_found_msg)
+
+
 # ============================================================================
-# Front-end Direct Views & Static Assets
+# Front-end Direct Views & Static Assets (German & English)
 # ============================================================================
 
 @app.api_route("/vocab", methods=["GET", "HEAD"], response_class=FileResponse)
 @app.api_route("/vocab/", methods=["GET", "HEAD"], response_class=FileResponse)
 def serve_vocab():
-    index_file = SPRECHEN_DIR / "app" / "static" / "index.html"
-    if index_file.exists():
-        return FileResponse(
-            index_file,
-            headers={
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-                "Pragma": "no-cache",
-                "Expires": "0",
-            }
-        )
-    raise HTTPException(status_code=404, detail="Vocab Tutor index.html not found.")
+    return _no_cache_file(SPRECHEN_DIR / "app" / "static" / "index.html", not_found_msg="Vocab Tutor index.html not found.")
+
 
 @app.api_route("/coach", methods=["GET", "HEAD"], response_class=FileResponse)
 @app.api_route("/coach/", methods=["GET", "HEAD"], response_class=FileResponse)
 def serve_coach():
-    index_file = COACH_DIR / "app" / "static" / "index.html"
-    if index_file.exists():
-        return FileResponse(
-            index_file,
-            headers={
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-                "Pragma": "no-cache",
-                "Expires": "0",
-            }
-        )
-    raise HTTPException(status_code=404, detail="German Coach index.html not found.")
+    return _no_cache_file(COACH_DIR / "app" / "static" / "index.html", not_found_msg="German Coach index.html not found.")
+
 
 @app.api_route("/static/styles.css", methods=["GET", "HEAD"])
 def serve_coach_css():
-    css_file = COACH_DIR / "app" / "static" / "styles.css"
-    if css_file.exists():
-        return FileResponse(
-            css_file,
-            media_type="text/css",
-            headers={
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-                "Pragma": "no-cache",
-                "Expires": "0",
-            }
-        )
-    return Response(status_code=404)
+    return _no_cache_file(COACH_DIR / "app" / "static" / "styles.css", media_type="text/css")
+
 
 @app.api_route("/static/app.js", methods=["GET", "HEAD"])
 def serve_coach_js():
-    js_file = COACH_DIR / "app" / "static" / "app.js"
-    if js_file.exists():
-        return FileResponse(
-            js_file,
-            media_type="application/javascript",
-            headers={
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-                "Pragma": "no-cache",
-                "Expires": "0",
-            }
-        )
-    return Response(status_code=404)
+    return _no_cache_file(COACH_DIR / "app" / "static" / "app.js", media_type="application/javascript")
 
-# Static files for unified hub
+
+@app.api_route("/en/vocab", methods=["GET", "HEAD"], response_class=FileResponse)
+@app.api_route("/en/vocab/", methods=["GET", "HEAD"], response_class=FileResponse)
+def serve_en_vocab():
+    return _no_cache_file(EN_VOCAB_DIR / "app" / "static" / "index.html", not_found_msg="English Vocab index.html not found.")
+
+
+@app.api_route("/en/coach", methods=["GET", "HEAD"], response_class=FileResponse)
+@app.api_route("/en/coach/", methods=["GET", "HEAD"], response_class=FileResponse)
+def serve_en_coach():
+    return _no_cache_file(EN_COACH_DIR / "app" / "static" / "index.html", not_found_msg="English Coach index.html not found.")
+
+
+@app.api_route("/en/coach/static/styles.css", methods=["GET", "HEAD"])
+@app.api_route("/en/static/styles.css", methods=["GET", "HEAD"])
+def serve_en_coach_css():
+    return _no_cache_file(EN_COACH_DIR / "app" / "static" / "styles.css", media_type="text/css")
+
+
+@app.api_route("/en/coach/static/app.js", methods=["GET", "HEAD"])
+@app.api_route("/en/static/app.js", methods=["GET", "HEAD"])
+def serve_en_coach_js():
+    return _no_cache_file(EN_COACH_DIR / "app" / "static" / "app.js", media_type="application/javascript")
+
+
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
 
 @app.api_route("/", methods=["GET", "HEAD"])
 def serve_unified_portal():
     hub_file = STATIC_DIR / "index.html"
     if hub_file.exists():
-        return FileResponse(
-            hub_file,
-            headers={
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-                "Pragma": "no-cache",
-                "Expires": "0",
-            }
-        )
-    return {"message": "German Unified Platform is running."}
+        return _no_cache_file(hub_file)
+    return {"message": "Dual-Language Unified Platform is running."}
+
 
 # ============================================================================
-# API Routing: Vocab Tutor (sprechen1 v16)
+# Dynamic Version Helpers
+# ============================================================================
+
+def _read_version_from_dir(project_dir: Path, default: str) -> str:
+    vf = project_dir / "VERSION"
+    if vf.exists():
+        val = vf.read_text(encoding="utf-8").strip()
+        if val:
+            return val
+    try:
+        return subprocess.check_output(
+            ["git", "describe", "--tags", "--abbrev=0"],
+            text=True,
+            cwd=str(project_dir),
+        ).strip()
+    except Exception:
+        return default
+
+
+async def _fetch_upstream_version(url: str, fallback: str) -> str:
+    try:
+        async with httpx.AsyncClient(timeout=1.5) as client:
+            r = await client.get(f"{url}/api/version")
+            if r.status_code == 200:
+                v = (r.json() or {}).get("version")
+                if v:
+                    return str(v)
+    except Exception:
+        pass
+    return fallback
+
+
+@app.get("/api/version")
+async def get_version(request: Request):
+    portal_ver = _read_version_from_dir(BASE_DIR, "v27")
+    de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v34"))
+    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v36")
+    en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
+    en_coach_ver = await _fetch_upstream_version(EN_COACH_URL, portal_ver)
+    return {
+        "platform": "Unified Dual-Language Platform (DE + EN)",
+        "vocab_tutor_version": de_vocab_ver,
+        "german_coach_version": de_coach_ver,
+        "english_vocab_version": en_vocab_ver,
+        "english_coach_version": en_coach_ver,
+        "current_tag": portal_ver,
+    }
+
+
+# ============================================================================
+# German API Routing (Untouched German Services on :8085 and :8000)
 # ============================================================================
 
 @app.api_route("/api/documents{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
 async def proxy_documents(path: str, request: Request):
     return await forward_request(VOCAB_URL, request)
 
+
 @app.api_route("/api/words{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
 async def proxy_words(path: str, request: Request):
     return await forward_request(VOCAB_URL, request)
+
 
 @app.api_route("/api/upload{path:path}", methods=["GET", "POST", "OPTIONS"])
 async def proxy_upload(path: str, request: Request):
     return await forward_request(VOCAB_URL, request)
 
+
 @app.api_route("/api/export{path:path}", methods=["GET", "OPTIONS"])
 async def proxy_export(path: str, request: Request):
     return await forward_request(VOCAB_URL, request)
+
 
 @app.api_route("/api/vocab{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
 async def proxy_vocab(path: str, request: Request):
     return await forward_request(VOCAB_URL, request)
 
-@app.get("/api/version")
-async def get_version(request: Request):
-    # Proxy to vocab version or return unified version info
-    return {
-        "platform": "Unified Deutsch Platform",
-        "vocab_tutor_version": "v33",
-        "german_coach_version": "v36",
-        "current_tag": "v26"
-    }
-
-# ============================================================================
-# API Routing: German Coach (v18)
-# ============================================================================
 
 @app.api_route("/api/correct", methods=["POST", "OPTIONS"])
 async def proxy_correct(request: Request):
     return await forward_request(COACH_URL, request)
 
+
 @app.api_route("/api/word", methods=["POST", "OPTIONS"])
 async def proxy_word(request: Request):
     return await forward_request(COACH_URL, request)
+
 
 @app.api_route("/api/ask", methods=["POST", "OPTIONS"])
 async def proxy_ask(request: Request):
     return await forward_request(COACH_URL, request)
 
+
 @app.api_route("/api/turns{path:path}", methods=["GET", "POST", "DELETE", "OPTIONS"])
 async def proxy_turns(path: str, request: Request):
     return await forward_request(COACH_URL, request)
+
 
 @app.api_route("/api/clips{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
 async def proxy_clips(path: str, request: Request):
     return await forward_request(COACH_URL, request)
 
+
 @app.api_route("/api/history", methods=["GET", "OPTIONS"])
 async def proxy_history(request: Request):
     return await forward_request(COACH_URL, request)
+
 
 @app.api_route("/api/radar", methods=["GET", "OPTIONS"])
 async def proxy_radar(request: Request):
     return await forward_request(COACH_URL, request)
 
-# ============================================================================
-# Shared / System Endpoints
-# ============================================================================
 
 @app.post("/api/backup/telegram")
 async def proxy_telegram_backup(request: Request):
-    # First try coach backup then vocab backup
     res1 = await forward_request(COACH_URL, request)
     res2 = await forward_request(VOCAB_URL, request)
     return {
@@ -308,37 +364,154 @@ async def proxy_telegram_backup(request: Request):
         "vocab_tutor_backup": res2.status_code == 200,
     }
 
+
 @app.get("/api/backup/download")
 @app.get("/api/backup/download-raw")
 async def proxy_backup_download(request: Request):
     return await forward_request(VOCAB_URL, request)
 
+
+# ============================================================================
+# English API Routing (Isolated English Services on :8086 and :8001)
+# ============================================================================
+
+def _strip_en_prefix(request: Request) -> str:
+    p = request.url.path
+    return p[3:] if p.startswith("/en/") else p
+
+
+@app.api_route("/en/api/documents{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+async def proxy_en_documents(path: str, request: Request):
+    return await forward_request(EN_VOCAB_URL, request, custom_path=_strip_en_prefix(request))
+
+
+@app.api_route("/en/api/words{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+async def proxy_en_words(path: str, request: Request):
+    return await forward_request(EN_VOCAB_URL, request, custom_path=_strip_en_prefix(request))
+
+
+@app.api_route("/en/api/upload{path:path}", methods=["GET", "POST", "OPTIONS"])
+async def proxy_en_upload(path: str, request: Request):
+    return await forward_request(EN_VOCAB_URL, request, custom_path=_strip_en_prefix(request))
+
+
+@app.api_route("/en/api/export{path:path}", methods=["GET", "OPTIONS"])
+async def proxy_en_export(path: str, request: Request):
+    return await forward_request(EN_VOCAB_URL, request, custom_path=_strip_en_prefix(request))
+
+
+@app.api_route("/en/api/vocab{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+async def proxy_en_vocab(path: str, request: Request):
+    return await forward_request(EN_VOCAB_URL, request, custom_path=_strip_en_prefix(request))
+
+
+@app.api_route("/en/api/backup{path:path}", methods=["GET", "POST", "OPTIONS"])
+async def proxy_en_backup(path: str, request: Request):
+    if path == "/telegram":
+        res1 = await forward_request(EN_COACH_URL, request, custom_path="/api/backup/telegram")
+        res2 = await forward_request(EN_VOCAB_URL, request, custom_path="/api/backup")
+        return {
+            "status": "success",
+            "english_coach_backup": res1.status_code == 200,
+            "english_vocab_backup": res2.status_code == 200,
+        }
+    return await forward_request(EN_VOCAB_URL, request, custom_path=_strip_en_prefix(request))
+
+
+@app.get("/en/api/version")
+async def proxy_en_version(request: Request):
+    return await forward_request(EN_VOCAB_URL, request, custom_path="/api/version")
+
+
+@app.api_route("/en/api/correct", methods=["POST", "OPTIONS"])
+async def proxy_en_correct(request: Request):
+    return await forward_request(EN_COACH_URL, request, custom_path="/api/correct")
+
+
+@app.api_route("/en/api/word", methods=["POST", "OPTIONS"])
+async def proxy_en_word(request: Request):
+    return await forward_request(EN_COACH_URL, request, custom_path="/api/word")
+
+
+@app.api_route("/en/api/ask", methods=["POST", "OPTIONS"])
+async def proxy_en_ask(request: Request):
+    return await forward_request(EN_COACH_URL, request, custom_path="/api/ask")
+
+
+@app.api_route("/en/api/turns{path:path}", methods=["GET", "POST", "DELETE", "OPTIONS"])
+async def proxy_en_turns(path: str, request: Request):
+    return await forward_request(EN_COACH_URL, request, custom_path=_strip_en_prefix(request))
+
+
+@app.api_route("/en/api/clips{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+async def proxy_en_clips(path: str, request: Request):
+    return await forward_request(EN_COACH_URL, request, custom_path=_strip_en_prefix(request))
+
+
+@app.api_route("/en/api/history", methods=["GET", "OPTIONS"])
+async def proxy_en_history(request: Request):
+    return await forward_request(EN_COACH_URL, request, custom_path="/api/history")
+
+
+@app.api_route("/en/api/radar", methods=["GET", "OPTIONS"])
+async def proxy_en_radar(request: Request):
+    return await forward_request(EN_COACH_URL, request, custom_path="/api/radar")
+
+
+@app.get("/en/api/health")
+async def proxy_en_health(request: Request):
+    return await forward_request(EN_COACH_URL, request, custom_path="/api/health")
+
+
+# ============================================================================
+# Shared Health Endpoints
+# ============================================================================
+
 @app.get("/health")
 def simple_health():
     return {
         "status": "ok",
-        "platform": "Unified Deutsch Platform",
-        "integrated_apps": ["Vocab Tutor v16", "German Coach v18"],
+        "platform": "Unified Dual-Language Platform",
+        "integrated_apps": [
+            "Vocab Tutor (DE)",
+            "German Coach (DE)",
+            "English Vocab (EN)",
+            "English Coach (EN)",
+        ],
     }
+
 
 @app.get("/api/health")
 async def comprehensive_health():
-    vocab_ok = await check_service(VOCAB_URL, "/health")
-    coach_ok = await check_service(COACH_URL, "/api/health")
+    de_vocab_ok, de_coach_ok, en_vocab_ok, en_coach_ok = await asyncio.gather(
+        check_service(VOCAB_URL, "/health"),
+        check_service(COACH_URL, "/api/health"),
+        check_service(EN_VOCAB_URL, "/health"),
+        check_service(EN_COACH_URL, "/api/health"),
+    )
+    all_ok = de_vocab_ok and de_coach_ok and en_vocab_ok and en_coach_ok
     return {
-        "status": "healthy" if (vocab_ok and coach_ok) else "degraded",
-        "platform": "Unified Deutsch Platform",
+        "status": "healthy" if all_ok else "degraded",
+        "platform": "Unified Dual-Language Platform",
         "port": settings.port,
         "vocab_tutor": {
-            "name": "Vocab Tutor (sprechen1)",
-            "version": "v16",
+            "name": "Vocab Tutor (DE)",
             "url": VOCAB_URL,
-            "status": "healthy" if vocab_ok else "unreachable"
+            "status": "healthy" if de_vocab_ok else "unreachable",
         },
         "german_coach": {
-            "name": "German Coach",
-            "version": "v18",
+            "name": "German Coach (DE)",
             "url": COACH_URL,
-            "status": "healthy" if coach_ok else "unreachable"
-        }
+            "status": "healthy" if de_coach_ok else "unreachable",
+        },
+        "english_vocab": {
+            "name": "English Vocab (EN)",
+            "url": EN_VOCAB_URL,
+            "status": "healthy" if en_vocab_ok else "unreachable",
+        },
+        "english_coach": {
+            "name": "English Coach (EN)",
+            "url": EN_COACH_URL,
+            "status": "healthy" if en_coach_ok else "unreachable",
+        },
     }

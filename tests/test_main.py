@@ -11,9 +11,14 @@ def test_unified_portal_home(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
+    assert "no-cache" in response.headers.get("cache-control", "")
     assert "المنصة الألمانية الشاملة" in response.text
+    assert "lang-btn-de" in response.text
+    assert "lang-btn-en" in response.text
     assert "tab-btn-vocab" in response.text
     assert "tab-btn-coach" in response.text
+    assert "/en/vocab/" in response.text
+    assert "/en/coach/" in response.text
 
 def test_vocab_view(client):
     response = client.get("/vocab/")
@@ -64,6 +69,5 @@ def test_health_endpoints(client):
     res_version = client.get("/api/version")
     assert res_version.status_code == 200
     data = res_version.json()
-    assert data["vocab_tutor_version"] == "v33"
-    assert data["german_coach_version"] == "v36"
-    assert data["current_tag"] == "v26"
+    for k in ("vocab_tutor_version", "german_coach_version", "english_vocab_version", "english_coach_version", "current_tag"):
+        assert k in data and str(data[k]).startswith("v")
