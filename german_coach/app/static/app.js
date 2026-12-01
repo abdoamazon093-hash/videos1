@@ -2122,34 +2122,17 @@
     if (!meta || typeof meta !== 'object') return '';
     const hasPrep = Boolean(meta.has_preposition && Array.isArray(meta.items) && meta.items.length > 0);
     const mode = meta.usage_mode || (hasPrep ? 'required_prep' : 'direct_only');
+    if (mode === 'direct_only' || !hasPrep) return '';
 
     const modeMeta = mode === 'required_prep'
-      ? { boxCls: 'prep-mode-required', badgeCls: 'prep-mode-badge-required', label: '🔗 تحتاج حرف جر ثابت' }
-      : (mode === 'direct_plus_common_prep'
-          ? { boxCls: 'prep-mode-hybrid', badgeCls: 'prep-mode-badge-hybrid', label: '🔀 مباشرة + حرف جر شائع' }
-          : { boxCls: 'prep-mode-direct', badgeCls: 'prep-mode-badge-direct', label: '✓ تُستخدم مباشرة بدون حرف جر' });
+      ? { boxCls: 'prep-mode-required', badgeCls: 'prep-mode-badge-required', label: '⚠️ يحتاج حرف جر ثابت' }
+      : { boxCls: 'prep-mode-hybrid', badgeCls: 'prep-mode-badge-hybrid', label: '🔗 حرف جر شائع' };
 
     const reflBadge = meta.is_reflexive ? `<span class="prep-refl-badge">🔄 انعكاسي (sich)</span>` : '';
-    const patternPill = meta.direct_pattern
-      ? `<span class="prep-direct-pattern de-text" dir="ltr">${escapeHtml(meta.direct_pattern)}</span>`
-      : '';
-    const directNote = meta.direct_note_ar
-      ? `<span class="prep-direct-note">${escapeHtml(meta.direct_note_ar)}</span>`
-      : '';
-    const directExHtml = meta.direct_example
-      ? `<div class="prep-ex-wrap">
-           <div class="prep-ex-row">
-             <span class="prep-ex-text de-text" dir="ltr">${escapeHtml(meta.direct_example)}</span>
-             <button type="button" class="prep-mini-ex-btn" data-speak-prep-ex="${escapeHtml(meta.direct_example)}" title="استمع للجملة">🔊</button>
-           </div>
-           ${meta.direct_example_ar ? `<div class="prep-ex-ar">${escapeHtml(meta.direct_example_ar)}</div>` : ''}
-         </div>`
-      : '';
 
-    const itemsHtml = hasPrep ? meta.items.map((it) => {
+    const itemsHtml = meta.items.map((it) => {
       const cShort = (it.case_short || '').trim() || (it.case === 'Dativ' ? '+D' : (it.case === 'Genitiv' ? '+G' : '+A'));
       const cClass = cShort === '+D' ? 'prep-case-dat' : (cShort === '+G' ? 'prep-case-gen' : 'prep-case-akk');
-      const strengthLabel = it.strength === 'common' ? 'شائع' : 'ثابت';
       const formulaHtml = it.formula && it.formula !== `${it.preposition} (${cShort})`
         ? `<span class="prep-formula-pill de-text" dir="ltr">${escapeHtml(it.formula)}</span>`
         : '';
@@ -2165,15 +2148,14 @@
       return `
         <div class="prep-item-row">
           <span class="prep-pill ${cClass}" dir="ltr">${escapeHtml(it.preposition)} (${escapeHtml(cShort)})</span>
-          <span class="prep-strength-tag">${strengthLabel}</span>
           ${formulaHtml}
           ${it.when_ar ? `<span class="prep-when-ar">${escapeHtml(it.when_ar)}</span>` : ''}
           ${exHtml}
         </div>
       `;
-    }).join('') : '';
+    }).join('');
 
-    const tipHtml = hasPrep && meta.pattern_tip_ar
+    const tipHtml = meta.pattern_tip_ar
       ? `<div class="prep-pattern-tip">${escapeHtml(meta.pattern_tip_ar)}</div>`
       : '';
 
@@ -2196,11 +2178,8 @@
         <div class="prep-mode-top">
           <span class="prep-mode-badge ${modeMeta.badgeCls}">${modeMeta.label}</span>
           ${reflBadge}
-          ${patternPill}
-          ${directNote}
         </div>
-        ${directExHtml}
-        ${itemsHtml ? `<div class="prep-items-list">${itemsHtml}</div>` : ''}
+        <div class="prep-items-list">${itemsHtml}</div>
         ${tipHtml}
         ${deeperBtnHtml}
       </div>
