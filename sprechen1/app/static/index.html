@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v29)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v30)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -369,10 +369,134 @@
     .usage-street-alt-btn:hover {
       background: #115e59;
     }
+    .usage-street-box {
+      width: 100%;
+      margin-top: 5px;
+      padding: 6px 9px;
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+    }
+    .usage-street-box.mode-preferred {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-inline-start: 3px solid #0f766e;
+      color: #134e4a;
+    }
+    .usage-street-box.mode-both {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-inline-start: 3px solid #475569;
+      color: #334155;
+    }
+    .usage-street-box.mode-both .usage-street-alt-btn {
+      background: #334155;
+      border-color: #475569;
+    }
+    .usage-street-box.mode-both .usage-street-alt-btn:hover {
+      background: #1e293b;
+    }
+    .usage-street-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .usage-street-title {
+      font-weight: 800;
+    }
+    .usage-pct-pill {
+      background: rgba(15, 118, 110, 0.12);
+      color: #0f766e;
+      border: 1px solid rgba(13, 148, 136, 0.3);
+      padding: 1px 6px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .usage-street-box.mode-both .usage-pct-pill {
+      background: rgba(71, 85, 105, 0.12);
+      color: #334155;
+      border-color: rgba(100, 116, 139, 0.3);
+    }
+    .usage-pos-badge {
+      background: rgba(15, 23, 42, 0.08);
+      color: inherit;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .usage-pos-shift-note {
+      color: #9a3412;
+      background: #ffedd5;
+      border: 1px solid #fed7aa;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .usage-street-ex-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding-top: 3px;
+      border-top: 1px dashed rgba(15, 118, 110, 0.22);
+      line-height: 1.45;
+    }
+    .usage-street-box.mode-both .usage-street-ex-row {
+      border-top-color: rgba(100, 116, 139, 0.25);
+    }
+    .usage-street-ex-speak {
+      background: transparent;
+      border: 1px solid currentColor;
+      color: inherit;
+      border-radius: 6px;
+      padding: 0 5px;
+      font-size: 10.5px;
+      cursor: pointer;
+      opacity: 0.85;
+    }
+    .usage-street-ex-speak:hover {
+      opacity: 1;
+    }
+    .usage-street-ex-de {
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .usage-street-ex-ar {
+      color: #475569;
+      font-weight: 600;
+    }
     .usage-street-note-ar {
       color: #0f766e;
       font-size: 11px;
       font-weight: 700;
+    }
+    #vocab-clips-drawer .usage-street-box.mode-preferred {
+      background: rgba(15, 118, 110, 0.18);
+      border-color: rgba(45, 212, 191, 0.38);
+      color: #ccfbf1;
+    }
+    #vocab-clips-drawer .usage-street-box.mode-both {
+      background: rgba(148, 163, 184, 0.14);
+      border-color: rgba(148, 163, 184, 0.32);
+      color: #e2e8f0;
+    }
+    #vocab-clips-drawer .usage-pct-pill,
+    #vocab-clips-drawer .usage-pos-badge {
+      background: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    #vocab-clips-drawer .usage-street-ex-de {
+      color: #f8fafc;
+    }
+    #vocab-clips-drawer .usage-street-ex-ar {
+      color: #cbd5e1;
     }
     #vocab-clips-drawer .usage-street-note-ar {
       color: #5eead4;
@@ -942,7 +1066,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v29</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v30</span>
               </span>
             </a>
           </div>
@@ -2812,12 +2936,55 @@
           literary: '📖 أدبي / مكتوب',
           technical: '⚙️ تقني / متخصص',
         };
+        const posArMap = {
+          noun: 'اسم',
+          verb: 'فعل',
+          adjective: 'صفة',
+          phrase: 'تعبير',
+        };
         const freq = freqMap[meta.frequency] || freqMap.medium;
         const ctxLabel = ctxMap[meta.context] || ctxMap.work;
         const altClean = String(meta.street_alternative || '').trim();
-        const altHtml = altClean
-          ? `<button type="button" class="usage-street-alt-btn" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(altClean))}" title="بديل شائع في الشارع الألماني — اضغط للاستماع"><span>🗣️ في الشارع بيقولوا أكتر:</span> <span class="font-german" dir="ltr">${escapeHTML(altClean)}</span> <span>🔊</span></button>${meta.street_alt_note_ar ? `<span class="usage-street-note-ar">(${escapeHTML(meta.street_alt_note_ar)})</span>` : ''}`
-          : '';
+        let streetBoxHtml = '';
+        if (altClean && meta.street_mode !== 'original_is_natural') {
+          const mode = meta.street_mode === 'both_fine'
+            ? 'both_fine'
+            : (meta.street_mode === 'street_preferred'
+              ? 'street_preferred'
+              : (meta.street_usage_pct && meta.street_usage_pct < 70 ? 'both_fine' : 'street_preferred'));
+          const modeCls = mode === 'both_fine' ? 'mode-both' : 'mode-preferred';
+          const modeTitle = mode === 'both_fine' ? '⚖️ ممكن تتقال كده وممكن تتقال كده' : '🗣️ في الشارع بيقولوا أكتر';
+          const pctHtml = typeof meta.street_usage_pct === 'number' && meta.street_usage_pct > 0
+            ? `<span class="usage-pct-pill">تقدير ~${meta.street_usage_pct}%</span>`
+            : '';
+          const posHtml = meta.street_alt_pos && posArMap[meta.street_alt_pos]
+            ? `<span class="usage-pos-badge">${posArMap[meta.street_alt_pos]}</span>`
+            : '';
+          const shiftHtml = meta.pos_shift_note_ar
+            ? `<span class="usage-pos-shift-note">${escapeHTML(meta.pos_shift_note_ar)}</span>`
+            : '';
+          const altNoteHtml = meta.street_alt_note_ar
+            ? `<span class="usage-street-note-ar">(${escapeHTML(meta.street_alt_note_ar)})</span>`
+            : '';
+          const exDe = String(meta.street_example || '').trim();
+          const exAr = String(meta.street_example_ar || '').trim();
+          const exHtml = exDe
+            ? `<div class="usage-street-ex-row"><button type="button" class="usage-street-ex-speak" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button><span class="usage-street-ex-de font-german" dir="ltr">${escapeHTML(exDe)}</span>${exAr ? `<span class="usage-street-ex-ar">— ${escapeHTML(exAr)}</span>` : ''}</div>`
+            : '';
+          streetBoxHtml = `
+            <div class="usage-street-box ${modeCls}">
+              <div class="usage-street-head">
+                <span class="usage-street-title">${modeTitle}</span>
+                ${pctHtml}
+                ${posHtml}
+                <button type="button" class="usage-street-alt-btn" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(altClean))}" title="اضغط للاستماع"><span class="font-german" dir="ltr">${escapeHTML(altClean)}</span> <span>🔊</span></button>
+                ${shiftHtml}
+                ${altNoteHtml}
+              </div>
+              ${exHtml}
+            </div>
+          `;
+        }
         const noteHtml = meta.spoken_note
           ? `<span class="usage-note-text">• ${escapeHTML(meta.spoken_note)}</span>`
           : '';
@@ -2827,14 +2994,14 @@
             <span class="usage-badge ${freq.cls}">${freq.label}</span>
             <span class="usage-badge usage-ctx-badge">${ctxLabel}</span>
             ${noteHtml}
-            ${altHtml}
+            ${streetBoxHtml}
           </div>
         `;
       }
 
       async function enqueueMissingUsageEnrichment(docId, items) {
         if (!docId || usageBatchRunning || !Array.isArray(items) || items.length === 0) return;
-        const missing = items.filter(it => (!it.usage_meta || it.usage_meta.usage_schema_version !== 2) && it.id && !usageEnrichAttemptedIds.has(it.id));
+        const missing = items.filter(it => (!it.usage_meta || it.usage_meta.usage_schema_version !== 3) && it.id && !usageEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
 
         const batch = missing.slice(0, 15);
@@ -2867,7 +3034,7 @@
           console.warn('Vocab usage-meta batch error:', err);
         } finally {
           usageBatchRunning = false;
-          const remaining = items.filter(it => (!it.usage_meta || it.usage_meta.usage_schema_version !== 2) && it.id && !usageEnrichAttemptedIds.has(it.id));
+          const remaining = items.filter(it => (!it.usage_meta || it.usage_meta.usage_schema_version !== 3) && it.id && !usageEnrichAttemptedIds.has(it.id));
           if (remaining.length > 0 && currentDocumentId === docId) {
             setTimeout(() => enqueueMissingUsageEnrichment(docId, items), 250);
           }
@@ -4433,7 +4600,7 @@
             renderList();
           }
 
-          const missing = cachedVocabClips.filter(c => !c.usage_meta || c.usage_meta.usage_schema_version !== 2);
+          const missing = cachedVocabClips.filter(c => !c.usage_meta || c.usage_meta.usage_schema_version !== 3);
           if (missing.length > 0 && !clipsUsageEnrichPending) {
             clipsUsageEnrichPending = true;
             fetch('/api/clips/enrich-usage', {

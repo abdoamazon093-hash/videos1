@@ -256,9 +256,9 @@ async def get_version(request: Request):
     # Proxy to vocab version or return unified version info
     return {
         "platform": "Unified Deutsch Platform",
-        "vocab_tutor_version": "v29",
-        "german_coach_version": "v32",
-        "current_tag": "v22"
+        "vocab_tutor_version": "v30",
+        "german_coach_version": "v33",
+        "current_tag": "v23"
     }
 
 # ============================================================================

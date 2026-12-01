@@ -48,7 +48,7 @@ from app.gemini_service import (
     correct_sentence,
     explain_clip,
     explain_word,
-    is_usage_meta_valid_v2,
+    is_usage_meta_valid_v3,
     normalize_usage_meta,
 )
 from app.preposition_service import (
@@ -532,9 +532,9 @@ def _sync_vocab_special_sync(text: str = "", is_special: bool = False, clear_all
 
 @app.post("/api/clips/enrich-usage", tags=["Clips"])
 async def enrich_clips_usage_endpoint():
-    """Enriches any saved clips missing or stale (< v2) usage_meta in SQLite via a fast batch AI call."""
+    """Enriches any saved clips missing or stale (< v3) usage_meta in SQLite via a fast batch AI call."""
     clips = get_clips()
-    missing = [c for c in clips if not is_usage_meta_valid_v2(c.get("usage_meta"), c.get("text", ""))]
+    missing = [c for c in clips if not is_usage_meta_valid_v3(c.get("usage_meta"), c.get("text", ""))]
     if not missing:
         return {"status": "ok", "enriched_count": 0, "items": clips}
 

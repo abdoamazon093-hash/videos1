@@ -740,7 +740,19 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
     usage_meta = _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in r.keys() else "")
     if isinstance(usage_meta, dict) and usage_meta.get("street_alternative"):
         sanitize_fn = __import__("app.gemini_service", fromlist=["sanitize_street_alternative"]).sanitize_street_alternative
-        usage_meta["street_alternative"] = sanitize_fn(usage_meta["street_alternative"], r["text"])
+        cleaned_alt = sanitize_fn(
+            usage_meta["street_alternative"],
+            r["text"],
+            usage_meta.get("headword_pos") or "phrase",
+            usage_meta.get("street_alt_pos"),
+        )
+        usage_meta["street_alternative"] = cleaned_alt
+        if not cleaned_alt or usage_meta.get("street_mode") == "original_is_natural":
+            usage_meta["street_mode"] = "original_is_natural"
+            usage_meta["street_alternative"] = None
+            usage_meta["street_usage_pct"] = None
+            usage_meta["street_example"] = None
+            usage_meta["street_example_ar"] = None
     return {
         "id": r["id"],
         "text": r["text"],

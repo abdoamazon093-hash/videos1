@@ -1049,6 +1049,125 @@ body {
   background: #115e59;
 }
 
+.usage-street-box {
+  width: 100%;
+  margin-top: 5px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.75rem;
+}
+
+.usage-street-box.mode-preferred {
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-inline-start: 3px solid #0f766e;
+  color: #134e4a;
+}
+
+.usage-street-box.mode-both {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-inline-start: 3px solid #475569;
+  color: #334155;
+}
+
+.usage-street-box.mode-both .usage-street-alt-btn {
+  background: #334155;
+  border-color: #475569;
+}
+
+.usage-street-box.mode-both .usage-street-alt-btn:hover {
+  background: #1e293b;
+}
+
+.usage-street-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.usage-street-title {
+  font-weight: 800;
+}
+
+.usage-pct-pill {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
+  border: 1px solid rgba(13, 148, 136, 0.3);
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.usage-street-box.mode-both .usage-pct-pill {
+  background: rgba(71, 85, 105, 0.12);
+  color: #334155;
+  border-color: rgba(100, 116, 139, 0.3);
+}
+
+.usage-pos-badge {
+  background: rgba(15, 23, 42, 0.08);
+  color: inherit;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.usage-pos-shift-note {
+  color: #9a3412;
+  background: #ffedd5;
+  border: 1px solid #fed7aa;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.usage-street-ex-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 3px;
+  border-top: 1px dashed rgba(15, 118, 110, 0.22);
+  line-height: 1.45;
+}
+
+.usage-street-box.mode-both .usage-street-ex-row {
+  border-top-color: rgba(100, 116, 139, 0.25);
+}
+
+.usage-street-ex-speak {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  border-radius: 6px;
+  padding: 0 5px;
+  font-size: 0.72rem;
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.usage-street-ex-speak:hover {
+  opacity: 1;
+}
+
+.usage-street-ex-de {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.usage-street-ex-ar {
+  color: #475569;
+  font-weight: 600;
+}
+
 .usage-street-note-ar {
   color: #0f766e;
   font-size: 0.74rem;

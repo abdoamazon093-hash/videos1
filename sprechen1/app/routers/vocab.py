@@ -135,7 +135,16 @@ def get_document_words(
                 try:
                     usage_meta = json.loads(raw_usage)
                     if isinstance(usage_meta, dict) and usage_meta.get("street_alternative"):
-                        usage_meta["street_alternative"] = sanitize_street_alternative(usage_meta["street_alternative"], r["word"])
+                        hpos = usage_meta.get("headword_pos") or "phrase"
+                        apos = usage_meta.get("street_alt_pos")
+                        cleaned_alt = sanitize_street_alternative(usage_meta["street_alternative"], r["word"], hpos, apos)
+                        usage_meta["street_alternative"] = cleaned_alt
+                        if not cleaned_alt or usage_meta.get("street_mode") == "original_is_natural":
+                            usage_meta["street_mode"] = "original_is_natural"
+                            usage_meta["street_alternative"] = None
+                            usage_meta["street_usage_pct"] = None
+                            usage_meta["street_example"] = None
+                            usage_meta["street_example_ar"] = None
                 except Exception:
                     usage_meta = None
             from app.services.preposition_analyzer import is_preposition_meta_valid_v3
@@ -553,7 +562,7 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
     Returns Real-Life Native Usage & Context metadata for requested word_ids,
     enriching any missing entries via Gemini AI and caching them permanently in SQLite.
     """
-    from app.services.usage_analyzer import enrich_usage_batch_ai, is_usage_meta_valid_v2
+    from app.services.usage_analyzer import enrich_usage_batch_ai, is_usage_meta_valid_v3
     clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:25]
     if not clean_ids:
         return {"usage_map": {}}
@@ -574,7 +583,7 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
             if raw:
                 try:
                     parsed = json.loads(raw)
-                    if is_usage_meta_valid_v2(parsed, r["word"]):
+                    if is_usage_meta_valid_v3(parsed, r["word"]):
                         usage_map[str(wid)] = parsed
                         continue
                 except Exception:

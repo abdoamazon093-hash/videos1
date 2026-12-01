@@ -1286,7 +1286,7 @@
         inspWordAr.textContent = data.arabic_meaning ? `— ${data.arabic_meaning}` : '';
         if (inspUsageSlot) {
           inspUsageSlot.innerHTML = renderUsageMetaHTML(data.usage_meta);
-          inspUsageSlot.querySelectorAll('.usage-street-alt-btn').forEach((btn) => {
+          inspUsageSlot.querySelectorAll('[data-speak-alt]').forEach((btn) => {
             btn.onclick = (e) => {
               e.stopPropagation();
               speakGerman(cleanSpokenStreetAlt(btn.getAttribute('data-speak-alt')));
@@ -2026,12 +2026,55 @@
       literary: '📖 أدبي / مكتوب',
       technical: '⚙️ تقني / متخصص',
     };
+    const posArMap = {
+      noun: 'اسم',
+      verb: 'فعل',
+      adjective: 'صفة',
+      phrase: 'تعبير',
+    };
     const freq = freqMap[meta.frequency] || freqMap.medium;
     const ctxLabel = ctxMap[meta.context] || ctxMap.work;
     const altClean = String(meta.street_alternative || '').trim();
-    const altHtml = altClean
-      ? `<button type="button" class="usage-street-alt-btn" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(altClean))}" title="بديل شائع في الشارع الألماني — اضغط للاستماع"><span>🗣️ في الشارع بيقولوا أكتر:</span> <span class="de-text" dir="ltr">${escapeHtml(altClean)}</span> <span>🔊</span></button>${meta.street_alt_note_ar ? `<span class="usage-street-note-ar">(${escapeHtml(meta.street_alt_note_ar)})</span>` : ''}`
-      : '';
+    let streetBoxHtml = '';
+    if (altClean && meta.street_mode !== 'original_is_natural') {
+      const mode = meta.street_mode === 'both_fine'
+        ? 'both_fine'
+        : (meta.street_mode === 'street_preferred'
+          ? 'street_preferred'
+          : (meta.street_usage_pct && meta.street_usage_pct < 70 ? 'both_fine' : 'street_preferred'));
+      const modeCls = mode === 'both_fine' ? 'mode-both' : 'mode-preferred';
+      const modeTitle = mode === 'both_fine' ? '⚖️ ممكن تتقال كده وممكن تتقال كده' : '🗣️ في الشارع بيقولوا أكتر';
+      const pctHtml = typeof meta.street_usage_pct === 'number' && meta.street_usage_pct > 0
+        ? `<span class="usage-pct-pill">تقدير ~${meta.street_usage_pct}%</span>`
+        : '';
+      const posHtml = meta.street_alt_pos && posArMap[meta.street_alt_pos]
+        ? `<span class="usage-pos-badge">${posArMap[meta.street_alt_pos]}</span>`
+        : '';
+      const shiftHtml = meta.pos_shift_note_ar
+        ? `<span class="usage-pos-shift-note">${escapeHtml(meta.pos_shift_note_ar)}</span>`
+        : '';
+      const altNoteHtml = meta.street_alt_note_ar
+        ? `<span class="usage-street-note-ar">(${escapeHtml(meta.street_alt_note_ar)})</span>`
+        : '';
+      const exDe = String(meta.street_example || '').trim();
+      const exAr = String(meta.street_example_ar || '').trim();
+      const exHtml = exDe
+        ? `<div class="usage-street-ex-row"><button type="button" class="usage-street-ex-speak" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button><span class="usage-street-ex-de de-text" dir="ltr">${escapeHtml(exDe)}</span>${exAr ? `<span class="usage-street-ex-ar">— ${escapeHtml(exAr)}</span>` : ''}</div>`
+        : '';
+      streetBoxHtml = `
+        <div class="usage-street-box ${modeCls}">
+          <div class="usage-street-head">
+            <span class="usage-street-title">${modeTitle}</span>
+            ${pctHtml}
+            ${posHtml}
+            <button type="button" class="usage-street-alt-btn" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(altClean))}" title="اضغط للاستماع"><span class="de-text" dir="ltr">${escapeHtml(altClean)}</span> <span>🔊</span></button>
+            ${shiftHtml}
+            ${altNoteHtml}
+          </div>
+          ${exHtml}
+        </div>
+      `;
+    }
     const noteHtml = meta.spoken_note
       ? `<span class="usage-note-text">• ${escapeHtml(meta.spoken_note)}</span>`
       : '';
@@ -2041,7 +2084,7 @@
         <span class="usage-badge ${freq.cls}">${freq.label}</span>
         <span class="usage-badge usage-ctx-badge">${ctxLabel}</span>
         ${noteHtml}
-        ${altHtml}
+        ${streetBoxHtml}
       </div>
     `;
   }
@@ -2263,7 +2306,7 @@
       `;
 
       const drawer = card.querySelector('.clip-details-drawer');
-      card.querySelectorAll('.usage-street-alt-btn').forEach((btn) => {
+      card.querySelectorAll('[data-speak-alt]').forEach((btn) => {
         btn.onclick = (e) => {
           e.stopPropagation();
           speakGerman(cleanSpokenStreetAlt(btn.getAttribute('data-speak-alt')));
@@ -2399,7 +2442,7 @@
       state.clipsList = data.items || [];
       renderClips();
 
-      const hasMissingUsage = state.clipsList.some((c) => !c.usage_meta || c.usage_meta.usage_schema_version !== 2);
+      const hasMissingUsage = state.clipsList.some((c) => !c.usage_meta || c.usage_meta.usage_schema_version !== 3);
       if (hasMissingUsage && !isEnrichingClipUsage) {
         isEnrichingClipUsage = true;
         fetch('/api/clips/enrich-usage', { method: 'POST' })
