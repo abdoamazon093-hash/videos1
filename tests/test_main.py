@@ -64,6 +64,6 @@ def test_health_endpoints(client):
     res_version = client.get("/api/version")
     assert res_version.status_code == 200
     data = res_version.json()
-    assert data["vocab_tutor_version"] == "v31"
-    assert data["german_coach_version"] == "v34"
-    assert data["current_tag"] == "v24"
+    assert data["vocab_tutor_version"] == "v32"
+    assert data["german_coach_version"] == "v35"
+    assert data["current_tag"] == "v25"

@@ -128,13 +128,13 @@ def get_document_words(
             syn_list = json.loads(r["synonym_list_json"] or "[]")
             is_v = bool(r["is_verb"])
             c_case = r["grammatical_case"] if ("grammatical_case" in r.keys() and r["grammatical_case"] and r["grammatical_case"] != "none") else classify_case(r["synonym"], r["word"], is_v)
-            from app.services.usage_analyzer import is_usage_meta_valid_v4
+            from app.services.usage_analyzer import is_usage_meta_valid_v5
             raw_usage = r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""
             usage_meta = None
             if raw_usage:
                 try:
                     parsed_usage = json.loads(raw_usage)
-                    if is_usage_meta_valid_v4(parsed_usage, r["word"]):
+                    if is_usage_meta_valid_v5(parsed_usage, r["word"]):
                         usage_meta = parsed_usage
                 except Exception:
                     usage_meta = None
@@ -555,16 +555,17 @@ class UsageBatchRequest(BaseModel):
 @router.post("/vocab/usage-meta/batch")
 async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
     """
-    Returns Real-Life Native Usage & Context metadata for requested word_ids,
-    enriching any missing entries via Gemini AI and caching them permanently in SQLite.
+    Returns Real-Life Native Usage & Work-vs-Street metadata (Schema v5) for requested word_ids.
+    NEVER overwrites SQLite with dummy fallbacks — only validated v5 entries are saved.
     """
-    from app.services.usage_analyzer import enrich_usage_batch_ai, is_usage_meta_valid_v4
-    clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:25]
+    from app.services.usage_analyzer import enrich_usage_batch_ai, is_usage_meta_valid_v5
+    clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:15]
     if not clean_ids:
         return {"usage_map": {}}
 
     usage_map: Dict[str, Any] = {}
     missing_items: List[Dict[str, Any]] = []
+    word_by_id: Dict[int, str] = {}
 
     with get_db() as conn:
         placeholders = ",".join("?" for _ in clean_ids)
@@ -575,11 +576,12 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
 
         for r in rows:
             wid = r["id"]
+            word_by_id[wid] = r["word"]
             raw = r["usage_meta_json"]
             if raw:
                 try:
                     parsed = json.loads(raw)
-                    if is_usage_meta_valid_v4(parsed, r["word"]):
+                    if is_usage_meta_valid_v5(parsed, r["word"]):
                         usage_map[str(wid)] = parsed
                         continue
                 except Exception:
@@ -591,6 +593,8 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
         with get_db() as conn:
             for wid, meta in enriched.items():
                 if not isinstance(meta, dict):
+                    continue
+                if not is_usage_meta_valid_v5(meta, word_by_id.get(int(wid), "")):
                     continue
                 meta_json = json.dumps(meta, ensure_ascii=False)
                 conn.execute(

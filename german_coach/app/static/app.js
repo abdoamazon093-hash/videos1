@@ -2035,12 +2035,13 @@
     return out;
   }
 
-  function isUsageMetaV4Complete(meta) {
-    if (!meta || meta.usage_schema_version !== 4) return false;
+  function isUsageMetaV5Complete(meta) {
+    if (!meta || meta.usage_schema_version !== 5) return false;
+    if (!meta.spoken_note || meta.spoken_note.includes('مفردة شائعة في الحياة اليومية')) return false;
     if (meta.street_mode !== 'original_is_natural') {
       const alt = String(meta.street_alternative || '').trim();
       if (!alt || alt.includes('...') || !meta.why_street_ar) return false;
-      if (meta.same_context ? !meta.same_context_note_ar : (!meta.original_situation_ar || !meta.street_situation_ar)) return false;
+      if (!meta.work_vs_street || !meta.work_vs_street.work_use_ar || !meta.work_vs_street.street_use_ar) return false;
     }
     return true;
   }
@@ -2097,17 +2098,21 @@
       const shiftHtml = meta.pos_shift_note_ar
         ? `<span class="usage-pos-shift-note">${formatMixedArabicHTML(meta.pos_shift_note_ar)}</span>`
         : '';
+      const wvs = meta.work_vs_street && typeof meta.work_vs_street === 'object' ? meta.work_vs_street : null;
+      const workUseHtml = wvs && wvs.work_use_ar
+        ? `<div><span class="usage-work-label">${escapeHtml(wvs.work_label || '💼 في العمل / الرسمي')}:</span> ${formatMixedArabicHTML(wvs.work_use_ar)}</div>`
+        : (meta.original_situation_ar ? `<div><span class="usage-work-label">💼 في العمل / الرسمي:</span> ${formatMixedArabicHTML(meta.original_situation_ar)}</div>` : '');
+      const streetUseHtml = wvs && wvs.street_use_ar
+        ? `<div><span class="usage-sit-label">${escapeHtml(wvs.street_label || '🗣️ في الشارع / اليومي')}:</span> ${formatMixedArabicHTML(wvs.street_use_ar)}</div>`
+        : (meta.street_situation_ar ? `<div><span class="usage-sit-label">🗣️ في الشارع / اليومي:</span> ${formatMixedArabicHTML(meta.street_situation_ar)}</div>` : '');
       const whyHtml = meta.why_street_ar
         ? `<div><span class="usage-sit-label">ليه؟</span> ${formatMixedArabicHTML(meta.why_street_ar)}</div>`
         : '';
-      let sitHtml = '';
-      if (meta.same_context && meta.same_context_note_ar) {
-        sitHtml = `<div><span class="usage-sit-label">الموقف:</span> ${formatMixedArabicHTML(meta.same_context_note_ar)}</div>`;
-      } else if (meta.original_situation_ar || meta.street_situation_ar) {
-        sitHtml = `${meta.original_situation_ar ? `<div><span class="usage-sit-label">موقف الأصلية:</span> ${formatMixedArabicHTML(meta.original_situation_ar)}</div>` : ''}${meta.street_situation_ar ? `<div><span class="usage-sit-label">موقف البديل:</span> ${formatMixedArabicHTML(meta.street_situation_ar)}</div>` : ''}`;
-      }
-      const whySitBlock = (whyHtml || sitHtml)
-        ? `<div class="usage-street-why-sit">${whyHtml}${sitHtml}</div>`
+      const scopeWarnHtml = meta.meaning_scope_warning_ar
+        ? `<div class="usage-scope-warn">⚠️ <span class="usage-scope-warn-label">تنبيه المعنى:</span> ${formatMixedArabicHTML(meta.meaning_scope_warning_ar)}</div>`
+        : '';
+      const whySitBlock = (workUseHtml || streetUseHtml || whyHtml || scopeWarnHtml)
+        ? `<div class="usage-street-why-sit">${workUseHtml}${streetUseHtml}${whyHtml}${scopeWarnHtml}</div>`
         : '';
       const exDe = String(meta.street_example || '').trim();
       const exAr = String(meta.street_example_ar || '').trim();
@@ -2498,7 +2503,7 @@
       state.clipsList = data.items || [];
       renderClips();
 
-      const hasMissingUsage = state.clipsList.some((c) => !isUsageMetaV4Complete(c.usage_meta));
+      const hasMissingUsage = state.clipsList.some((c) => !isUsageMetaV5Complete(c.usage_meta));
       if (hasMissingUsage && !isEnrichingClipUsage) {
         isEnrichingClipUsage = true;
         fetch('/api/clips/enrich-usage', { method: 'POST' })

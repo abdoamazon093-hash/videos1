@@ -739,7 +739,7 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
     """Maps a SQLite clip row into its API dictionary representation."""
     usage_meta = _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in r.keys() else "")
     if isinstance(usage_meta, dict):
-        valid_fn = __import__("app.gemini_service", fromlist=["is_usage_meta_valid_v4"]).is_usage_meta_valid_v4
+        valid_fn = __import__("app.gemini_service", fromlist=["is_usage_meta_valid_v5"]).is_usage_meta_valid_v5
         if not valid_fn(usage_meta, r["text"]):
             usage_meta = None
     prep_meta = _parse_usage_meta_json(r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else "")

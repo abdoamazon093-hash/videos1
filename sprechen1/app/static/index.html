@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v31)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v32)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -512,6 +512,23 @@
       font-weight: 800;
       color: #0f766e;
     }
+    .usage-work-label {
+      font-weight: 800;
+      color: #1e40af;
+    }
+    .usage-scope-warn {
+      margin-top: 2px;
+      background: #fffbeb;
+      color: #92400e;
+      border: 1px solid #fde68a;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .usage-scope-warn-label {
+      font-weight: 800;
+    }
     .usage-street-box.mode-both .usage-sit-label {
       color: #334155;
     }
@@ -535,6 +552,14 @@
     }
     #vocab-clips-drawer .usage-sit-label {
       color: #5eead4;
+    }
+    #vocab-clips-drawer .usage-work-label {
+      color: #93c5fd;
+    }
+    #vocab-clips-drawer .usage-scope-warn {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.35);
     }
     #vocab-clips-drawer .usage-street-box.mode-preferred {
       background: rgba(15, 118, 110, 0.18);
@@ -1129,7 +1154,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v31</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v32</span>
               </span>
             </a>
           </div>
@@ -3008,12 +3033,13 @@
         return out;
       }
 
-      function isUsageMetaV4Complete(meta) {
-        if (!meta || meta.usage_schema_version !== 4) return false;
+      function isUsageMetaV5Complete(meta) {
+        if (!meta || meta.usage_schema_version !== 5) return false;
+        if (!meta.spoken_note || meta.spoken_note.includes('مفردة شائعة في الحياة اليومية')) return false;
         if (meta.street_mode !== 'original_is_natural') {
           const alt = String(meta.street_alternative || '').trim();
           if (!alt || alt.includes('...') || !meta.why_street_ar) return false;
-          if (meta.same_context ? !meta.same_context_note_ar : (!meta.original_situation_ar || !meta.street_situation_ar)) return false;
+          if (!meta.work_vs_street || !meta.work_vs_street.work_use_ar || !meta.work_vs_street.street_use_ar) return false;
         }
         return true;
       }
@@ -3070,17 +3096,21 @@
           const shiftHtml = meta.pos_shift_note_ar
             ? `<span class="usage-pos-shift-note">${formatMixedArabicHTML(meta.pos_shift_note_ar)}</span>`
             : '';
+          const wvs = meta.work_vs_street && typeof meta.work_vs_street === 'object' ? meta.work_vs_street : null;
+          const workUseHtml = wvs && wvs.work_use_ar
+            ? `<div><span class="usage-work-label">${escapeHTML(wvs.work_label || '💼 في العمل / الرسمي')}:</span> ${formatMixedArabicHTML(wvs.work_use_ar)}</div>`
+            : (meta.original_situation_ar ? `<div><span class="usage-work-label">💼 في العمل / الرسمي:</span> ${formatMixedArabicHTML(meta.original_situation_ar)}</div>` : '');
+          const streetUseHtml = wvs && wvs.street_use_ar
+            ? `<div><span class="usage-sit-label">${escapeHTML(wvs.street_label || '🗣️ في الشارع / اليومي')}:</span> ${formatMixedArabicHTML(wvs.street_use_ar)}</div>`
+            : (meta.street_situation_ar ? `<div><span class="usage-sit-label">🗣️ في الشارع / اليومي:</span> ${formatMixedArabicHTML(meta.street_situation_ar)}</div>` : '');
           const whyHtml = meta.why_street_ar
             ? `<div><span class="usage-sit-label">ليه؟</span> ${formatMixedArabicHTML(meta.why_street_ar)}</div>`
             : '';
-          let sitHtml = '';
-          if (meta.same_context && meta.same_context_note_ar) {
-            sitHtml = `<div><span class="usage-sit-label">الموقف:</span> ${formatMixedArabicHTML(meta.same_context_note_ar)}</div>`;
-          } else if (meta.original_situation_ar || meta.street_situation_ar) {
-            sitHtml = `${meta.original_situation_ar ? `<div><span class="usage-sit-label">موقف الأصلية:</span> ${formatMixedArabicHTML(meta.original_situation_ar)}</div>` : ''}${meta.street_situation_ar ? `<div><span class="usage-sit-label">موقف البديل:</span> ${formatMixedArabicHTML(meta.street_situation_ar)}</div>` : ''}`;
-          }
-          const whySitBlock = (whyHtml || sitHtml)
-            ? `<div class="usage-street-why-sit">${whyHtml}${sitHtml}</div>`
+          const scopeWarnHtml = meta.meaning_scope_warning_ar
+            ? `<div class="usage-scope-warn">⚠️ <span class="usage-scope-warn-label">تنبيه المعنى:</span> ${formatMixedArabicHTML(meta.meaning_scope_warning_ar)}</div>`
+            : '';
+          const whySitBlock = (workUseHtml || streetUseHtml || whyHtml || scopeWarnHtml)
+            ? `<div class="usage-street-why-sit">${workUseHtml}${streetUseHtml}${whyHtml}${scopeWarnHtml}</div>`
             : '';
           const exDe = String(meta.street_example || '').trim();
           const exAr = String(meta.street_example_ar || '').trim();
@@ -3120,7 +3150,7 @@
 
       async function enqueueMissingUsageEnrichment(docId, items) {
         if (!docId || usageBatchRunning || !Array.isArray(items) || items.length === 0) return;
-        const missing = items.filter(it => !isUsageMetaV4Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
+        const missing = items.filter(it => !isUsageMetaV5Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
 
         const batch = missing.slice(0, 15);
@@ -3153,7 +3183,7 @@
           console.warn('Vocab usage-meta batch error:', err);
         } finally {
           usageBatchRunning = false;
-          const remaining = items.filter(it => !isUsageMetaV4Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
+          const remaining = items.filter(it => !isUsageMetaV5Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
           if (remaining.length > 0 && currentDocumentId === docId) {
             setTimeout(() => enqueueMissingUsageEnrichment(docId, items), 2000);
           }
@@ -4719,7 +4749,7 @@
             renderList();
           }
 
-          const missing = cachedVocabClips.filter(c => !isUsageMetaV4Complete(c.usage_meta));
+          const missing = cachedVocabClips.filter(c => !isUsageMetaV5Complete(c.usage_meta));
           if (missing.length > 0 && !clipsUsageEnrichPending) {
             clipsUsageEnrichPending = true;
             fetch('/api/clips/enrich-usage', {
