@@ -369,27 +369,114 @@ VALID_FREQUENCIES = {"daily", "medium", "rare"}
 VALID_CONTEXTS = {"street", "work", "news_politics", "literary", "technical"}
 
 
+USAGE_SCHEMA_VERSION = 2
+_ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
+
+
+def has_arabic_chars(text: Any) -> bool:
+    """Returns True if text contains any Arabic Unicode characters."""
+    return bool(_ARABIC_RE.search(str(text or "")))
+
+
+def _norm_headword_token(raw: Any) -> str:
+    """Normalizes a German headword or candidate alternative for self-repetition comparison."""
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    s = re.sub(r"\([^)]*\)", " ", s)
+    s = re.sub(r"\+\s*(?:AKK|DAT|GEN|A|D|G)\b", " ", s, flags=re.IGNORECASE)
+    s = s.replace("/", "")
+    s = re.sub(r"[,;!?.\"'«»]", " ", s)
+    s = re.sub(r"\s+", " ", s).strip().lower()
+    s = re.sub(r"^(?:der|die|das|ein|eine|sich|etwas|jemanden|jemandem|jemand)\s+", "", s)
+    return s.strip()
+
+
+def sanitize_street_alternative(raw_alt: Any, headword: str = "") -> Optional[str]:
+    """
+    Validates street_alternative strictly:
+    - Pure German ONLY (rejects any Arabic leakage).
+    - Never repeats normalized headword (e.g., ab/dichten -> abdichten).
+    - Caps to 1-2 natural spoken alternatives separated by ' / '.
+    """
+    if raw_alt is None:
+        return None
+    alt_str = str(raw_alt).strip()
+    if not alt_str or alt_str.lower() in ("null", "none", "-", "n/a", "لا يوجد"):
+        return None
+    if has_arabic_chars(alt_str):
+        return None
+
+    head_norm = _norm_headword_token(headword)
+    head_base_first = head_norm.split()[0] if head_norm else ""
+
+    parts = [p.strip() for p in re.split(r"\s*/\s*", alt_str) if p.strip()]
+    kept: List[str] = []
+    seen_norms = set()
+
+    for p in parts:
+        if has_arabic_chars(p):
+            continue
+        p_norm = _norm_headword_token(p)
+        if not p_norm:
+            continue
+        if head_norm and (p_norm == head_norm or (len(parts) == 1 and p_norm == head_base_first)):
+            continue
+        if p_norm in seen_norms:
+            continue
+        seen_norms.add(p_norm)
+        kept.append(p)
+        if len(kept) >= 2:
+            break
+
+    if not kept:
+        return None
+    return " / ".join(kept)
+
+
+def is_usage_meta_valid_v2(meta: Any, word: str = "") -> bool:
+    """Checks whether stored usage_meta meets usage_schema_version == 2 and passes sanitizer guards."""
+    if not isinstance(meta, dict):
+        return False
+    if meta.get("usage_schema_version") != USAGE_SCHEMA_VERSION:
+        return False
+    note = str(meta.get("spoken_note") or "").strip()
+    if not note or not has_arabic_chars(note):
+        return False
+    raw_alt = meta.get("street_alternative")
+    if raw_alt is not None and str(raw_alt).strip():
+        if has_arabic_chars(raw_alt):
+            return False
+        if word and not sanitize_street_alternative(raw_alt, word):
+            return False
+    return True
+
+
 def fallback_usage_meta(text: str = "") -> Dict[str, Any]:
-    """Deterministic lightweight fallback for usage_meta when AI is unavailable."""
+    """Deterministic lightweight fallback (usage_schema_version=1 so AI can upgrade later)."""
     clean = (text or "").strip()
     words = clean.split()
     if len(words) >= 4:
         return {
+            "usage_schema_version": 1,
             "frequency": "daily",
             "context": "street",
             "spoken_note": "تعبير عملي شائع في المحادثات اليومية.",
             "street_alternative": None,
+            "street_alt_note_ar": None,
         }
     return {
+        "usage_schema_version": 1,
         "frequency": "medium",
         "context": "work",
         "spoken_note": "كلمة متداولة في الحياة اليومية والعمل.",
         "street_alternative": None,
+        "street_alt_note_ar": None,
     }
 
 
 def normalize_usage_meta(raw: Any, text: str = "") -> Dict[str, Any]:
-    """Validates and normalizes AI-returned usage_meta into the strict 4-field schema."""
+    """Validates and normalizes AI-returned usage_meta into usage_schema_version == 2."""
     if not isinstance(raw, dict):
         return fallback_usage_meta(text)
 
@@ -402,26 +489,29 @@ def normalize_usage_meta(raw: Any, text: str = "") -> Dict[str, Any]:
         ctx = "work"
 
     note = str(raw.get("spoken_note") or "").strip()
-    if not note:
+    if not note or not has_arabic_chars(note):
         note = fallback_usage_meta(text)["spoken_note"]
     # Keep concise (max ~10-12 words)
     note_words = note.split()
     if len(note_words) > 12:
         note = " ".join(note_words[:12])
 
-    alt = raw.get("street_alternative")
-    if alt is not None:
-        alt_str = str(alt).strip()
-        if not alt_str or alt_str.lower() in ("null", "none", "-", "n/a", (text or "").strip().lower()):
-            alt = None
-        else:
-            alt = alt_str
+    alt = sanitize_street_alternative(raw.get("street_alternative"), text)
+
+    alt_note_raw = raw.get("street_alt_note_ar")
+    alt_note: Optional[str] = None
+    if alt and alt_note_raw is not None:
+        s = str(alt_note_raw).strip()
+        if s and s.lower() not in ("null", "none", "-", "n/a"):
+            alt_note = " ".join(s.split()[:8])
 
     return {
+        "usage_schema_version": USAGE_SCHEMA_VERSION,
         "frequency": freq,
         "context": ctx,
         "spoken_note": note,
         "street_alternative": alt,
+        "street_alt_note_ar": alt_note,
     }
 
 
@@ -436,7 +526,8 @@ Erkläre das angegebene deutsche Wort präzise:
   - "frequency": genau "daily", "medium" oder "rare"
   - "context": genau "street", "work", "news_politics", "literary" oder "technical"
   - "spoken_note": Sehr kurze arabische Notiz zur realen Verwendung (max 8-10 Wörter)
-  - "street_alternative": Natürliche gesprochene Alltags-Alternative auf Deutsch falls das Wort selten/gehoben/formell ist, sonst null
+  - "street_alternative": Lockere, echte gesprochene Alltags-Alternative auf Deutsch (1-2 Alternativen mit " / ") für rare, medium, work/news_politics/technical/literary UND gehobene daily-Wörter (z.B. "ansprechend" -> "sieht gut aus / schick", "Anspruch haben auf + AKK" -> "mir steht ... zu / ich kriege ..."); null NUR wenn das Wort selbst schon das lockerste Grundwort der Straße ist. NIEMALS das gleiche Wort wiederholen, NIEMALS arabische Buchstaben!
+  - "street_alt_note_ar": Optional ultra-kurze arabische Notiz (max 6 Wörter) oder null
 - "preposition_meta": Feste Präpositionen Objekt (NUR bei Verben/Adjektiven/Nomen mit ECHTER fester Präposition wie "warten auf +A", "stolz auf +A", "die Angst vor +D"; bei normalen Akkusativ/Dativ-Objekten oder normalen Nomen "has_preposition": false, "items": [], "pattern_tip_ar": null):
   - "has_preposition": boolean
   - "items": Liste von {"preposition": "...", "case": "Akkusativ|Dativ|Genitiv", "case_short": "+A|+D|+G", "when_ar": "...", "mini_example": "...", "pattern_key": "..."}
@@ -455,7 +546,8 @@ Antworte ausschließlich im JSON-Format:
     "frequency": "daily",
     "context": "street",
     "spoken_note": "...",
-    "street_alternative": null
+    "street_alternative": null,
+    "street_alt_note_ar": null
   },
   "preposition_meta": {
     "has_preposition": false,
@@ -515,7 +607,8 @@ Du bist ein deutscher Sprachexperte. Analysiere den gespeicherten deutschen Ausd
   - "frequency": genau "daily", "medium" oder "rare"
   - "context": genau "street", "work", "news_politics", "literary" oder "technical"
   - "spoken_note": Sehr kurze arabische Notiz zur realen Verwendung im Alltag (max 8-10 Wörter)
-  - "street_alternative": Natürliche gesprochene Alltags-Alternative auf Deutsch falls das Wort selten/formell/literarisch ist, sonst null
+  - "street_alternative": Lockere, echte gesprochene Alltags-Alternative auf Deutsch (1-2 Alternativen mit " / ") für rare, medium, work/news_politics/technical/literary UND gehobene daily-Wörter; null NUR wenn das Wort selbst schon das lockerste Grundwort der Straße ist. NIEMALS das gleiche Wort wiederholen, NIEMALS arabische Buchstaben!
+  - "street_alt_note_ar": Optional ultra-kurze arabische Notiz (max 6 Wörter) oder null
 - "preposition_meta": Feste Präpositionen Objekt (NUR bei Verben/Adjektiven/Nomen mit ECHTER fester Präposition wie "warten auf +A", "stolz auf +A"; sonst "has_preposition": false, "items": [], "pattern_tip_ar": null).
 
 Antworte ausschließlich im JSON-Format:
@@ -532,7 +625,8 @@ Antworte ausschließlich im JSON-Format:
     "frequency": "daily",
     "context": "street",
     "spoken_note": "...",
-    "street_alternative": null
+    "street_alternative": null,
+    "street_alt_note_ar": null
   },
   "preposition_meta": {
     "has_preposition": false,
@@ -580,7 +674,7 @@ def explain_clip(text: str) -> Dict[str, Any]:
 
 def analyze_usage_batch(texts: List[str]) -> Dict[str, Dict[str, Any]]:
     """
-    Batch-analyzes Real-Life Native Usage & Register metadata for a list of German words/phrases.
+    Batch-analyzes Real-Life Native Usage & Register metadata (Schema v2) for a list of German words/phrases.
     Returns a mapping {original_text: normalized usage_meta}. Falls back cleanly if AI fails.
     """
     clean_texts = [t.strip() for t in texts if t and t.strip()]
@@ -591,13 +685,18 @@ def analyze_usage_batch(texts: List[str]) -> Dict[str, Dict[str, Any]]:
         return {t: fallback_usage_meta(t) for t in clean_texts}
 
     system_prompt = """
-Du bist ein deutscher Muttersprachler und Linguist für DACH-Alltagsdeutsch.
+Du bist ein deutscher Muttersprachler und Linguist für modernes DACH-Alltagsdeutsch (gesprochene Umgangssprache vs. Schriftsprache/B2-C1).
 Bewerte für jeden deutschen Begriff/Ausdruck aus der Liste die echte Nutzung im Alltag:
 - "text": Der exakt gleiche Eingabetext
 - "frequency": genau "daily" (Alltag täglich), "medium" (häufig/normal) oder "rare" (selten/gehoben)
 - "context": genau "street" (Umgangssprache/Alltag), "work" (Beruf/Büro), "news_politics" (Medien/Nachrichten), "literary" (gehoben/schriftsprachlich) oder "technical" (Fachsprache)
-- "spoken_note": Sehr kurze prägnante arabische Notiz zur realen Nutzung (max 8-10 Wörter)
-- "street_alternative": Kurze natürliche Alltagsalternative auf Deutsch NUR wenn das Wort rare/literary/sehr formell ist, sonst null.
+- "spoken_note": MUSS AUF ARABISCH sein (NIEMALS auf Deutsch!) — sehr kurze arabische Notiz zur realen Nutzung (max 8-10 arabische Wörter, z.B. "تُستخدم في العمل والعقود الرسمية.")
+- "street_alternative": Echte, lockere deutsche Alltagssprache ("wie man es auf der Straße wirklich sagt"), IMMER angeben wenn es eine einfachere/lockerere gesprochene Alternative gibt — INSBESONDERE bei:
+  1) ALLEN "medium", "work", "news_politics", "technical" und "literary" Begriffen (z.B. "Anspruch haben auf + AKK" -> "mir steht ... zu / ich kriege ...", "abarbeiten" -> "fertig machen / wegarbeiten", "ab/dichten" -> "dicht machen / zukleben").
+  2) AUCH bei gehobenen/polierten "daily"-Wörtern (z.B. "ansprechend" -> "sieht gut aus / schick", "erledigen" -> "fertig machen").
+  - Setze "street_alternative" NUR auf null, wenn das Wort selbst bereits das lockerste Alltagswort ist (z.B. "machen", "gehen", "essen").
+  - STRENGES VERBOT: NIEMALS das gleiche Wort/denselben Wortstamm wiederholen und NIEMALS arabische Buchstaben einfügen! Maximal 1-2 kurze Alternativen mit " / ".
+- "street_alt_note_ar": Optional eine ultra-kurze arabische Notiz (max 6 Wörter) oder null.
 
 Antworte ausschließlich als JSON-Objekt: {"items": [ ... ]}
 """

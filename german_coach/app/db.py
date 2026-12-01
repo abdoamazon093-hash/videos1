@@ -737,6 +737,10 @@ def _parse_usage_meta_json(raw: Any) -> Optional[Dict[str, Any]]:
 
 def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
     """Maps a SQLite clip row into its API dictionary representation."""
+    usage_meta = _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in r.keys() else "")
+    if isinstance(usage_meta, dict) and usage_meta.get("street_alternative"):
+        sanitize_fn = __import__("app.gemini_service", fromlist=["sanitize_street_alternative"]).sanitize_street_alternative
+        usage_meta["street_alternative"] = sanitize_fn(usage_meta["street_alternative"], r["text"])
     return {
         "id": r["id"],
         "text": r["text"],
@@ -747,7 +751,7 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         "synonyms": json.loads(r["synonyms_json"] or "[]"),
         "is_open": bool(r["is_open"]),
         "is_special": bool(r["is_special"]),
-        "usage_meta": _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""),
+        "usage_meta": usage_meta,
         "preposition_meta": (lambda p: p if p and __import__("app.preposition_service", fromlist=["is_preposition_meta_valid_v3"]).is_preposition_meta_valid_v3(p) else None)(
             _parse_usage_meta_json(r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else "")
         ),

@@ -48,6 +48,7 @@ from app.gemini_service import (
     correct_sentence,
     explain_clip,
     explain_word,
+    is_usage_meta_valid_v2,
     normalize_usage_meta,
 )
 from app.preposition_service import (
@@ -294,8 +295,16 @@ async def word_lookup_endpoint(payload: WordRequest):
     cached = get_cached_word(clean_word)
     if cached:
         elapsed_ms = round((time.perf_counter() - t_start) * 1000, 2)
-        prep_meta = lookup_known_preposition(cached.get("german_word") or clean_word)
-        return {**cached, "preposition_meta": prep_meta, "cached": True, "elapsed_ms": elapsed_ms}
+        lookup_term = cached.get("german_word") or clean_word
+        prep_meta = lookup_known_preposition(lookup_term)
+        usage_meta = cached.get("usage_meta")
+        if not usage_meta:
+            try:
+                u_map = await asyncio.to_thread(analyze_usage_batch, [lookup_term])
+                usage_meta = u_map.get(lookup_term)
+            except Exception:
+                usage_meta = None
+        return {**cached, "usage_meta": usage_meta, "preposition_meta": prep_meta, "cached": True, "elapsed_ms": elapsed_ms}
 
     try:
         data = await asyncio.to_thread(explain_word, clean_word)
@@ -523,22 +532,24 @@ def _sync_vocab_special_sync(text: str = "", is_special: bool = False, clear_all
 
 @app.post("/api/clips/enrich-usage", tags=["Clips"])
 async def enrich_clips_usage_endpoint():
-    """Enriches any saved clips missing usage_meta in SQLite via a fast batch AI call."""
+    """Enriches any saved clips missing or stale (< v2) usage_meta in SQLite via a fast batch AI call."""
     clips = get_clips()
-    missing = [c for c in clips if not c.get("usage_meta")]
+    missing = [c for c in clips if not is_usage_meta_valid_v2(c.get("usage_meta"), c.get("text", ""))]
     if not missing:
         return {"status": "ok", "enriched_count": 0, "items": clips}
 
     target_batch = missing[:30]
     texts = [c["text"] for c in target_batch]
     usage_map = await asyncio.to_thread(analyze_usage_batch, texts)
+    saved_count = 0
     for c in target_batch:
         meta = usage_map.get(c["text"])
         if meta:
             update_clip(clip_id=c["id"], usage_meta=meta)
+            saved_count += 1
 
     updated_clips = get_clips()
-    return {"status": "ok", "enriched_count": len(target_batch), "items": updated_clips}
+    return {"status": "ok", "enriched_count": saved_count, "items": updated_clips}
 
 
 @app.post("/api/clips/enrich-prepositions", tags=["Clips"])

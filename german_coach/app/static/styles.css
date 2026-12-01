@@ -1032,20 +1032,27 @@ body {
 .usage-street-alt-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  background: #ECFDF5;
-  color: #065F46;
-  border: 1px solid #6EE7B7;
-  padding: 2px 8px;
-  border-radius: 8px;
+  flex-wrap: wrap;
+  gap: 5px;
+  background: #0f766e;
+  color: #ffffff;
+  border: 1px solid #0d9488;
+  padding: 2px 9px;
+  border-radius: 9999px;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .usage-street-alt-btn:hover {
-  background: #D1FAE5;
+  background: #115e59;
+}
+
+.usage-street-note-ar {
+  color: #0f766e;
+  font-size: 0.74rem;
+  font-weight: 700;
 }
 
 /* Fixed Prepositions & Direct-Usage Mode Guide (Schema v2 - Unused Palette) */

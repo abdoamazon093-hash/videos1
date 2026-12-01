@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v28)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v29)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -354,19 +354,28 @@
     .usage-street-alt-btn {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      background: #ecfdf5;
-      color: #065f46;
-      border: 1px solid #6ee7b7;
-      padding: 2px 8px;
-      border-radius: 8px;
+      flex-wrap: wrap;
+      gap: 5px;
+      background: #0f766e;
+      color: #ffffff;
+      border: 1px solid #0d9488;
+      padding: 2px 9px;
+      border-radius: 9999px;
       font-size: 11px;
       font-weight: 800;
       cursor: pointer;
       transition: all 0.15s ease;
     }
     .usage-street-alt-btn:hover {
-      background: #d1fae5;
+      background: #115e59;
+    }
+    .usage-street-note-ar {
+      color: #0f766e;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    #vocab-clips-drawer .usage-street-note-ar {
+      color: #5eead4;
     }
     #vocab-clips-drawer .usage-badges-row {
       border-top-color: rgba(148, 163, 184, 0.22);
@@ -933,7 +942,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v28</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v29</span>
               </span>
             </a>
           </div>
@@ -2785,6 +2794,10 @@
       const usageEnrichAttemptedIds = new Set();
       let usageBatchRunning = false;
 
+      function cleanSpokenStreetAlt(raw) {
+        return String(raw || '').replace(/\s*\/\s*/g, ', ').replace(/\.{3}/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+
       function renderUsageMetaHTML(meta) {
         if (!meta || typeof meta !== 'object') return '';
         const freqMap = {
@@ -2801,8 +2814,9 @@
         };
         const freq = freqMap[meta.frequency] || freqMap.medium;
         const ctxLabel = ctxMap[meta.context] || ctxMap.work;
-        const altHtml = meta.street_alternative
-          ? `<button type="button" class="usage-street-alt-btn font-german" data-speak-alt="${escapeHTML(meta.street_alternative)}" title="بديل شائع في الشارع الألماني — اضغط للاستماع">💡 في الشارع: ${escapeHTML(meta.street_alternative)} 🔊</button>`
+        const altClean = String(meta.street_alternative || '').trim();
+        const altHtml = altClean
+          ? `<button type="button" class="usage-street-alt-btn" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(altClean))}" title="بديل شائع في الشارع الألماني — اضغط للاستماع"><span>🗣️ في الشارع بيقولوا أكتر:</span> <span class="font-german" dir="ltr">${escapeHTML(altClean)}</span> <span>🔊</span></button>${meta.street_alt_note_ar ? `<span class="usage-street-note-ar">(${escapeHTML(meta.street_alt_note_ar)})</span>` : ''}`
           : '';
         const noteHtml = meta.spoken_note
           ? `<span class="usage-note-text">• ${escapeHTML(meta.spoken_note)}</span>`
@@ -2820,7 +2834,7 @@
 
       async function enqueueMissingUsageEnrichment(docId, items) {
         if (!docId || usageBatchRunning || !Array.isArray(items) || items.length === 0) return;
-        const missing = items.filter(it => !it.usage_meta && it.id && !usageEnrichAttemptedIds.has(it.id));
+        const missing = items.filter(it => (!it.usage_meta || it.usage_meta.usage_schema_version !== 2) && it.id && !usageEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
 
         const batch = missing.slice(0, 15);
@@ -2853,7 +2867,7 @@
           console.warn('Vocab usage-meta batch error:', err);
         } finally {
           usageBatchRunning = false;
-          const remaining = items.filter(it => !it.usage_meta && it.id && !usageEnrichAttemptedIds.has(it.id));
+          const remaining = items.filter(it => (!it.usage_meta || it.usage_meta.usage_schema_version !== 2) && it.id && !usageEnrichAttemptedIds.has(it.id));
           if (remaining.length > 0 && currentDocumentId === docId) {
             setTimeout(() => enqueueMissingUsageEnrichment(docId, items), 250);
           }
@@ -3742,7 +3756,7 @@
         const speakAltBtn = e.target.closest('[data-speak-alt]');
         if (speakAltBtn) {
           e.stopPropagation();
-          const altText = speakAltBtn.getAttribute('data-speak-alt');
+          const altText = cleanSpokenStreetAlt(speakAltBtn.getAttribute('data-speak-alt'));
           if (altText) speakGermanText(null, altText);
           return;
         }
@@ -4419,7 +4433,7 @@
             renderList();
           }
 
-          const missing = cachedVocabClips.filter(c => !c.usage_meta);
+          const missing = cachedVocabClips.filter(c => !c.usage_meta || c.usage_meta.usage_schema_version !== 2);
           if (missing.length > 0 && !clipsUsageEnrichPending) {
             clipsUsageEnrichPending = true;
             fetch('/api/clips/enrich-usage', {

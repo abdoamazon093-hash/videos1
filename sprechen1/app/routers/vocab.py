@@ -128,11 +128,14 @@ def get_document_words(
             syn_list = json.loads(r["synonym_list_json"] or "[]")
             is_v = bool(r["is_verb"])
             c_case = r["grammatical_case"] if ("grammatical_case" in r.keys() and r["grammatical_case"] and r["grammatical_case"] != "none") else classify_case(r["synonym"], r["word"], is_v)
+            from app.services.usage_analyzer import sanitize_street_alternative
             raw_usage = r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""
             usage_meta = None
             if raw_usage:
                 try:
                     usage_meta = json.loads(raw_usage)
+                    if isinstance(usage_meta, dict) and usage_meta.get("street_alternative"):
+                        usage_meta["street_alternative"] = sanitize_street_alternative(usage_meta["street_alternative"], r["word"])
                 except Exception:
                     usage_meta = None
             from app.services.preposition_analyzer import is_preposition_meta_valid_v3
@@ -550,7 +553,7 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
     Returns Real-Life Native Usage & Context metadata for requested word_ids,
     enriching any missing entries via Gemini AI and caching them permanently in SQLite.
     """
-    from app.services.usage_analyzer import enrich_usage_batch_ai
+    from app.services.usage_analyzer import enrich_usage_batch_ai, is_usage_meta_valid_v2
     clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:25]
     if not clean_ids:
         return {"usage_map": {}}
@@ -571,7 +574,7 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
             if raw:
                 try:
                     parsed = json.loads(raw)
-                    if isinstance(parsed, dict) and parsed:
+                    if is_usage_meta_valid_v2(parsed, r["word"]):
                         usage_map[str(wid)] = parsed
                         continue
                 except Exception:
@@ -582,6 +585,8 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
         enriched = await asyncio.to_thread(enrich_usage_batch_ai, missing_items)
         with get_db() as conn:
             for wid, meta in enriched.items():
+                if not isinstance(meta, dict):
+                    continue
                 meta_json = json.dumps(meta, ensure_ascii=False)
                 conn.execute(
                     "UPDATE vocabulary_words SET usage_meta_json = ? WHERE id = ?",

@@ -109,6 +109,7 @@
   const btnInspSpeak = document.getElementById('btn-insp-speak');
   const btnInspSaveClip = document.getElementById('btn-insp-save-clip');
   const btnInspCopy = document.getElementById('btn-insp-copy');
+  const inspUsageSlot = document.getElementById('insp-usage-slot');
   const inspPrepSlot = document.getElementById('insp-prep-slot');
   const correctedHeroBox = document.getElementById('corrected-hero-box');
   const sentenceArabicMeaning = document.getElementById('sentence-arabic-meaning');
@@ -1283,6 +1284,15 @@
         learnGenderFromGermanTerm(data.german_word);
         inspWordDe.textContent = data.german_word || word;
         inspWordAr.textContent = data.arabic_meaning ? `— ${data.arabic_meaning}` : '';
+        if (inspUsageSlot) {
+          inspUsageSlot.innerHTML = renderUsageMetaHTML(data.usage_meta);
+          inspUsageSlot.querySelectorAll('.usage-street-alt-btn').forEach((btn) => {
+            btn.onclick = (e) => {
+              e.stopPropagation();
+              speakGerman(cleanSpokenStreetAlt(btn.getAttribute('data-speak-alt')));
+            };
+          });
+        }
         if (inspPrepSlot) {
           inspPrepSlot.innerHTML = renderPrepositionMetaHTML(data.preposition_meta);
           inspPrepSlot.querySelectorAll('.prep-mini-ex-btn').forEach((btn) => {
@@ -1998,6 +2008,10 @@
     try { localStorage.setItem('german_clips_updated', String(Date.now())); } catch (_) {}
   }
 
+  function cleanSpokenStreetAlt(raw) {
+    return String(raw || '').replace(/\s*\/\s*/g, ', ').replace(/\.{3}/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
   function renderUsageMetaHTML(meta) {
     if (!meta || typeof meta !== 'object') return '';
     const freqMap = {
@@ -2014,8 +2028,9 @@
     };
     const freq = freqMap[meta.frequency] || freqMap.medium;
     const ctxLabel = ctxMap[meta.context] || ctxMap.work;
-    const altHtml = meta.street_alternative
-      ? `<button type="button" class="usage-street-alt-btn de-text" data-speak-alt="${escapeHtml(meta.street_alternative)}" title="بديل شائع في الشارع الألماني — اضغط للاستماع">💡 في الشارع: ${escapeHtml(meta.street_alternative)} 🔊</button>`
+    const altClean = String(meta.street_alternative || '').trim();
+    const altHtml = altClean
+      ? `<button type="button" class="usage-street-alt-btn" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(altClean))}" title="بديل شائع في الشارع الألماني — اضغط للاستماع"><span>🗣️ في الشارع بيقولوا أكتر:</span> <span class="de-text" dir="ltr">${escapeHtml(altClean)}</span> <span>🔊</span></button>${meta.street_alt_note_ar ? `<span class="usage-street-note-ar">(${escapeHtml(meta.street_alt_note_ar)})</span>` : ''}`
       : '';
     const noteHtml = meta.spoken_note
       ? `<span class="usage-note-text">• ${escapeHtml(meta.spoken_note)}</span>`
@@ -2251,7 +2266,7 @@
       card.querySelectorAll('.usage-street-alt-btn').forEach((btn) => {
         btn.onclick = (e) => {
           e.stopPropagation();
-          speakGerman(btn.getAttribute('data-speak-alt'));
+          speakGerman(cleanSpokenStreetAlt(btn.getAttribute('data-speak-alt')));
         };
       });
       card.querySelectorAll('.prep-mini-ex-btn').forEach((btn) => {
@@ -2384,7 +2399,7 @@
       state.clipsList = data.items || [];
       renderClips();
 
-      const hasMissingUsage = state.clipsList.some((c) => !c.usage_meta);
+      const hasMissingUsage = state.clipsList.some((c) => !c.usage_meta || c.usage_meta.usage_schema_version !== 2);
       if (hasMissingUsage && !isEnrichingClipUsage) {
         isEnrichingClipUsage = true;
         fetch('/api/clips/enrich-usage', { method: 'POST' })
