@@ -9,7 +9,7 @@ from app.config import GEMINI_API_KEY
 
 logger = logging.getLogger("usage_analyzer")
 
-USAGE_SCHEMA_VERSION = 5
+USAGE_SCHEMA_VERSION = 6
 VALID_FREQUENCIES = {"daily", "medium", "rare"}
 VALID_CONTEXTS = {"street", "work", "news_politics", "literary", "technical"}
 VALID_POS = {"noun", "verb", "adjective", "phrase"}
@@ -26,17 +26,32 @@ POS_AR: Dict[str, str] = {
     "phrase": "تعبير",
 }
 
-WORK_LABEL_DEFAULT = "💼 في العمل / الرسمي"
-STREET_LABEL_DEFAULT = "🗣️ في الشارع / اليومي"
-NOUN_TO_VERB_NOTE_AR = "بدل التعبير الاسمي الرسمي، في الكلام اليومي يستخدمون هذا الفعل"
+GRAMMAR_AR_MAP: Dict[str, str] = {
+    "accusative": "مفعول به (+A)",
+    "dative": "داتيف (+D)",
+    "genitive": "مضاف إليه (+G)",
+    "nominative": "مرفوع (+N)",
+    "noun": "اسم",
+    "verb": "فعل",
+    "adjective": "صفة",
+    "phrase": "تعبير",
+}
 
-# Allow impersonal 'es' inside infinitive verb idioms like 'es kurz machen' or 'es ruhig angehen lassen',
-# while strictly blocking personal conjugated pronouns & finite verb forms.
+WORK_LABEL_DEFAULT = "💼 العمل:"
+STREET_LABEL_DEFAULT = "🗣️ الشارع:"
+
 _CONJUGATED_PRONOUN_OR_VERB_RE = re.compile(
     r"(?:^|[\s/])(ich|du|er|sie|wir|ihr|mir|dir|ihm|uns|euch|sieht|steht|kriegt|kriege|meldet|macht|gehe|geht|habe|bist|ist|kann|muss|will|soll|mag)(?:$|[\s/.,!?])",
     re.IGNORECASE,
 )
-_ENGLISH_POS_LEAK_RE = re.compile(r"\b(noun|verb|adjective|phrase)\b", re.IGNORECASE)
+_ENGLISH_LEAK_RE = re.compile(
+    r"\b(noun|verb|adjective|phrase|accusative|dative|genitive|nominative)\b",
+    re.IGNORECASE,
+)
+_WARNING_PREFIX_RE = re.compile(
+    r"^(?:⚠️\s*)?(?:تنبيه\s*المعنى|فرق\s*المعنى|تنبيه\s*هام|تنبيه|ملاحظة|تحذير)\s*[:：\-–—]\s*",
+    re.IGNORECASE,
+)
 
 _BANNED_GENERIC_NOTES = {
     "مفردة شائعة في الحياة اليومية.",
@@ -51,15 +66,12 @@ _BANNED_GENERIC_NOTES = {
     "تعبير عملي شائع في المحادثات اليومية",
 }
 
-_BANNED_VAGUE_PHRASES = (
-    "أكثر طبيعية في الكلام العادي",
-    "شائع في الكلام العادي",
-    "تعبير شائع في الشارع",
-    "مستخدم في الكلام اليومي",
-    "تعبير شائع",
-    "كلمة شائعة",
-)
 _BANNED_PREPOSITIONS = {"ohne", "none", "null", "بدون", "n/a", "-", "kein", "keine"}
+_META_EXAMPLE_SIGNATURES = (
+    "In aktuellen Diskussionen spielt der Ausdruck",
+    "Im Berufsalltag und im Studium begegnet man",
+    "Für die B2-Prüfung sollte man",
+)
 
 
 def has_arabic_chars(text: Any) -> bool:
@@ -72,13 +84,43 @@ def has_foreign_script(text: Any) -> bool:
     return bool(_FOREIGN_SCRIPT_RE.search(str(text or "")))
 
 
-def _localize_pos_ar(text: Any) -> str:
-    """Removes any accidental raw English POS words (noun/verb/adjective/phrase) from Arabic text."""
+def _localize_arabic_terms(text: Any) -> str:
+    """Replaces accidental raw English POS/case words with clean Arabic/German-notation equivalents."""
     s = str(text or "").strip()
     if not s:
         return ""
-    s = _ENGLISH_POS_LEAK_RE.sub(lambda m: POS_AR.get(m.group(1).lower(), m.group(1)), s)
+    s = _ENGLISH_LEAK_RE.sub(lambda m: GRAMMAR_AR_MAP.get(m.group(1).lower(), m.group(1)), s)
     return re.sub(r"\s+", " ", s).strip()
+
+
+def _strip_warning_prefix(text: Any) -> Optional[str]:
+    """Strips repeated leading warning prefixes like 'تنبيه:' or 'تنبيه المعنى:'."""
+    s = _localize_arabic_terms(text)
+    if not s or s.lower() in ("null", "none", "-", "n/a"):
+        return None
+    while True:
+        cleaned = _WARNING_PREFIX_RE.sub("", s).strip()
+        if cleaned == s:
+            break
+        s = cleaned
+    if not s or not has_arabic_chars(s) or has_foreign_script(s):
+        return None
+    words = s.split()
+    if len(words) > 16:
+        s = " ".join(words[:16])
+    return s
+
+
+def _has_embedded_german_sentence(text: Any) -> bool:
+    """Detects full multi-word German sentences stuffed inside Arabic usage explanations."""
+    s = str(text or "").strip()
+    if not s:
+        return False
+    if re.search(r"(?:^|[:：]\s*)[A-ZÄÖÜ][a-zäöüß]+(?:\s+[A-Za-zÄÖÜäöüß]+){3,}[.!?]?", s):
+        return True
+    if re.search(r"[A-Za-zÄÖÜäöüß]+(?:\s+[A-Za-zÄÖÜäöüß]+){4,}", s):
+        return True
+    return False
 
 
 def _is_banned_generic_note(note: Any) -> bool:
@@ -173,18 +215,10 @@ def _looks_like_conjugated_sentence(sentence: Any) -> bool:
     s = str(sentence or "").strip()
     if not s or len(s) < 8 or has_arabic_chars(s) or "..." in s or "…" in s:
         return False
+    if any(sig in s for sig in _META_EXAMPLE_SIGNATURES):
+        return False
     words = [w for w in s.split() if w]
     return len(words) >= 3 and s[-1] in ".!?"
-
-
-def _is_vague_why(why: Any) -> bool:
-    s = str(why or "").strip()
-    if not s or not has_arabic_chars(s) or has_foreign_script(s):
-        return True
-    if len(s.split()) < 5:
-        return True
-    stripped = s.rstrip(".!؟، ").strip()
-    return stripped in _BANNED_VAGUE_PHRASES or stripped in _BANNED_GENERIC_NOTES
 
 
 def sanitize_street_alternative(
@@ -194,9 +228,9 @@ def sanitize_street_alternative(
     alt_pos: Optional[str] = None,
 ) -> Optional[str]:
     """
-    Strictly validates `street_alternative` for v5:
+    Strictly validates `street_alternative` for v6:
     - Pure German base dictionary / infinitive form ONLY (NEVER '...' ellipsis splits or conjugated pronouns/verbs).
-    - Allows infinitive idioms like 'es kurz machen' as long as it ends in infinitive and has no doubled verb typo.
+    - Allows infinitive idioms like 'es kurz machen'.
     - Never repeats normalized headword or mixes noun/verb across '/'.
     """
     if raw_alt is None:
@@ -222,7 +256,6 @@ def sanitize_street_alternative(
         if "..." in p or "…" in p or _CONJUGATED_PRONOUN_OR_VERB_RE.search(p):
             continue
         toks_low = [w.lower() for w in p.split() if w]
-        # Reject finite 'es geht' / doubled verb typo 'machen kurz machen'
         if toks_low and toks_low[0] == "es" and not (toks_low[-1].endswith(("en", "ern", "eln")) or toks_low[-1] in ("sein", "tun")):
             continue
         if len(toks_low) >= 3 and toks_low[0] == toks_low[-1] and toks_low[0].endswith(("en", "ern", "eln")):
@@ -271,13 +304,17 @@ def _original_natural_meta(
     context: str,
     spoken_note: str,
     headword_pos: str,
+    quick_example: str,
+    quick_example_ar: str,
     schema_version: int = USAGE_SCHEMA_VERSION,
 ) -> Dict[str, Any]:
     return {
         "usage_schema_version": schema_version,
         "frequency": frequency,
         "context": context,
-        "spoken_note": _localize_pos_ar(spoken_note),
+        "spoken_note": _localize_arabic_terms(spoken_note),
+        "quick_example": quick_example,
+        "quick_example_ar": _localize_arabic_terms(quick_example_ar),
         "headword_pos": headword_pos,
         "street_mode": "original_is_natural",
         "street_alternative": None,
@@ -286,8 +323,6 @@ def _original_natural_meta(
         "street_alt_grammar": None,
         "street_alt_preposition": None,
         "street_usage_pct": None,
-        "same_context": False,
-        "why_street_ar": None,
         "work_vs_street": None,
         "meaning_scope_warning_ar": None,
         "pos_shift_note_ar": None,
@@ -310,15 +345,22 @@ def _clean_alt_preposition(raw_prep: Any) -> Optional[str]:
     return s
 
 
-def is_usage_meta_valid_v5(meta: Any, word: str = "") -> bool:
-    """Strict v5 DB & cache guard: rejects dummy notes, enforces work_vs_street contrast & infinitive-only rules."""
+def is_usage_meta_valid_v6(meta: Any, word: str = "") -> bool:
+    """Strict v6 DB & cache guard: compact Work-vs-Street, mandatory quick_example, zero English grammar leaks or duplicated warnings."""
     if not isinstance(meta, dict):
         return False
     if meta.get("usage_schema_version") != USAGE_SCHEMA_VERSION:
         return False
 
     note = str(meta.get("spoken_note") or "").strip()
-    if _is_banned_generic_note(note) or _ENGLISH_POS_LEAK_RE.search(note):
+    if _is_banned_generic_note(note) or _ENGLISH_LEAK_RE.search(note):
+        return False
+
+    q_de = str(meta.get("quick_example") or "").strip()
+    q_ar = str(meta.get("quick_example_ar") or "").strip()
+    if not _looks_like_conjugated_sentence(q_de) or has_foreign_script(q_de):
+        return False
+    if not q_ar or not has_arabic_chars(q_ar) or has_foreign_script(q_ar) or _ENGLISH_LEAK_RE.search(q_ar):
         return False
 
     mode = str(meta.get("street_mode") or "").strip()
@@ -361,7 +403,7 @@ def is_usage_meta_valid_v5(meta: Any, word: str = "") -> bool:
     grammar_ar = str(meta.get("street_alt_grammar") or "").strip()
     if not meaning_ar or not has_arabic_chars(meaning_ar) or has_foreign_script(meaning_ar):
         return False
-    if not grammar_ar or not has_arabic_chars(grammar_ar) or has_foreign_script(grammar_ar):
+    if not grammar_ar or not has_arabic_chars(grammar_ar) or has_foreign_script(grammar_ar) or _ENGLISH_LEAK_RE.search(grammar_ar):
         return False
 
     prep_val = meta.get("street_alt_preposition")
@@ -374,10 +416,6 @@ def is_usage_meta_valid_v5(meta: Any, word: str = "") -> bool:
     if mode == "street_preferred" and pct < 70:
         return False
 
-    why = str(meta.get("why_street_ar") or "").strip()
-    if _is_vague_why(why) or _ENGLISH_POS_LEAK_RE.search(why):
-        return False
-
     wvs = meta.get("work_vs_street")
     if not isinstance(wvs, dict):
         return False
@@ -385,50 +423,56 @@ def is_usage_meta_valid_v5(meta: Any, word: str = "") -> bool:
     street_use = str(wvs.get("street_use_ar") or "").strip()
     if (
         not work_use or not has_arabic_chars(work_use) or has_foreign_script(work_use)
-        or len(work_use.split()) < 4 or _ENGLISH_POS_LEAK_RE.search(work_use)
+        or len(work_use.split()) < 3 or _ENGLISH_LEAK_RE.search(work_use)
+        or _has_embedded_german_sentence(work_use)
     ):
         return False
     if (
         not street_use or not has_arabic_chars(street_use) or has_foreign_script(street_use)
-        or len(street_use.split()) < 4 or _ENGLISH_POS_LEAK_RE.search(street_use)
+        or len(street_use.split()) < 3 or _ENGLISH_LEAK_RE.search(street_use)
+        or _has_embedded_german_sentence(street_use)
     ):
         return False
 
     warn_ar = meta.get("meaning_scope_warning_ar")
     if warn_ar is not None:
         w_s = str(warn_ar).strip()
-        if w_s and (not has_arabic_chars(w_s) or has_foreign_script(w_s) or _ENGLISH_POS_LEAK_RE.search(w_s)):
-            return False
+        if w_s:
+            if not has_arabic_chars(w_s) or has_foreign_script(w_s) or _ENGLISH_LEAK_RE.search(w_s) or _WARNING_PREFIX_RE.match(w_s):
+                return False
 
     if not _looks_like_conjugated_sentence(meta.get("street_example")) or has_foreign_script(meta.get("street_example")):
         return False
     ex_ar = str(meta.get("street_example_ar") or "").strip()
-    if not ex_ar or not has_arabic_chars(ex_ar) or has_foreign_script(ex_ar):
+    if not ex_ar or not has_arabic_chars(ex_ar) or has_foreign_script(ex_ar) or _ENGLISH_LEAK_RE.search(ex_ar):
         return False
 
     shift_note = str(meta.get("pos_shift_note_ar") or "").strip()
-    if _ENGLISH_POS_LEAK_RE.search(shift_note):
-        return False
-    if hpos == "noun" and apos == "verb" and not shift_note:
+    if _ENGLISH_LEAK_RE.search(shift_note):
         return False
 
     return True
 
 
+def is_usage_meta_valid_v5(meta: Any, word: str = "") -> bool:
+    """Compatibility alias routing older callers to strict v6 check."""
+    return is_usage_meta_valid_v6(meta, word)
+
+
 def is_usage_meta_valid_v4(meta: Any, word: str = "") -> bool:
-    """Compatibility alias routing older callers to strict v5 check."""
-    return is_usage_meta_valid_v5(meta, word)
+    """Compatibility alias routing older callers to strict v6 check."""
+    return is_usage_meta_valid_v6(meta, word)
 
 
 def is_usage_meta_valid_v3(meta: Any, word: str = "") -> bool:
-    """Compatibility alias routing older callers to strict v5 check."""
-    return is_usage_meta_valid_v5(meta, word)
+    """Compatibility alias routing older callers to strict v6 check."""
+    return is_usage_meta_valid_v6(meta, word)
 
 
 def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional[Dict[str, Any]]:
     """
-    Validates and normalizes AI-returned usage_meta into strict usage_schema_version == 5.
-    NEVER injects dummy fallback notes — returns None if spoken_note or core AI data is missing/generic!
+    Validates and normalizes AI-returned usage_meta into strict usage_schema_version == 6.
+    NEVER injects dummy fallback notes — returns None if spoken_note or quick_example is missing/invalid.
     """
     if not isinstance(raw, dict):
         return None
@@ -441,12 +485,19 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
     if ctx not in VALID_CONTEXTS:
         ctx = "work"
 
-    note = _localize_pos_ar(raw.get("spoken_note"))
+    note = _localize_arabic_terms(raw.get("spoken_note"))
     if _is_banned_generic_note(note):
         return None
     note_words = note.split()
-    if len(note_words) > 14:
-        note = " ".join(note_words[:14])
+    if len(note_words) > 10:
+        note = " ".join(note_words[:10])
+
+    q_de = str(raw.get("quick_example") or "").strip()
+    q_ar = _localize_arabic_terms(raw.get("quick_example_ar"))
+    if not _looks_like_conjugated_sentence(q_de) or has_foreign_script(q_de):
+        return None
+    if not q_ar or not has_arabic_chars(q_ar) or has_foreign_script(q_ar):
+        return None
 
     raw_hpos = str(raw.get("headword_pos") or "").strip().lower()
     hpos = raw_hpos if raw_hpos in VALID_POS else infer_headword_pos(word)
@@ -456,7 +507,7 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
     if raw_apos == "verb" and raw_alt_preview:
         prev_parts = [p.strip() for p in re.split(r"\s*/\s*", raw_alt_preview) if p.strip()]
         if prev_parts and all(
-            len(p.split()) == 1 and re.match(r"^[a-zäöüß-]+$", p) and not p.endswith(("en", "ern", "eln", "t", "st"))
+            (len(p.split()) == 1 and re.match(r"^[a-zäöüß-]+$", p) and not p.endswith(("en", "ern", "eln", "t", "st")))
             or p.lower() in ("erledigt", "fertig", "kaputt", "abgemacht", "bekannt", "bewusst", "vertraut")
             for p in prev_parts
         ):
@@ -469,7 +520,7 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
         raw_mode = "street_preferred" if alt else "original_is_natural"
 
     if raw_mode == "original_is_natural" or not alt:
-        return _original_natural_meta(freq, ctx, note, hpos)
+        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
 
     if raw_apos in VALID_POS:
         apos = raw_apos
@@ -485,7 +536,7 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
         apos = hpos
 
     if apos == "verb" and not all(_token_looks_like_verb_infinitive(p) for p in re.split(r"\s*/\s*", alt) if p.strip()):
-        return _original_natural_meta(freq, ctx, note, hpos)
+        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
 
     pct_val = raw.get("street_usage_pct")
     try:
@@ -502,58 +553,51 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
     else:
         pct = 50 if pct is None else max(35, min(69, pct))
 
-    meaning_ar = _localize_pos_ar(raw.get("street_alt_meaning_ar"))
-    grammar_ar = _localize_pos_ar(raw.get("street_alt_grammar"))
+    meaning_ar = _localize_arabic_terms(raw.get("street_alt_meaning_ar"))
+    grammar_ar = _localize_arabic_terms(raw.get("street_alt_grammar"))
     if not meaning_ar or not has_arabic_chars(meaning_ar) or has_foreign_script(meaning_ar):
-        return _original_natural_meta(freq, ctx, note, hpos)
+        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
     if not grammar_ar or not has_arabic_chars(grammar_ar) or has_foreign_script(grammar_ar):
-        grammar_ar = "بدون حرف جر — يُستخدم مباشرة في الجملة"
+        grammar_ar = "بدون حرف جر — مباشر"
 
     alt_prep = _clean_alt_preposition(raw.get("street_alt_preposition"))
 
-    why_ar = _localize_pos_ar(raw.get("why_street_ar"))
-    if _is_vague_why(why_ar):
-        return _original_natural_meta(freq, ctx, note, hpos)
-
     raw_wvs = raw.get("work_vs_street")
     if not isinstance(raw_wvs, dict):
-        return _original_natural_meta(freq, ctx, note, hpos)
-    work_use = _localize_pos_ar(raw_wvs.get("work_use_ar"))
-    street_use = _localize_pos_ar(raw_wvs.get("street_use_ar"))
+        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
+    work_use = _localize_arabic_terms(raw_wvs.get("work_use_ar"))
+    street_use = _localize_arabic_terms(raw_wvs.get("street_use_ar"))
     if (
-        not work_use or not has_arabic_chars(work_use) or has_foreign_script(work_use) or len(work_use.split()) < 4
-        or not street_use or not has_arabic_chars(street_use) or has_foreign_script(street_use) or len(street_use.split()) < 4
+        not work_use or not has_arabic_chars(work_use) or has_foreign_script(work_use)
+        or len(work_use.split()) < 3 or _has_embedded_german_sentence(work_use)
+        or not street_use or not has_arabic_chars(street_use) or has_foreign_script(street_use)
+        or len(street_use.split()) < 3 or _has_embedded_german_sentence(street_use)
     ):
-        return _original_natural_meta(freq, ctx, note, hpos)
+        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
 
-    same_ctx_raw = raw.get("same_context")
-    same_ctx = bool(same_ctx_raw) if isinstance(same_ctx_raw, bool) else str(same_ctx_raw).strip().lower() == "true"
+    if len(work_use.split()) > 15:
+        work_use = " ".join(work_use.split()[:15])
+    if len(street_use.split()) > 15:
+        street_use = " ".join(street_use.split()[:15])
 
-    warn_raw = _localize_pos_ar(raw.get("meaning_scope_warning_ar"))
-    warn_ar: Optional[str] = None
-    if warn_raw and warn_raw.lower() not in ("null", "none", "-") and has_arabic_chars(warn_raw) and not has_foreign_script(warn_raw):
-        warn_ar = warn_raw
+    warn_ar = _strip_warning_prefix(raw.get("meaning_scope_warning_ar"))
 
     ex_de = str(raw.get("street_example") or "").strip()
-    ex_ar = _localize_pos_ar(raw.get("street_example_ar"))
+    ex_ar = _localize_arabic_terms(raw.get("street_example_ar"))
     if not _looks_like_conjugated_sentence(ex_de) or not ex_ar or not has_arabic_chars(ex_ar) or has_foreign_script(ex_de) or has_foreign_script(ex_ar):
-        return _original_natural_meta(freq, ctx, note, hpos)
+        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
 
     shift_note: Optional[str] = None
     if apos != hpos:
-        raw_shift = _localize_pos_ar(raw.get("pos_shift_note_ar"))
-        if raw_shift and raw_shift.lower() not in ("null", "none", "-") and has_arabic_chars(raw_shift) and not has_foreign_script(raw_shift):
-            shift_note = raw_shift
-        elif hpos == "noun" and apos == "verb":
-            shift_note = NOUN_TO_VERB_NOTE_AR
-        else:
-            shift_note = f"تحوّل في الاستخدام اليومي من {POS_AR.get(hpos, 'كلمة')} إلى {POS_AR.get(apos, 'تعبير')}"
+        shift_note = f"{POS_AR.get(hpos, 'كلمة')} ← {POS_AR.get(apos, 'تعبير')}"
 
     return {
         "usage_schema_version": USAGE_SCHEMA_VERSION,
         "frequency": freq,
         "context": ctx,
         "spoken_note": note,
+        "quick_example": q_de,
+        "quick_example_ar": q_ar,
         "headword_pos": hpos,
         "street_mode": raw_mode,
         "street_alternative": alt,
@@ -562,8 +606,6 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
         "street_alt_grammar": grammar_ar,
         "street_alt_preposition": alt_prep,
         "street_usage_pct": pct,
-        "same_context": same_ctx,
-        "why_street_ar": why_ar,
         "work_vs_street": {
             "work_label": WORK_LABEL_DEFAULT,
             "work_use_ar": work_use,
@@ -585,9 +627,8 @@ def _strip_json_fences(raw_text: str) -> str:
 
 def enrich_usage_batch_ai(items: List[Dict[str, Any]]) -> Dict[int, Dict[str, Any]]:
     """
-    Analyzes Real-Life Native Usage & Work-vs-Street comparison (Schema v5) for vocabulary items.
-    NEVER returns or persists dummy fallbacks on API errors — failed items are omitted so SQLite
-    stays untouched and retries cleanly later.
+    Analyzes Real-Life Native Usage, Starter Example, & Compact Work-vs-Street comparison (Schema v6).
+    NEVER returns or persists dummy fallbacks on API errors.
     """
     if not items:
         return {}
@@ -602,41 +643,32 @@ def enrich_usage_batch_ai(items: List[Dict[str, Any]]) -> Dict[int, Dict[str, An
     ]
 
     prompt = f"""Du bist ein hochpräziser DACH-Deutsch-Muttersprachler und didaktischer Linguist für arabischsprachige Lernende.
-Analysiere jedes Wort aus der Liste im **Schema v5** — mit klarem Vergleich: **💼 العمل / الرسمي (Work/Formal)** vs. **🗣️ الشارع / اليومي (Street/Casual)**!
+Analysiere jedes Wort aus der Liste im **Schema v6** — KOMPAKT, PRÄZISE, OHNE FÜLLER!
 
 STRENGE REGELN (GLOBAL FÜR ALLE WÖRTER):
-1. AKTIV ALLTAGSIDIOME & NAHE SYNONYME PRÜFEN:
-   - Überspringe ein Wort NICHT einfach als "normal", wenn Deutsche im lockeren Alltag ein viel natürlicheres Synonym oder eine gesprochene Wendung nutzen!
-   - Beispiele für echte Work-vs.-Street Kontraste:
-     * "abgeschlossen" (als Adjektiv) -> `street_alternative`: `"erledigt / fertig"` (`street_alt_pos`: `"adjective"`). Erkläre klar in `work_vs_street`: `abgeschlossen` = große Projekte/Studium/Verträge (عمل/رسمي) vs. `erledigt / fertig` = alltägliche Aufgaben/Hausarbeit (شارع/يومي).
-     * "ab/kürzen" -> `street_alternative`: `"es kurz machen"` (`street_alt_pos`: `"verb"`, Infinitiv!). Setze `meaning_scope_warning_ar`: `"تنبيه: (es kurz machen) تُستخدم لاختصار الكلام فقط، أما لاختصار الطريق فنستخدم (abkürzen) حتى في الشارع."`
-     * "der Ablauf" -> prüfe echten Alltagskontrast (z.B. wie es läuft / Frist vs. formeller Prozess/Vertragsablauf).
-     * "Anspruch haben auf + AKK" -> `"zustehen"` (`verb`).
-     * "die Abmeldung" -> `"sich abmelden"` (`verb`).
-   - "original_is_natural": NUR setzen, wenn das Wort selbst bereits das #1 Alltagswort OHNE besseren Street-Ersatz ist (z.B. "gehen", "schlafen", "Abreise"). Dann `street_alternative: null` und `work_vs_street: null`.
-2. IMMER SAUBERE GRUND- / INFINITIVFORM IN "street_alternative":
-   - Verben/Wendungen IMMER ungetrennt im Infinitiv (`"zustehen"`, `"gut aussehen"`, `"sich abmelden"`, `"es kurz machen"`).
-   - VERBOTEN: `"..."` Auslassungspunkte oder konjugierte Formen (`ich`, `du`, `er`, `sie`, `mir`, `dir`, `sieht`, `steht`, `wir machen...`)!
-3. BEDEUTUNG, GRAMMATIK, ARBEIT VS. STRASSE & BEISPIEL (PFLICHT bei alternative != null):
-   - `"street_alt_meaning_ar"`: Präzise arabische Bedeutung.
-   - `"street_alt_grammar"`: Klare Regel ob mit/ohne Präposition + Kasus (`بدون حرف جر — الشخص Dativ (+D)` oder `يحتاج حرف الجر ...`).
-   - `"street_alt_preposition"`: z.B. `"auf +A"` oder `null`.
-   - `"why_street_ar"`: Konkreter Grund WARUM (keine leeren Floskeln!).
-   - `"work_vs_street"`: Objekt mit:
-     * `"work_label"`: `"💼 في العمل / الرسمي"`
-     * `"work_use_ar"`: Wann/wobei das Originalwort im Beruf/Schriftlichen genutzt wird (konkret!).
-     * `"street_label"`: `"🗣️ في الشارع / اليومي"`
-     * `"street_use_ar"`: Was Muttersprachler stattdessen im Alltag sagen und warum.
-   - `"meaning_scope_warning_ar"`: Arabischer Warnhinweis falls die Alternative nur EINE Bedeutung abdeckt (wie bei `ab/kürzen` -> `es kurz machen`), sonst `null`.
-   - `"street_example"` + `"street_example_ar"`: Kurzer, natürlicher konjugierter deutscher Satz mit der **Alternative** + arabische Übersetzung.
-4. SPEZIFISCHE `"spoken_note"` & REINE ARABISCHE POS-LABELS:
-   - `"frequency"`: `"daily"` | `"medium"` | `"rare"`
-   - `"context"`: `"street"` | `"work"` | `"news_politics"` | `"literary"` | `"technical"`
-   - `"spoken_note"`: PFLICHT AUF ARABISCH — speziell für DIESES Wort (max 12 Wörter). STRENG VERBOTEN sind generische Platzhalter wie `"مفردة شائعة في الحياة اليومية."`!
-   - KEINE englischen POS-Wörter (`noun`, `verb`, `adjective`, `phrase`) in arabischen Texten! Nur اسم / فعل / صفة / تعبير.
+1. `quick_example` + `quick_example_ar` (PFLICHT FÜR JEDES WORT!):
+   - Gib für JEDES Wort einen kurzen, natürlichen konjugierten Starter-Satz (6-12 Wörter) mit dem **Ausgangswort selbst** (z.B. für `abrufbar`: `"Die Tickets sind ab sofort online abrufbar."`) + knappe arabische Übersetzung.
+2. AKTIV ALLTAGSIDIOME & NAHE SYNONYME PRÜFEN:
+   - `"abgeschlossen"` (`adjective`) -> `"erledigt / fertig"` (`adjective`)
+   - `"ab/kürzen"` (`verb`) -> `"es kurz machen"` (`verb`) + `meaning_scope_warning_ar`
+   - `"abrufbar"` (`adjective`) -> `"da sein"` (`verb`)
+   - `"absorbieren"` (`verb`) -> `"aufnehmen"` (`verb`)
+   - `"original_is_natural"`: NUR wenn das Wort selbst bereits das #1 Alltagswort OHNE besseren Street-Ersatz ist (z.B. `"ab/sacken"` falls fachspezifisch, `"Abreise"`, `"gehen"`). Dann `street_alternative: null`, `work_vs_street: null`.
+3. IMMER SAUBERE GRUND- / INFINITIVFORM IN `"street_alternative"`:
+   - Nur ungetrennter Infinitiv/Grundform (`"es kurz machen"`, `"da sein"`, `"zustehen"`, `"erledigt / fertig"`). VERBOTEN: `"..."` oder konjugierte Formen!
+4. ULTRA-KOMPAKTE BESCHREIBUNG (KEIN WORTREICHER BALLAST!):
+   - `"spoken_note"`: Max 6-8 arabische Wörter für dieses Wort (KEINE generischen Platzhalter wie `"مفردة شائعة في الحياة اليومية."`).
+   - `"work_vs_street"`:
+     * `"work_use_ar"`: **MAX 8-10 arabische Wörter** (wann im Beruf/Formellen; KEIN ganzer deutscher Satz!).
+     * `"street_use_ar"`: **MAX 8-10 arabische Wörter** (wann im Alltag; **STRENG VERBOTEN**: keinen deutschen Beispielsatz hier einfügen!).
+   - KEIN redundantes `"why_street_ar"`-Feld!
+   - `"meaning_scope_warning_ar"`: Optional, **MAX 10 Wörter**, und **OHNE** führendes `"تنبيه:"` oder `"ملاحظة:"` (z.B. `"(es kurz machen) للكلام فقط؛ للطريق نستخدم abkürzen."`), sonst `null`.
+   - `"street_example"` + `"street_example_ar"`: Ein einziger kurzer konjugierter Satz mit der Alternative + arabische Übersetzung.
+5. NULL ENGLISCHE GRAMMATIK- ODER POS-WÖRTER:
+   - NIEMALS `accusative`, `dative`, `genitive`, `nominative`, `noun`, `verb`, `adjective`, `phrase` auf Englisch in arabischen Feldern! Nutze nur: `+A` / `مفعول به (+A)`, `+D` / `داتيف (+D)`, اسم / فعل / صفة / تعبير.
 
 JSON-Felder pro Item:
-`"id"`, `"frequency"`, `"context"`, `"spoken_note"`, `"headword_pos"`, `"street_mode"`, `"street_alternative"`, `"street_alt_pos"`, `"street_alt_meaning_ar"`, `"street_alt_grammar"`, `"street_alt_preposition"`, `"street_usage_pct"`, `"same_context"`, `"why_street_ar"`, `"work_vs_street"`, `"meaning_scope_warning_ar"`, `"pos_shift_note_ar"`, `"street_example"`, `"street_example_ar"`.
+`"id"`, `"frequency"` (`"daily"|"medium"|"rare"`), `"context"` (`"street"|"work"|"news_politics"|"literary"|"technical"`), `"spoken_note"`, `"quick_example"`, `"quick_example_ar"`, `"headword_pos"`, `"street_mode"`, `"street_alternative"`, `"street_alt_pos"`, `"street_alt_meaning_ar"`, `"street_alt_grammar"`, `"street_alt_preposition"`, `"street_usage_pct"`, `"work_vs_street"` (`{{"work_use_ar": "...", "street_use_ar": "..."}}`), `"meaning_scope_warning_ar"`, `"street_example"`, `"street_example_ar"`.
 
 Input:
 {json.dumps(compact_input, ensure_ascii=False)}
@@ -673,7 +705,7 @@ Antworte ausschließlich als JSON-Objekt: {{"items": [...]}}"""
                         wid = int(entry["id"])
                         src = src_by_id.get(wid, {})
                         normed = normalize_usage_meta(entry, src.get("word", ""), src.get("arabic", ""))
-                        if normed and is_usage_meta_valid_v5(normed, src.get("word", "")):
+                        if normed and is_usage_meta_valid_v6(normed, src.get("word", "")):
                             result[wid] = normed
                     if result:
                         break

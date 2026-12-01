@@ -1029,17 +1029,77 @@ body {
   font-size: 0.76rem;
 }
 
+.starter-ex-box {
+  margin-top: 7px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-inline-start: 3px solid #38bdf8;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.starter-ex-de-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  direction: ltr;
+  text-align: left;
+}
+
+.starter-ex-speak {
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  color: #0369a1;
+  border-radius: 6px;
+  padding: 0 5px;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.starter-ex-speak:hover {
+  background: #bae6fd;
+}
+
+.starter-ex-de {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.45;
+}
+
+.starter-target-mark {
+  background: #fef3c7;
+  color: #92400e;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-weight: 800;
+}
+
+.starter-ex-ar {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.4;
+  direction: rtl;
+  text-align: right;
+}
+
 .usage-street-alt-btn {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
   background: #0f766e;
   color: #ffffff;
   border: 1px solid #0d9488;
-  padding: 2px 9px;
+  padding: 1px 8px;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 800;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -1051,13 +1111,13 @@ body {
 
 .usage-street-box {
   width: 100%;
-  margin-top: 5px;
-  padding: 6px 9px;
+  margin-top: 4px;
+  padding: 5px 8px;
   border-radius: 9px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
 }
 
 .usage-street-box.mode-preferred {
@@ -1087,27 +1147,11 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .usage-street-title {
   font-weight: 800;
-}
-
-.usage-pct-pill {
-  background: rgba(15, 118, 110, 0.12);
-  color: #0f766e;
-  border: 1px solid rgba(13, 148, 136, 0.3);
-  padding: 1px 6px;
-  border-radius: 9999px;
-  font-size: 0.7rem;
-  font-weight: 800;
-}
-
-.usage-street-box.mode-both .usage-pct-pill {
-  background: rgba(71, 85, 105, 0.12);
-  color: #334155;
-  border-color: rgba(100, 116, 139, 0.3);
 }
 
 .usage-pos-badge {
@@ -1119,24 +1163,31 @@ body {
   font-weight: 700;
 }
 
-.usage-pos-shift-note {
+.usage-pos-shift-inline {
   color: #9a3412;
   background: #ffedd5;
   border: 1px solid #fed7aa;
-  padding: 1px 6px;
-  border-radius: 6px;
-  font-size: 0.72rem;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 0.68rem;
   font-weight: 700;
 }
 
 .usage-street-ex-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding-top: 3px;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 4px;
   border-top: 1px dashed rgba(15, 118, 110, 0.22);
-  line-height: 1.45;
+  line-height: 1.4;
+}
+
+.usage-street-ex-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  direction: ltr;
+  text-align: left;
 }
 
 .usage-street-box.mode-both .usage-street-ex-row {
@@ -1152,6 +1203,7 @@ body {
   font-size: 0.72rem;
   cursor: pointer;
   opacity: 0.85;
+  flex-shrink: 0;
 }
 
 .usage-street-ex-speak:hover {
@@ -1166,12 +1218,9 @@ body {
 .usage-street-ex-ar {
   color: #475569;
   font-weight: 600;
-}
-
-.usage-street-note-ar {
-  color: #0f766e;
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: 0.72rem;
+  direction: rtl;
+  text-align: right;
 }
 
 .usage-alt-meaning {
@@ -1183,9 +1232,9 @@ body {
   background: rgba(15, 118, 110, 0.1);
   color: #0f766e;
   border: 1px solid rgba(13, 148, 136, 0.28);
-  padding: 1px 7px;
-  border-radius: 7px;
-  font-size: 0.72rem;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.7rem;
   font-weight: 700;
 }
 
@@ -1199,12 +1248,12 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 0.74rem;
-  line-height: 1.5;
+  font-size: 0.73rem;
+  line-height: 1.4;
   color: #1e293b;
   background: rgba(255, 255, 255, 0.75);
-  border-radius: 7px;
-  padding: 4px 8px;
+  border-radius: 6px;
+  padding: 4px 7px;
   direction: rtl;
   unicode-bidi: plaintext;
   overflow-wrap: anywhere;
@@ -1221,13 +1270,13 @@ body {
 }
 
 .usage-scope-warn {
-  margin-top: 2px;
+  margin-top: 1px;
   background: #fffbeb;
   color: #92400e;
   border: 1px solid #fde68a;
   border-radius: 6px;
   padding: 2px 7px;
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   font-weight: 700;
 }
 

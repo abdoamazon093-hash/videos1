@@ -48,7 +48,7 @@ from app.gemini_service import (
     correct_sentence,
     explain_clip,
     explain_word,
-    is_usage_meta_valid_v5,
+    is_usage_meta_valid_v6,
     normalize_usage_meta,
 )
 from app.preposition_service import (
@@ -298,11 +298,11 @@ async def word_lookup_endpoint(payload: WordRequest):
         lookup_term = cached.get("german_word") or clean_word
         prep_meta = lookup_known_preposition(lookup_term)
         usage_meta = cached.get("usage_meta")
-        if not is_usage_meta_valid_v5(usage_meta, lookup_term):
+        if not is_usage_meta_valid_v6(usage_meta, lookup_term):
             try:
                 u_map = await asyncio.to_thread(analyze_usage_batch, [lookup_term])
                 candidate = u_map.get(lookup_term)
-                usage_meta = candidate if is_usage_meta_valid_v5(candidate, lookup_term) else None
+                usage_meta = candidate if is_usage_meta_valid_v6(candidate, lookup_term) else None
             except Exception:
                 usage_meta = None
         return {**cached, "usage_meta": usage_meta, "preposition_meta": prep_meta, "cached": True, "elapsed_ms": elapsed_ms}
@@ -533,10 +533,10 @@ def _sync_vocab_special_sync(text: str = "", is_special: bool = False, clear_all
 
 @app.post("/api/clips/enrich-usage", tags=["Clips"])
 async def enrich_clips_usage_endpoint():
-    """Enriches any saved clips missing or stale (< v5) usage_meta in SQLite via a fast batch AI call.
-    NEVER overwrites SQLite with dummy fallbacks — only validated v5 records are persisted."""
+    """Enriches any saved clips missing or stale (< v6) usage_meta in SQLite via a fast batch AI call.
+    NEVER overwrites SQLite with dummy fallbacks — only validated v6 records are persisted."""
     clips = get_clips()
-    missing = [c for c in clips if not is_usage_meta_valid_v5(c.get("usage_meta"), c.get("text", ""))]
+    missing = [c for c in clips if not is_usage_meta_valid_v6(c.get("usage_meta"), c.get("text", ""))]
     if not missing:
         return {"status": "ok", "enriched_count": 0, "items": clips}
 
@@ -546,7 +546,7 @@ async def enrich_clips_usage_endpoint():
     saved_count = 0
     for c in target_batch:
         meta = usage_map.get(c["text"])
-        if meta and is_usage_meta_valid_v5(meta, c["text"]):
+        if meta and is_usage_meta_valid_v6(meta, c["text"]):
             update_clip(clip_id=c["id"], usage_meta=meta)
             saved_count += 1
 

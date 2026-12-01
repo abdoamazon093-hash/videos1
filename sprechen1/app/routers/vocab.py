@@ -128,13 +128,13 @@ def get_document_words(
             syn_list = json.loads(r["synonym_list_json"] or "[]")
             is_v = bool(r["is_verb"])
             c_case = r["grammatical_case"] if ("grammatical_case" in r.keys() and r["grammatical_case"] and r["grammatical_case"] != "none") else classify_case(r["synonym"], r["word"], is_v)
-            from app.services.usage_analyzer import is_usage_meta_valid_v5
+            from app.services.usage_analyzer import is_usage_meta_valid_v6
             raw_usage = r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""
             usage_meta = None
             if raw_usage:
                 try:
                     parsed_usage = json.loads(raw_usage)
-                    if is_usage_meta_valid_v5(parsed_usage, r["word"]):
+                    if is_usage_meta_valid_v6(parsed_usage, r["word"]):
                         usage_meta = parsed_usage
                 except Exception:
                     usage_meta = None
@@ -555,10 +555,10 @@ class UsageBatchRequest(BaseModel):
 @router.post("/vocab/usage-meta/batch")
 async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
     """
-    Returns Real-Life Native Usage & Work-vs-Street metadata (Schema v5) for requested word_ids.
-    NEVER overwrites SQLite with dummy fallbacks — only validated v5 entries are saved.
+    Returns Real-Life Native Usage, Starter Example, & Work-vs-Street metadata (Schema v6) for requested word_ids.
+    NEVER overwrites SQLite with dummy fallbacks — only validated v6 entries are saved.
     """
-    from app.services.usage_analyzer import enrich_usage_batch_ai, is_usage_meta_valid_v5
+    from app.services.usage_analyzer import enrich_usage_batch_ai, is_usage_meta_valid_v6
     clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:15]
     if not clean_ids:
         return {"usage_map": {}}
@@ -581,7 +581,7 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
             if raw:
                 try:
                     parsed = json.loads(raw)
-                    if is_usage_meta_valid_v5(parsed, r["word"]):
+                    if is_usage_meta_valid_v6(parsed, r["word"]):
                         usage_map[str(wid)] = parsed
                         continue
                 except Exception:
@@ -594,7 +594,7 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
             for wid, meta in enriched.items():
                 if not isinstance(meta, dict):
                     continue
-                if not is_usage_meta_valid_v5(meta, word_by_id.get(int(wid), "")):
+                if not is_usage_meta_valid_v6(meta, word_by_id.get(int(wid), "")):
                     continue
                 meta_json = json.dumps(meta, ensure_ascii=False)
                 conn.execute(

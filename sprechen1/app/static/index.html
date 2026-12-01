@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v32)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v33)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -351,15 +351,72 @@
       font-weight: 600;
       font-size: 11px;
     }
+    .starter-ex-box {
+      margin-top: 7px;
+      padding: 6px 9px;
+      border-radius: 9px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-inline-start: 3px solid #38bdf8;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .starter-ex-box.compact {
+      margin-top: 4px;
+      padding: 4px 7px;
+    }
+    .starter-ex-de-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      direction: ltr;
+      text-align: left;
+    }
+    .starter-ex-speak {
+      background: #e0f2fe;
+      border: 1px solid #bae6fd;
+      color: #0369a1;
+      border-radius: 6px;
+      padding: 0 5px;
+      font-size: 11px;
+      line-height: 1.45;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .starter-ex-speak:hover {
+      background: #bae6fd;
+    }
+    .starter-ex-de {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.45;
+    }
+    .starter-target-mark {
+      background: #fef3c7;
+      color: #92400e;
+      padding: 0 3px;
+      border-radius: 4px;
+      font-weight: 800;
+    }
+    .starter-ex-ar {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      line-height: 1.4;
+      direction: rtl;
+      text-align: right;
+    }
     .usage-street-alt-btn {
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 5px;
+      gap: 4px;
       background: #0f766e;
       color: #ffffff;
       border: 1px solid #0d9488;
-      padding: 2px 9px;
+      padding: 1px 8px;
       border-radius: 9999px;
       font-size: 11px;
       font-weight: 800;
@@ -371,8 +428,8 @@
     }
     .usage-street-box {
       width: 100%;
-      margin-top: 5px;
-      padding: 6px 9px;
+      margin-top: 4px;
+      padding: 5px 8px;
       border-radius: 9px;
       display: flex;
       flex-direction: column;
@@ -402,24 +459,10 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
     }
     .usage-street-title {
       font-weight: 800;
-    }
-    .usage-pct-pill {
-      background: rgba(15, 118, 110, 0.12);
-      color: #0f766e;
-      border: 1px solid rgba(13, 148, 136, 0.3);
-      padding: 1px 6px;
-      border-radius: 9999px;
-      font-size: 10px;
-      font-weight: 800;
-    }
-    .usage-street-box.mode-both .usage-pct-pill {
-      background: rgba(71, 85, 105, 0.12);
-      color: #334155;
-      border-color: rgba(100, 116, 139, 0.3);
     }
     .usage-pos-badge {
       background: rgba(15, 23, 42, 0.08);
@@ -429,23 +472,29 @@
       font-size: 10px;
       font-weight: 700;
     }
-    .usage-pos-shift-note {
+    .usage-pos-shift-inline {
       color: #9a3412;
       background: #ffedd5;
       border: 1px solid #fed7aa;
-      padding: 1px 6px;
-      border-radius: 6px;
-      font-size: 10.5px;
+      padding: 0 5px;
+      border-radius: 5px;
+      font-size: 10px;
       font-weight: 700;
     }
     .usage-street-ex-row {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      padding-top: 3px;
+      flex-direction: column;
+      gap: 2px;
+      padding-top: 4px;
       border-top: 1px dashed rgba(15, 118, 110, 0.22);
-      line-height: 1.45;
+      line-height: 1.4;
+    }
+    .usage-street-ex-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      direction: ltr;
+      text-align: left;
     }
     .usage-street-box.mode-both .usage-street-ex-row {
       border-top-color: rgba(100, 116, 139, 0.25);
@@ -459,6 +508,7 @@
       font-size: 10.5px;
       cursor: pointer;
       opacity: 0.85;
+      flex-shrink: 0;
     }
     .usage-street-ex-speak:hover {
       opacity: 1;
@@ -466,15 +516,14 @@
     .usage-street-ex-de {
       font-weight: 700;
       color: #0f172a;
+      font-size: 11.5px;
     }
     .usage-street-ex-ar {
       color: #475569;
       font-weight: 600;
-    }
-    .usage-street-note-ar {
-      color: #0f766e;
       font-size: 11px;
-      font-weight: 700;
+      direction: rtl;
+      text-align: right;
     }
     .usage-alt-meaning {
       font-weight: 800;
@@ -484,9 +533,9 @@
       background: rgba(15, 118, 110, 0.1);
       color: #0f766e;
       border: 1px solid rgba(13, 148, 136, 0.28);
-      padding: 1px 7px;
-      border-radius: 7px;
-      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 10px;
       font-weight: 700;
     }
     .usage-street-box.mode-both .usage-alt-grammar {
@@ -499,11 +548,11 @@
       flex-direction: column;
       gap: 2px;
       font-size: 11px;
-      line-height: 1.5;
+      line-height: 1.4;
       color: #1e293b;
       background: rgba(255, 255, 255, 0.72);
-      border-radius: 7px;
-      padding: 4px 8px;
+      border-radius: 6px;
+      padding: 4px 7px;
       direction: rtl;
       unicode-bidi: plaintext;
       overflow-wrap: anywhere;
@@ -517,7 +566,7 @@
       color: #1e40af;
     }
     .usage-scope-warn {
-      margin-top: 2px;
+      margin-top: 1px;
       background: #fffbeb;
       color: #92400e;
       border: 1px solid #fde68a;
@@ -537,6 +586,31 @@
       direction: ltr;
       display: inline-block;
       font-family: 'Inter', sans-serif;
+    }
+    #vocab-clips-drawer .starter-ex-box {
+      background: rgba(15, 23, 42, 0.65);
+      border-color: rgba(56, 189, 248, 0.28);
+      border-inline-start-color: #38bdf8;
+    }
+    #vocab-clips-drawer .starter-ex-de {
+      color: #f8fafc;
+    }
+    #vocab-clips-drawer .starter-ex-ar {
+      color: #cbd5e1;
+    }
+    #vocab-clips-drawer .starter-target-mark {
+      background: rgba(251, 191, 36, 0.22);
+      color: #fde68a;
+    }
+    #vocab-clips-drawer .starter-ex-speak {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+    }
+    #vocab-clips-drawer .usage-pos-shift-inline {
+      background: rgba(251, 146, 60, 0.2);
+      border-color: rgba(251, 146, 60, 0.35);
+      color: #fdba74;
     }
     #vocab-clips-drawer .usage-alt-meaning {
       color: #f8fafc;
@@ -1154,7 +1228,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v32</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v33</span>
               </span>
             </a>
           </div>
@@ -3033,15 +3107,92 @@
         return out;
       }
 
-      function isUsageMetaV5Complete(meta) {
-        if (!meta || meta.usage_schema_version !== 5) return false;
-        if (!meta.spoken_note || meta.spoken_note.includes('مفردة شائعة في الحياة اليومية')) return false;
+      function isUsageMetaV6Complete(meta) {
+        if (!meta || meta.usage_schema_version !== 6) return false;
+        if (!meta.quick_example || !meta.quick_example_ar) return false;
         if (meta.street_mode !== 'original_is_natural') {
           const alt = String(meta.street_alternative || '').trim();
-          if (!alt || alt.includes('...') || !meta.why_street_ar) return false;
+          if (!alt || alt.includes('...')) return false;
           if (!meta.work_vs_street || !meta.work_vs_street.work_use_ar || !meta.work_vs_street.street_use_ar) return false;
+          if (!meta.street_example || !meta.street_example_ar) return false;
         }
         return true;
+      }
+
+      const _STARTER_STOPWORDS = new Set(['der', 'die', 'das', 'sich', 'ein', 'eine', 'auf', 'mit', 'von', 'für', 'bei', 'nach', 'über', 'aus', 'vor', 'zur', 'zum', 'und', 'oder', 'akk', 'dat', 'gen', 'nom']);
+      const _GENERIC_EXAMPLE_FRAGMENTS = [
+        'In aktuellen Diskussionen spielt der Ausdruck',
+        'Im Berufsalltag und im Studium begegnet man',
+        'Für die B2-Prüfung sollte man'
+      ];
+
+      function extractStarterTargetTokens(wordText) {
+        const cleaned = String(wordText || '')
+          .replace(/\([^)]*\)/g, ' ')
+          .replace(/\+\s*(?:A|D|G|Akk|Dat|Gen)\b/gi, ' ')
+          .replace(/[/,]/g, ' ')
+          .trim();
+        const rawTokens = cleaned.split(/\s+/).map(t => t.replace(/^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$/g, '')).filter(Boolean);
+        const tokens = [];
+        for (const t of rawTokens) {
+          const low = t.toLowerCase();
+          if (low.length >= 3 && !_STARTER_STOPWORDS.has(low)) {
+            tokens.push(low);
+          }
+        }
+        return Array.from(new Set(tokens)).sort((a, b) => b.length - a.length);
+      }
+
+      function highlightStarterTargetHTML(sentence, targetWord) {
+        const genderHtml = highlightGermanGendersHtml(String(sentence || ''));
+        const tokens = extractStarterTargetTokens(targetWord);
+        if (!tokens.length) return genderHtml;
+        const stemParts = tokens.map(t => {
+          const stem = t.length >= 6 ? t.slice(0, t.length - 2) : t;
+          return stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        });
+        const rx = new RegExp(`([A-Za-zÄÖÜäöüß]*(?:${stemParts.join('|')})[A-Za-zÄÖÜäöüß]*)`, 'gi');
+        return genderHtml.split(/(<[^>]+>)/g).map(seg => {
+          if (!seg || seg.startsWith('<')) return seg;
+          return seg.replace(rx, '<span class="starter-target-mark">$1</span>');
+        }).join('');
+      }
+
+      function renderStarterExampleHTML(itemOrClip, opts = {}) {
+        if (!itemOrClip) return '';
+        const meta = itemOrClip.usage_meta;
+        const wordText = itemOrClip.word || itemOrClip.text || '';
+        let exDe = meta && typeof meta.quick_example === 'string' ? meta.quick_example.trim() : '';
+        let exAr = meta && typeof meta.quick_example_ar === 'string' ? meta.quick_example_ar.trim() : '';
+
+        if (!exDe && Array.isArray(itemOrClip.examples) && itemOrClip.examples.length > 0 && !opts.requireMetaQuick) {
+          const firstValid = itemOrClip.examples.find(ex => {
+            const de = String(ex && ex.de ? ex.de : '').trim();
+            return de && !_GENERIC_EXAMPLE_FRAGMENTS.some(frag => de.includes(frag));
+          });
+          if (firstValid) {
+            exDe = String(firstValid.de || '').trim();
+            exAr = String(firstValid.ar || '').trim();
+          }
+        }
+        if (!exDe) return '';
+        const compactCls = opts.compact ? ' compact' : '';
+        return `
+          <div class="starter-ex-box${compactCls}">
+            <div class="starter-ex-de-row">
+              <button type="button" class="starter-ex-speak" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button>
+              <span class="starter-ex-de font-german" dir="ltr">${highlightStarterTargetHTML(exDe, wordText)}</span>
+            </div>
+            ${exAr ? `<div class="starter-ex-ar">${formatMixedArabicHTML(exAr)}</div>` : ''}
+          </div>
+        `;
+      }
+
+      function stripLeadingWarningPrefix(raw) {
+        return String(raw || '')
+          .replace(/^(?:⚠️\s*)?(?:فرق\s*المعنى|تنبيه\s*المعنى|تنبيه|ملاحظة)\s*[:：]\s*/gi, '')
+          .replace(/^(?:⚠️\s*)?(?:فرق\s*المعنى|تنبيه\s*المعنى|تنبيه|ملاحظة)\s*[:：]\s*/gi, '')
+          .trim();
       }
 
       function renderUsageMetaHTML(meta) {
@@ -3076,13 +3227,16 @@
               : (meta.street_usage_pct && meta.street_usage_pct < 70 ? 'both_fine' : 'street_preferred'));
           const modeCls = mode === 'both_fine' ? 'mode-both' : 'mode-preferred';
           const pctPart = typeof meta.street_usage_pct === 'number' && meta.street_usage_pct > 0
-            ? ` (تقدير ~${meta.street_usage_pct}%)`
+            ? ` (~${meta.street_usage_pct}%)`
             : '';
           const modeTitle = mode === 'both_fine'
-            ? `⚖️ ممكن تتقال كده وممكن تتقال كده${pctPart}`
-            : `🗣️ في الشارع بيقولوا أكتر${pctPart}`;
+            ? `⚖️ الاتنين شغالين${pctPart}`
+            : `🗣️ في الشارع أكتر${pctPart}`;
           const posHtml = meta.street_alt_pos && posArMap[meta.street_alt_pos]
             ? `<span class="usage-pos-badge">${posArMap[meta.street_alt_pos]}</span>`
+            : '';
+          const shiftHtml = meta.pos_shift_note_ar
+            ? `<span class="usage-pos-shift-inline">${formatMixedArabicHTML(meta.pos_shift_note_ar)}</span>`
             : '';
           const meaningHtml = meta.street_alt_meaning_ar
             ? `<span class="usage-alt-meaning">— ${formatMixedArabicHTML(meta.street_alt_meaning_ar)}</span>`
@@ -3093,48 +3247,45 @@
             : (meta.street_alt_preposition
               ? `<span class="usage-alt-grammar">🔗 حرف الجر: <bdi class="bidi-de" dir="ltr">${escapeHTML(meta.street_alt_preposition)}</bdi></span>`
               : '');
-          const shiftHtml = meta.pos_shift_note_ar
-            ? `<span class="usage-pos-shift-note">${formatMixedArabicHTML(meta.pos_shift_note_ar)}</span>`
-            : '';
           const wvs = meta.work_vs_street && typeof meta.work_vs_street === 'object' ? meta.work_vs_street : null;
-          const workUseHtml = wvs && wvs.work_use_ar
-            ? `<div><span class="usage-work-label">${escapeHTML(wvs.work_label || '💼 في العمل / الرسمي')}:</span> ${formatMixedArabicHTML(wvs.work_use_ar)}</div>`
-            : (meta.original_situation_ar ? `<div><span class="usage-work-label">💼 في العمل / الرسمي:</span> ${formatMixedArabicHTML(meta.original_situation_ar)}</div>` : '');
-          const streetUseHtml = wvs && wvs.street_use_ar
-            ? `<div><span class="usage-sit-label">${escapeHTML(wvs.street_label || '🗣️ في الشارع / اليومي')}:</span> ${formatMixedArabicHTML(wvs.street_use_ar)}</div>`
-            : (meta.street_situation_ar ? `<div><span class="usage-sit-label">🗣️ في الشارع / اليومي:</span> ${formatMixedArabicHTML(meta.street_situation_ar)}</div>` : '');
-          const whyHtml = meta.why_street_ar
-            ? `<div><span class="usage-sit-label">ليه؟</span> ${formatMixedArabicHTML(meta.why_street_ar)}</div>`
+          const workUseText = (wvs && wvs.work_use_ar) || meta.original_situation_ar || '';
+          const streetUseText = (wvs && wvs.street_use_ar) || meta.street_situation_ar || '';
+          const workUseHtml = workUseText
+            ? `<div><span class="usage-work-label">💼 العمل:</span> ${formatMixedArabicHTML(workUseText)}</div>`
             : '';
-          const scopeWarnHtml = meta.meaning_scope_warning_ar
-            ? `<div class="usage-scope-warn">⚠️ <span class="usage-scope-warn-label">تنبيه المعنى:</span> ${formatMixedArabicHTML(meta.meaning_scope_warning_ar)}</div>`
+          const streetUseHtml = streetUseText
+            ? `<div><span class="usage-sit-label">🗣️ الشارع:</span> ${formatMixedArabicHTML(streetUseText)}</div>`
             : '';
-          const whySitBlock = (workUseHtml || streetUseHtml || whyHtml || scopeWarnHtml)
-            ? `<div class="usage-street-why-sit">${workUseHtml}${streetUseHtml}${whyHtml}${scopeWarnHtml}</div>`
+          const cleanedWarn = stripLeadingWarningPrefix(meta.meaning_scope_warning_ar);
+          const scopeWarnHtml = cleanedWarn
+            ? `<div class="usage-scope-warn">⚠️ <span class="usage-scope-warn-label">فرق المعنى:</span> ${formatMixedArabicHTML(cleanedWarn)}</div>`
+            : '';
+          const whySitBlock = (workUseHtml || streetUseHtml || scopeWarnHtml)
+            ? `<div class="usage-street-why-sit">${workUseHtml}${streetUseHtml}${scopeWarnHtml}</div>`
             : '';
           const exDe = String(meta.street_example || '').trim();
           const exAr = String(meta.street_example_ar || '').trim();
           const exHtml = exDe
-            ? `<div class="usage-street-ex-row"><button type="button" class="usage-street-ex-speak" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button><span class="usage-street-ex-de font-german" dir="ltr">${escapeHTML(exDe)}</span>${exAr ? `<span class="usage-street-ex-ar">— ${formatMixedArabicHTML(exAr)}</span>` : ''}</div>`
+            ? `<div class="usage-street-ex-row"><div class="usage-street-ex-top"><button type="button" class="usage-street-ex-speak" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button><span class="usage-street-ex-de font-german" dir="ltr">${escapeHTML(exDe)}</span></div>${exAr ? `<div class="usage-street-ex-ar">${formatMixedArabicHTML(exAr)}</div>` : ''}</div>`
             : '';
           streetBoxHtml = `
             <div class="usage-street-box ${modeCls}">
               <div class="usage-street-head">
                 <span class="usage-street-title">${modeTitle}</span>
                 ${posHtml}
+                ${shiftHtml}
               </div>
               <div class="usage-street-head">
                 <button type="button" class="usage-street-alt-btn" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(altClean))}" title="اضغط للاستماع"><span class="font-german" dir="ltr">${escapeHTML(altClean)}</span> <span>🔊</span></button>
                 ${meaningHtml}
                 ${grammarHtml}
-                ${shiftHtml}
               </div>
               ${whySitBlock}
               ${exHtml}
             </div>
           `;
         }
-        const noteHtml = meta.spoken_note
+        const noteHtml = (!streetBoxHtml && meta.spoken_note)
           ? `<span class="usage-note-text">• ${formatMixedArabicHTML(meta.spoken_note)}</span>`
           : '';
 
@@ -3150,7 +3301,7 @@
 
       async function enqueueMissingUsageEnrichment(docId, items) {
         if (!docId || usageBatchRunning || !Array.isArray(items) || items.length === 0) return;
-        const missing = items.filter(it => !isUsageMetaV5Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
+        const missing = items.filter(it => !isUsageMetaV6Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
 
         const batch = missing.slice(0, 15);
@@ -3177,13 +3328,19 @@
               document.querySelectorAll(`[data-usage-slot="${wid}"]`).forEach(slot => {
                 slot.innerHTML = renderUsageMetaHTML(meta);
               });
+              if (found) {
+                document.querySelectorAll(`[data-starter-slot="${wid}"]`).forEach(slot => {
+                  const isCompact = slot.getAttribute('data-starter-compact') === '1';
+                  slot.innerHTML = renderStarterExampleHTML(found, { compact: isCompact });
+                });
+              }
             });
           }
         } catch (err) {
           console.warn('Vocab usage-meta batch error:', err);
         } finally {
           usageBatchRunning = false;
-          const remaining = items.filter(it => !isUsageMetaV5Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
+          const remaining = items.filter(it => !isUsageMetaV6Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
           if (remaining.length > 0 && currentDocumentId === docId) {
             setTimeout(() => enqueueMissingUsageEnrichment(docId, items), 2000);
           }
@@ -3773,6 +3930,9 @@
                     </p>
                   </div>
 
+                  <!-- Quick Starter Example (Default Mini Sentence) -->
+                  <div data-starter-slot="${item.id}" data-starter-compact="0">${renderStarterExampleHTML(item)}</div>
+
                   <!-- Native Usage & Context Badges -->
                   <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
 
@@ -3912,6 +4072,7 @@
                 </td>
                 <td class="py-3 px-4 align-top">
                   <div class="font-bold text-slate-900 text-sm">${escapeHTML(item.arabic)}</div>
+                  <div data-starter-slot="${item.id}" data-starter-compact="1">${renderStarterExampleHTML(item, { compact: true })}</div>
                   <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
                   <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta, { wordId: item.id, deepExplain: item.deep_explain, contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}` })}</div>
                 </td>
@@ -4645,6 +4806,7 @@
                 <button type="button" class="clip-btn btn-del-clip text-rose-400 hover:text-rose-300" title="حذف">🗑️</button>
               </div>
             </div>
+            ${(clip.text && clip.text.trim().split(/\s+/).length <= 4 && clip.usage_meta && clip.usage_meta.quick_example) ? renderStarterExampleHTML(clip, { requireMetaQuick: true, compact: true }) : ''}
             ${renderUsageMetaHTML(clip.usage_meta)}
             ${renderPrepositionMetaHTML(clip.preposition_meta, { clipId: clip.id, deepExplain: clip.deep_explain, contextText: `${clip.text}${clip.arabic_meaning ? ' — ' + clip.arabic_meaning : ''}` })}
             <div class="clip-details-drawer">
@@ -4749,7 +4911,7 @@
             renderList();
           }
 
-          const missing = cachedVocabClips.filter(c => !isUsageMetaV5Complete(c.usage_meta));
+          const missing = cachedVocabClips.filter(c => !isUsageMetaV6Complete(c.usage_meta));
           if (missing.length > 0 && !clipsUsageEnrichPending) {
             clipsUsageEnrichPending = true;
             fetch('/api/clips/enrich-usage', {

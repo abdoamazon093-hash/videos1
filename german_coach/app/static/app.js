@@ -1285,7 +1285,8 @@
         inspWordDe.textContent = data.german_word || word;
         inspWordAr.textContent = data.arabic_meaning ? `— ${data.arabic_meaning}` : '';
         if (inspUsageSlot) {
-          inspUsageSlot.innerHTML = renderUsageMetaHTML(data.usage_meta);
+          const starterHtml = renderStarterExampleHTML({ text: data.german_word || word, usage_meta: data.usage_meta });
+          inspUsageSlot.innerHTML = starterHtml + renderUsageMetaHTML(data.usage_meta);
           inspUsageSlot.querySelectorAll('[data-speak-alt]').forEach((btn) => {
             btn.onclick = (e) => {
               e.stopPropagation();
@@ -2035,15 +2036,75 @@
     return out;
   }
 
-  function isUsageMetaV5Complete(meta) {
-    if (!meta || meta.usage_schema_version !== 5) return false;
-    if (!meta.spoken_note || meta.spoken_note.includes('مفردة شائعة في الحياة اليومية')) return false;
+  function isUsageMetaV6Complete(meta) {
+    if (!meta || meta.usage_schema_version !== 6) return false;
+    if (!meta.quick_example || !meta.quick_example_ar) return false;
     if (meta.street_mode !== 'original_is_natural') {
       const alt = String(meta.street_alternative || '').trim();
-      if (!alt || alt.includes('...') || !meta.why_street_ar) return false;
+      if (!alt || alt.includes('...')) return false;
       if (!meta.work_vs_street || !meta.work_vs_street.work_use_ar || !meta.work_vs_street.street_use_ar) return false;
+      if (!meta.street_example || !meta.street_example_ar) return false;
     }
     return true;
+  }
+
+  const _STARTER_STOPWORDS = new Set(['der', 'die', 'das', 'sich', 'ein', 'eine', 'auf', 'mit', 'von', 'für', 'bei', 'nach', 'über', 'aus', 'vor', 'zur', 'zum', 'und', 'oder', 'akk', 'dat', 'gen', 'nom']);
+
+  function extractStarterTargetTokens(wordText) {
+    const cleaned = String(wordText || '')
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/\+\s*(?:A|D|G|Akk|Dat|Gen)\b/gi, ' ')
+      .replace(/[/,]/g, ' ')
+      .trim();
+    const rawTokens = cleaned.split(/\s+/).map((t) => t.replace(/^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$/g, '')).filter(Boolean);
+    const tokens = [];
+    for (const t of rawTokens) {
+      const low = t.toLowerCase();
+      if (low.length >= 3 && !_STARTER_STOPWORDS.has(low)) {
+        tokens.push(low);
+      }
+    }
+    return Array.from(new Set(tokens)).sort((a, b) => b.length - a.length);
+  }
+
+  function highlightStarterTargetHTML(sentence, targetWord) {
+    const genderHtml = renderTokenizedGermanWithGenders(String(sentence || ''));
+    const tokens = extractStarterTargetTokens(targetWord);
+    if (!tokens.length) return genderHtml;
+    const stemParts = tokens.map((t) => {
+      const stem = t.length >= 6 ? t.slice(0, t.length - 2) : t;
+      return stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    });
+    const rx = new RegExp(`([A-Za-zÄÖÜäöüß]*(?:${stemParts.join('|')})[A-Za-zÄÖÜäöüß]*)`, 'gi');
+    return genderHtml.split(/(<[^>]+>)/g).map((seg) => {
+      if (!seg || seg.startsWith('<')) return seg;
+      return seg.replace(rx, '<span class="starter-target-mark">$1</span>');
+    }).join('');
+  }
+
+  function renderStarterExampleHTML(clipOrWord) {
+    if (!clipOrWord) return '';
+    const meta = clipOrWord.usage_meta;
+    const exDe = meta && typeof meta.quick_example === 'string' ? meta.quick_example.trim() : '';
+    const exAr = meta && typeof meta.quick_example_ar === 'string' ? meta.quick_example_ar.trim() : '';
+    if (!exDe) return '';
+    const targetText = clipOrWord.text || clipOrWord.german_word || '';
+    return `
+      <div class="starter-ex-box">
+        <div class="starter-ex-de-row">
+          <button type="button" class="starter-ex-speak" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button>
+          <span class="starter-ex-de de-text" dir="ltr">${highlightStarterTargetHTML(exDe, targetText)}</span>
+        </div>
+        ${exAr ? `<div class="starter-ex-ar">${formatMixedArabicHTML(exAr)}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function stripLeadingWarningPrefix(raw) {
+    return String(raw || '')
+      .replace(/^(?:⚠️\s*)?(?:فرق\s*المعنى|تنبيه\s*المعنى|تنبيه|ملاحظة)\s*[:：]\s*/gi, '')
+      .replace(/^(?:⚠️\s*)?(?:فرق\s*المعنى|تنبيه\s*المعنى|تنبيه|ملاحظة)\s*[:：]\s*/gi, '')
+      .trim();
   }
 
   function renderUsageMetaHTML(meta) {
@@ -2078,13 +2139,16 @@
           : (meta.street_usage_pct && meta.street_usage_pct < 70 ? 'both_fine' : 'street_preferred'));
       const modeCls = mode === 'both_fine' ? 'mode-both' : 'mode-preferred';
       const pctPart = typeof meta.street_usage_pct === 'number' && meta.street_usage_pct > 0
-        ? ` (تقدير ~${meta.street_usage_pct}%)`
+        ? ` (~${meta.street_usage_pct}%)`
         : '';
       const modeTitle = mode === 'both_fine'
-        ? `⚖️ ممكن تتقال كده وممكن تتقال كده${pctPart}`
-        : `🗣️ في الشارع بيقولوا أكتر${pctPart}`;
+        ? `⚖️ الاتنين شغالين${pctPart}`
+        : `🗣️ في الشارع أكتر${pctPart}`;
       const posHtml = meta.street_alt_pos && posArMap[meta.street_alt_pos]
         ? `<span class="usage-pos-badge">${posArMap[meta.street_alt_pos]}</span>`
+        : '';
+      const shiftHtml = meta.pos_shift_note_ar
+        ? `<span class="usage-pos-shift-inline">${formatMixedArabicHTML(meta.pos_shift_note_ar)}</span>`
         : '';
       const meaningHtml = meta.street_alt_meaning_ar
         ? `<span class="usage-alt-meaning">— ${formatMixedArabicHTML(meta.street_alt_meaning_ar)}</span>`
@@ -2095,48 +2159,45 @@
         : (meta.street_alt_preposition
           ? `<span class="usage-alt-grammar">🔗 حرف الجر: <bdi class="bidi-de" dir="ltr">${escapeHtml(meta.street_alt_preposition)}</bdi></span>`
           : '');
-      const shiftHtml = meta.pos_shift_note_ar
-        ? `<span class="usage-pos-shift-note">${formatMixedArabicHTML(meta.pos_shift_note_ar)}</span>`
-        : '';
       const wvs = meta.work_vs_street && typeof meta.work_vs_street === 'object' ? meta.work_vs_street : null;
-      const workUseHtml = wvs && wvs.work_use_ar
-        ? `<div><span class="usage-work-label">${escapeHtml(wvs.work_label || '💼 في العمل / الرسمي')}:</span> ${formatMixedArabicHTML(wvs.work_use_ar)}</div>`
-        : (meta.original_situation_ar ? `<div><span class="usage-work-label">💼 في العمل / الرسمي:</span> ${formatMixedArabicHTML(meta.original_situation_ar)}</div>` : '');
-      const streetUseHtml = wvs && wvs.street_use_ar
-        ? `<div><span class="usage-sit-label">${escapeHtml(wvs.street_label || '🗣️ في الشارع / اليومي')}:</span> ${formatMixedArabicHTML(wvs.street_use_ar)}</div>`
-        : (meta.street_situation_ar ? `<div><span class="usage-sit-label">🗣️ في الشارع / اليومي:</span> ${formatMixedArabicHTML(meta.street_situation_ar)}</div>` : '');
-      const whyHtml = meta.why_street_ar
-        ? `<div><span class="usage-sit-label">ليه؟</span> ${formatMixedArabicHTML(meta.why_street_ar)}</div>`
+      const workUseText = (wvs && wvs.work_use_ar) || meta.original_situation_ar || '';
+      const streetUseText = (wvs && wvs.street_use_ar) || meta.street_situation_ar || '';
+      const workUseHtml = workUseText
+        ? `<div><span class="usage-work-label">💼 العمل:</span> ${formatMixedArabicHTML(workUseText)}</div>`
         : '';
-      const scopeWarnHtml = meta.meaning_scope_warning_ar
-        ? `<div class="usage-scope-warn">⚠️ <span class="usage-scope-warn-label">تنبيه المعنى:</span> ${formatMixedArabicHTML(meta.meaning_scope_warning_ar)}</div>`
+      const streetUseHtml = streetUseText
+        ? `<div><span class="usage-sit-label">🗣️ الشارع:</span> ${formatMixedArabicHTML(streetUseText)}</div>`
         : '';
-      const whySitBlock = (workUseHtml || streetUseHtml || whyHtml || scopeWarnHtml)
-        ? `<div class="usage-street-why-sit">${workUseHtml}${streetUseHtml}${whyHtml}${scopeWarnHtml}</div>`
+      const cleanedWarn = stripLeadingWarningPrefix(meta.meaning_scope_warning_ar);
+      const scopeWarnHtml = cleanedWarn
+        ? `<div class="usage-scope-warn">⚠️ <span class="usage-scope-warn-label">فرق المعنى:</span> ${formatMixedArabicHTML(cleanedWarn)}</div>`
+        : '';
+      const whySitBlock = (workUseHtml || streetUseHtml || scopeWarnHtml)
+        ? `<div class="usage-street-why-sit">${workUseHtml}${streetUseHtml}${scopeWarnHtml}</div>`
         : '';
       const exDe = String(meta.street_example || '').trim();
       const exAr = String(meta.street_example_ar || '').trim();
       const exHtml = exDe
-        ? `<div class="usage-street-ex-row"><button type="button" class="usage-street-ex-speak" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button><span class="usage-street-ex-de de-text" dir="ltr">${escapeHtml(exDe)}</span>${exAr ? `<span class="usage-street-ex-ar">— ${formatMixedArabicHTML(exAr)}</span>` : ''}</div>`
+        ? `<div class="usage-street-ex-row"><div class="usage-street-ex-top"><button type="button" class="usage-street-ex-speak" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button><span class="usage-street-ex-de de-text" dir="ltr">${escapeHtml(exDe)}</span></div>${exAr ? `<div class="usage-street-ex-ar">${formatMixedArabicHTML(exAr)}</div>` : ''}</div>`
         : '';
       streetBoxHtml = `
         <div class="usage-street-box ${modeCls}">
           <div class="usage-street-head">
             <span class="usage-street-title">${modeTitle}</span>
             ${posHtml}
+            ${shiftHtml}
           </div>
           <div class="usage-street-head">
             <button type="button" class="usage-street-alt-btn" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(altClean))}" title="اضغط للاستماع"><span class="de-text" dir="ltr">${escapeHtml(altClean)}</span> <span>🔊</span></button>
             ${meaningHtml}
             ${grammarHtml}
-            ${shiftHtml}
           </div>
           ${whySitBlock}
           ${exHtml}
         </div>
       `;
     }
-    const noteHtml = meta.spoken_note
+    const noteHtml = (!streetBoxHtml && meta.spoken_note)
       ? `<span class="usage-note-text">• ${formatMixedArabicHTML(meta.spoken_note)}</span>`
       : '';
 
@@ -2353,6 +2414,7 @@
             <button type="button" class="btn-icon-sm btn-del-clip" title="حذف" style="color:#DC2626;">🗑️</button>
           </div>
         </div>
+        ${(clip.text && clip.text.trim().split(/\s+/).length <= 4 && clip.usage_meta && clip.usage_meta.quick_example) ? renderStarterExampleHTML(clip) : ''}
         ${renderUsageMetaHTML(clip.usage_meta)}
         ${renderPrepositionMetaHTML(clip.preposition_meta, { clipId: clip.id, deepExplain: clip.deep_explain, contextText: `${clip.text}${clip.arabic_meaning ? ' — ' + clip.arabic_meaning : ''}` })}
         <div class="clip-details-drawer ${clip.is_open ? 'open' : ''}">
@@ -2503,7 +2565,7 @@
       state.clipsList = data.items || [];
       renderClips();
 
-      const hasMissingUsage = state.clipsList.some((c) => !isUsageMetaV5Complete(c.usage_meta));
+      const hasMissingUsage = state.clipsList.some((c) => !isUsageMetaV6Complete(c.usage_meta));
       if (hasMissingUsage && !isEnrichingClipUsage) {
         isEnrichingClipUsage = true;
         fetch('/api/clips/enrich-usage', { method: 'POST' })
