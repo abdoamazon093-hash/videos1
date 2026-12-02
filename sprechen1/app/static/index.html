@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v39)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v40)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -241,6 +241,12 @@
       font-size: 12px;
       font-weight: 600;
       color: #475569;
+    }
+
+    .alt-syn-when {
+      font-size: 11px;
+      font-weight: 500;
+      color: #64748b;
     }
 
     @media print {
@@ -1656,7 +1662,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v39</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v40</span>
               </span>
             </a>
           </div>
@@ -2553,9 +2559,10 @@
         }
       }
 
-      function speakGermanText(id, spokenText) {
-        if (!spokenText) return;
-        const rate = parseFloat(rateSelect.value) || 0.95;
+      let currentTtsAudio = null;
+      let ttsPlaySeq = 0;
+
+      function fallbackBrowserSpeechSynth(id, spokenText, rate, seq) {
         if ('speechSynthesis' in window) {
           try {
             window.speechSynthesis.cancel();
@@ -2565,16 +2572,60 @@
             if (germanVoices.length > 0) {
               utterance.voice = germanVoices.find(v => v.lang === 'de-DE' || v.lang === 'de_DE') || germanVoices[0];
             }
-            utterance.onstart = () => setSpeakingUI(id, spokenText, true);
-            utterance.onend = () => setSpeakingUI(null, '', false);
-            utterance.onerror = () => setSpeakingUI(null, '', false);
+            utterance.onstart = () => { if (seq === ttsPlaySeq) setSpeakingUI(id, spokenText, true); };
+            utterance.onend = () => { if (seq === ttsPlaySeq) setSpeakingUI(null, '', false); };
+            utterance.onerror = () => { if (seq === ttsPlaySeq) setSpeakingUI(null, '', false); };
             setSpeakingUI(id, spokenText, true);
             window.speechSynthesis.speak(utterance);
             return;
           } catch (err) {}
         }
         setSpeakingUI(id, spokenText, true);
-        setTimeout(() => setSpeakingUI(null, '', false), 1200);
+        setTimeout(() => { if (seq === ttsPlaySeq) setSpeakingUI(null, '', false); }, 1200);
+      }
+
+      function speakGermanText(id, spokenText) {
+        const cleanText = String(spokenText || '').trim();
+        if (!cleanText) return;
+        const rate = parseFloat(rateSelect.value) || 0.95;
+        const seq = ++ttsPlaySeq;
+
+        if (currentTtsAudio) {
+          try { currentTtsAudio.pause(); currentTtsAudio.src = ''; } catch (_) {}
+          currentTtsAudio = null;
+        }
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+
+        if (typeof Audio !== 'undefined') {
+          try {
+            const audio = new Audio(`/api/tts?text=${encodeURIComponent(cleanText)}&lang=de`);
+            audio.playbackRate = rate;
+            currentTtsAudio = audio;
+            let fellBack = false;
+            const triggerFallback = () => {
+              if (fellBack || seq !== ttsPlaySeq) return;
+              fellBack = true;
+              if (currentTtsAudio === audio) currentTtsAudio = null;
+              fallbackBrowserSpeechSynth(id, cleanText, rate, seq);
+            };
+            audio.onplay = () => { if (seq === ttsPlaySeq) setSpeakingUI(id, cleanText, true); };
+            audio.onended = () => {
+              if (currentTtsAudio === audio) currentTtsAudio = null;
+              if (seq === ttsPlaySeq) setSpeakingUI(null, '', false);
+            };
+            audio.onerror = triggerFallback;
+            setSpeakingUI(id, cleanText, true);
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+              playPromise.catch(() => triggerFallback());
+            }
+            return;
+          } catch (_) {}
+        }
+
+        fallbackBrowserSpeechSynth(id, cleanText, rate, seq);
       }
 
       function loadVoices() {
@@ -2956,7 +3007,7 @@
           return `
             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-black bg-sky-100 text-sky-900 border border-sky-300 shadow-xs" title="فعل يأخذ مفعولاً به منصوباً (Akkusativ)">
               <span>🎯</span>
-              <span>Akkusativ (+A)</span>
+              <span>Akkusativ (<bdi dir="ltr">+A</bdi>)</span>
             </span>
           `;
         }
@@ -2964,7 +3015,7 @@
           return `
             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-black bg-purple-100 text-purple-900 border border-purple-300 shadow-xs" title="فعل يأخذ حالة الجر (Dativ)">
               <span>💎</span>
-              <span>Dativ (+D)</span>
+              <span>Dativ (<bdi dir="ltr">+D</bdi>)</span>
             </span>
           `;
         }
@@ -3686,9 +3737,12 @@
         const freqShort = { daily: '🟢 يومي', medium: '🔵 متداول', rare: '🟣 نادر' };
         const ctxShort = { street: '🗣️ شارع', work: '💼 عمل', news_politics: '📰 أخبار', literary: '📖 أدبي', technical: '⚙️ تقني' };
         const f = freqShort[meta.frequency] || freqShort.medium;
+        const pctStr = typeof meta.headword_usage_pct === 'number' && meta.headword_usage_pct > 0
+          ? ` ~${meta.headword_usage_pct}%`
+          : '';
         const c = ctxShort[meta.context] || ctxShort.work;
         const noteTip = meta.spoken_note ? ` title="${escapeHTML(meta.spoken_note)}"` : '';
-        return `<span class="meta-chip"${noteTip}>${f} • ${c}</span>`;
+        return `<span class="meta-chip"${noteTip}>${f}${pctStr} • ${c}</span>`;
       }
 
       function stripLeadingWarningPrefix(raw) {
@@ -3792,9 +3846,13 @@
           ? `<span class="usage-note-text">• ${formatMixedArabicHTML(meta.spoken_note)}</span>`
           : '';
 
+        const headPctLabel = typeof meta.headword_usage_pct === 'number' && meta.headword_usage_pct > 0
+          ? ` ~${meta.headword_usage_pct}%`
+          : '';
+
         return `
           <div class="usage-badges-row">
-            <span class="usage-badge ${freq.cls}">${freq.label}</span>
+            <span class="usage-badge ${freq.cls}">${freq.label}${headPctLabel}</span>
             <span class="usage-badge usage-ctx-badge">${ctxLabel}</span>
             ${noteHtml}
             ${streetBoxHtml}
@@ -4142,8 +4200,9 @@
             const pctCls = pct >= 95 ? 'syn-pct-high' : (pct >= 75 ? 'syn-pct-mid' : 'syn-pct-low');
             const regInfo = regDisplay[meta.register] || regDisplay.both;
             const meaningAr = String(meta.meaning_ar || '').trim();
-            if (meaningAr) {
-              meaningArHtml = `<div class="syn-meaning-ar" dir="rtl">${escapeHTML(meaningAr)}</div>`;
+            const whenAr = String(meta.when_short_ar || '').trim();
+            if (meaningAr || whenAr) {
+              meaningArHtml = `<div class="syn-meaning-ar" dir="rtl">${escapeHTML(meaningAr)}${whenAr ? ` <span class="text-[10.5px] font-medium text-slate-400">(${escapeHTML(whenAr)})</span>` : ''}</div>`;
             }
             const diffText = String(meta.diff_ar || '').trim();
             const diffBtn = diffText
@@ -4222,6 +4281,7 @@
           rows.push({
             word: altClean,
             meaning_ar: um.street_alt_meaning_ar || (matchedSyn && matchedSyn.meaning_ar) || '',
+            whenAr: String((matchedSyn && matchedSyn.when_short_ar) || (wvs && wvs.street_use_ar) || '').trim(),
             pct,
             register: reg,
             fits,
@@ -4243,6 +4303,7 @@
             rows.push({
               word: synText,
               meaning_ar: String(m.meaning_ar || '').trim(),
+              whenAr: String(m.when_short_ar || '').trim(),
               pct: m.match_pct,
               register: m.register || 'both',
               fits: m.fits_main_sentence === true && Boolean(m.swapped_example),
@@ -4255,6 +4316,7 @@
             rows.push({
               word: synText,
               meaning_ar: '',
+              whenAr: '',
               pct: null,
               register: 'both',
               fits: false,
@@ -4310,6 +4372,7 @@
                   <span class="text-[10px] opacity-65">🔊</span>
                 </button>
                 ${r.meaning_ar ? `<span class="alt-syn-ar-inline">— ${escapeHTML(r.meaning_ar)}</span>` : ''}
+                ${r.whenAr ? `<span class="alt-syn-when" dir="rtl">(${escapeHTML(r.whenAr)})</span>` : ''}
               </div>
               <div class="flex items-center gap-1 shrink-0">
                 ${regBadge}
@@ -4635,10 +4698,10 @@
             }
 
             const compactCaseTag = cCase === 'akk'
-              ? '<span class="meta-chip" title="Akkusativ (+A)">+A</span>'
+              ? '<span class="meta-chip" dir="ltr" title="Akkusativ (+A)">+A</span>'
               : (cCase === 'dat'
-                ? '<span class="meta-chip" title="Dativ (+D)">+D</span>'
-                : (cCase === 'both' ? '<span class="meta-chip" title="Dativ + Akkusativ">+D/+A</span>' : ''));
+                ? '<span class="meta-chip" dir="ltr" title="Dativ (+D)">+D</span>'
+                : (cCase === 'both' ? '<span class="meta-chip" dir="ltr" title="Dativ + Akkusativ">+D/+A</span>' : ''));
 
             pieces.push(`
               <article data-word-card="${item.id}" class="vocab-card ${cardStyleClass}">
@@ -6266,7 +6329,24 @@
         let isPointerDown = false;
         let pointerDownX = 0;
         let pointerDownY = 0;
-        const memoryCache = {};
+        const QUICK_TRANS_STORAGE_KEY = 'vocab_quick_trans_cache_v1';
+        const memoryCache = (() => {
+          try {
+            const raw = localStorage.getItem(QUICK_TRANS_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : {};
+            return parsed && typeof parsed === 'object' ? parsed : {};
+          } catch (_) {
+            return {};
+          }
+        })();
+        function persistQuickTrans(key, entry) {
+          memoryCache[key] = entry;
+          try {
+            const keys = Object.keys(memoryCache);
+            if (keys.length > 400) delete memoryCache[keys[0]];
+            localStorage.setItem(QUICK_TRANS_STORAGE_KEY, JSON.stringify(memoryCache));
+          } catch (_) {}
+        }
 
         function hidePopup() {
           popup.classList.remove('show');
@@ -6403,10 +6483,10 @@
               const sw = (item.spokenWord || '').trim().toLowerCase();
               return w === cleanLower || sw === cleanLower;
             });
-            if (found && found.arabic) {
+              if (found && found.arabic) {
               const germanTerm = found.word || found.spokenWord || text;
               const arabicMeaning = found.arabic;
-              memoryCache[cleanLower] = { german: germanTerm, arabic: arabicMeaning };
+              persistQuickTrans(cleanLower, { german: germanTerm, arabic: arabicMeaning });
               if (reqId !== lookupSeq) return;
               currentLookupMeaning = arabicMeaning;
               wordDeEl.textContent = germanTerm;
@@ -6416,17 +6496,17 @@
             }
           }
 
-          // 3. Query backend /api/word (with 10s safety timeout so state never locks)
+          // 3. Fast SQLite + non-Gemini quick translate endpoint (~2ms cached / ~345ms uncached)
           const timeoutId = setTimeout(() => {
             try { controller.abort(); } catch (_) {}
-          }, 10000);
+          }, 5000);
 
           beginLiveInteractive();
           try {
-            const res = await fetch('/api/word', {
+            const res = await fetch('/api/translate/quick', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ word: text }),
+              body: JSON.stringify({ text }),
               signal: controller.signal
             });
 
@@ -6435,11 +6515,11 @@
             if (res.ok) {
               const data = await res.json();
               if (reqId !== lookupSeq) return;
-              const germanTerm = data.german_word || text;
+              const germanTerm = data.text || text;
               learnGenderFromGermanTerm(germanTerm);
               const arabicMeaning = (data.arabic_meaning || '').trim();
               if (arabicMeaning) {
-                memoryCache[cleanLower] = { german: germanTerm, arabic: arabicMeaning };
+                persistQuickTrans(cleanLower, { german: germanTerm, arabic: arabicMeaning });
                 currentLookupMeaning = arabicMeaning;
                 wordDeEl.textContent = germanTerm;
                 wordArEl.textContent = arabicMeaning;

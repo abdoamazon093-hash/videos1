@@ -142,11 +142,16 @@ async def proxy_ask(path: str, request: Request):
 
 @app.get("/api/version")
 def get_version():
+    vf = BASE_DIR / "VERSION"
+    if vf.exists():
+        val = vf.read_text(encoding="utf-8").strip()
+        if val:
+            return {"version": val}
     import subprocess
     try:
         tag = subprocess.check_output(["git", "describe", "--tags", "--abbrev=0"], text=True, cwd=str(BASE_DIR)).strip()
     except Exception:
-        tag = "v39"
+        tag = "v40"
     return {"version": tag}
 
 

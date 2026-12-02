@@ -2953,6 +2953,12 @@ body {
   margin-top: 2px;
 }
 
+.syn-when-ar {
+  font-size: 0.67rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
 .syn-swap-btn {
   font-size: 0.65rem;
   font-weight: 800;

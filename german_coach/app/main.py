@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.config import BASE_DIR, get_env_status
+from app.fast_media import get_or_create_tts_audio, quick_translate_de_to_ar
 from app.db import (
     bulk_import_clips,
     bulk_insert_turns,
@@ -313,21 +314,34 @@ async def word_lookup_endpoint(payload: WordRequest):
     clean_word = payload.word.strip()
     t_start = time.perf_counter()
 
-    # Check cache
+    # Check cache (never trigger slow synchronous Gemini calls during word hover/lookup)
     cached = get_cached_word(clean_word)
     if cached:
         elapsed_ms = round((time.perf_counter() - t_start) * 1000, 2)
         lookup_term = cached.get("german_word") or clean_word
         prep_meta = lookup_known_preposition(lookup_term)
-        usage_meta = cached.get("usage_meta")
-        if not is_usage_meta_valid_v6(usage_meta, lookup_term):
-            try:
-                u_map = await asyncio.to_thread(analyze_usage_batch, [lookup_term])
-                candidate = u_map.get(lookup_term)
-                usage_meta = candidate if is_usage_meta_valid_v6(candidate, lookup_term) else None
-            except Exception:
-                usage_meta = None
+        raw_usage = cached.get("usage_meta")
+        usage_meta = raw_usage if is_usage_meta_valid_v6(raw_usage, lookup_term) else None
         return {**cached, "usage_meta": usage_meta, "preposition_meta": prep_meta, "cached": True, "elapsed_ms": elapsed_ms}
+
+    # Fast Tier 1 (translation_cache) + Tier 2 (non-Gemini quick translate)
+    try:
+        fast_res = await quick_translate_de_to_ar(clean_word)
+        if fast_res.get("arabic_meaning"):
+            elapsed_ms = round((time.perf_counter() - t_start) * 1000, 2)
+            return {
+                "word": clean_word.lower(),
+                "german_word": clean_word,
+                "arabic_meaning": fast_res["arabic_meaning"],
+                "examples": [],
+                "usage_meta": None,
+                "preposition_meta": lookup_known_preposition(clean_word),
+                "cached": bool(fast_res.get("cached")),
+                "source": fast_res.get("source", "quick_translate"),
+                "elapsed_ms": elapsed_ms,
+            }
+    except Exception:
+        pass
 
     try:
         data = await asyncio.to_thread(explain_word, clean_word)
@@ -355,6 +369,47 @@ async def word_lookup_endpoint(payload: WordRequest):
         if is_rate_limit_error(e):
             raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=RATE_LIMIT_ARABIC_MSG)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="تعذر جلب ترجمة الكلمة مؤقتاً. حاول مرة أخرى.")
+
+
+class QuickTranslateRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=500)
+    source: str = Field(default="de")
+    target: str = Field(default="ar")
+
+
+@app.post("/api/translate/quick", tags=["Dictionary"])
+async def quick_translate_endpoint(payload: QuickTranslateRequest):
+    """Near-instant SQLite-cached quick translation without hitting Gemini quota."""
+    return await quick_translate_de_to_ar(
+        payload.text,
+        source_lang=payload.source or "de",
+        target_lang=payload.target or "ar",
+    )
+
+
+@app.get("/api/tts", tags=["Dictionary"])
+async def tts_audio_endpoint(
+    text: str = Query(..., min_length=1, max_length=500),
+    lang: str = Query(default="de"),
+    voice: str = Query(default="default"),
+    rate: str = Query(default="1.0"),
+):
+    """Serves disk-cached MP3 pronunciation with immutable browser cache headers."""
+    try:
+        res = await get_or_create_tts_audio(text, lang=lang, voice=voice, rate=rate)
+        return FileResponse(
+            path=str(res["path"]),
+            media_type="audio/mpeg",
+            headers={
+                "Cache-Control": "public, max-age=31536000, immutable",
+                "X-TTS-Cache": "HIT" if res.get("cached") else "MISS",
+            },
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        logger.warning(f"TTS fetch failed for {text!r}: {e}")
+        raise HTTPException(status_code=503, detail="TTS service temporarily unavailable")
 
 
 # ============================================================================

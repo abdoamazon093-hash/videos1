@@ -172,6 +172,16 @@ def init_db() -> None:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_turns_id ON turns(id ASC);")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_clips_text ON clips(text COLLATE NOCASE);")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_ai_chat_id ON ai_chat(id DESC);")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS translation_cache (
+                    text_lower TEXT PRIMARY KEY,
+                    source_text TEXT NOT NULL,
+                    arabic_translation TEXT NOT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
     finally:
         conn.close()
 
@@ -585,6 +595,61 @@ def set_cached_word(
         }
     finally:
         conn.close()
+
+
+def get_cached_translation(text: str) -> str:
+    """Retrieves cached quick Arabic translation from translation_cache or word_meanings_cache."""
+    clean = " ".join((text or "").split())
+    if not clean:
+        return ""
+    key = clean.lower()
+    try:
+        conn = get_connection()
+        try:
+            row = conn.execute(
+                "SELECT arabic_translation FROM translation_cache WHERE text_lower = ?",
+                (key,),
+            ).fetchone()
+            if row and row["arabic_translation"]:
+                return str(row["arabic_translation"]).strip()
+            row_w = conn.execute(
+                "SELECT arabic_meaning FROM word_meanings_cache WHERE word_lower = ? AND arabic_meaning != ''",
+                (key,),
+            ).fetchone()
+            if row_w and row_w["arabic_meaning"]:
+                return str(row_w["arabic_meaning"]).strip()
+            return ""
+        finally:
+            conn.close()
+    except Exception:
+        return ""
+
+
+def save_cached_translation(text: str, arabic_translation: str) -> None:
+    """Persists quick German->Arabic translation into SQLite translation_cache."""
+    clean = " ".join((text or "").split())
+    ar = " ".join((arabic_translation or "").split())
+    if not clean or not ar:
+        return
+    try:
+        conn = get_connection()
+        try:
+            with conn:
+                conn.execute(
+                    """
+                    INSERT INTO translation_cache (text_lower, source_text, arabic_translation)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(text_lower) DO UPDATE SET
+                        source_text = excluded.source_text,
+                        arabic_translation = excluded.arabic_translation,
+                        created_at = CURRENT_TIMESTAMP
+                    """,
+                    (clean.lower(), clean, ar),
+                )
+        finally:
+            conn.close()
+    except Exception:
+        pass
 
 
 # ============================================================================

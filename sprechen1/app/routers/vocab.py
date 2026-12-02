@@ -4,10 +4,12 @@ import asyncio
 import logging
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from app.db import get_db
 from app.services.case_classifier import classify_case
 from app.services.example_generator import generate_ai_example
+from app.services.fast_media import get_or_create_tts_audio, quick_translate_de_to_ar
 
 router = APIRouter(prefix="/api", tags=["vocabulary"])
 logger = logging.getLogger(__name__)
@@ -540,7 +542,22 @@ async def api_word_lookup(payload: WordLookupRequest):
     except Exception as dbe:
         logger.warning(f"Local vocab db lookup failed for {clean_word}: {dbe}")
 
-    # 2. Try querying Coach dictionary on port 8000 if available
+    # 2. Fast Tier 1 (SQLite translation_cache) + Tier 2 (non-Gemini quick translate)
+    try:
+        fast_res = await quick_translate_de_to_ar(clean_word)
+        if fast_res.get("arabic_meaning"):
+            return {
+                "word": clean_word,
+                "german_word": clean_word,
+                "arabic_meaning": fast_res["arabic_meaning"],
+                "cached": bool(fast_res.get("cached")),
+                "source": fast_res.get("source", "quick_translate"),
+                "elapsed_ms": fast_res.get("elapsed_ms", 0),
+            }
+    except Exception as fe:
+        logger.warning(f"Fast word lookup fallback error for {clean_word}: {fe}")
+
+    # 3. Last-resort fallback to Coach dictionary on port 8000 if available
     from app.services.gemini_keys import RATE_LIMIT_ARABIC_MSG, live_request_guard
     try:
         import httpx
@@ -1055,5 +1072,52 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
             "word": word_data,
             "message": f"تمت إضافة '{clean_text}' إلى القاموس والحافظة بنجاح!"
         }
+
+
+class QuickTranslateRequest(BaseModel):
+    text: str
+    source: str = "de"
+    target: str = "ar"
+
+
+@router.post("/translate/quick")
+@router.post("/vocab/quick-translate")
+async def api_quick_translate(payload: QuickTranslateRequest):
+    """Near-instant SQLite-cached German->Arabic quick translation (zero Gemini calls)."""
+    clean_text = (payload.text or "").strip()
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+    return await quick_translate_de_to_ar(
+        clean_text,
+        source_lang=payload.source or "de",
+        target_lang=payload.target or "ar",
+    )
+
+
+@router.get("/tts")
+@router.get("/vocab/tts")
+async def api_tts_audio(
+    text: str = Query(..., min_length=1, max_length=500),
+    lang: str = Query(default="de"),
+    voice: str = Query(default="default"),
+    rate: str = Query(default="1.0"),
+):
+    """Serves disk-cached MP3 pronunciation with immutable browser cache headers."""
+    try:
+        res = await get_or_create_tts_audio(text, lang=lang, voice=voice, rate=rate)
+        return FileResponse(
+            path=str(res["path"]),
+            media_type="audio/mpeg",
+            headers={
+                "Cache-Control": "public, max-age=31536000, immutable",
+                "X-TTS-Cache": "HIT" if res.get("cached") else "MISS",
+            },
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        logger.warning(f"TTS fetch failed for {text!r}: {e}")
+        raise HTTPException(status_code=503, detail="TTS service temporarily unavailable")
+
 
 

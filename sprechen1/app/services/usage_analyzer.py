@@ -287,7 +287,58 @@ def is_clean_same_sentence_swap(
         if missing > max_allowed_missing:
             return False
 
+    if _has_broken_v2_swap(q_tokens, s_tokens, alt_word):
+        return False
+
     return True
+
+
+_VORFELD_PREP_OR_ADV = {
+    "im", "am", "an", "auf", "in", "bei", "nach", "vor", "seit", "mit", "für", "um", "zu", "zum", "zur",
+    "heute", "gestern", "morgen", "hier", "dort", "jetzt", "dann", "deshalb", "trotzdem", "leider", "manchmal",
+    "oft", "eigentlich", "zwar", "vielleicht", "manchmal",
+}
+_FINITE_V2_VERBS = {
+    "ist", "sind", "war", "waren", "hat", "haben", "hatte", "wird", "werden", "wurde",
+    "kann", "muss", "soll", "will", "darf", "mag", "bleibt", "kommt", "liegt", "geht",
+    "steht", "gibt", "besteht", "gilt", "lässt", "scheint", "heißt", "zeigt", "braucht",
+}
+_NON_VERB_SUBJ_STARTERS = {
+    "jede", "jeder", "jedes", "jedem", "jeden", "alle", "alles", "keine", "kein", "keinen",
+    "ein", "eine", "einen", "viel", "viele", "manche", "einige", "dieser", "diese", "dieses",
+}
+_CLAUSE_SPLIT_CONJ_RE = re.compile(
+    r"[,;:]|\b(?:und|oder|aber|denn|sondern|dass|weil|obwohl|wenn|als|während|ob|damit|falls)\b",
+    re.IGNORECASE,
+)
+_DUPLICATE_CONSECUTIVE_WORD_RE = re.compile(r"\b([A-Za-zÄÖÜäöüß]{2,})\s+\1\b", re.IGNORECASE)
+_FINITE_AUX_COPULA_WORDS = (
+    "ist", "sind", "war", "waren", "bin", "bist", "seid",
+    "hat", "haben", "hatte", "hatten", "wird", "werden", "wurde", "wurden",
+)
+
+
+def _has_broken_v2_swap(q_tokens: List[str], s_tokens: List[str], alt_word: str = "") -> bool:
+    """Rejects ungrammatical German V2 drops where an adverbial Vorfeld is followed by Subject+Verb (e.g. 'Im heutigen Spiel jede Chance besteht')."""
+    if not q_tokens or not s_tokens or q_tokens[0] not in _VORFELD_PREP_OR_ADV:
+        return False
+    alt_tokens = re.findall(r"[A-Za-zÄÖÜäöüß]+", str(alt_word or "").lower())
+    if len(alt_tokens) < 2:
+        return False
+    # Check first index where tokens diverge while prefix matches
+    prefix_len = 0
+    while prefix_len < len(q_tokens) and prefix_len < len(s_tokens) and q_tokens[prefix_len] == s_tokens[prefix_len]:
+        prefix_len += 1
+    if prefix_len == 0 or prefix_len >= len(q_tokens) or prefix_len >= len(s_tokens):
+        return False
+    if (
+        q_tokens[prefix_len] in _FINITE_V2_VERBS
+        and s_tokens[prefix_len] == alt_tokens[0]
+        and alt_tokens[0] in _NON_VERB_SUBJ_STARTERS
+        and any(tok in _FINITE_V2_VERBS for tok in alt_tokens[1:])
+    ):
+        return True
+    return False
 
 
 def _looks_like_conjugated_sentence(sentence: Any) -> bool:
@@ -297,10 +348,21 @@ def _looks_like_conjugated_sentence(sentence: Any) -> bool:
     # Ban dictionary separable-verb slashes (e.g. "ab/weichen", "ab/ weichen") inside example sentences
     if re.search(r"[A-Za-zÄÖÜäöüß]+\s*/\s*[A-Za-zÄÖÜäöüß]*", s):
         return False
+    # Reject accidental duplicated consecutive words (e.g. "ist ist")
+    if _DUPLICATE_CONSECUTIVE_WORD_RE.search(s):
+        return False
     if any(sig in s for sig in _META_EXAMPLE_SIGNATURES):
         return False
     words = [w for w in s.split() if w]
-    return len(words) >= 3 and s[-1] in ".!?"
+    if len(words) < 3 or s[-1] not in ".!?":
+        return False
+    # Reject duplicated finite copula/auxiliary inside a simple single clause (e.g. "Im heutigen Spiel ist alles ist drin für uns.")
+    if not _CLAUSE_SPLIT_CONJ_RE.search(s):
+        bare_toks = [re.sub(r"^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$", "", w).lower() for w in words]
+        for aux in _FINITE_AUX_COPULA_WORDS:
+            if bare_toks.count(aux) >= 2:
+                return False
+    return True
 
 
 _FORMAL_NON_STREET_ALTS = {
@@ -389,6 +451,16 @@ def sanitize_street_alternative(
     return " / ".join(kept)
 
 
+def _normalize_headword_usage_pct(raw_val: Any) -> Optional[int]:
+    if raw_val is None or isinstance(raw_val, bool):
+        return None
+    try:
+        val = int(round(float(raw_val)))
+    except Exception:
+        return None
+    return max(5, min(98, val))
+
+
 def _original_natural_meta(
     frequency: str,
     context: str,
@@ -397,11 +469,13 @@ def _original_natural_meta(
     quick_example: str,
     quick_example_ar: str,
     schema_version: int = USAGE_SCHEMA_VERSION,
+    headword_usage_pct: Optional[int] = None,
 ) -> Dict[str, Any]:
     return {
         "usage_schema_version": schema_version,
         "frequency": frequency,
         "context": context,
+        "headword_usage_pct": headword_usage_pct,
         "spoken_note": _localize_arabic_terms(spoken_note),
         "quick_example": quick_example,
         "quick_example_ar": _localize_arabic_terms(quick_example_ar),
@@ -459,6 +533,10 @@ def is_usage_meta_valid_v6(meta: Any, word: str = "") -> bool:
 
     hpos = str(meta.get("headword_pos") or "").strip()
     if hpos not in VALID_POS:
+        return False
+
+    hpct = meta.get("headword_usage_pct")
+    if hpct is not None and (not isinstance(hpct, int) or isinstance(hpct, bool) or hpct < 5 or hpct > 98):
         return False
 
     alt = meta.get("street_alternative")
@@ -616,9 +694,10 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
             raw_apos = "adjective"
 
     alt = sanitize_street_alternative(raw.get("street_alternative"), word, hpos, raw_apos)
+    head_pct = _normalize_headword_usage_pct(raw.get("headword_usage_pct"))
 
     def _maybe_original() -> Optional[Dict[str, Any]]:
-        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
+        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar, headword_usage_pct=head_pct)
 
     raw_mode = str(raw.get("street_mode") or "").strip().lower()
     if raw_mode not in VALID_STREET_MODES:
@@ -709,6 +788,7 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
         "usage_schema_version": USAGE_SCHEMA_VERSION,
         "frequency": freq,
         "context": ctx,
+        "headword_usage_pct": head_pct,
         "spoken_note": note,
         "quick_example": q_de,
         "quick_example_ar": q_ar,
@@ -784,9 +864,11 @@ STRENGE REGELN (GLOBAL FÜR ALLE WÖRTER):
    - `"street_example_ar"`: Präzise arabische Übersetzung von `street_example` inklusive jeder leichten Nuance durch das getauschte Wort.
 6. NULL ENGLISCHE GRAMMATIK- ODER POS-WÖRTER:
    - NIEMALS `accusative`, `dative`, `genitive`, `nominative`, `noun`, `verb`, `adjective`, `phrase` auf Englisch in arabischen Feldern! Nutze nur: `+A` / `مفعول به (+A)`, `+D` / `داتيف (+D)`, اسم / فعل / صفة / تعبير.
+7. REALISTISCHE NUTZUNGSHÄUFIGKEIT DES AUSGANGSWORTS (`"headword_usage_pct"`, Ganzzahl `5-98`):
+   - Schätze ehrlich, wie häufig Muttersprachler das **Ausgangswort selbst** im Alltag verwenden (`daily`: `85-98`, `medium`: `50-80`, `rare`: `10-40`).
 
 JSON-Felder pro Item:
-`"id"`, `"frequency"` (`"daily"|"medium"|"rare"`), `"context"` (`"street"|"work"|"news_politics"|"literary"|"technical"`), `"spoken_note"`, `"quick_example"`, `"quick_example_ar"`, `"headword_pos"`, `"street_mode"`, `"street_alternative"`, `"street_alt_pos"`, `"street_alt_meaning_ar"`, `"street_alt_grammar"`, `"street_alt_preposition"`, `"street_usage_pct"`, `"work_vs_street"` (`{{"work_use_ar": "...", "street_use_ar": "..."}}`), `"meaning_scope_warning_ar"`, `"street_example"`, `"street_example_ar"`.
+`"id"`, `"frequency"` (`"daily"|"medium"|"rare"`), `"context"` (`"street"|"work"|"news_politics"|"literary"|"technical"`), `"headword_usage_pct"` (5-98), `"spoken_note"`, `"quick_example"`, `"quick_example_ar"`, `"headword_pos"`, `"street_mode"`, `"street_alternative"`, `"street_alt_pos"`, `"street_alt_meaning_ar"`, `"street_alt_grammar"`, `"street_alt_preposition"`, `"street_usage_pct"`, `"work_vs_street"` (`{{"work_use_ar": "...", "street_use_ar": "..."}}`), `"meaning_scope_warning_ar"`, `"street_example"`, `"street_example_ar"`.
 
 Input:
 {json.dumps(compact_input, ensure_ascii=False)}

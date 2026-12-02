@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from typing import Any, Dict, List, Optional
 from app.config import GEMINI_API_KEY
 from app.gemini_keys import parse_configured_keys
@@ -93,6 +94,26 @@ def _normalize_arabic_short(raw_val: Any, max_words: int = 16) -> Optional[str]:
     return s
 
 
+_SYN_FILLER_PREFIX_RE = re.compile(r"^(?:ملاحظة|توضيح|متى|يستخدم|تستخدم|الاستخدام)\s*[:\-–]\s*", re.IGNORECASE)
+
+
+def _norm_syn_key(s: str) -> str:
+    cleaned = re.sub(r"\([^)]*\)", " ", str(s or ""))
+    cleaned = re.sub(r"\+\s*(?:AKK|DAT|GEN|A|D|G)\b", " ", cleaned, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", cleaned).strip().lower()
+
+
+def _normalize_when_short_ar(raw_val: Any) -> Optional[str]:
+    val = _normalize_arabic_short(raw_val, max_words=9)
+    if not val:
+        return None
+    val = _SYN_FILLER_PREFIX_RE.sub("", val).strip()
+    words = val.split()
+    if len(words) < 2 or not has_arabic_chars(val):
+        return None
+    return " ".join(words[:7]) if len(words) > 7 else val
+
+
 def normalize_synonym_meta_list(
     raw_list: Any,
     expected_synonyms: List[str],
@@ -113,16 +134,20 @@ def normalize_synonym_meta_list(
     q_ex = str(quick_example or "").strip()
 
     by_lower: Dict[str, Dict[str, Any]] = {}
+    by_norm: Dict[str, Dict[str, Any]] = {}
     for entry in raw_list:
         if not isinstance(entry, dict):
             continue
         w = str(entry.get("word") or entry.get("synonym") or "").strip()
         if w:
             by_lower[w.lower()] = entry
+            nk = _norm_syn_key(w)
+            if nk and nk not in by_norm:
+                by_norm[nk] = entry
 
     normalized: List[Dict[str, Any]] = []
     for syn in expected:
-        entry = by_lower.get(syn.lower())
+        entry = by_lower.get(syn.lower()) or by_norm.get(_norm_syn_key(syn))
         if not entry:
             return None
 
@@ -171,6 +196,7 @@ def normalize_synonym_meta_list(
             else:
                 fits = False
 
+        when_short_ar = _normalize_when_short_ar(entry.get("when_short_ar"))
         diff_ar = _normalize_arabic_short(entry.get("diff_ar"), max_words=18)
         if not fits and not diff_ar:
             diff_ar = f"{meaning_ar} (مناسب لسياق مختلف عن الجملة الرئيسية)"
@@ -181,6 +207,7 @@ def normalize_synonym_meta_list(
             "schema_version": SYNONYM_SCHEMA_VERSION,
             "word": syn,
             "meaning_ar": meaning_ar,
+            "when_short_ar": when_short_ar,
             "pos": syn_pos,
             "same_pos": same_pos,
             "match_pct": pct,
@@ -268,6 +295,12 @@ def is_synonym_meta_valid(
             if item.get("swapped_example") is not None:
                 return False
 
+        when_short_ar = item.get("when_short_ar")
+        if when_short_ar is not None:
+            w_s = str(when_short_ar).strip()
+            if not w_s or not has_arabic_chars(w_s) or has_foreign_script(w_s) or _ENGLISH_LEAK_RE.search(w_s):
+                return False
+
         diff_ar = item.get("diff_ar")
         if diff_ar is not None:
             d_s = str(diff_ar).strip()
@@ -320,13 +353,14 @@ def analyze_synonyms_batch(items: List[Dict[str, Any]]) -> Dict[int, List[Dict[s
 Bewerte für jedes Item ALLE vorgegebenen `"synonyms"` im Schema v2:
 - "word": exakt gleicher Eingabetext aus synonyms
 - "meaning_ar": kurze präzise arabische Übersetzung (1-4 Wörter, PFLICHT!)
+- "when_short_ar": 3-7 arabische Wörter: wann genau benutzt man dieses Synonym (z.B. "توقع منطقي مبني على دليل", ohne "ملاحظة:")
 - "pos": "noun"|"verb"|"adjective"|"phrase"; "same_pos": true wenn pos == headword_pos
 - "match_pct": ehrlich 10..100 (NIE pauschal 100!)
 - "register": "street" (🗣️ شارع) | "work" (💼 عمل) | "both" (⚖️ شارع وعمل)
 - "fits_main_sentence": true NUR wenn same_pos == true UND das Synonym ohne Kontextverlust 1:1 natürlich in "quick_example" passt! Sonst false (NIEMALS hineinzwängen!)
 - "swapped_example" + "swapped_example_ar": EXAKT derselbe Satz wie quick_example, nur mit dem Synonym (oder null bei fits_main_sentence=false)
 - "diff_ar": Max 10 arabische Wörter (PFLICHT bei match_pct < 95 oder fits_main_sentence=false).
-Antworte ausschließlich als JSON: {"items": [{"id": 1, "synonyms": [{"word": "...", "meaning_ar": "...", "pos": "adjective", "same_pos": true, "match_pct": 85, "register": "both", "fits_main_sentence": true, "swapped_example": "...", "swapped_example_ar": "...", "diff_ar": "..."}]}]}"""
+Antworte ausschließlich als JSON: {"items": [{"id": 1, "synonyms": [{"word": "...", "meaning_ar": "...", "when_short_ar": "...", "pos": "adjective", "same_pos": true, "match_pct": 85, "register": "both", "fits_main_sentence": true, "swapped_example": "...", "swapped_example_ar": "...", "diff_ar": "..."}]}]}"""
 
     try:
         raw_response = _call_gemini_json(

@@ -112,6 +112,10 @@ app.add_middleware(
 @app.middleware("http")
 async def enforce_no_cache_headers(request: Request, call_next):
     response = await call_next(request)
+    if request.url.path.startswith("/api/tts") or request.url.path.startswith("/en/api/tts"):
+        if "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
@@ -278,9 +282,9 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v33")
-    de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v39"))
-    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v41")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v34")
+    de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v40"))
+    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v42")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
     en_coach_ver = await _fetch_upstream_version(EN_COACH_URL, portal_ver)
     return {
@@ -371,6 +375,16 @@ async def proxy_telegram_backup(request: Request):
 @app.get("/api/backup/download")
 @app.get("/api/backup/download-raw")
 async def proxy_backup_download(request: Request):
+    return await forward_request(VOCAB_URL, request)
+
+
+@app.api_route("/api/translate{path:path}", methods=["GET", "POST", "OPTIONS"])
+async def proxy_translate(path: str, request: Request):
+    return await forward_request(VOCAB_URL, request)
+
+
+@app.api_route("/api/tts", methods=["GET", "HEAD", "OPTIONS"])
+async def proxy_tts(request: Request):
     return await forward_request(VOCAB_URL, request)
 
 

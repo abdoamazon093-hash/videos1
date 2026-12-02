@@ -117,6 +117,16 @@ def init_db() -> None:
         if "synonym_meta_json" not in cols:
             conn.execute("ALTER TABLE vocabulary_words ADD COLUMN synonym_meta_json TEXT DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_vocab_case ON vocabulary_words(grammatical_case)")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS translation_cache (
+                text_lower TEXT PRIMARY KEY,
+                source_text TEXT NOT NULL,
+                arabic_translation TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
 
         # Backfill grammatical_case for any existing vocabulary rows
         backfill_grammatical_cases(conn)
@@ -142,6 +152,58 @@ def backfill_grammatical_cases(conn: sqlite3.Connection) -> None:
             logger.info(f"Backfilled grammatical_case for {len(updates)} vocabulary items.")
     except Exception as e:
         logger.warning(f"Could not backfill grammatical_case: {e}")
+
+
+def get_cached_translation(text: str) -> str:
+    """Returns permanently cached Arabic translation for a German word/phrase, or empty string."""
+    clean = " ".join((text or "").split())
+    if not clean:
+        return ""
+    key = clean.lower()
+    try:
+        conn = get_connection()
+        try:
+            row = conn.execute(
+                "SELECT arabic_translation FROM translation_cache WHERE text_lower = ?",
+                (key,),
+            ).fetchone()
+            if row and row["arabic_translation"]:
+                return str(row["arabic_translation"]).strip()
+            # Also check vocabulary_words headword match
+            row_v = conn.execute(
+                "SELECT meaning FROM vocabulary_words WHERE lower(word) = ? AND meaning != '' LIMIT 1",
+                (key,),
+            ).fetchone()
+            if row_v and row_v["meaning"]:
+                return str(row_v["meaning"]).strip()
+            return ""
+        finally:
+            conn.close()
+    except Exception:
+        return ""
+
+
+def save_cached_translation(text: str, arabic_translation: str) -> None:
+    """Persists a non-empty Arabic translation in SQLite translation_cache."""
+    clean = " ".join((text or "").split())
+    ar = " ".join((arabic_translation or "").split())
+    if not clean or not ar:
+        return
+    try:
+        with get_db() as conn:
+            conn.execute(
+                """
+                INSERT INTO translation_cache (text_lower, source_text, arabic_translation)
+                VALUES (?, ?, ?)
+                ON CONFLICT(text_lower) DO UPDATE SET
+                    source_text = excluded.source_text,
+                    arabic_translation = excluded.arabic_translation,
+                    created_at = CURRENT_TIMESTAMP
+                """,
+                (clean.lower(), clean, ar),
+            )
+    except Exception as e:
+        logger.warning(f"Could not save translation_cache entry: {e}")
 
 
 

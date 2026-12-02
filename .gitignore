@@ -17,8 +17,10 @@
 # User Uploads & Backups (Isolated runtime data)
 uploads/
 backups/
+tts_cache/
 **/uploads/
 **/backups/
+**/tts_cache/
 english_coach/data/
 english_vocab/data/
 

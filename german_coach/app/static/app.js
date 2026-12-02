@@ -260,8 +260,42 @@
     }
   }
 
-  function speakGerman(text, onDone = null) {
+  let _coachTtsAudio = null;
+  let _coachTtsSeq = 0;
+
+  function _fallbackCoachSpeechSynth(text, seq, onDone) {
     if (!('speechSynthesis' in window) || !text) {
+      state.isTtsSpeaking = false;
+      if (onDone) onDone();
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'de-DE';
+      utterance.rate = state.speechRate;
+      const voice = getGermanVoice();
+      if (voice) utterance.voice = voice;
+
+      state.isTtsSpeaking = true;
+      const finishTts = () => {
+        if (seq !== _coachTtsSeq) return;
+        state.isTtsSpeaking = false;
+        if (onDone) onDone();
+      };
+      utterance.onend = finishTts;
+      utterance.onerror = finishTts;
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {
+      state.isTtsSpeaking = false;
+      console.warn('SpeechSynthesis error:', e);
+      if (onDone) onDone();
+    }
+  }
+
+  function speakGerman(text, onDone = null) {
+    const cleanText = String(text || '').trim();
+    if (!cleanText) {
       if (onDone) onDone();
       return;
     }
@@ -272,30 +306,44 @@
       showToast('🔇 تم إيقاف المايك تلقائياً للاستماع للصوت', 2000);
     }
 
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'de-DE';
-      utterance.rate = state.speechRate;
-      const voice = getGermanVoice();
-      if (voice) utterance.voice = voice;
-
-      state.isTtsSpeaking = true;
-
-      const finishTts = () => {
-        state.isTtsSpeaking = false;
-        if (onDone) onDone();
-      };
-
-      utterance.onend = finishTts;
-      utterance.onerror = finishTts;
-
-      window.speechSynthesis.speak(utterance);
-    } catch (e) {
-      state.isTtsSpeaking = false;
-      console.warn('SpeechSynthesis error:', e);
-      if (onDone) onDone();
+    const seq = ++_coachTtsSeq;
+    if (_coachTtsAudio) {
+      try { _coachTtsAudio.pause(); _coachTtsAudio.src = ''; } catch (_) {}
+      _coachTtsAudio = null;
     }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+
+    if (typeof Audio !== 'undefined') {
+      try {
+        const audio = new Audio(`/api/tts?text=${encodeURIComponent(cleanText)}&lang=de`);
+        audio.playbackRate = state.speechRate || 0.95;
+        _coachTtsAudio = audio;
+        state.isTtsSpeaking = true;
+        let fellBack = false;
+        const triggerFallback = () => {
+          if (fellBack || seq !== _coachTtsSeq) return;
+          fellBack = true;
+          if (_coachTtsAudio === audio) _coachTtsAudio = null;
+          _fallbackCoachSpeechSynth(cleanText, seq, onDone);
+        };
+        audio.onended = () => {
+          if (_coachTtsAudio === audio) _coachTtsAudio = null;
+          if (seq !== _coachTtsSeq) return;
+          state.isTtsSpeaking = false;
+          if (onDone) onDone();
+        };
+        audio.onerror = triggerFallback;
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => triggerFallback());
+        }
+        return;
+      } catch (_) {}
+    }
+
+    _fallbackCoachSpeechSynth(cleanText, seq, onDone);
   }
 
   if ('speechSynthesis' in window) {
@@ -1662,6 +1710,25 @@
     let currentLookupAbort = null;
     let selectionDebounceTimer = null;
     let lastAnchorRect = null;
+    const COACH_QUICK_TRANS_KEY = 'coach_quick_trans_cache_v1';
+    const quickTransMemory = (() => {
+      try {
+        const raw = localStorage.getItem(COACH_QUICK_TRANS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    })();
+    function saveQuickTransLocal(key, meaning) {
+      if (!key || !meaning) return;
+      quickTransMemory[key] = meaning;
+      try {
+        const ks = Object.keys(quickTransMemory);
+        if (ks.length > 400) delete quickTransMemory[ks[0]];
+        localStorage.setItem(COACH_QUICK_TRANS_KEY, JSON.stringify(quickTransMemory));
+      } catch (_) {}
+    }
 
     // Helper: Position popup near bounding rect with accurate multi-line viewport clamping
     function positionPopupAtRect(rect) {
@@ -1728,34 +1795,66 @@
         repositionPopupIfVisible();
       }
 
-      // Fast check in session data: last correction errors or clips
+      const cleanLower = text.toLowerCase();
+
+      // 1. Instant 0ms localStorage + memory cache hit
+      if (quickTransMemory[cleanLower]) {
+        const cachedMeaning = quickTransMemory[cleanLower];
+        state.currentSelectedMeaning = cachedMeaning;
+        if (selMeaningBox && selWordDe && selWordAr) {
+          selWordDe.textContent = text;
+          selWordAr.textContent = cachedMeaning;
+          selMeaningBox.style.display = 'flex';
+          repositionPopupIfVisible();
+        }
+        return;
+      }
+
+      // 2. Fast check in session data: last correction errors or clips
       let fastMeaning = '';
       if (state.lastCorrection && state.lastCorrection.errors) {
         const found = state.lastCorrection.errors.find(
-          (err) => (err.original && err.original.toLowerCase() === text.toLowerCase()) ||
-                   (err.correction && err.correction.toLowerCase() === text.toLowerCase())
+          (err) => (err.original && err.original.toLowerCase() === cleanLower) ||
+                   (err.correction && err.correction.toLowerCase() === cleanLower)
         );
         if (found) {
           fastMeaning = found.explanation_ar || found.right_ar || '';
         }
       }
+      if (fastMeaning) {
+        saveQuickTransLocal(cleanLower, fastMeaning);
+        state.currentSelectedMeaning = fastMeaning;
+        if (selMeaningBox && selWordDe && selWordAr) {
+          selWordDe.textContent = text;
+          selWordAr.textContent = fastMeaning;
+          selMeaningBox.style.display = 'flex';
+          repositionPopupIfVisible();
+        }
+        return;
+      }
 
+      // 3. Near-instant SQLite + non-Gemini quick translation endpoint
       beginLiveInteractive();
+      const timeoutId = setTimeout(() => {
+        try { if (currentLookupAbort) currentLookupAbort.abort(); } catch (_) {}
+      }, 5000);
       try {
-        const res = await fetch('/api/word', {
+        const res = await fetch('/api/translate/quick', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ word: text }),
+          body: JSON.stringify({ text }),
           signal: currentLookupAbort.signal,
         });
 
         if (res.ok) {
           const data = await res.json();
           if (currentLookupWord === text) {
-            const germanTerm = data.german_word || text;
+            const germanTerm = data.text || text;
             learnGenderFromGermanTerm(germanTerm);
-            const arabicMeaning = data.arabic_meaning || fastMeaning || '—';
-            state.currentSelectedMeaning = data.arabic_meaning || fastMeaning || '';
+            const rawAr = (data.arabic_meaning || '').trim();
+            const arabicMeaning = rawAr || fastMeaning || '—';
+            state.currentSelectedMeaning = rawAr || fastMeaning || '';
+            if (rawAr) saveQuickTransLocal(cleanLower, rawAr);
 
             if (selMeaningBox && selWordDe && selWordAr) {
               selWordDe.textContent = germanTerm;
@@ -1767,7 +1866,7 @@
             // Sync with Section 3 inspector if open/available
             if (inspWordDe && inspWordAr && wordInspector) {
               inspWordDe.textContent = germanTerm;
-              inspWordAr.textContent = arabicMeaning ? `— ${arabicMeaning}` : '';
+              inspWordAr.textContent = arabicMeaning && arabicMeaning !== '—' ? `— ${arabicMeaning}` : '';
               wordInspector.classList.add('show');
             }
           }
@@ -1790,6 +1889,7 @@
           repositionPopupIfVisible();
         }
       } finally {
+        clearTimeout(timeoutId);
         endLiveInteractive();
       }
     }
@@ -2188,8 +2288,9 @@
         const pctCls = pct >= 95 ? 'syn-pct-high' : (pct >= 75 ? 'syn-pct-mid' : 'syn-pct-low');
         const regInfo = regDisplay[meta.register] || regDisplay.both;
         const meaningAr = String(meta.meaning_ar || '').trim();
-        if (meaningAr) {
-          meaningArHtml = `<div class="syn-meaning-ar" dir="rtl">${escapeHtml(meaningAr)}</div>`;
+        const whenAr = String(meta.when_short_ar || '').trim();
+        if (meaningAr || whenAr) {
+          meaningArHtml = `<div class="syn-meaning-ar" dir="rtl">${escapeHtml(meaningAr)}${whenAr ? ` <span class="syn-when-ar">(${escapeHtml(whenAr)})</span>` : ''}</div>`;
         }
         const diffText = String(meta.diff_ar || '').trim();
         const diffBtn = diffText
@@ -2401,9 +2502,13 @@
       ? `<span class="usage-note-text">• ${formatMixedArabicHTML(meta.spoken_note)}</span>`
       : '';
 
+    const headPctLabel = typeof meta.headword_usage_pct === 'number' && meta.headword_usage_pct > 0
+      ? ` ~${meta.headword_usage_pct}%`
+      : '';
+
     return `
       <div class="usage-badges-row">
-        <span class="usage-badge ${freq.cls}">${freq.label}</span>
+        <span class="usage-badge ${freq.cls}">${freq.label}${headPctLabel}</span>
         <span class="usage-badge usage-ctx-badge">${ctxLabel}</span>
         ${noteHtml}
         ${streetBoxHtml}

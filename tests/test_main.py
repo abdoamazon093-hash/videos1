@@ -71,3 +71,11 @@ def test_health_endpoints(client):
     data = res_version.json()
     for k in ("vocab_tutor_version", "german_coach_version", "english_vocab_version", "english_coach_version", "current_tag"):
         assert k in data and str(data[k]).startswith("v")
+
+
+def test_tts_and_translate_proxy_routes_registered():
+    from app.main import app as portal_app
+    paths = {getattr(r, "path", "") for r in portal_app.routes}
+    assert "/api/tts" in paths
+    assert "/api/translate{path:path}" in paths
+

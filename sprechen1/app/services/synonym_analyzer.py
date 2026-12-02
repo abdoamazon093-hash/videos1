@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from typing import Any, Dict, List, Optional
 from google import genai
 from google.genai import types
@@ -99,6 +100,26 @@ def _normalize_arabic_short(raw_val: Any, max_words: int = 16) -> Optional[str]:
     return s
 
 
+_SYN_FILLER_PREFIX_RE = re.compile(r"^(?:ملاحظة|توضيح|متى|يستخدم|تستخدم|الاستخدام)\s*[:\-–]\s*", re.IGNORECASE)
+
+
+def _norm_syn_key(s: str) -> str:
+    cleaned = re.sub(r"\([^)]*\)", " ", str(s or ""))
+    cleaned = re.sub(r"\+\s*(?:AKK|DAT|GEN|A|D|G)\b", " ", cleaned, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", cleaned).strip().lower()
+
+
+def _normalize_when_short_ar(raw_val: Any) -> Optional[str]:
+    val = _normalize_arabic_short(raw_val, max_words=9)
+    if not val:
+        return None
+    val = _SYN_FILLER_PREFIX_RE.sub("", val).strip()
+    words = val.split()
+    if len(words) < 2 or not has_arabic_chars(val):
+        return None
+    return " ".join(words[:7]) if len(words) > 7 else val
+
+
 def normalize_synonym_meta_list(
     raw_list: Any,
     expected_synonyms: List[str],
@@ -122,16 +143,20 @@ def normalize_synonym_meta_list(
     q_ex = str(quick_example or "").strip()
 
     by_lower: Dict[str, Dict[str, Any]] = {}
+    by_norm: Dict[str, Dict[str, Any]] = {}
     for entry in raw_list:
         if not isinstance(entry, dict):
             continue
         w = str(entry.get("word") or entry.get("synonym") or "").strip()
         if w:
             by_lower[w.lower()] = entry
+            nk = _norm_syn_key(w)
+            if nk and nk not in by_norm:
+                by_norm[nk] = entry
 
     normalized: List[Dict[str, Any]] = []
     for syn in expected:
-        entry = by_lower.get(syn.lower())
+        entry = by_lower.get(syn.lower()) or by_norm.get(_norm_syn_key(syn))
         if not entry:
             return None
 
@@ -180,6 +205,7 @@ def normalize_synonym_meta_list(
             else:
                 fits = False
 
+        when_short_ar = _normalize_when_short_ar(entry.get("when_short_ar"))
         diff_ar = _normalize_arabic_short(entry.get("diff_ar"), max_words=18)
         if not fits and not diff_ar:
             diff_ar = f"{meaning_ar} (مناسب لسياق مختلف عن الجملة الرئيسية)"
@@ -190,6 +216,7 @@ def normalize_synonym_meta_list(
             "schema_version": SYNONYM_SCHEMA_VERSION,
             "word": syn,
             "meaning_ar": meaning_ar,
+            "when_short_ar": when_short_ar,
             "pos": syn_pos,
             "same_pos": same_pos,
             "match_pct": pct,
@@ -277,6 +304,12 @@ def is_synonym_meta_valid(
             if item.get("swapped_example") is not None:
                 return False
 
+        when_short_ar = item.get("when_short_ar")
+        if when_short_ar is not None:
+            w_s = str(when_short_ar).strip()
+            if not w_s or not has_arabic_chars(w_s) or has_foreign_script(w_s) or _ENGLISH_LEAK_RE.search(w_s):
+                return False
+
         diff_ar = item.get("diff_ar")
         if diff_ar is not None:
             d_s = str(diff_ar).strip()
@@ -294,8 +327,9 @@ Bewerte für jedes Hauptwort ALLE vorgegebenen Synonyme aus `"synonyms"` im **Sc
 
 STRENGE REGELN (NIEMALS SCHUMMELN ODER HINEINZWÄNGEN!):
 1. EXAKT ALLE vorgegebenen `"synonyms"` bewerten (exakt gleiche Schreibweise in `"word"`!). Keine neuen erfinden, keines weglassen.
-2. `"meaning_ar"` (PFLICHT FÜR JEDES SYNONYM!):
-   - Kurze, präzise arabische Übersetzung (1-4 Wörter) für dieses Synonym (z.B. `"بالتفصيل / بشكل مفصّل"`).
+2. `"meaning_ar"` (PFLICHT FÜR JEDES SYNONYM!) + `"when_short_ar"` (PFLICHT: 3-7 arabische Wörter, wann man genau dieses Wort benutzt!):
+   - `"meaning_ar"`: Kurze, präzise arabische Übersetzung (1-4 Wörter, z.B. `"يفترض"`).
+   - `"when_short_ar"`: Konkreter Auslöser in 3-7 arabischen Wörtern OHNE Füllwörter wie `"ملاحظة:"`/`"توضيح:"` (z.B. `"توقع منطقي مبني على دليل"`, `"إحساس شخصي أو حدس داخلي"`, `"قرار إداري أو تقني رسمي"`).
 3. `"pos"` (`"noun"|"verb"|"adjective"|"phrase"`) + `"same_pos"` (boolean):
    - Vergleiche strikt mit `"headword_pos"`. Adjektiv/Adverb = `"adjective"`, Nomen = `"noun"`, Verb = `"verb"`, Phrase = `"phrase"`.
 4. `"fits_main_sentence"` (boolean) + IDENTISCHER SATZ-TAUSCH-TEST gegen `"quick_example"`:
@@ -314,7 +348,7 @@ Input:
 {json.dumps(compact_input, ensure_ascii=False)}
 
 Antworte ausschließlich als JSON-Objekt:
-{{"items": [{{"id": 1, "synonyms": [{{"word": "...", "meaning_ar": "...", "pos": "adjective", "same_pos": true, "match_pct": 90, "register": "both", "fits_main_sentence": true, "swapped_example": "...", "swapped_example_ar": "...", "diff_ar": "..."}}]}}]}}"""
+{{"items": [{{"id": 1, "synonyms": [{{"word": "...", "meaning_ar": "...", "when_short_ar": "...", "pos": "adjective", "same_pos": true, "match_pct": 90, "register": "both", "fits_main_sentence": true, "swapped_example": "...", "swapped_example_ar": "...", "diff_ar": "..."}}]}}]}}"""
 
 
 def enrich_synonym_batch_ai(items: List[Dict[str, Any]]) -> Dict[int, List[Dict[str, Any]]]:
