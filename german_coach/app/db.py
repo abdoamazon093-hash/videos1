@@ -108,6 +108,7 @@ def init_db() -> None:
                     grammar_explanation TEXT,
                     examples_json TEXT DEFAULT '[]',
                     synonyms_json TEXT DEFAULT '[]',
+                    synonym_meta_json TEXT DEFAULT '',
                     is_open INTEGER DEFAULT 0,
                     is_special INTEGER DEFAULT 0,
                     usage_meta_json TEXT DEFAULT '',
@@ -155,6 +156,8 @@ def init_db() -> None:
                 conn.execute("ALTER TABLE clips ADD COLUMN preposition_meta_json TEXT DEFAULT '';")
             if "deep_explain_json" not in existing_clip_cols:
                 conn.execute("ALTER TABLE clips ADD COLUMN deep_explain_json TEXT DEFAULT '';")
+            if "synonym_meta_json" not in existing_clip_cols:
+                conn.execute("ALTER TABLE clips ADD COLUMN synonym_meta_json TEXT DEFAULT '';")
 
             # Indexes for maximum query performance
             conn.execute("CREATE INDEX IF NOT EXISTS idx_corrections_created ON corrections(created_at DESC);")
@@ -751,6 +754,18 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
             prep_meta["pattern_tip_ar"] = _re_tip.sub(r"\bspruch\s+haben\b", "Anspruch haben", tip, flags=_re_tip.IGNORECASE)
     else:
         prep_meta = None
+    synonyms_list = json.loads(r["synonyms_json"] or "[]")
+    synonym_meta = None
+    raw_syn_str = r["synonym_meta_json"] if "synonym_meta_json" in r.keys() else ""
+    if raw_syn_str:
+        try:
+            raw_syn_meta = raw_syn_str if isinstance(raw_syn_str, list) else json.loads(raw_syn_str)
+            if isinstance(raw_syn_meta, list) and synonyms_list:
+                valid_syn_fn = __import__("app.synonym_service", fromlist=["is_synonym_meta_valid"]).is_synonym_meta_valid
+                if valid_syn_fn(raw_syn_meta, synonyms_list):
+                    synonym_meta = raw_syn_meta
+        except Exception:
+            synonym_meta = None
     return {
         "id": r["id"],
         "text": r["text"],
@@ -758,7 +773,8 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         "label": r["label"] or "",
         "grammar_explanation": r["grammar_explanation"] or "",
         "examples": json.loads(r["examples_json"] or "[]"),
-        "synonyms": json.loads(r["synonyms_json"] or "[]"),
+        "synonyms": synonyms_list,
+        "synonym_meta": synonym_meta,
         "is_open": bool(r["is_open"]),
         "is_special": bool(r["is_special"]),
         "usage_meta": usage_meta,
@@ -777,7 +793,9 @@ def get_clips() -> List[Dict[str, Any]]:
         cursor.execute(
             """
             SELECT id, text, arabic_meaning, label, grammar_explanation,
-                   examples_json, synonyms_json, is_open,
+                   examples_json, synonyms_json,
+                   COALESCE(synonym_meta_json, '') AS synonym_meta_json,
+                   is_open,
                    COALESCE(is_special, 0) AS is_special,
                    COALESCE(usage_meta_json, '') AS usage_meta_json,
                    COALESCE(preposition_meta_json, '') AS preposition_meta_json,
@@ -800,7 +818,9 @@ def get_clip_by_id(clip_id: int) -> Optional[Dict[str, Any]]:
         cursor.execute(
             """
             SELECT id, text, arabic_meaning, label, grammar_explanation,
-                   examples_json, synonyms_json, is_open,
+                   examples_json, synonyms_json,
+                   COALESCE(synonym_meta_json, '') AS synonym_meta_json,
+                   is_open,
                    COALESCE(is_special, 0) AS is_special,
                    COALESCE(usage_meta_json, '') AS usage_meta_json,
                    COALESCE(preposition_meta_json, '') AS preposition_meta_json,
@@ -824,6 +844,7 @@ def save_clip(
     grammar_explanation: Optional[str] = None,
     examples: Optional[List[Dict[str, str]]] = None,
     synonyms: Optional[List[str]] = None,
+    synonym_meta: Optional[List[Dict[str, Any]]] = None,
     is_open: bool = False,
     is_special: bool = False,
     usage_meta: Optional[Dict[str, Any]] = None,
@@ -833,6 +854,7 @@ def save_clip(
     clean_text = text.strip()
     examples = examples or []
     synonyms = synonyms or []
+    syn_meta_json = json.dumps(synonym_meta, ensure_ascii=False) if isinstance(synonym_meta, list) and synonym_meta else ""
     usage_json = json.dumps(usage_meta, ensure_ascii=False) if isinstance(usage_meta, dict) and usage_meta else ""
     prep_json = json.dumps(preposition_meta, ensure_ascii=False) if isinstance(preposition_meta, dict) and preposition_meta else ""
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -866,14 +888,15 @@ def save_clip(
                 """
                 INSERT INTO clips (
                     text, arabic_meaning, label, grammar_explanation,
-                    examples_json, synonyms_json, is_open, is_special, usage_meta_json, preposition_meta_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    examples_json, synonyms_json, synonym_meta_json, is_open, is_special, usage_meta_json, preposition_meta_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(text COLLATE NOCASE) DO UPDATE SET
                     arabic_meaning = CASE WHEN excluded.arabic_meaning != '' THEN excluded.arabic_meaning ELSE clips.arabic_meaning END,
                     label = CASE WHEN excluded.label != '' THEN excluded.label ELSE clips.label END,
                     grammar_explanation = CASE WHEN excluded.grammar_explanation != '' THEN excluded.grammar_explanation ELSE clips.grammar_explanation END,
                     examples_json = CASE WHEN excluded.examples_json != '[]' THEN excluded.examples_json ELSE clips.examples_json END,
                     synonyms_json = CASE WHEN excluded.synonyms_json != '[]' THEN excluded.synonyms_json ELSE clips.synonyms_json END,
+                    synonym_meta_json = CASE WHEN excluded.synonym_meta_json != '' THEN excluded.synonym_meta_json ELSE COALESCE(clips.synonym_meta_json, '') END,
                     is_open = excluded.is_open,
                     is_special = CASE WHEN excluded.is_special = 1 THEN 1 ELSE COALESCE(clips.is_special, 0) END,
                     usage_meta_json = CASE WHEN excluded.usage_meta_json != '' THEN excluded.usage_meta_json ELSE COALESCE(clips.usage_meta_json, '') END,
@@ -887,6 +910,7 @@ def save_clip(
                     grammar_explanation or "",
                     json.dumps(examples, ensure_ascii=False),
                     json.dumps(synonyms, ensure_ascii=False),
+                    syn_meta_json,
                     1 if is_open else 0,
                     req_special,
                     usage_json,
@@ -908,6 +932,7 @@ def save_clip(
             "grammar_explanation": grammar_explanation or "",
             "examples": examples,
             "synonyms": synonyms,
+            "synonym_meta": synonym_meta if isinstance(synonym_meta, list) else None,
             "is_open": is_open,
             "is_special": bool(req_special or was_special),
             "usage_meta": usage_meta if isinstance(usage_meta, dict) else None,
@@ -935,6 +960,8 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
     grammar_explanation = fields.get("grammar_explanation", existing["grammar_explanation"])
     examples = fields.get("examples", existing["examples"])
     synonyms = fields.get("synonyms", existing["synonyms"])
+    synonym_meta = fields.get("synonym_meta", existing.get("synonym_meta"))
+    syn_meta_json = json.dumps(synonym_meta, ensure_ascii=False) if isinstance(synonym_meta, list) and synonym_meta else ""
     is_open = 1 if fields.get("is_open", existing["is_open"]) else 0
     is_special = 1 if fields.get("is_special", existing["is_special"]) else 0
     usage_meta = fields.get("usage_meta", existing.get("usage_meta"))
@@ -955,6 +982,7 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     grammar_explanation = ?,
                     examples_json = ?,
                     synonyms_json = ?,
+                    synonym_meta_json = ?,
                     is_open = ?,
                     is_special = ?,
                     usage_meta_json = ?,
@@ -969,6 +997,7 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     grammar_explanation,
                     json.dumps(examples, ensure_ascii=False),
                     json.dumps(synonyms, ensure_ascii=False),
+                    syn_meta_json,
                     is_open,
                     is_special,
                     usage_json,

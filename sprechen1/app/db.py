@@ -59,6 +59,7 @@ def init_db() -> None:
             arabic TEXT NOT NULL,
             synonym TEXT DEFAULT '',
             synonym_list_json TEXT DEFAULT '[]',
+            synonym_meta_json TEXT DEFAULT '',
             is_verb BOOLEAN DEFAULT 0,
             perfekt TEXT DEFAULT '',
             praeteritum TEXT DEFAULT '',
@@ -112,6 +113,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE vocabulary_words ADD COLUMN preposition_meta_json TEXT DEFAULT ''")
         if "deep_explain_json" not in cols:
             conn.execute("ALTER TABLE vocabulary_words ADD COLUMN deep_explain_json TEXT DEFAULT ''")
+        if "synonym_meta_json" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN synonym_meta_json TEXT DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_vocab_case ON vocabulary_words(grammatical_case)")
 
         # Backfill grammatical_case for any existing vocabulary rows

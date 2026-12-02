@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v33)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v35)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -672,6 +672,154 @@
       color: #cbd5e1;
     }
 
+    /* Compact Synonym Accuracy & Street/Work Register Chips */
+    .syn-chip {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 4px 8px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+      max-width: 100%;
+    }
+    .syn-chip:hover {
+      border-color: #c084fc;
+      background: #faf5ff;
+    }
+    .syn-chip-top {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e293b;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      text-align: left;
+    }
+    .syn-chip-top:hover {
+      color: #7e22ce;
+    }
+    .syn-chip-meta {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      direction: rtl;
+    }
+    .syn-pct-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 5px;
+      line-height: 1.25;
+      border: 1px solid transparent;
+    }
+    .syn-pct-high {
+      background: #dcfce7;
+      color: #166534;
+      border-color: #86efac;
+    }
+    .syn-pct-mid {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #fcd34d;
+    }
+    .syn-pct-low {
+      background: #ffe4e6;
+      color: #9f1239;
+      border-color: #fda4af;
+    }
+    .syn-reg-badge {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 5px;
+      line-height: 1.25;
+      border: 1px solid transparent;
+    }
+    .syn-reg-street {
+      background: #ccfbf1;
+      color: #0f766e;
+      border-color: #5eead4;
+    }
+    .syn-reg-work {
+      background: #dbeafe;
+      color: #1e40af;
+      border-color: #93c5fd;
+    }
+    .syn-reg-both {
+      background: #f1f5f9;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+    .syn-diff-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 800;
+      background: #e2e8f0;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+      transition: background-color 0.15s ease;
+    }
+    .syn-diff-btn:hover,
+    .syn-diff-btn.active {
+      background: #7e22ce;
+      color: #ffffff;
+      border-color: #7e22ce;
+    }
+    .syn-diff-popover {
+      display: none;
+      margin-top: 5px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #78350f;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.4;
+      direction: rtl;
+      text-align: right;
+      unicode-bidi: plaintext;
+    }
+    .syn-diff-popover.open {
+      display: block;
+    }
+    #vocab-clips-drawer .syn-chip {
+      background: rgba(15, 23, 42, 0.72);
+      border-color: rgba(148, 163, 184, 0.28);
+    }
+    #vocab-clips-drawer .syn-chip-top {
+      color: #f8fafc;
+    }
+    #vocab-clips-drawer .syn-chip-top:hover {
+      color: #c4b5fd;
+    }
+    #vocab-clips-drawer .syn-reg-both {
+      background: rgba(148, 163, 184, 0.18);
+      color: #e2e8f0;
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+    #vocab-clips-drawer .syn-diff-popover {
+      background: rgba(120, 53, 15, 0.35);
+      border-color: rgba(251, 191, 36, 0.38);
+      color: #fef3c7;
+    }
+
     /* Fixed Prepositions & Direct-Usage Mode Guide (Schema v2 - Unused Palette) */
     .prep-guide-box {
       margin-top: 8px;
@@ -1228,7 +1376,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v33</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v35</span>
               </span>
             </a>
           </div>
@@ -3110,6 +3258,9 @@
       function isUsageMetaV6Complete(meta) {
         if (!meta || meta.usage_schema_version !== 6) return false;
         if (!meta.quick_example || !meta.quick_example_ar) return false;
+        if (meta.frequency === 'rare' && (meta.street_mode === 'original_is_natural' || !String(meta.street_alternative || '').trim())) {
+          return false;
+        }
         if (meta.street_mode !== 'original_is_natural') {
           const alt = String(meta.street_alternative || '').trim();
           if (!alt || alt.includes('...')) return false;
@@ -3569,9 +3720,86 @@
         }
       }
 
+      const synEnrichAttemptedIds = new Set();
+      let synBatchRunning = false;
+
+      function isSynonymMetaComplete(itemOrClip) {
+        if (!itemOrClip) return false;
+        const syns = Array.isArray(itemOrClip.synonymList)
+          ? itemOrClip.synonymList
+          : (Array.isArray(itemOrClip.synonyms) ? itemOrClip.synonyms : []);
+        if (syns.length === 0) return true;
+        const metaList = itemOrClip.synonym_meta;
+        if (!Array.isArray(metaList) || metaList.length !== syns.length) return false;
+        const byLow = new Map(metaList.map(m => [String(m && m.word || '').trim().toLowerCase(), m]));
+        return syns.every(s => {
+          const m = byLow.get(String(s || '').trim().toLowerCase());
+          return m && typeof m.match_pct === 'number' && m.match_pct >= 10 && m.match_pct <= 100 && m.register && (m.match_pct >= 95 || (m.diff_ar && String(m.diff_ar).trim()));
+        });
+      }
+
+      function renderSynonymChipsListHTML(synonyms, synMetaList, opts = {}) {
+        const list = Array.isArray(synonyms) ? synonyms.filter(s => String(s || '').trim()) : [];
+        if (list.length === 0) return '';
+        const metaMap = new Map(
+          (Array.isArray(synMetaList) ? synMetaList : []).map(m => [String(m && m.word || '').trim().toLowerCase(), m])
+        );
+        const regDisplay = {
+          street: { cls: 'syn-reg-street', label: '🗣️ شارع' },
+          work: { cls: 'syn-reg-work', label: '💼 عمل' },
+          both: { cls: 'syn-reg-both', label: '⚖️ شارع وعمل' },
+        };
+        const slotKey = opts.slotKey || 'item';
+        const wordIdAttr = opts.wordId ? `data-word-id="${opts.wordId}"` : '';
+        const speakAttrName = opts.isClip ? 'data-speak-clip-syn' : 'data-speak-custom';
+
+        const chipsHtml = list.map(syn => {
+          const synText = String(syn).trim();
+          const meta = metaMap.get(synText.toLowerCase());
+          let microStrip = '';
+          if (meta && typeof meta.match_pct === 'number') {
+            const pct = meta.match_pct;
+            const pctCls = pct >= 95 ? 'syn-pct-high' : (pct >= 75 ? 'syn-pct-mid' : 'syn-pct-low');
+            const regInfo = regDisplay[meta.register] || regDisplay.both;
+            const diffText = String(meta.diff_ar || '').trim();
+            const diffBtn = diffText
+              ? `<button type="button" class="syn-diff-btn no-print" data-syn-diff="${escapeHTML(diffText)}" data-syn-word="${escapeHTML(synText)}" data-syn-target="${escapeHTML(slotKey)}" title="${escapeHTML(diffText)}">ⓘ</button>`
+              : '';
+            microStrip = `
+              <div class="syn-chip-meta">
+                <span class="syn-pct-badge ${pctCls}">${pct}%</span>
+                <span class="syn-reg-badge ${regInfo.cls}">${regInfo.label}</span>
+                ${diffBtn}
+              </div>
+            `;
+          }
+          return `
+            <div class="syn-chip">
+              <button
+                type="button"
+                ${speakAttrName}="${escapeHTML(synText)}"
+                ${wordIdAttr}
+                title="اضغط لسماع نطق المرادف: ${escapeHTML(synText)}"
+                class="syn-chip-top font-german"
+              >
+                <span>${escapeHTML(synText)}</span>
+                <span class="text-[10px] opacity-70">🔊</span>
+              </button>
+              ${microStrip}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="flex flex-wrap gap-1.5" dir="ltr">${chipsHtml}</div>
+          <div class="syn-diff-popover" data-syn-diff-box="${escapeHTML(slotKey)}"></div>
+        `;
+      }
+
       function renderSynonymsInteractiveHTML(item) {
-        if (!item.synonym) return '';
-        const allSpokenSynonyms = (item.synonymList || []).join(', ');
+        const list = item.synonymList || [];
+        if (!item.synonym || list.length === 0) return '';
+        const allSpokenSynonyms = list.join(', ');
         return `
           <div class="pt-2.5 border-t border-slate-100">
             <div class="flex items-center justify-between gap-2 mb-1.5">
@@ -3587,22 +3815,60 @@
                 <span>نطق المرادفات</span>
               </button>
             </div>
-            <div class="flex flex-wrap gap-1.5" dir="ltr">
-              ${(item.synonymList || []).map(syn => `
-                <button
-                  type="button"
-                  data-speak-custom="${escapeHTML(syn)}"
-                  data-word-id="${item.id}"
-                  title="اضغط لسماع نطق المرادف: ${escapeHTML(syn)}"
-                  class="text-xs font-semibold font-german bg-slate-100 hover:bg-purple-600 text-slate-700 hover:text-white border border-slate-200 hover:border-purple-600 px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer"
-                >
-                  <span>${escapeHTML(syn)}</span>
-                  <span class="text-[10px] opacity-70">🔊</span>
-                </button>
-              `).join('')}
-            </div>
+            ${renderSynonymChipsListHTML(list, item.synonym_meta, { wordId: item.id, slotKey: `card-${item.id}` })}
           </div>
         `;
+      }
+
+      function renderSynonymTableHTML(item) {
+        const list = item.synonymList || [];
+        if (list.length === 0) return '';
+        return renderSynonymChipsListHTML(list, item.synonym_meta, { wordId: item.id, slotKey: `tbl-${item.id}` });
+      }
+
+      async function enqueueMissingSynonymEnrichment(docId, items) {
+        if (!docId || synBatchRunning || !Array.isArray(items) || items.length === 0) return;
+        const missing = items.filter(it => (it.synonymList || []).length > 0 && !isSynonymMetaComplete(it) && it.id && !synEnrichAttemptedIds.has(it.id));
+        if (missing.length === 0) return;
+
+        const batch = missing.slice(0, 20);
+        batch.forEach(it => synEnrichAttemptedIds.add(it.id));
+        synBatchRunning = true;
+
+        try {
+          const res = await fetch('/api/vocab/synonym-meta/batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              word_ids: batch.map(it => it.id)
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const map = data.synonym_map || {};
+            Object.entries(map).forEach(([idStr, metaList]) => {
+              const wid = parseInt(idStr, 10);
+              const found = vocabItems.find(x => x.id === wid);
+              if (found && Array.isArray(metaList)) {
+                found.synonym_meta = metaList;
+                document.querySelectorAll(`[data-syn-slot="${wid}"]`).forEach(slot => {
+                  slot.innerHTML = renderSynonymsInteractiveHTML(found);
+                });
+                document.querySelectorAll(`[data-syn-table-slot="${wid}"]`).forEach(slot => {
+                  slot.innerHTML = renderSynonymTableHTML(found);
+                });
+              }
+            });
+          }
+        } catch (err) {
+          console.warn('Vocab synonym-meta batch error:', err);
+        } finally {
+          synBatchRunning = false;
+          const remaining = items.filter(it => (it.synonymList || []).length > 0 && !isSynonymMetaComplete(it) && it.id && !synEnrichAttemptedIds.has(it.id));
+          if (remaining.length > 0 && currentDocumentId === docId) {
+            setTimeout(() => enqueueMissingSynonymEnrichment(docId, items), 2000);
+          }
+        }
       }
 
       function renderExampleBoxHTML(item) {
@@ -3943,7 +4209,7 @@
                   ${renderExampleBoxHTML(item)}
 
                   <!-- Synonyms Section -->
-                  ${renderSynonymsInteractiveHTML(item)}
+                  <div data-syn-slot="${item.id}">${renderSynonymsInteractiveHTML(item)}</div>
                 </div>
 
                 <!-- Footer Card Action: Toggle Local Example -->
@@ -4076,19 +4342,8 @@
                   <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
                   <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta, { wordId: item.id, deepExplain: item.deep_explain, contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}` })}</div>
                 </td>
-                <td class="py-3 px-4 align-top" dir="ltr">
-                  <div class="flex flex-wrap gap-1">
-                    ${(item.synonymList || []).map(syn => `
-                      <button
-                        type="button"
-                        data-speak-custom="${escapeHTML(syn)}"
-                        data-word-id="${item.id}"
-                        class="text-xs bg-purple-50 hover:bg-purple-100 text-purple-900 px-2 py-0.5 rounded border border-purple-200 cursor-pointer"
-                      >
-                        ${escapeHTML(syn)} 🔊
-                      </button>
-                    `).join('')}
-                  </div>
+                <td class="py-3 px-4 align-top" dir="ltr" data-syn-table-slot="${item.id}">
+                  ${renderSynonymTableHTML(item)}
                 </td>
               </tr>
             `);
@@ -4099,6 +4354,7 @@
 
         enqueueMissingUsageEnrichment(currentDocumentId, filtered);
         enqueueMissingPrepositionEnrichment(currentDocumentId, filtered);
+        enqueueMissingSynonymEnrichment(currentDocumentId, filtered);
       }
 
       // ==========================================
@@ -4140,6 +4396,37 @@
       });
 
       document.body.addEventListener('click', async function (e) {
+        // Synonym diff tooltip toggle
+        const synDiffBtn = e.target.closest('[data-syn-diff]');
+        if (synDiffBtn) {
+          e.stopPropagation();
+          const targetKey = synDiffBtn.getAttribute('data-syn-target') || '';
+          const diffText = synDiffBtn.getAttribute('data-syn-diff') || '';
+          const synWord = synDiffBtn.getAttribute('data-syn-word') || '';
+          const box = targetKey ? document.querySelector(`[data-syn-diff-box="${CSS.escape(targetKey)}"]`) : null;
+          if (!box) return;
+          const isSameOpen = box.classList.contains('open') && box.getAttribute('data-active-syn') === synWord;
+          document.querySelectorAll(`.syn-diff-btn[data-syn-target="${CSS.escape(targetKey)}"]`).forEach(b => b.classList.remove('active'));
+          if (isSameOpen) {
+            box.classList.remove('open');
+            box.removeAttribute('data-active-syn');
+          } else {
+            synDiffBtn.classList.add('active');
+            box.setAttribute('data-active-syn', synWord);
+            box.innerHTML = `<bdi class="bidi-de font-bold" dir="ltr">${escapeHTML(synWord)}</bdi>: ${formatMixedArabicHTML(diffText)}`;
+            box.classList.add('open');
+          }
+          return;
+        }
+
+        // Clip synonym speech inside clipboard drawer
+        const clipSynBtn = e.target.closest('[data-speak-clip-syn]');
+        if (clipSynBtn) {
+          e.stopPropagation();
+          speakGermanText(clipSynBtn, clipSynBtn.getAttribute('data-speak-clip-syn') || '');
+          return;
+        }
+
         // Explain Deeper (Word Card)
         const explainWordBtn = e.target.closest('[data-explain-word]');
         if (explainWordBtn) {
@@ -4813,7 +5100,8 @@
               ${clip.grammar_explanation ? `<div class="mb-2 text-indigo-300 font-semibold leading-relaxed">📖 ${escapeHTML(clip.grammar_explanation)}</div>` : ''}
               ${clip.synonyms && clip.synonyms.length > 0 ? `
                 <div class="mb-2 text-xs">
-                  <strong class="text-slate-300">مرادفات:</strong> <span class="text-emerald-400 font-german">${escapeHTML(clip.synonyms.join(', '))}</span>
+                  <div class="text-slate-300 font-bold mb-1">المرادفات:</div>
+                  ${renderSynonymChipsListHTML(clip.synonyms, clip.synonym_meta, { isClip: true, slotKey: `clip-${clip.id}` })}
                 </div>
               ` : ''}
               <div class="space-y-1.5 mt-2">
@@ -4897,6 +5185,7 @@
 
       let clipsUsageEnrichPending = false;
       let clipsPrepEnrichPending = false;
+      let clipsSynEnrichPending = false;
       async function loadVocabClips() {
         try {
           const res = await fetch('/api/clips');
@@ -4947,6 +5236,24 @@
               })
               .catch(() => {})
               .finally(() => { clipsPrepEnrichPending = false; });
+          }
+
+          const missingSyns = cachedVocabClips.filter(c => (c.synonyms || []).length > 0 && !isSynonymMetaComplete(c));
+          if (missingSyns.length > 0 && !clipsSynEnrichPending) {
+            clipsSynEnrichPending = true;
+            fetch('/api/clips/enrich-synonyms', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' }
+            })
+              .then(r => (r.ok ? r.json() : null))
+              .then(info => {
+                if (info && Array.isArray(info.items)) {
+                  cachedVocabClips = info.items;
+                  renderVocabClipsDrawer();
+                }
+              })
+              .catch(() => {})
+              .finally(() => { clipsSynEnrichPending = false; });
           }
         } catch (err) {
           console.error('Failed to load shared clips:', err);

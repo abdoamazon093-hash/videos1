@@ -372,7 +372,10 @@ def is_usage_meta_valid_v6(meta: Any, word: str = "") -> bool:
         return False
 
     alt = meta.get("street_alternative")
+    freq = str(meta.get("frequency") or "").strip().lower()
     if mode == "original_is_natural":
+        if freq == "rare":
+            return False
         return not (alt is not None and str(alt).strip())
 
     if not alt or not str(alt).strip():
@@ -515,12 +518,17 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
 
     alt = sanitize_street_alternative(raw.get("street_alternative"), word, hpos, raw_apos)
 
+    def _maybe_original() -> Optional[Dict[str, Any]]:
+        if freq == "rare":
+            return None
+        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
+
     raw_mode = str(raw.get("street_mode") or "").strip().lower()
     if raw_mode not in VALID_STREET_MODES:
         raw_mode = "street_preferred" if alt else "original_is_natural"
 
     if raw_mode == "original_is_natural" or not alt:
-        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
+        return _maybe_original()
 
     if raw_apos in VALID_POS:
         apos = raw_apos
@@ -536,7 +544,7 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
         apos = hpos
 
     if apos == "verb" and not all(_token_looks_like_verb_infinitive(p) for p in re.split(r"\s*/\s*", alt) if p.strip()):
-        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
+        return _maybe_original()
 
     pct_val = raw.get("street_usage_pct")
     try:
@@ -556,7 +564,7 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
     meaning_ar = _localize_arabic_terms(raw.get("street_alt_meaning_ar"))
     grammar_ar = _localize_arabic_terms(raw.get("street_alt_grammar"))
     if not meaning_ar or not has_arabic_chars(meaning_ar) or has_foreign_script(meaning_ar):
-        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
+        return _maybe_original()
     if not grammar_ar or not has_arabic_chars(grammar_ar) or has_foreign_script(grammar_ar):
         grammar_ar = "بدون حرف جر — مباشر"
 
@@ -564,7 +572,7 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
 
     raw_wvs = raw.get("work_vs_street")
     if not isinstance(raw_wvs, dict):
-        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
+        return _maybe_original()
     work_use = _localize_arabic_terms(raw_wvs.get("work_use_ar"))
     street_use = _localize_arabic_terms(raw_wvs.get("street_use_ar"))
     if (
@@ -573,7 +581,7 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
         or not street_use or not has_arabic_chars(street_use) or has_foreign_script(street_use)
         or len(street_use.split()) < 3 or _has_embedded_german_sentence(street_use)
     ):
-        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
+        return _maybe_original()
 
     if len(work_use.split()) > 15:
         work_use = " ".join(work_use.split()[:15])
@@ -585,7 +593,7 @@ def normalize_usage_meta(raw: Any, word: str = "", arabic: str = "") -> Optional
     ex_de = str(raw.get("street_example") or "").strip()
     ex_ar = _localize_arabic_terms(raw.get("street_example_ar"))
     if not _looks_like_conjugated_sentence(ex_de) or not ex_ar or not has_arabic_chars(ex_ar) or has_foreign_script(ex_de) or has_foreign_script(ex_ar):
-        return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
+        return _maybe_original()
 
     shift_note: Optional[str] = None
     if apos != hpos:
@@ -653,7 +661,9 @@ STRENGE REGELN (GLOBAL FÜR ALLE WÖRTER):
    - `"ab/kürzen"` (`verb`) -> `"es kurz machen"` (`verb`) + `meaning_scope_warning_ar`
    - `"abrufbar"` (`adjective`) -> `"da sein"` (`verb`)
    - `"absorbieren"` (`verb`) -> `"aufnehmen"` (`verb`)
-   - `"original_is_natural"`: NUR wenn das Wort selbst bereits das #1 Alltagswort OHNE besseren Street-Ersatz ist (z.B. `"ab/sacken"` falls fachspezifisch, `"Abreise"`, `"gehen"`). Dann `street_alternative: null`, `work_vs_street: null`.
+   - **PFLICHT FÜR ALLE `rare`-WÖRTER (`frequency == "rare"`):** NIEMALS `street_mode: "original_is_natural"` und NIEMALS `street_alternative: null` bei `frequency: "rare"`! Liefere IMMER eine echte, natürliche Alltags-Alternative (oder einfache Umschreibung), die der Lernende im normalen Gespräch verwenden kann (`street_alternative`, `street_usage_pct`, `work_vs_street`, `street_example`, `street_example_ar`).
+     * **Ehrlichkeits-Regel für feste Produkt-/Fachbegriffe** (z.B. `ätherisch` -> `"Duftöl / gut riechend"`): Nenne die Alltagsalternative UND erkläre in `"meaning_scope_warning_ar"` ehrlich die reale Grenze (z.B. `"لشراء الزيوت بالمتاجر يُستخدم مصطلح ätherische Öle نفسه، أما لوصف الرائحة يومياً فنقول Duftöl أو gut riechend."`).
+   - `"original_is_natural"`: NUR für `"daily"` oder `"medium"` Wörter, die selbst bereits das #1 Alltagswort OHNE besseren Street-Ersatz sind (z.B. `"Abreise"`, `"gehen"`). Dann `street_alternative: null`, `work_vs_street: null`.
 3. IMMER SAUBERE GRUND- / INFINITIVFORM IN `"street_alternative"`:
    - Nur ungetrennter Infinitiv/Grundform (`"es kurz machen"`, `"da sein"`, `"zustehen"`, `"erledigt / fertig"`). VERBOTEN: `"..."` oder konjugierte Formen!
 4. ULTRA-KOMPAKTE BESCHREIBUNG (KEIN WORTREICHER BALLAST!):

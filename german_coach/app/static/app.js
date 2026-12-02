@@ -2039,6 +2039,9 @@
   function isUsageMetaV6Complete(meta) {
     if (!meta || meta.usage_schema_version !== 6) return false;
     if (!meta.quick_example || !meta.quick_example_ar) return false;
+    if (meta.frequency === 'rare' && (meta.street_mode === 'original_is_natural' || !String(meta.street_alternative || '').trim())) {
+      return false;
+    }
     if (meta.street_mode !== 'original_is_natural') {
       const alt = String(meta.street_alternative || '').trim();
       if (!alt || alt.includes('...')) return false;
@@ -2046,6 +2049,67 @@
       if (!meta.street_example || !meta.street_example_ar) return false;
     }
     return true;
+  }
+
+  function isSynonymMetaComplete(clip) {
+    if (!clip || !Array.isArray(clip.synonyms) || clip.synonyms.length === 0) return true;
+    const metaList = clip.synonym_meta;
+    if (!Array.isArray(metaList) || metaList.length !== clip.synonyms.length) return false;
+    const byLow = new Map(metaList.map((m) => [String(m && m.word || '').trim().toLowerCase(), m]));
+    return clip.synonyms.every((s) => {
+      const m = byLow.get(String(s || '').trim().toLowerCase());
+      return m && typeof m.match_pct === 'number' && m.match_pct >= 10 && m.match_pct <= 100 && m.register && (m.match_pct >= 95 || (m.diff_ar && String(m.diff_ar).trim()));
+    });
+  }
+
+  function renderClipSynonymsHTML(clip) {
+    const list = Array.isArray(clip && clip.synonyms) ? clip.synonyms.filter((s) => String(s || '').trim()) : [];
+    if (list.length === 0) return '';
+    const metaMap = new Map(
+      (Array.isArray(clip.synonym_meta) ? clip.synonym_meta : []).map((m) => [String(m && m.word || '').trim().toLowerCase(), m])
+    );
+    const regDisplay = {
+      street: { cls: 'syn-reg-street', label: '🗣️ شارع' },
+      work: { cls: 'syn-reg-work', label: '💼 عمل' },
+      both: { cls: 'syn-reg-both', label: '⚖️ شارع وعمل' },
+    };
+    const chipsHtml = list.map((syn) => {
+      const synText = String(syn).trim();
+      const meta = metaMap.get(synText.toLowerCase());
+      let microStrip = '';
+      if (meta && typeof meta.match_pct === 'number') {
+        const pct = meta.match_pct;
+        const pctCls = pct >= 95 ? 'syn-pct-high' : (pct >= 75 ? 'syn-pct-mid' : 'syn-pct-low');
+        const regInfo = regDisplay[meta.register] || regDisplay.both;
+        const diffText = String(meta.diff_ar || '').trim();
+        const diffBtn = diffText
+          ? `<button type="button" class="syn-diff-btn" data-syn-diff="${escapeHtml(diffText)}" data-syn-word="${escapeHtml(synText)}" title="${escapeHtml(diffText)}">ⓘ</button>`
+          : '';
+        microStrip = `
+          <div class="syn-chip-meta">
+            <span class="syn-pct-badge ${pctCls}">${pct}%</span>
+            <span class="syn-reg-badge ${regInfo.cls}">${regInfo.label}</span>
+            ${diffBtn}
+          </div>
+        `;
+      }
+      return `
+        <div class="syn-chip">
+          <button type="button" class="syn-chip-top de-text" data-speak-clip-syn="${escapeHtml(synText)}" title="اضغط لسماع النطق">
+            <span>${escapeHtml(synText)}</span>
+            <span style="font-size:0.65rem; opacity:0.7;">🔊</span>
+          </button>
+          ${microStrip}
+        </div>
+      `;
+    }).join('');
+    return `
+      <div style="font-size:0.85rem; margin-bottom:6px;">
+        <strong>مرادفات:</strong>
+        <div class="syn-chips-wrap">${chipsHtml}</div>
+        <div class="syn-diff-popover"></div>
+      </div>
+    `;
   }
 
   const _STARTER_STOPWORDS = new Set(['der', 'die', 'das', 'sich', 'ein', 'eine', 'auf', 'mit', 'von', 'für', 'bei', 'nach', 'über', 'aus', 'vor', 'zur', 'zum', 'und', 'oder', 'akk', 'dat', 'gen', 'nom']);
@@ -2419,7 +2483,7 @@
         ${renderPrepositionMetaHTML(clip.preposition_meta, { clipId: clip.id, deepExplain: clip.deep_explain, contextText: `${clip.text}${clip.arabic_meaning ? ' — ' + clip.arabic_meaning : ''}` })}
         <div class="clip-details-drawer ${clip.is_open ? 'open' : ''}">
           ${clip.grammar_explanation ? `<div style="font-weight:600; margin-bottom:6px;">📖 ${escapeHtml(clip.grammar_explanation)}</div>` : ''}
-          ${clip.synonyms && clip.synonyms.length > 0 ? `<div style="font-size:0.85rem; margin-bottom:4px;"><strong>مرادفات:</strong> <span class="de-text">${escapeHtml(clip.synonyms.join(', '))}</span></div>` : ''}
+          ${renderClipSynonymsHTML(clip)}
           <div class="clip-examples-list">
             ${(clip.examples || [])
               .map((ex) => `<div class="rule-example-box"><span class="de-text" style="font-weight:600;">${escapeHtml(ex.de || ex)}</span> ${ex.ar ? `<span>— ${escapeHtml(ex.ar)}</span>` : ''}</div>`)
@@ -2439,6 +2503,33 @@
         btn.onclick = (e) => {
           e.stopPropagation();
           speakGerman(btn.getAttribute('data-speak-prep-ex'));
+        };
+      });
+      card.querySelectorAll('[data-speak-clip-syn]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          speakGerman(btn.getAttribute('data-speak-clip-syn'));
+        };
+      });
+      card.querySelectorAll('[data-syn-diff]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const wrap = btn.closest('.clip-details-drawer');
+          const box = wrap ? wrap.querySelector('.syn-diff-popover') : null;
+          if (!box) return;
+          const synWord = btn.getAttribute('data-syn-word') || '';
+          const diffText = btn.getAttribute('data-syn-diff') || '';
+          const isSameOpen = box.classList.contains('open') && box.getAttribute('data-active-syn') === synWord;
+          card.querySelectorAll('.syn-diff-btn').forEach((b) => b.classList.remove('active'));
+          if (isSameOpen) {
+            box.classList.remove('open');
+            box.removeAttribute('data-active-syn');
+          } else {
+            btn.classList.add('active');
+            box.setAttribute('data-active-syn', synWord);
+            box.innerHTML = `<bdi class="bidi-de" dir="ltr">${escapeHtml(synWord)}</bdi>: ${formatMixedArabicHTML(diffText)}`;
+            box.classList.add('open');
+          }
         };
       });
       const deeperBtn = card.querySelector('.btn-explain-deeper');
@@ -2557,6 +2648,7 @@
 
   let isEnrichingClipUsage = false;
   let isEnrichingClipPreps = false;
+  let isEnrichingClipSyns = false;
   async function loadClips() {
     try {
       const res = await fetch('/api/clips');
@@ -2593,6 +2685,21 @@
           })
           .catch(() => {})
           .finally(() => { isEnrichingClipPreps = false; });
+      }
+
+      const hasMissingSyns = state.clipsList.some((c) => (c.synonyms || []).length > 0 && !isSynonymMetaComplete(c));
+      if (hasMissingSyns && !isEnrichingClipSyns) {
+        isEnrichingClipSyns = true;
+        fetch('/api/clips/enrich-synonyms', { method: 'POST' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((enriched) => {
+            if (enriched && Array.isArray(enriched.items)) {
+              state.clipsList = enriched.items;
+              renderClips();
+            }
+          })
+          .catch(() => {})
+          .finally(() => { isEnrichingClipSyns = false; });
       }
     } catch (e) {
       console.warn('Failed to load clips:', e);

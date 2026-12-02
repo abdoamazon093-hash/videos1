@@ -58,6 +58,10 @@ from app.preposition_service import (
     lookup_known_preposition,
     normalize_preposition_meta,
 )
+from app.synonym_service import (
+    analyze_synonyms_batch,
+    is_synonym_meta_valid,
+)
 from app.telegram_backup import (
     TelegramBackupError,
     TelegramConfigMissingError,
@@ -488,6 +492,17 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
         except Exception:
             preposition_meta = None
 
+    synonym_meta = None
+    if synonyms:
+        try:
+            syn_map = await asyncio.to_thread(
+                analyze_synonyms_batch,
+                [{"id": 1, "text": clean_text, "arabic_meaning": arabic_meaning, "synonyms": synonyms}],
+            )
+            synonym_meta = syn_map.get(1)
+        except Exception:
+            synonym_meta = None
+
     saved = save_clip(
         text=clean_text,
         arabic_meaning=arabic_meaning,
@@ -495,6 +510,7 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
         grammar_explanation=grammar_explanation,
         examples=examples,
         synonyms=synonyms,
+        synonym_meta=synonym_meta,
         is_open=payload.is_open,
         is_special=payload.is_special,
         usage_meta=usage_meta,
@@ -576,6 +592,30 @@ async def enrich_clips_prepositions_endpoint():
     return {"status": "ok", "enriched_count": saved_count, "items": updated_clips}
 
 
+@app.post("/api/clips/enrich-synonyms", tags=["Clips"])
+async def enrich_clips_synonyms_endpoint():
+    """Enriches saved clips that have synonyms with honest accuracy % and street/work register metadata."""
+    clips = get_clips()
+    missing = [
+        c for c in clips
+        if (c.get("synonyms") or []) and not is_synonym_meta_valid(c.get("synonym_meta"), c.get("synonyms") or [])
+    ]
+    if not missing:
+        return {"status": "ok", "enriched_count": 0, "items": clips}
+
+    target_batch = missing[:20]
+    syn_map = await asyncio.to_thread(analyze_synonyms_batch, target_batch)
+    saved_count = 0
+    for c in target_batch:
+        meta_list = syn_map.get(c["id"])
+        if meta_list and is_synonym_meta_valid(meta_list, c.get("synonyms") or []):
+            update_clip(clip_id=c["id"], synonym_meta=meta_list)
+            saved_count += 1
+
+    updated_clips = get_clips()
+    return {"status": "ok", "enriched_count": saved_count, "items": updated_clips}
+
+
 @app.patch("/api/clips/by-text/special", tags=["Clips"])
 @app.post("/api/clips/by-text/special", tags=["Clips"])
 async def update_clip_special_by_text_endpoint(payload: ClipTextSpecialUpdateRequest):
@@ -614,11 +654,24 @@ async def explain_clip_endpoint(clip_id: int = Path(..., ge=1)):
 
     try:
         analysis = await asyncio.to_thread(explain_clip, clip["text"])
+        new_synonyms = analysis.get("synonyms") or clip["synonyms"]
+        new_syn_meta = clip.get("synonym_meta")
+        if new_synonyms and (analysis.get("synonyms") or not is_synonym_meta_valid(new_syn_meta, new_synonyms)):
+            try:
+                syn_map = await asyncio.to_thread(
+                    analyze_synonyms_batch,
+                    [{"id": clip_id, "text": clip["text"], "arabic_meaning": analysis.get("arabic_translation") or clip["arabic_meaning"], "synonyms": new_synonyms}],
+                )
+                if syn_map.get(clip_id):
+                    new_syn_meta = syn_map[clip_id]
+            except Exception:
+                pass
         updated = update_clip(
             clip_id=clip_id,
             arabic_meaning=analysis.get("arabic_translation") or clip["arabic_meaning"],
             grammar_explanation=analysis.get("grammar_explanation") or clip["grammar_explanation"],
-            synonyms=analysis.get("synonyms") or clip["synonyms"],
+            synonyms=new_synonyms,
+            synonym_meta=new_syn_meta,
             examples=analysis.get("examples") or clip["examples"],
             usage_meta=analysis.get("usage_meta") or clip.get("usage_meta"),
             preposition_meta=analysis.get("preposition_meta") or clip.get("preposition_meta"),

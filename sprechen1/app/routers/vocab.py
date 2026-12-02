@@ -160,6 +160,16 @@ def get_document_words(
                     deep_explain = json.loads(raw_deep)
                 except Exception:
                     deep_explain = None
+            from app.services.synonym_analyzer import is_synonym_meta_valid
+            raw_syn_meta = r["synonym_meta_json"] if "synonym_meta_json" in r.keys() else ""
+            synonym_meta = None
+            if raw_syn_meta and syn_list:
+                try:
+                    parsed_syn_meta = json.loads(raw_syn_meta)
+                    if is_synonym_meta_valid(parsed_syn_meta, syn_list):
+                        synonym_meta = parsed_syn_meta
+                except Exception:
+                    synonym_meta = None
             all_items.append({
                 "id": wid,
                 "document_id": r["document_id"],
@@ -170,6 +180,7 @@ def get_document_words(
                 "arabic": r["arabic"],
                 "synonym": r["synonym"],
                 "synonymList": syn_list,
+                "synonym_meta": synonym_meta,
                 "grammatical_case": c_case,
                 "is_verb": bool(r["is_verb"]),
                 "perfekt": r["perfekt"] or "",
@@ -604,6 +615,74 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
                 usage_map[str(wid)] = meta
 
     return {"usage_map": usage_map}
+
+
+@router.post("/vocab/synonym-meta/batch")
+async def enrich_vocab_synonym_batch(payload: UsageBatchRequest):
+    """
+    Returns permanently cached Synonym Accuracy % + Street/Work Register + diff_ar for requested word_ids.
+    NEVER overwrites SQLite with dummy fallbacks — only validated synonym_meta entries are saved.
+    """
+    from app.services.synonym_analyzer import enrich_synonym_batch_ai, is_synonym_meta_valid
+    clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:20]
+    if not clean_ids:
+        return {"synonym_map": {}}
+
+    syn_map: Dict[str, Any] = {}
+    missing_items: List[Dict[str, Any]] = []
+    syns_by_id: Dict[int, List[str]] = {}
+
+    with get_db() as conn:
+        placeholders = ",".join("?" for _ in clean_ids)
+        rows = conn.execute(
+            f"""
+            SELECT id, word, arabic, synonym_list_json, COALESCE(synonym_meta_json, '') AS synonym_meta_json
+            FROM vocabulary_words
+            WHERE id IN ({placeholders})
+            """,
+            clean_ids,
+        ).fetchall()
+
+        for r in rows:
+            wid = r["id"]
+            try:
+                syn_list = [str(s).strip() for s in json.loads(r["synonym_list_json"] or "[]") if str(s).strip()]
+            except Exception:
+                syn_list = []
+            if not syn_list:
+                continue
+            syns_by_id[wid] = syn_list
+            raw = r["synonym_meta_json"]
+            if raw:
+                try:
+                    parsed = json.loads(raw)
+                    if is_synonym_meta_valid(parsed, syn_list):
+                        syn_map[str(wid)] = parsed
+                        continue
+                except Exception:
+                    pass
+            missing_items.append({
+                "id": wid,
+                "word": r["word"],
+                "arabic": r["arabic"],
+                "synonyms": syn_list,
+            })
+
+    if missing_items:
+        enriched = await asyncio.to_thread(enrich_synonym_batch_ai, missing_items)
+        with get_db() as conn:
+            for wid, meta_list in enriched.items():
+                expected = syns_by_id.get(int(wid), [])
+                if not expected or not is_synonym_meta_valid(meta_list, expected):
+                    continue
+                meta_json = json.dumps(meta_list, ensure_ascii=False)
+                conn.execute(
+                    "UPDATE vocabulary_words SET synonym_meta_json = ? WHERE id = ?",
+                    (meta_json, wid),
+                )
+                syn_map[str(wid)] = meta_list
+
+    return {"synonym_map": syn_map}
 
 
 @router.post("/vocab/preposition-meta/batch")
