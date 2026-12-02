@@ -677,8 +677,19 @@ def _looks_like_conjugated_sentence(sentence: Any) -> bool:
     s = str(sentence or "").strip()
     if not s or len(s) < 8 or has_arabic_chars(s) or "..." in s or "…" in s:
         return False
+    # Ban dictionary separable-verb slashes (e.g. "ab/weichen", "ab/ weichen") inside example sentences
+    if re.search(r"[A-Za-zÄÖÜäöüß]+\s*/\s*[A-Za-zÄÖÜäöüß]*", s):
+        return False
     words = [w for w in s.split() if w]
     return len(words) >= 3 and s[-1] in ".!?"
+
+
+_FORMAL_NON_STREET_ALTS = {
+    "differieren",
+    "divergieren",
+    "artikulieren",
+    "partizipieren",
+}
 
 
 def _is_vague_why(why: Any) -> bool:
@@ -732,7 +743,7 @@ def sanitize_street_alternative(
         if len(toks_low) >= 3 and toks_low[0] == toks_low[-1] and toks_low[0].endswith(("en", "ern", "eln")):
             continue
         p_norm = _norm_headword_token(p)
-        if not p_norm:
+        if not p_norm or p_norm in _FORMAL_NON_STREET_ALTS:
             continue
         if head_norm and (p_norm == head_norm or (len(parts) == 1 and p_norm == head_base_first)):
             continue
@@ -1335,8 +1346,9 @@ Analysiere jedes Wort/jeden Ausdruck aus der Liste im **Schema v7** — KOMPAKT,
 STRENGE REGELN (GLOBAL FÜR ALLE BEGRIFFE):
 1. `quick_example` + `quick_example_ar` (PFLICHT FÜR JEDES ITEM!):
    - Gib für JEDEN Begriff einen kurzen, natürlichen konjugierten Starter-Satz (6-12 Wörter) mit dem Ausgangsbegriff + knappe arabische Übersetzung.
+   - **TRENNBARE VERBEN:** Bei Verben mit `/` im Stichwort (z.B. `ab/weichen`, `aus/helfen`) NIEMALS `/` im Satz schreiben! Immer sauber im Präsens konjugieren und das Präfix ans Satzende setzen (`"Die Ergebnisse weichen stark von der Norm ab."`).
 2. STRIKTE 1-ZU-1 WORTART-SPERRE (`street_alt_pos == headword_pos`!):
-   - Nomen->Nomen (`der Auslauf`->`die Bewegung`), Verb->Verb (`aus/helfen`->`helfen`), Adj/Adv->Adj/Adv (`ausgiebig`->`lange`, `abgeschlossen`->`erledigt / fertig`), Phrase->Phrase!
+   - Nomen->Nomen (`der Auslauf`->`die Bewegung`), Verb->Verb (`aus/helfen`->`helfen`, `ab/weichen`->`anders sein` / `sich unterscheiden`), Adj/Adv->Adj/Adv (`ausgiebig`->`lange`, `abgeschlossen`->`erledigt / fertig`), Phrase->Phrase! NIEMALS formelle Verben wie `differieren` als Alltagssprache ausgeben!
    - NIEMALS die Wortart wechseln! Wenn kein echter Ersatz derselben Wortart natürlich in `quick_example` passt: `"street_mode": "original_is_natural"`, `"street_alternative": null`, `"work_vs_street": null`.
 3. IDENTISCHER SATZ-TAUSCH-TEST (`quick_example` -> `street_example`, PFLICHT!):
    - `street_example` MUSS **EXAKT DERSELBE SATZ** wie `quick_example` sein, NUR Zielwort getauscht (KEINE Kontextwörter streichen!):

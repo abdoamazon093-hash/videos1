@@ -2164,6 +2164,9 @@
     const list = rawList
       .map((s, idx) => ({ s: String(s).trim(), idx, meta: metaMap.get(String(s).trim().toLowerCase()) }))
       .sort((a, b) => {
+        const ap = a.meta && typeof a.meta.match_pct === 'number' ? a.meta.match_pct : -1;
+        const bp = b.meta && typeof b.meta.match_pct === 'number' ? b.meta.match_pct : -1;
+        if (bp !== ap) return bp - ap;
         const af = a.meta && a.meta.fits_main_sentence ? 0 : 1;
         const bf = b.meta && b.meta.fits_main_sentence ? 0 : 1;
         if (af !== bf) return af - bf;

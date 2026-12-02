@@ -294,10 +294,21 @@ def _looks_like_conjugated_sentence(sentence: Any) -> bool:
     s = str(sentence or "").strip()
     if not s or len(s) < 8 or has_arabic_chars(s) or "..." in s or "…" in s:
         return False
+    # Ban dictionary separable-verb slashes (e.g. "ab/weichen", "ab/ weichen") inside example sentences
+    if re.search(r"[A-Za-zÄÖÜäöüß]+\s*/\s*[A-Za-zÄÖÜäöüß]*", s):
+        return False
     if any(sig in s for sig in _META_EXAMPLE_SIGNATURES):
         return False
     words = [w for w in s.split() if w]
     return len(words) >= 3 and s[-1] in ".!?"
+
+
+_FORMAL_NON_STREET_ALTS = {
+    "differieren",
+    "divergieren",
+    "artikulieren",
+    "partizipieren",
+}
 
 
 def sanitize_street_alternative(
@@ -341,7 +352,7 @@ def sanitize_street_alternative(
             continue
 
         p_norm = _norm_headword_token(p)
-        if not p_norm:
+        if not p_norm or p_norm in _FORMAL_NON_STREET_ALTS:
             continue
         if head_norm and (p_norm == head_norm or (len(parts) == 1 and p_norm == head_base_first)):
             continue
@@ -751,9 +762,10 @@ Analysiere jedes Wort aus der Liste im **Schema v7** — KOMPAKT, PRÄZISE, 1-ZU
 STRENGE REGELN (GLOBAL FÜR ALLE WÖRTER):
 1. `quick_example` + `quick_example_ar` (PFLICHT FÜR JEDES WORT!):
    - Gib für JEDES Wort einen kurzen, natürlichen konjugierten Starter-Satz (6-12 Wörter) mit dem **Ausgangswort selbst** + knappe arabische Übersetzung.
+   - **TRENNBARE VERBEN:** Bei Verben mit `/` im Stichwort (z.B. `ab/weichen`, `aus/helfen`, `ab/dichten`) NIEMALS `/` im Satz schreiben! Immer sauber im Präsens konjugieren und das Präfix ans Satzende setzen (z.B. `"Die Ergebnisse weichen stark von der Norm ab."`, NIEMALS `"ab/weichen"` oder `"ab/ weichen"`!).
 2. STRIKTE 1-ZU-1 WORTART-SPERRE (`street_alt_pos == headword_pos`!):
    - Nomen -> NUR Nomen (mit Artikel falls passend, z.B. `der Auslauf` -> `die Bewegung`).
-   - Verb -> NUR Verb (ungetrennter Infinitiv, z.B. `aus/helfen` -> `helfen`, `ab/kürzen` -> `es kurz machen`).
+   - Verb -> NUR Verb (ungetrennter Infinitiv, z.B. `aus/helfen` -> `helfen`, `ab/kürzen` -> `es kurz machen`, `ab/weichen` -> `anders sein` / `sich unterscheiden`). NIEMALS formelle lateinische Verben wie `differieren` als Alltagssprache ausgeben!
    - Adjektiv/Adverb -> NUR Adjektiv/Adverb (z.B. `ausgiebig` -> `lange`, `abgeschlossen` -> `erledigt / fertig`).
    - Ausdruck/Phrase -> NUR Ausdruck/Phrase.
    - NIEMALS die Wortart wechseln! Wenn es keinen echten Ersatz derselben Wortart gibt: `"street_mode": "original_is_natural"`, `"street_alternative": null`, `"work_vs_street": null`.
