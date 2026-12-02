@@ -2120,15 +2120,17 @@
     return out;
   }
 
+  const activeClipSwappedSyn = new Map();
+
   function isUsageMetaV6Complete(meta) {
-    if (!meta || meta.usage_schema_version !== 6) return false;
+    if (!meta || meta.usage_schema_version !== 7) return false;
     if (!meta.quick_example || !meta.quick_example_ar) return false;
-    if (meta.frequency === 'rare' && (meta.street_mode === 'original_is_natural' || !String(meta.street_alternative || '').trim())) {
-      return false;
-    }
     if (meta.street_mode !== 'original_is_natural') {
       const alt = String(meta.street_alternative || '').trim();
       if (!alt || alt.includes('...')) return false;
+      const hpos = String(meta.headword_pos || '').trim();
+      const apos = String(meta.street_alt_pos || '').trim();
+      if (hpos && apos && hpos !== apos) return false;
       if (!meta.work_vs_street || !meta.work_vs_street.work_use_ar || !meta.work_vs_street.street_use_ar) return false;
       if (!meta.street_example || !meta.street_example_ar) return false;
     }
@@ -2142,38 +2144,67 @@
     const byLow = new Map(metaList.map((m) => [String(m && m.word || '').trim().toLowerCase(), m]));
     return clip.synonyms.every((s) => {
       const m = byLow.get(String(s || '').trim().toLowerCase());
-      return m && typeof m.match_pct === 'number' && m.match_pct >= 10 && m.match_pct <= 100 && m.register && (m.match_pct >= 95 || (m.diff_ar && String(m.diff_ar).trim()));
+      if (!m || m.schema_version !== 2) return false;
+      if (!String(m.meaning_ar || '').trim()) return false;
+      if (typeof m.match_pct !== 'number' || m.match_pct < 10 || m.match_pct > 100 || !m.register) return false;
+      if (typeof m.same_pos !== 'boolean' || typeof m.fits_main_sentence !== 'boolean') return false;
+      if (m.fits_main_sentence && (!String(m.swapped_example || '').trim() || !String(m.swapped_example_ar || '').trim())) return false;
+      if (!m.fits_main_sentence && !String(m.diff_ar || '').trim()) return false;
+      if (m.match_pct < 95 && !String(m.diff_ar || '').trim()) return false;
+      return true;
     });
   }
 
   function renderClipSynonymsHTML(clip) {
-    const list = Array.isArray(clip && clip.synonyms) ? clip.synonyms.filter((s) => String(s || '').trim()) : [];
-    if (list.length === 0) return '';
+    const rawList = Array.isArray(clip && clip.synonyms) ? clip.synonyms.filter((s) => String(s || '').trim()) : [];
+    if (rawList.length === 0) return '';
     const metaMap = new Map(
       (Array.isArray(clip.synonym_meta) ? clip.synonym_meta : []).map((m) => [String(m && m.word || '').trim().toLowerCase(), m])
     );
+    const list = rawList
+      .map((s, idx) => ({ s: String(s).trim(), idx, meta: metaMap.get(String(s).trim().toLowerCase()) }))
+      .sort((a, b) => {
+        const af = a.meta && a.meta.fits_main_sentence ? 0 : 1;
+        const bf = b.meta && b.meta.fits_main_sentence ? 0 : 1;
+        if (af !== bf) return af - bf;
+        return a.idx - b.idx;
+      });
     const regDisplay = {
       street: { cls: 'syn-reg-street', label: '🗣️ شارع' },
       work: { cls: 'syn-reg-work', label: '💼 عمل' },
       both: { cls: 'syn-reg-both', label: '⚖️ شارع وعمل' },
     };
-    const chipsHtml = list.map((syn) => {
-      const synText = String(syn).trim();
-      const meta = metaMap.get(synText.toLowerCase());
+    const activeSwap = clip && clip.id ? activeClipSwappedSyn.get(clip.id) : null;
+    const chipsHtml = list.map((entry) => {
+      const synText = entry.s;
+      const meta = entry.meta;
+      let meaningArHtml = '';
       let microStrip = '';
       if (meta && typeof meta.match_pct === 'number') {
         const pct = meta.match_pct;
         const pctCls = pct >= 95 ? 'syn-pct-high' : (pct >= 75 ? 'syn-pct-mid' : 'syn-pct-low');
         const regInfo = regDisplay[meta.register] || regDisplay.both;
+        const meaningAr = String(meta.meaning_ar || '').trim();
+        if (meaningAr) {
+          meaningArHtml = `<div class="syn-meaning-ar" dir="rtl">${escapeHtml(meaningAr)}</div>`;
+        }
         const diffText = String(meta.diff_ar || '').trim();
         const diffBtn = diffText
           ? `<button type="button" class="syn-diff-btn" data-syn-diff="${escapeHtml(diffText)}" data-syn-word="${escapeHtml(synText)}" title="${escapeHtml(diffText)}">ⓘ</button>`
           : '';
+        let fitControlHtml = '';
+        if (meta.fits_main_sentence === true && meta.swapped_example) {
+          const isActive = Boolean(activeSwap && activeSwap.synWord && activeSwap.synWord.toLowerCase() === synText.toLowerCase());
+          fitControlHtml = `<button type="button" class="syn-swap-btn${isActive ? ' active' : ''}" data-syn-swap-word="${escapeHtml(synText)}" data-swapped-de="${escapeHtml(String(meta.swapped_example || '').trim())}" data-swapped-ar="${escapeHtml(String(meta.swapped_example_ar || '').trim())}" title="جرّب هذا المرادف مكان الكلمة في المثال">🔁 في الجملة</button>`;
+        } else if (meta.fits_main_sentence === false) {
+          fitControlHtml = `<span class="syn-other-ctx-pill" title="${escapeHtml(diffText || 'يُستخدم في سياق مختلف')}">⚠️ لسياق آخر</span>`;
+        }
         microStrip = `
           <div class="syn-chip-meta">
             <span class="syn-pct-badge ${pctCls}">${pct}%</span>
             <span class="syn-reg-badge ${regInfo.cls}">${regInfo.label}</span>
             ${diffBtn}
+            ${fitControlHtml}
           </div>
         `;
       }
@@ -2183,6 +2214,7 @@
             <span>${escapeHtml(synText)}</span>
             <span style="font-size:0.65rem; opacity:0.7;">🔊</span>
           </button>
+          ${meaningArHtml}
           ${microStrip}
         </div>
       `;
@@ -2192,6 +2224,7 @@
         <strong>مرادفات:</strong>
         <div class="syn-chips-wrap">${chipsHtml}</div>
         <div class="syn-diff-popover"></div>
+        <div class="syn-clip-swap-preview"></div>
       </div>
     `;
   }
@@ -2236,6 +2269,22 @@
     const exDe = meta && typeof meta.quick_example === 'string' ? meta.quick_example.trim() : '';
     const exAr = meta && typeof meta.quick_example_ar === 'string' ? meta.quick_example_ar.trim() : '';
     if (!exDe) return '';
+    const swapState = clipOrWord.id ? activeClipSwappedSyn.get(clipOrWord.id) : null;
+    if (swapState && swapState.swappedDe) {
+      return `
+        <div class="starter-ex-box" style="border-color:#6ee7b7; background:#ecfdf5;">
+          <div class="starter-swap-bar">
+            <span>🔁 بالمرادف: <bdi class="bidi-de de-text" dir="ltr">${escapeHtml(swapState.synWord)}</bdi></span>
+            <button type="button" class="starter-reset-btn" data-clip-reset="${clipOrWord.id}" title="الرجوع للجملة الأصلية">↩️ الأصلية</button>
+          </div>
+          <div class="starter-ex-de-row">
+            <button type="button" class="starter-ex-speak" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(swapState.swappedDe))}" title="استمع للجملة بالمرادف">🔊</button>
+            <span class="starter-ex-de de-text" dir="ltr">${highlightStarterTargetHTML(swapState.swappedDe, swapState.synWord)}</span>
+          </div>
+          ${swapState.swappedAr ? `<div class="starter-ex-ar">${formatMixedArabicHTML(swapState.swappedAr)}</div>` : ''}
+        </div>
+      `;
+    }
     const targetText = clipOrWord.text || clipOrWord.german_word || '';
     return `
       <div class="starter-ex-box">
@@ -2326,7 +2375,7 @@
       const exDe = String(meta.street_example || '').trim();
       const exAr = String(meta.street_example_ar || '').trim();
       const exHtml = exDe
-        ? `<div class="usage-street-ex-row"><div class="usage-street-ex-top"><button type="button" class="usage-street-ex-speak" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button><span class="usage-street-ex-de de-text" dir="ltr">${escapeHtml(exDe)}</span></div>${exAr ? `<div class="usage-street-ex-ar">${formatMixedArabicHTML(exAr)}</div>` : ''}</div>`
+        ? `<div class="usage-street-ex-row"><div class="usage-street-ex-top"><button type="button" class="usage-street-ex-speak" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(exDe))}" title="استمع للمثال">🔊</button><span class="usage-street-ex-de de-text" dir="ltr">${highlightStarterTargetHTML(exDe, altClean)}</span></div>${exAr ? `<div class="usage-street-ex-ar">${formatMixedArabicHTML(exAr)}</div>` : ''}</div>`
         : '';
       streetBoxHtml = `
         <div class="usage-street-box ${modeCls}">
@@ -2562,7 +2611,7 @@
             <button type="button" class="btn-icon-sm btn-del-clip" title="حذف" style="color:#DC2626;">🗑️</button>
           </div>
         </div>
-        ${(clip.text && clip.text.trim().split(/\s+/).length <= 4 && clip.usage_meta && clip.usage_meta.quick_example) ? renderStarterExampleHTML(clip) : ''}
+        ${(clip.text && clip.text.trim().split(/\s+/).length <= 4 && clip.usage_meta && clip.usage_meta.quick_example) ? `<div data-clip-starter-slot="${clip.id}">${renderStarterExampleHTML(clip)}</div>` : ''}
         ${renderUsageMetaHTML(clip.usage_meta)}
         ${renderPrepositionMetaHTML(clip.preposition_meta, { clipId: clip.id, deepExplain: clip.deep_explain, contextText: `${clip.text}${clip.arabic_meaning ? ' — ' + clip.arabic_meaning : ''}` })}
         <div class="clip-details-drawer ${clip.is_open ? 'open' : ''}">
@@ -2577,6 +2626,27 @@
       `;
 
       const drawer = card.querySelector('.clip-details-drawer');
+      const bindClipSwapReset = () => {
+        const starterSlot = card.querySelector(`[data-clip-starter-slot="${clip.id}"]`);
+        if (!starterSlot) return;
+        starterSlot.querySelectorAll('[data-speak-alt]').forEach((btn) => {
+          btn.onclick = (ev) => {
+            ev.stopPropagation();
+            speakGerman(cleanSpokenStreetAlt(btn.getAttribute('data-speak-alt')));
+          };
+        });
+        const rBtn = starterSlot.querySelector('[data-clip-reset]');
+        if (rBtn) {
+          rBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            activeClipSwappedSyn.delete(clip.id);
+            starterSlot.innerHTML = renderStarterExampleHTML(clip);
+            bindClipSwapReset();
+            card.querySelectorAll('[data-syn-swap-word]').forEach((b) => b.classList.remove('active'));
+          };
+        }
+      };
+      bindClipSwapReset();
       card.querySelectorAll('[data-speak-alt]').forEach((btn) => {
         btn.onclick = (e) => {
           e.stopPropagation();
@@ -2593,6 +2663,67 @@
         btn.onclick = (e) => {
           e.stopPropagation();
           speakGerman(btn.getAttribute('data-speak-clip-syn'));
+        };
+      });
+      card.querySelectorAll('[data-syn-swap-word]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const synWord = btn.getAttribute('data-syn-swap-word') || '';
+          const swappedDe = btn.getAttribute('data-swapped-de') || '';
+          const swappedAr = btn.getAttribute('data-swapped-ar') || '';
+          if (!synWord || !swappedDe) return;
+          const starterSlot = card.querySelector(`[data-clip-starter-slot="${clip.id}"]`);
+          const cur = activeClipSwappedSyn.get(clip.id);
+          const isSame = Boolean(cur && cur.synWord.toLowerCase() === synWord.toLowerCase());
+          card.querySelectorAll('[data-syn-swap-word]').forEach((b) => b.classList.remove('active'));
+          if (starterSlot) {
+            if (isSame) {
+              activeClipSwappedSyn.delete(clip.id);
+            } else {
+              activeClipSwappedSyn.set(clip.id, { synWord, swappedDe, swappedAr });
+              btn.classList.add('active');
+            }
+            starterSlot.innerHTML = renderStarterExampleHTML(clip);
+            bindClipSwapReset();
+            return;
+          }
+          const preview = card.querySelector('.syn-clip-swap-preview');
+          if (preview) {
+            const samePrev = preview.classList.contains('open') && preview.getAttribute('data-active-syn') === synWord;
+            if (samePrev) {
+              preview.classList.remove('open');
+              preview.removeAttribute('data-active-syn');
+              preview.innerHTML = '';
+            } else {
+              btn.classList.add('active');
+              preview.setAttribute('data-active-syn', synWord);
+              preview.innerHTML = `
+                <div class="starter-swap-bar">
+                  <span>🔁 بالمرادف: <bdi class="bidi-de de-text" dir="ltr">${escapeHtml(synWord)}</bdi></span>
+                  <button type="button" class="starter-reset-btn" data-close-clip-swap="1">↩️ إغلاق</button>
+                </div>
+                <div class="starter-ex-de-row">
+                  <button type="button" class="starter-ex-speak" data-speak-alt="${escapeHtml(cleanSpokenStreetAlt(swappedDe))}" title="استمع">🔊</button>
+                  <span class="starter-ex-de de-text" dir="ltr">${highlightStarterTargetHTML(swappedDe, synWord)}</span>
+                </div>
+                ${swappedAr ? `<div class="starter-ex-ar">${formatMixedArabicHTML(swappedAr)}</div>` : ''}
+              `;
+              preview.classList.add('open');
+              preview.querySelectorAll('[data-speak-alt]').forEach((sb) => {
+                sb.onclick = (ev) => { ev.stopPropagation(); speakGerman(cleanSpokenStreetAlt(sb.getAttribute('data-speak-alt'))); };
+              });
+              const closeBtn = preview.querySelector('[data-close-clip-swap]');
+              if (closeBtn) {
+                closeBtn.onclick = (ev) => {
+                  ev.stopPropagation();
+                  preview.classList.remove('open');
+                  preview.removeAttribute('data-active-syn');
+                  preview.innerHTML = '';
+                  card.querySelectorAll('[data-syn-swap-word]').forEach((b) => b.classList.remove('active'));
+                };
+              }
+            }
+          }
         };
       });
       card.querySelectorAll('[data-syn-diff]').forEach((btn) => {
@@ -2760,6 +2891,22 @@
       if (isLiveInteractiveBusy()) return;
 
       const hasMissingUsage = state.clipsList.some((c) => !isUsageMetaV6Complete(c.usage_meta));
+      const triggerClipSynonymEnrichment = (clipsArr) => {
+        const hasMissingSyns = (clipsArr || []).some((c) => (c.synonyms || []).length > 0 && isUsageMetaV6Complete(c.usage_meta) && !isSynonymMetaComplete(c));
+        if (hasMissingSyns && !isEnrichingClipSyns) {
+          isEnrichingClipSyns = true;
+          fetch('/api/clips/enrich-synonyms', { method: 'POST' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((enriched) => {
+              if (enriched && Array.isArray(enriched.items)) {
+                state.clipsList = enriched.items;
+                renderClips();
+              }
+            })
+            .catch(() => {})
+            .finally(() => { isEnrichingClipSyns = false; });
+        }
+      };
       if (hasMissingUsage && !isEnrichingClipUsage) {
         isEnrichingClipUsage = true;
         fetch('/api/clips/enrich-usage', { method: 'POST' })
@@ -2771,7 +2918,10 @@
             }
           })
           .catch(() => {})
-          .finally(() => { isEnrichingClipUsage = false; });
+          .finally(() => {
+            isEnrichingClipUsage = false;
+            triggerClipSynonymEnrichment(state.clipsList);
+          });
       }
 
       const hasMissingPreps = state.clipsList.some((c) => !c.preposition_meta || c.preposition_meta.schema_version !== 3);
@@ -2789,19 +2939,8 @@
           .finally(() => { isEnrichingClipPreps = false; });
       }
 
-      const hasMissingSyns = state.clipsList.some((c) => (c.synonyms || []).length > 0 && !isSynonymMetaComplete(c));
-      if (hasMissingSyns && !isEnrichingClipSyns) {
-        isEnrichingClipSyns = true;
-        fetch('/api/clips/enrich-synonyms', { method: 'POST' })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((enriched) => {
-            if (enriched && Array.isArray(enriched.items)) {
-              state.clipsList = enriched.items;
-              renderClips();
-            }
-          })
-          .catch(() => {})
-          .finally(() => { isEnrichingClipSyns = false; });
+      if (!hasMissingUsage) {
+        triggerClipSynonymEnrichment(state.clipsList);
       }
     } catch (e) {
       console.warn('Failed to load clips:', e);

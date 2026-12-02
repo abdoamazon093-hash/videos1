@@ -762,7 +762,9 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
             raw_syn_meta = raw_syn_str if isinstance(raw_syn_str, list) else json.loads(raw_syn_str)
             if isinstance(raw_syn_meta, list) and synonyms_list:
                 valid_syn_fn = __import__("app.synonym_service", fromlist=["is_synonym_meta_valid"]).is_synonym_meta_valid
-                if valid_syn_fn(raw_syn_meta, synonyms_list):
+                u_q = usage_meta.get("quick_example", "") if isinstance(usage_meta, dict) else ""
+                u_pos = usage_meta.get("headword_pos", "") if isinstance(usage_meta, dict) else ""
+                if valid_syn_fn(raw_syn_meta, synonyms_list, headword=r["text"], headword_pos=u_pos, quick_example=u_q):
                     synonym_meta = raw_syn_meta
         except Exception:
             synonym_meta = None

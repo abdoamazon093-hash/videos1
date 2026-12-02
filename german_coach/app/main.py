@@ -519,9 +519,11 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
     synonym_meta = None
     if synonyms:
         try:
+            u_q = usage_meta.get("quick_example", "") if isinstance(usage_meta, dict) else ""
+            u_pos = usage_meta.get("headword_pos", "") if isinstance(usage_meta, dict) else ""
             syn_map = await asyncio.to_thread(
                 analyze_synonyms_batch,
-                [{"id": 1, "text": clean_text, "arabic_meaning": arabic_meaning, "synonyms": synonyms}],
+                [{"id": 1, "text": clean_text, "arabic_meaning": arabic_meaning, "headword_pos": u_pos, "quick_example": u_q, "synonyms": synonyms}],
             )
             synonym_meta = syn_map.get(1)
         except Exception:
@@ -622,11 +624,20 @@ async def enrich_clips_prepositions_endpoint():
 
 @app.post("/api/clips/enrich-synonyms", tags=["Clips"])
 async def enrich_clips_synonyms_endpoint():
-    """Enriches saved clips that have synonyms with honest accuracy % and street/work register metadata."""
+    """Enriches saved clips that have synonyms with Schema v2 metadata (meaning_ar, POS lock, match %, register, same-sentence swap)."""
     clips = get_clips()
+    def _clip_syn_valid(c):
+        um = c.get("usage_meta") if isinstance(c.get("usage_meta"), dict) else {}
+        return is_synonym_meta_valid(
+            c.get("synonym_meta"),
+            c.get("synonyms") or [],
+            headword=c.get("text", ""),
+            headword_pos=str(um.get("headword_pos") or ""),
+            quick_example=str(um.get("quick_example") or ""),
+        )
     missing = [
         c for c in clips
-        if (c.get("synonyms") or []) and not is_synonym_meta_valid(c.get("synonym_meta"), c.get("synonyms") or [])
+        if (c.get("synonyms") or []) and not _clip_syn_valid(c)
     ]
     if not missing:
         return {"status": "ok", "enriched_count": 0, "items": clips}
@@ -638,7 +649,14 @@ async def enrich_clips_synonyms_endpoint():
     saved_count = 0
     for c in target_batch:
         meta_list = syn_map.get(c["id"])
-        if meta_list and is_synonym_meta_valid(meta_list, c.get("synonyms") or []):
+        um = c.get("usage_meta") if isinstance(c.get("usage_meta"), dict) else {}
+        if meta_list and is_synonym_meta_valid(
+            meta_list,
+            c.get("synonyms") or [],
+            headword=c.get("text", ""),
+            headword_pos=str(um.get("headword_pos") or ""),
+            quick_example=str(um.get("quick_example") or ""),
+        ):
             update_clip(clip_id=c["id"], synonym_meta=meta_list)
             saved_count += 1
 
@@ -685,12 +703,15 @@ async def explain_clip_endpoint(clip_id: int = Path(..., ge=1)):
     try:
         analysis = await asyncio.to_thread(explain_clip, clip["text"])
         new_synonyms = analysis.get("synonyms") or clip["synonyms"]
+        new_usage = analysis.get("usage_meta") or clip.get("usage_meta")
+        u_q = new_usage.get("quick_example", "") if isinstance(new_usage, dict) else ""
+        u_pos = new_usage.get("headword_pos", "") if isinstance(new_usage, dict) else ""
         new_syn_meta = clip.get("synonym_meta")
-        if new_synonyms and (analysis.get("synonyms") or not is_synonym_meta_valid(new_syn_meta, new_synonyms)):
+        if new_synonyms and (analysis.get("synonyms") or not is_synonym_meta_valid(new_syn_meta, new_synonyms, headword=clip["text"], headword_pos=u_pos, quick_example=u_q)):
             try:
                 syn_map = await asyncio.to_thread(
                     analyze_synonyms_batch,
-                    [{"id": clip_id, "text": clip["text"], "arabic_meaning": analysis.get("arabic_translation") or clip["arabic_meaning"], "synonyms": new_synonyms}],
+                    [{"id": clip_id, "text": clip["text"], "arabic_meaning": analysis.get("arabic_translation") or clip["arabic_meaning"], "headword_pos": u_pos, "quick_example": u_q, "synonyms": new_synonyms}],
                 )
                 if syn_map.get(clip_id):
                     new_syn_meta = syn_map[clip_id]
@@ -703,7 +724,7 @@ async def explain_clip_endpoint(clip_id: int = Path(..., ge=1)):
             synonyms=new_synonyms,
             synonym_meta=new_syn_meta,
             examples=analysis.get("examples") or clip["examples"],
-            usage_meta=analysis.get("usage_meta") or clip.get("usage_meta"),
+            usage_meta=new_usage,
             preposition_meta=analysis.get("preposition_meta") or clip.get("preposition_meta"),
         )
         return updated

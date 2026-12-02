@@ -403,7 +403,7 @@ VALID_FREQUENCIES = {"daily", "medium", "rare"}
 VALID_CONTEXTS = {"street", "work", "news_politics", "literary", "technical"}
 
 
-USAGE_SCHEMA_VERSION = 6
+USAGE_SCHEMA_VERSION = 7
 VALID_POS = {"noun", "verb", "adjective", "phrase"}
 VALID_STREET_MODES = {"original_is_natural", "both_fine", "street_preferred"}
 _ARABIC_RE = re.compile(r"[\u0600-\u06FF]")
@@ -599,6 +599,80 @@ def _token_looks_like_verb_or_clause(tok: str) -> bool:
     return False
 
 
+_SWAP_GRAMMAR_IGNORE = {
+    "der", "die", "das", "den", "dem", "des",
+    "ein", "eine", "einen", "einem", "einer", "eines",
+    "kein", "keine", "keinen", "keinem", "keiner",
+    "ist", "sind", "war", "hat", "haben", "wird", "werden",
+    "zu", "zum", "zur", "im", "am", "ans", "ins", "vom", "beim", "für", "auf", "mit", "von",
+}
+
+
+def is_clean_same_sentence_swap(
+    quick_ex: Any,
+    swapped_ex: Any,
+    headword: str = "",
+    alt_word: str = "",
+) -> bool:
+    """
+    Verifies that `swapped_ex` keeps the exact same German sentence structure & non-target
+    content words as `quick_ex`, swapping ONLY the target word into `alt_word`.
+    """
+    q_s = str(quick_ex or "").strip()
+    s_s = str(swapped_ex or "").strip()
+    if not _looks_like_conjugated_sentence(q_s) or not _looks_like_conjugated_sentence(s_s):
+        return False
+    if q_s.lower() == s_s.lower():
+        return False
+
+    q_tokens = re.findall(r"[A-Za-zÄÖÜäöüß]+", q_s.lower())
+    s_tokens = re.findall(r"[A-Za-zÄÖÜäöüß]+", s_s.lower())
+    if not q_tokens or not s_tokens:
+        return False
+
+    if abs(len(s_tokens) - len(q_tokens)) > 5:
+        return False
+
+    head_clean = re.sub(r"\([^)]*\)", " ", str(headword or ""))
+    head_clean = re.sub(r"\+\s*(?:AKK|DAT|GEN|A|D|G)\b", " ", head_clean, flags=re.IGNORECASE)
+    head_parts = [
+        p.lower() for p in re.findall(r"[A-Za-zÄÖÜäöüß]+", head_clean.replace("/", " "))
+        if p.lower() not in _SWAP_GRAMMAR_IGNORE and len(p) >= 3
+    ]
+    head_stems = set()
+    for hp in head_parts:
+        head_stems.add(hp)
+        if len(hp) >= 5:
+            head_stems.add(hp[:4])
+        for prefix in ("aus", "ab", "an", "auf", "ein", "mit", "nach", "vor", "zu", "be", "ver", "er", "ent"):
+            if hp.startswith(prefix) and len(hp) - len(prefix) >= 3:
+                head_stems.add(hp[len(prefix):][:4])
+
+    context_words = [
+        tok for tok in q_tokens
+        if len(tok) >= 4
+        and tok not in _SWAP_GRAMMAR_IGNORE
+        and not any(tok == hs or (len(hs) >= 4 and hs in tok) or tok.startswith(hs) for hs in head_stems)
+    ]
+
+    if context_words:
+        missing = 0
+        s_set = set(s_tokens)
+        for cw in context_words:
+            cw_stem = cw[:4]
+            found = (cw in s_set) or any(
+                st.startswith(cw_stem) or cw.startswith(st[:4])
+                for st in s_tokens if len(st) >= 4
+            )
+            if not found:
+                missing += 1
+        max_allowed_missing = 0 if len(context_words) <= 5 else 1
+        if missing > max_allowed_missing:
+            return False
+
+    return True
+
+
 def _looks_like_conjugated_sentence(sentence: Any) -> bool:
     s = str(sentence or "").strip()
     if not s or len(s) < 8 or has_arabic_chars(s) or "..." in s or "…" in s:
@@ -767,10 +841,7 @@ def is_usage_meta_valid_v6(meta: Any, word: str = "") -> bool:
         return False
 
     alt = meta.get("street_alternative")
-    freq = str(meta.get("frequency") or "").strip().lower()
     if mode == "original_is_natural":
-        if freq == "rare":
-            return False
         return not (alt is not None and str(alt).strip())
 
     if not alt or not str(alt).strip():
@@ -782,7 +853,7 @@ def is_usage_meta_valid_v6(meta: Any, word: str = "") -> bool:
         return False
 
     apos = str(meta.get("street_alt_pos") or "").strip()
-    if apos not in VALID_POS:
+    if apos not in VALID_POS or apos != hpos:
         return False
     if apos == "verb" and not all(_token_looks_like_verb_infinitive(p) for p in re.split(r"\s*/\s*", alt_s) if p.strip()):
         return False
@@ -839,7 +910,10 @@ def is_usage_meta_valid_v6(meta: Any, word: str = "") -> bool:
             if not has_arabic_chars(w_s) or has_foreign_script(w_s) or _ENGLISH_LEAK_RE.search(w_s) or _WARNING_PREFIX_RE.match(w_s):
                 return False
 
-    if not _looks_like_conjugated_sentence(meta.get("street_example")) or has_foreign_script(meta.get("street_example")):
+    ex_de = str(meta.get("street_example") or "").strip()
+    if not _looks_like_conjugated_sentence(ex_de) or has_foreign_script(ex_de):
+        return False
+    if not is_clean_same_sentence_swap(q_de, ex_de, word, alt_s):
         return False
     ex_ar = str(meta.get("street_example_ar") or "").strip()
     if not ex_ar or not has_arabic_chars(ex_ar) or has_foreign_script(ex_ar) or _ENGLISH_LEAK_RE.search(ex_ar):
@@ -852,8 +926,13 @@ def is_usage_meta_valid_v6(meta: Any, word: str = "") -> bool:
     return True
 
 
+def is_usage_meta_valid_v7(meta: Any, word: str = "") -> bool:
+    """Strict v7 DB & cache guard: enforces 1-to-1 POS lock and exact same-sentence drop-in swap."""
+    return is_usage_meta_valid_v6(meta, word)
+
+
 def is_usage_meta_valid_v5(meta: Any, word: str = "") -> bool:
-    """Compatibility alias routing older callers to strict v6 check."""
+    """Compatibility alias routing older callers to strict v7 check."""
     return is_usage_meta_valid_v6(meta, word)
 
 
@@ -898,9 +977,13 @@ def normalize_usage_meta(raw: Any, text: str = "") -> Optional[Dict[str, Any]]:
         return None
 
     raw_hpos = str(raw.get("headword_pos") or "").strip().lower()
+    if raw_hpos == "adverb":
+        raw_hpos = "adjective"
     hpos = raw_hpos if raw_hpos in VALID_POS else infer_headword_pos(text)
 
     raw_apos = str(raw.get("street_alt_pos") or "").strip().lower()
+    if raw_apos == "adverb":
+        raw_apos = "adjective"
     raw_alt_preview = str(raw.get("street_alternative") or "").strip()
     if raw_apos == "verb" and raw_alt_preview:
         prev_parts = [p.strip() for p in re.split(r"\s*/\s*", raw_alt_preview) if p.strip()]
@@ -914,8 +997,6 @@ def normalize_usage_meta(raw: Any, text: str = "") -> Optional[Dict[str, Any]]:
     alt = sanitize_street_alternative(raw.get("street_alternative"), text, hpos, raw_apos)
 
     def _maybe_original() -> Optional[Dict[str, Any]]:
-        if freq == "rare":
-            return None
         return _original_natural_meta(freq, ctx, note, hpos, q_de, q_ar)
 
     raw_mode = str(raw.get("street_mode") or "").strip().lower()
@@ -937,6 +1018,9 @@ def normalize_usage_meta(raw: Any, text: str = "") -> Optional[Dict[str, Any]]:
         apos = "verb" if len(alt.split()) <= 3 else "phrase"
     else:
         apos = hpos
+
+    if apos != hpos:
+        return _maybe_original()
 
     if apos == "verb" and not all(_token_looks_like_verb_infinitive(p) for p in re.split(r"\s*/\s*", alt) if p.strip()):
         return _maybe_original()
@@ -987,12 +1071,17 @@ def normalize_usage_meta(raw: Any, text: str = "") -> Optional[Dict[str, Any]]:
 
     ex_de = str(raw.get("street_example") or "").strip()
     ex_ar = _localize_arabic_terms(raw.get("street_example_ar"))
-    if not _looks_like_conjugated_sentence(ex_de) or not ex_ar or not has_arabic_chars(ex_ar) or has_foreign_script(ex_de) or has_foreign_script(ex_ar):
+    if (
+        not _looks_like_conjugated_sentence(ex_de)
+        or not is_clean_same_sentence_swap(q_de, ex_de, text, alt)
+        or not ex_ar
+        or not has_arabic_chars(ex_ar)
+        or has_foreign_script(ex_de)
+        or has_foreign_script(ex_ar)
+    ):
         return _maybe_original()
 
     shift_note: Optional[str] = None
-    if apos != hpos:
-        shift_note = f"{POS_AR.get(hpos, 'كلمة')} ← {POS_AR.get(apos, 'تعبير')}"
 
     return {
         "usage_schema_version": USAGE_SCHEMA_VERSION,
@@ -1029,22 +1118,22 @@ Erkläre das angegebene deutsche Wort präzise:
 - "german_word": Das Wort mit bestimmtem Artikel (falls Substantiv, z.B. "das Ergebnis, -se") oder Grundform
 - "arabic_meaning": Die genaueste deutsche Bedeutung auf Arabisch (1-3 Wörter)
 - "examples": 2 kurze, alltagsnahe Beispielsätze auf Deutsch mit präziser arabischer Übersetzung.
-- "usage_meta": Real-Life Native Usage & Kompakter Work-vs-Street Vergleich (Schema v6):
+- "usage_meta": Real-Life Native Usage & Kompakter Work-vs-Street Vergleich (Schema v7, 1-zu-1 Wortart & identischer Satz-Tausch):
   - "frequency": "daily" | "medium" | "rare"
   - "context": "street" | "work" | "news_politics" | "literary" | "technical"
   - "spoken_note": Max 6-8 arabische Wörter für dieses Wort (KEINE Platzhalter)
   - "quick_example": 1 kurzer konjugierter Starter-Satz (6-12 Wörter) mit dem Ausgangswort + "quick_example_ar"
   - "headword_pos": "noun" | "verb" | "adjective" | "phrase"
-  - "street_mode": "original_is_natural" (VERBOTEN wenn frequency=="rare"!) | "both_fine" | "street_preferred"
-  - "street_alternative": IMMER Grund-/Infinitivform ("zustehen", "da sein", "es kurz machen", "erledigt / fertig"), PFLICHT bei frequency=="rare" (auch bei Fach-/Produktbegriffen die nächste Alltagsalternative + nuance in meaning_scope_warning_ar!), oder null nur bei daily/medium original_is_natural
-  - "street_alt_pos": "noun" | "verb" | "adjective" | "phrase" | null
+  - "street_mode": "original_is_natural" | "both_fine" | "street_preferred"
+  - "street_alternative": STRIKT gleiche Wortart wie headword_pos (Nomen->Nomen, Verb->Verb, Adj/Adv->Adj/Adv, Phrase->Phrase!) + Grund-/Infinitivform ("lange", "helfen", "die Bewegung", "erledigt / fertig"), oder null bei original_is_natural (wenn keine Alternative exakt 1:1 in quick_example passt!)
+  - "street_alt_pos": MUSS exakt == headword_pos sein (oder null bei original_is_natural)!
   - "street_alt_meaning_ar": Präzise arabische Bedeutung oder null
   - "street_alt_grammar": Klare arabische Regel ohne englische Wörter (+A/+D statt accusative/dative) oder null
   - "street_alt_preposition": z.B. "auf +A" oder null
   - "street_usage_pct": Ganzzahl 35-98 oder null
   - "work_vs_street": {"work_use_ar": "max 8-10 Wörter ohne deutsche Sätze", "street_use_ar": "max 8-10 Wörter ohne deutsche Sätze"} oder null
   - "meaning_scope_warning_ar": Max 10 Wörter OHNE führendes "تنبيه:", sonst null
-  - "street_example": 1 kurzer konjugierter Satz mit der Alternative + "street_example_ar", sonst null
+  - "street_example": MUSS exakt derselbe Satz wie quick_example sein, NUR das Zielwort getauscht (KEINE Wörter weglassen/neu schreiben!) + "street_example_ar", sonst null
 - "preposition_meta": Feste Präpositionen Objekt (NUR bei ECHTER fester Präposition; sonst "has_preposition": false, "items": [], "pattern_tip_ar": null).
 
 Antworte ausschließlich im JSON-Format:
@@ -1134,22 +1223,22 @@ Du bist ein deutscher Sprachexperte. Analysiere den gespeicherten deutschen Ausd
 - "grammar_explanation": Kurze grammatikalische / idiomatische Erklärung auf Arabisch (2-3 Zeilen)
 - "synonyms": 2-3 nützliche Synonyme oder alternative Ausdrücke
 - "examples": 2 Mustersätze mit arabischer Übersetzung
-- "usage_meta": Real-Life Native Usage & Kompakter Work-vs-Street Vergleich (Schema v6):
+- "usage_meta": Real-Life Native Usage & Kompakter Work-vs-Street Vergleich (Schema v7, 1-zu-1 Wortart & identischer Satz-Tausch):
   - "frequency": "daily" | "medium" | "rare"
   - "context": "street" | "work" | "news_politics" | "literary" | "technical"
   - "spoken_note": Max 6-8 arabische Wörter (KEINE Platzhalter)
   - "quick_example": 1 kurzer konjugierter Starter-Satz (6-12 Wörter) mit dem Ausgangsausdruck + "quick_example_ar"
   - "headword_pos": "noun" | "verb" | "adjective" | "phrase"
-  - "street_mode": "original_is_natural" (VERBOTEN wenn frequency=="rare"!) | "both_fine" | "street_preferred"
-  - "street_alternative": IMMER Grund-/Infinitivform ("zustehen", "da sein", "es kurz machen", "erledigt / fertig"), PFLICHT bei frequency=="rare" (auch bei Fach-/Produktbegriffen die nächste Alltagsalternative + nuance in meaning_scope_warning_ar!), oder null nur bei daily/medium original_is_natural
-  - "street_alt_pos": "noun" | "verb" | "adjective" | "phrase" | null
+  - "street_mode": "original_is_natural" | "both_fine" | "street_preferred"
+  - "street_alternative": STRIKT gleiche Wortart wie headword_pos + Grund-/Infinitivform ("lange", "helfen", "die Bewegung", "erledigt / fertig"), oder null bei original_is_natural
+  - "street_alt_pos": MUSS exakt == headword_pos sein (oder null)!
   - "street_alt_meaning_ar": Präzise arabische Bedeutung oder null
   - "street_alt_grammar": Klare arabische Regel ohne englische Wörter (+A/+D statt accusative/dative) oder null
   - "street_alt_preposition": z.B. "auf +A" oder null
   - "street_usage_pct": Ganzzahl 35-98 oder null
   - "work_vs_street": {"work_use_ar": "max 8-10 Wörter ohne deutsche Sätze", "street_use_ar": "max 8-10 Wörter ohne deutsche Sätze"} oder null
   - "meaning_scope_warning_ar": Max 10 Wörter OHNE führendes "تنبيه:", sonst null
-  - "street_example": 1 kurzer konjugierter Satz mit der Alternative + "street_example_ar", sonst null
+  - "street_example": EXAKT derselbe Satz wie quick_example, NUR Zielwort getauscht + "street_example_ar", sonst null
 - "preposition_meta": Feste Präpositionen Objekt (NUR bei ECHTER fester Präposition; sonst "has_preposition": false, "items": [], "pattern_tip_ar": null).
 
 Antworte ausschließlich im JSON-Format:
@@ -1241,26 +1330,27 @@ def analyze_usage_batch(texts: List[str]) -> Dict[str, Dict[str, Any]]:
 
     system_prompt = """
 Du bist ein hochpräziser DACH-Deutsch-Muttersprachler und didaktischer Linguist für arabischsprachige Lernende.
-Analysiere jedes Wort/jeden Ausdruck aus der Liste im **Schema v6** — KOMPAKT, PRÄZISE, OHNE FÜLLER!
+Analysiere jedes Wort/jeden Ausdruck aus der Liste im **Schema v7** — KOMPAKT, PRÄZISE, 1-ZU-1 WORTART & IDENTISCHER SATZ-TAUSCH!
 
 STRENGE REGELN (GLOBAL FÜR ALLE BEGRIFFE):
 1. `quick_example` + `quick_example_ar` (PFLICHT FÜR JEDES ITEM!):
    - Gib für JEDEN Begriff einen kurzen, natürlichen konjugierten Starter-Satz (6-12 Wörter) mit dem Ausgangsbegriff + knappe arabische Übersetzung.
-2. AKTIV ALLTAGSIDIOME & NAHE SYNONYME PRÜFEN:
-   - `"abgeschlossen"` -> `"erledigt / fertig"` (`adjective`); `"ab/kürzen"` -> `"es kurz machen"` (`verb`) + `meaning_scope_warning_ar`; `"abrufbar"` -> `"da sein"` (`verb`); `"absorbieren"` -> `"aufnehmen"` (`verb`); `"Anspruch haben auf + AKK"` -> `"zustehen"` (`verb`).
-   - **PFLICHT FÜR ALLE `rare`-WÖRTER (`frequency == "rare"`):** NIEMALS `street_mode: "original_is_natural"` und NIEMALS `street_alternative: null`! Gib IMMER die echte alltägliche/einfachere Alternative in `street_alternative`, `street_usage_pct`, `work_vs_street`, `street_example` und `street_example_ar` an (bei Produkt-/Fachbegriffen wie `ätherisch` -> `"Duftöl / gut riechend"` + ehrlicher Hinweis in `meaning_scope_warning_ar`).
-   - `"original_is_natural"`: NUR für `"daily"` oder `"medium"` Begriffe ohne besseren Street-Ersatz. Dann `street_alternative: null`, `work_vs_street: null`.
-3. IMMER SAUBERE GRUND- / INFINITIVFORM IN `"street_alternative"`:
-   - Nur ungetrennter Infinitiv/Grundform. VERBOTEN: `"..."` oder konjugierte Formen!
-4. ULTRA-KOMPAKTE BESCHREIBUNG (KEIN BALLAST!):
+2. STRIKTE 1-ZU-1 WORTART-SPERRE (`street_alt_pos == headword_pos`!):
+   - Nomen->Nomen (`der Auslauf`->`die Bewegung`), Verb->Verb (`aus/helfen`->`helfen`), Adj/Adv->Adj/Adv (`ausgiebig`->`lange`, `abgeschlossen`->`erledigt / fertig`), Phrase->Phrase!
+   - NIEMALS die Wortart wechseln! Wenn kein echter Ersatz derselben Wortart natürlich in `quick_example` passt: `"street_mode": "original_is_natural"`, `"street_alternative": null`, `"work_vs_street": null`.
+3. IDENTISCHER SATZ-TAUSCH-TEST (`quick_example` -> `street_example`, PFLICHT!):
+   - `street_example` MUSS **EXAKT DERSELBE SATZ** wie `quick_example` sein, NUR Zielwort getauscht (KEINE Kontextwörter streichen!):
+     * `"Wir haben das Thema ausgiebig diskutiert."` -> **`"Wir haben das Thema lange diskutiert."`**
+     * `"Kannst du mir heute im Büro kurz aushelfen?"` -> **`"Kannst du mir heute im Büro kurz helfen?"`**
+     * `"Der Hund braucht täglich viel Auslauf."` -> **`"Der Hund braucht täglich viel Bewegung."`**
+4. IMMER SAUBERE GRUND- / INFINITIVFORM IN `"street_alternative"`:
+   - Nur Grundform. VERBOTEN: `"..."` oder konjugierte Formen!
+5. ULTRA-KOMPAKTE BESCHREIBUNG (KEIN BALLAST!):
    - `"spoken_note"`: Max 6-8 arabische Wörter (KEINE Platzhalter wie `"مفردة شائعة في الحياة اليومية."`).
-   - `"work_vs_street"`:
-     * `"work_use_ar"`: MAX 8-10 arabische Wörter (KEINE ganzen deutschen Sätze!).
-     * `"street_use_ar"`: MAX 8-10 arabische Wörter (**STRENG VERBOTEN**: keinen deutschen Beispielsatz hier einfügen!).
-   - KEIN redundantes `"why_street_ar"`!
+   - `"work_vs_street"`: `{"work_use_ar": "max 8-10 Wörter ohne deutsche Sätze", "street_use_ar": "max 8-10 Wörter ohne deutsche Sätze"}` oder `null`.
    - `"meaning_scope_warning_ar"`: Max 10 Wörter **OHNE** führendes `"تنبيه:"` oder `"ملاحظة:"`, sonst `null`.
-   - `"street_example"` + `"street_example_ar"`: Ein kurzer konjugierter Satz mit der Alternative.
-5. NULL ENGLISCHE GRAMMATIK- ODER POS-WÖRTER:
+   - `"street_example_ar"`: Präzise arabische Übersetzung von `street_example`.
+6. NULL ENGLISCHE GRAMMATIK- ODER POS-WÖRTER:
    - NIEMALS `accusative`, `dative`, `genitive`, `nominative`, `noun`, `verb`, `adjective`, `phrase` auf Englisch in arabischen Feldern! Nutze `+A` / `مفعول به (+A)`, `+D` / `داتيف (+D)`, اسم / فعل / صفة / تعبير.
 
 Felder pro Item:

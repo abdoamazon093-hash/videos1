@@ -166,7 +166,15 @@ def get_document_words(
             if raw_syn_meta and syn_list:
                 try:
                     parsed_syn_meta = json.loads(raw_syn_meta)
-                    if is_synonym_meta_valid(parsed_syn_meta, syn_list):
+                    u_q = usage_meta.get("quick_example", "") if isinstance(usage_meta, dict) else ""
+                    u_pos = usage_meta.get("headword_pos", "") if isinstance(usage_meta, dict) else ""
+                    if is_synonym_meta_valid(
+                        parsed_syn_meta,
+                        syn_list,
+                        headword=r["word"],
+                        headword_pos=u_pos,
+                        quick_example=u_q,
+                    ):
                         synonym_meta = parsed_syn_meta
                 except Exception:
                     synonym_meta = None
@@ -629,23 +637,26 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
 @router.post("/vocab/synonym-meta/batch")
 async def enrich_vocab_synonym_batch(payload: UsageBatchRequest):
     """
-    Returns permanently cached Synonym Accuracy % + Street/Work Register + diff_ar for requested word_ids.
-    NEVER overwrites SQLite with dummy fallbacks — only validated synonym_meta entries are saved.
+    Returns permanently cached Schema v2 Synonym Metadata (meaning_ar, POS lock, match %, register,
+    same-sentence drop-in swap) for requested word_ids. NEVER saves dummy fallbacks.
     """
     from app.services.synonym_analyzer import enrich_synonym_batch_ai, is_synonym_meta_valid
+    from app.services.usage_analyzer import is_usage_meta_valid_v7
     clean_ids = [int(wid) for wid in (payload.word_ids or []) if isinstance(wid, int) or str(wid).isdigit()][:20]
     if not clean_ids:
         return {"synonym_map": {}}
 
     syn_map: Dict[str, Any] = {}
     missing_items: List[Dict[str, Any]] = []
-    syns_by_id: Dict[int, List[str]] = {}
+    info_by_id: Dict[int, Dict[str, Any]] = {}
 
     with get_db() as conn:
         placeholders = ",".join("?" for _ in clean_ids)
         rows = conn.execute(
             f"""
-            SELECT id, word, arabic, synonym_list_json, COALESCE(synonym_meta_json, '') AS synonym_meta_json
+            SELECT id, word, arabic, synonym_list_json,
+                   COALESCE(usage_meta_json, '') AS usage_meta_json,
+                   COALESCE(synonym_meta_json, '') AS synonym_meta_json
             FROM vocabulary_words
             WHERE id IN ({placeholders})
             """,
@@ -660,12 +671,35 @@ async def enrich_vocab_synonym_batch(payload: UsageBatchRequest):
                 syn_list = []
             if not syn_list:
                 continue
-            syns_by_id[wid] = syn_list
+
+            u_q = ""
+            u_pos = ""
+            if r["usage_meta_json"]:
+                try:
+                    u_parsed = json.loads(r["usage_meta_json"])
+                    if is_usage_meta_valid_v7(u_parsed, r["word"]):
+                        u_q = str(u_parsed.get("quick_example") or "").strip()
+                        u_pos = str(u_parsed.get("headword_pos") or "").strip()
+                except Exception:
+                    pass
+
+            info_by_id[wid] = {
+                "word": r["word"],
+                "headword_pos": u_pos,
+                "quick_example": u_q,
+                "synonyms": syn_list,
+            }
             raw = r["synonym_meta_json"]
             if raw:
                 try:
                     parsed = json.loads(raw)
-                    if is_synonym_meta_valid(parsed, syn_list):
+                    if is_synonym_meta_valid(
+                        parsed,
+                        syn_list,
+                        headword=r["word"],
+                        headword_pos=u_pos,
+                        quick_example=u_q,
+                    ):
                         syn_map[str(wid)] = parsed
                         continue
                 except Exception:
@@ -674,6 +708,8 @@ async def enrich_vocab_synonym_batch(payload: UsageBatchRequest):
                 "id": wid,
                 "word": r["word"],
                 "arabic": r["arabic"],
+                "headword_pos": u_pos,
+                "quick_example": u_q,
                 "synonyms": syn_list,
             })
 
@@ -684,8 +720,14 @@ async def enrich_vocab_synonym_batch(payload: UsageBatchRequest):
         enriched = await asyncio.to_thread(enrich_synonym_batch_ai, missing_items)
         with get_db() as conn:
             for wid, meta_list in enriched.items():
-                expected = syns_by_id.get(int(wid), [])
-                if not expected or not is_synonym_meta_valid(meta_list, expected):
+                info = info_by_id.get(int(wid))
+                if not info or not is_synonym_meta_valid(
+                    meta_list,
+                    info["synonyms"],
+                    headword=info["word"],
+                    headword_pos=info["headword_pos"],
+                    quick_example=info["quick_example"],
+                ):
                     continue
                 meta_json = json.dumps(meta_list, ensure_ascii=False)
                 conn.execute(
