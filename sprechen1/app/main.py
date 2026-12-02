@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 import httpx
 
 from app.config import BASE_DIR, HOST, PORT, COACH_URL
@@ -19,15 +20,26 @@ logging.basicConfig(
 logger = logging.getLogger("vocab_tutor")
 
 
+_coach_http_client: httpx.AsyncClient | None = None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global _coach_http_client
     # Startup
     logger.info("Starting up Vocab Tutor application...")
     init_db()
     seeded = seed_werkstatt_b2()
+    _coach_http_client = httpx.AsyncClient(
+        timeout=30.0,
+        limits=httpx.Limits(max_keepalive_connections=20, max_connections=50),
+    )
     logger.info(f"Database ready with {seeded} initial seed words.")
     yield
     # Shutdown
+    if _coach_http_client is not None:
+        await _coach_http_client.aclose()
+        _coach_http_client = None
     logger.info("Shutting down Vocab Tutor...")
 
 
@@ -38,6 +50,7 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -75,28 +88,34 @@ def serve_index():
 
 
 async def forward_to_coach(request: Request, url: str):
+    global _coach_http_client
     try:
         body = await request.body()
         headers = dict(request.headers)
         headers.pop("host", None)
         headers.pop("content-length", None)
+        headers.pop("accept-encoding", None)
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.request(
-                method=request.method,
-                url=url,
-                headers=headers,
-                content=body,
+        if _coach_http_client is None or _coach_http_client.is_closed:
+            _coach_http_client = httpx.AsyncClient(
+                timeout=30.0,
+                limits=httpx.Limits(max_keepalive_connections=20, max_connections=50),
             )
-            response_headers = dict(resp.headers)
-            response_headers.pop("content-length", None)
-            response_headers.pop("content-encoding", None)
-            return Response(
-                content=resp.content,
-                status_code=resp.status_code,
-                headers=response_headers,
-                media_type=resp.headers.get("content-type"),
-            )
+        resp = await _coach_http_client.request(
+            method=request.method,
+            url=url,
+            headers=headers,
+            content=body,
+        )
+        response_headers = dict(resp.headers)
+        response_headers.pop("content-length", None)
+        response_headers.pop("content-encoding", None)
+        return Response(
+            content=resp.content,
+            status_code=resp.status_code,
+            headers=response_headers,
+            media_type=resp.headers.get("content-type"),
+        )
     except Exception as e:
         logger.error(f"Error forwarding to German Coach ({url}): {e}")
         return JSONResponse(
@@ -127,7 +146,7 @@ def get_version():
     try:
         tag = subprocess.check_output(["git", "describe", "--tags", "--abbrev=0"], text=True, cwd=str(BASE_DIR)).strip()
     except Exception:
-        tag = "v37"
+        tag = "v38"
     return {"version": tag}
 
 

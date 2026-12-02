@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Request, Response, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -98,6 +99,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -135,6 +137,7 @@ async def forward_request(target_base: str, request: Request, custom_path: Optio
     headers = dict(request.headers)
     headers.pop("host", None)
     headers.pop("content-length", None)
+    headers.pop("accept-encoding", None)
 
     try:
         body = await request.body()
@@ -275,9 +278,9 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v31")
-    de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v37"))
-    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v39")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v32")
+    de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v38"))
+    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v40")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
     en_coach_ver = await _fetch_upstream_version(EN_COACH_URL, portal_ver)
     return {

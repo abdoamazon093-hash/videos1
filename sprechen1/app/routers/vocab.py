@@ -121,6 +121,11 @@ def get_document_words(
                 "ar": e["ar_sentence"]
             })
 
+        from app.services.usage_analyzer import is_usage_meta_valid_v6
+        from app.services.preposition_analyzer import is_preposition_meta_valid_v3
+        from app.services.synonym_analyzer import is_synonym_meta_valid
+        import re as _re_tip
+
         is_clip_doc = bool(doc["filename"] == "__smart_clipboard__" or doc["file_type"] == "clipboard")
         all_items = []
         for r in words_rows:
@@ -128,7 +133,6 @@ def get_document_words(
             syn_list = json.loads(r["synonym_list_json"] or "[]")
             is_v = bool(r["is_verb"])
             c_case = r["grammatical_case"] if ("grammatical_case" in r.keys() and r["grammatical_case"] and r["grammatical_case"] != "none") else classify_case(r["synonym"], r["word"], is_v)
-            from app.services.usage_analyzer import is_usage_meta_valid_v6
             raw_usage = r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""
             usage_meta = None
             if raw_usage:
@@ -138,7 +142,6 @@ def get_document_words(
                         usage_meta = parsed_usage
                 except Exception:
                     usage_meta = None
-            from app.services.preposition_analyzer import is_preposition_meta_valid_v3
             raw_prep = r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else ""
             preposition_meta = None
             if raw_prep:
@@ -146,7 +149,6 @@ def get_document_words(
                     parsed_prep = json.loads(raw_prep)
                     if is_preposition_meta_valid_v3(parsed_prep):
                         if parsed_prep.get("pattern_tip_ar"):
-                            import re as _re_tip
                             tip = _re_tip.sub(r"([\u0600-\u06FF])([A-Za-zÄÖÜäöüß])", r"\1 \2", str(parsed_prep["pattern_tip_ar"]))
                             tip = _re_tip.sub(r"([A-Za-zÄÖÜäöüß])([\u0600-\u06FF])", r"\1 \2", tip)
                             parsed_prep["pattern_tip_ar"] = _re_tip.sub(r"\bspruch\s+haben\b", "Anspruch haben", tip, flags=_re_tip.IGNORECASE)
@@ -160,7 +162,6 @@ def get_document_words(
                     deep_explain = json.loads(raw_deep)
                 except Exception:
                     deep_explain = None
-            from app.services.synonym_analyzer import is_synonym_meta_valid
             raw_syn_meta = r["synonym_meta_json"] if "synonym_meta_json" in r.keys() else ""
             synonym_meta = None
             if raw_syn_meta and syn_list:

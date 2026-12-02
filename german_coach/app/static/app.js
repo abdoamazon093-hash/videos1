@@ -2880,6 +2880,75 @@
   let isEnrichingClipUsage = false;
   let isEnrichingClipPreps = false;
   let isEnrichingClipSyns = false;
+
+  async function enrichMissingClipsOnDemand() {
+    if (isLiveInteractiveBusy()) return;
+    const btn = document.getElementById('btn-enrich-clips');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ جاري التحليل...';
+    }
+    try {
+      const hasMissingUsage = state.clipsList.some((c) => !isUsageMetaV6Complete(c.usage_meta));
+      if (hasMissingUsage && !isEnrichingClipUsage) {
+        isEnrichingClipUsage = true;
+        try {
+          const r = await fetch('/api/clips/enrich-usage', { method: 'POST' });
+          const enriched = r.ok ? await r.json() : null;
+          if (enriched && Array.isArray(enriched.items)) {
+            state.clipsList = enriched.items;
+            renderClips();
+          }
+        } finally {
+          isEnrichingClipUsage = false;
+        }
+      }
+
+      const hasMissingPreps = state.clipsList.some((c) => !c.preposition_meta || c.preposition_meta.schema_version !== 3);
+      if (hasMissingPreps && !isEnrichingClipPreps) {
+        isEnrichingClipPreps = true;
+        try {
+          const r = await fetch('/api/clips/enrich-prepositions', { method: 'POST' });
+          const enriched = r.ok ? await r.json() : null;
+          if (enriched && Array.isArray(enriched.items)) {
+            state.clipsList = enriched.items;
+            renderClips();
+          }
+        } finally {
+          isEnrichingClipPreps = false;
+        }
+      }
+
+      const hasMissingSyns = state.clipsList.some((c) => (c.synonyms || []).length > 0 && isUsageMetaV6Complete(c.usage_meta) && !isSynonymMetaComplete(c));
+      if (hasMissingSyns && !isEnrichingClipSyns) {
+        isEnrichingClipSyns = true;
+        try {
+          const r = await fetch('/api/clips/enrich-synonyms', { method: 'POST' });
+          const enriched = r.ok ? await r.json() : null;
+          if (enriched && Array.isArray(enriched.items)) {
+            state.clipsList = enriched.items;
+            renderClips();
+          }
+        } finally {
+          isEnrichingClipSyns = false;
+        }
+      }
+      showToast('✨ تم تحديث تحليل عناصر الحافظة.', 2500);
+    } catch (e) {
+      console.warn('On-demand clip enrich error:', e);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '✨ تحليل الحافظة بالذكاء الاصطناعي';
+      }
+    }
+  }
+
+  const btnEnrichClips = document.getElementById('btn-enrich-clips');
+  if (btnEnrichClips) {
+    btnEnrichClips.addEventListener('click', enrichMissingClipsOnDemand);
+  }
+
   async function loadClips() {
     try {
       const res = await fetch('/api/clips');
@@ -2887,61 +2956,6 @@
       const data = await res.json();
       state.clipsList = data.items || [];
       renderClips();
-
-      if (isLiveInteractiveBusy()) return;
-
-      const hasMissingUsage = state.clipsList.some((c) => !isUsageMetaV6Complete(c.usage_meta));
-      const triggerClipSynonymEnrichment = (clipsArr) => {
-        const hasMissingSyns = (clipsArr || []).some((c) => (c.synonyms || []).length > 0 && isUsageMetaV6Complete(c.usage_meta) && !isSynonymMetaComplete(c));
-        if (hasMissingSyns && !isEnrichingClipSyns) {
-          isEnrichingClipSyns = true;
-          fetch('/api/clips/enrich-synonyms', { method: 'POST' })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((enriched) => {
-              if (enriched && Array.isArray(enriched.items)) {
-                state.clipsList = enriched.items;
-                renderClips();
-              }
-            })
-            .catch(() => {})
-            .finally(() => { isEnrichingClipSyns = false; });
-        }
-      };
-      if (hasMissingUsage && !isEnrichingClipUsage) {
-        isEnrichingClipUsage = true;
-        fetch('/api/clips/enrich-usage', { method: 'POST' })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((enriched) => {
-            if (enriched && Array.isArray(enriched.items)) {
-              state.clipsList = enriched.items;
-              renderClips();
-            }
-          })
-          .catch(() => {})
-          .finally(() => {
-            isEnrichingClipUsage = false;
-            triggerClipSynonymEnrichment(state.clipsList);
-          });
-      }
-
-      const hasMissingPreps = state.clipsList.some((c) => !c.preposition_meta || c.preposition_meta.schema_version !== 3);
-      if (hasMissingPreps && !isEnrichingClipPreps) {
-        isEnrichingClipPreps = true;
-        fetch('/api/clips/enrich-prepositions', { method: 'POST' })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((enriched) => {
-            if (enriched && Array.isArray(enriched.items)) {
-              state.clipsList = enriched.items;
-              renderClips();
-            }
-          })
-          .catch(() => {})
-          .finally(() => { isEnrichingClipPreps = false; });
-      }
-
-      if (!hasMissingUsage) {
-        triggerClipSynonymEnrichment(state.clipsList);
-      }
     } catch (e) {
       console.warn('Failed to load clips:', e);
     }

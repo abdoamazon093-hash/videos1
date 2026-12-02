@@ -384,20 +384,20 @@
 
   <!-- Main Viewport Holding Both German & English Isolated Apps -->
   <main id="viewport-container">
-    <!-- DE Frame 1: German Vocab Tutor -->
+    <!-- DE Frame 1: German Vocab Tutor (lazy-initialized via renderActiveView) -->
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      src="/vocab/"
+      data-src="/vocab/"
       allow="microphone *; camera *; clipboard-read *; clipboard-write *; display-capture *"
       title="German Vocab Tutor Platform"
     ></iframe>
 
-    <!-- DE Frame 2: German Coach -->
+    <!-- DE Frame 2: German Coach (lazy-initialized on tab switch) -->
     <iframe
       id="frame-coach"
       class="app-frame"
-      src="/coach/"
+      data-src="/coach/"
       allow="microphone *; camera *; clipboard-read *; clipboard-write *; display-capture *"
       title="German Speaking Coach"
     ></iframe>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v37)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v38)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -1476,7 +1476,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v37</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v38</span>
               </span>
             </a>
           </div>
@@ -1570,6 +1570,9 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-1">
+            <button id="enrich-visible-btn" type="button" class="text-violet-200 hover:text-white bg-violet-950/70 hover:bg-violet-800/80 border border-violet-600/60 px-2 py-0.5 rounded font-bold transition cursor-pointer" title="تحديث الشرح والأمثلة والمرادفات للدفعة المعروضة عند الطلب فقط">
+              ✨ تحديث الشرح بالذكاء الاصطناعي
+            </button>
             <button id="mark-visible-btn" type="button" class="text-emerald-300 hover:text-emerald-200 bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/50 px-2 py-0.5 rounded font-bold transition cursor-pointer">
               ✅ تحديد المعروض كمحفوظ
             </button>
@@ -1889,6 +1892,9 @@
           </table>
         </div>
       </div>
+
+      <!-- Incremental Load-More Bar (Prevents 563-card DOM freeze on initial open) -->
+      <div id="vocab-load-more-bar" class="hidden max-w-[820px] mx-auto mt-4 mb-2 bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2 no-print"></div>
 
       <!-- Empty State -->
       <div id="empty-state" class="hidden text-center py-16 bg-white rounded-2xl border border-slate-200 my-4 p-6">
@@ -2279,7 +2285,10 @@
       const cardsContainer = document.getElementById('cards-container');
       const tableContainer = document.getElementById('table-container');
       const tableBody = document.getElementById('table-body');
+      const loadMoreBar = document.getElementById('vocab-load-more-bar');
       const emptyState = document.getElementById('empty-state');
+      const CARDS_PAGE_SIZE = 60;
+      let visibleCardsLimit = CARDS_PAGE_SIZE;
       const searchInput = document.getElementById('search-input');
       const clearSearchBtn = document.getElementById('clear-search-btn');
       const pageSelect = document.getElementById('page-select');
@@ -2830,8 +2839,10 @@
           const data = await res.json();
           currentDocInfo = data.document;
           vocabItems = data.words || [];
+          visibleCardsLimit = CARDS_PAGE_SIZE;
           usageEnrichAttemptedIds.clear();
           prepEnrichAttemptedIds.clear();
+          synEnrichAttemptedIds.clear();
           vocabItems.forEach(it => learnGenderFromGermanTerm(it.word));
 
           // Sort alphabetically by default and number sequentially from 1 to N
@@ -3650,12 +3661,6 @@
           console.warn('Vocab usage-meta batch error:', err);
         } finally {
           usageBatchRunning = false;
-          const remaining = items.filter(it => !isUsageMetaV6Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
-          if (remaining.length > 0 && currentDocumentId === docId) {
-            setTimeout(() => enqueueMissingUsageEnrichment(docId, items), 4500);
-          } else if (currentDocumentId === docId) {
-            setTimeout(() => enqueueMissingSynonymEnrichment(docId, items), 1200);
-          }
         }
       }
 
@@ -3881,10 +3886,6 @@
           console.warn('Vocab preposition-meta batch error:', err);
         } finally {
           prepBatchRunning = false;
-          const remaining = items.filter(it => (!it.preposition_meta || it.preposition_meta.schema_version !== 3) && it.id && !prepEnrichAttemptedIds.has(it.id));
-          if (remaining.length > 0 && currentDocumentId === docId) {
-            setTimeout(() => enqueueMissingPrepositionEnrichment(docId, items), 4500);
-          }
         }
       }
 
@@ -4070,10 +4071,6 @@
           console.warn('Vocab synonym-meta batch error:', err);
         } finally {
           synBatchRunning = false;
-          const remaining = items.filter(it => (it.synonymList || []).length > 0 && isUsageMetaV6Complete(it.usage_meta) && !isSynonymMetaComplete(it) && it.id && !synEnrichAttemptedIds.has(it.id));
-          if (remaining.length > 0 && currentDocumentId === docId) {
-            setTimeout(() => enqueueMissingSynonymEnrichment(docId, items), 4500);
-          }
         }
       }
 
@@ -4250,14 +4247,21 @@
         else if (currentSort === 'alpha_desc') sortDesc = 'أبجدي عكسي Z - A';
         else if (currentSort === 'original') sortDesc = 'حسب ورود الكلمات بالملف';
 
+        const renderSlice = filtered.slice(0, visibleCardsLimit);
+        const shownCount = renderSlice.length;
+
         if (currentPage !== 'all') {
-          resultsCounter.innerHTML = `المعروض: <strong class="text-sky-700">${filtered.length}</strong> كلمة في صفحة ${currentPage} (${sortDesc})`;
+          resultsCounter.innerHTML = `المعروض: <strong class="text-sky-700">${shownCount}</strong> من ${filtered.length} كلمة في صفحة ${currentPage} (${sortDesc})`;
         } else {
-          resultsCounter.innerHTML = `المعروض: <strong class="text-sky-700">${filtered.length}</strong> من ${vocabItems.length} (${sortDesc})`;
+          resultsCounter.innerHTML = `المعروض: <strong class="text-sky-700">${shownCount}</strong> من ${filtered.length} (${sortDesc})`;
         }
         if (filtered.length === 0) {
           cardsContainer.innerHTML = '';
           tableBody.innerHTML = '';
+          if (loadMoreBar) {
+            loadMoreBar.innerHTML = '';
+            loadMoreBar.classList.add('hidden');
+          }
           emptyState.classList.remove('hidden');
           return;
         }
@@ -4270,7 +4274,7 @@
           let lastGroup = null;
           const pieces = [];
 
-          filtered.forEach((item, idx) => {
+          renderSlice.forEach((item, idx) => {
             const isLearned = learnedSet.has(item.id);
             const isSpecial = Boolean(item.is_special);
             const cardStyleClass = isSpecial ? 'card-special' : (isLearned ? 'card-learned' : 'card-default');
@@ -4440,7 +4444,7 @@
           let lastGroup = null;
           const trs = [];
 
-          filtered.forEach((item, idx) => {
+          renderSlice.forEach((item, idx) => {
             const isLearned = learnedSet.has(item.id);
             const isSpecial = Boolean(item.is_special);
             const trClass = isSpecial ? 'bg-amber-50/70' : (isLearned ? 'bg-emerald-50/60' : 'hover:bg-slate-50');
@@ -4563,9 +4567,37 @@
             ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
             : 'max-w-[820px] mx-auto grid grid-cols-1 gap-4';
         }
-        setTimeout(() => enqueueMissingUsageEnrichment(currentDocumentId, filtered), 300);
-        setTimeout(() => enqueueMissingPrepositionEnrichment(currentDocumentId, filtered), 1800);
-        setTimeout(() => enqueueMissingSynonymEnrichment(currentDocumentId, filtered), 3400);
+        if (loadMoreBar) {
+          const remainingCount = Math.max(0, filtered.length - renderSlice.length);
+          if (remainingCount > 0) {
+            const stepNext = Math.min(CARDS_PAGE_SIZE, remainingCount);
+            loadMoreBar.innerHTML = `
+              <span class="text-xs font-bold text-slate-600">تم عرض <strong class="text-sky-700">${renderSlice.length}</strong> من أصل <strong class="text-slate-900">${filtered.length}</strong> كلمة</span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-load-more-cards" class="text-xs font-extrabold bg-sky-600 hover:bg-sky-700 text-white px-3.5 py-1.5 rounded-xl transition cursor-pointer">⬇️ عرض +${stepNext} كلمة</button>
+                <button type="button" id="btn-load-all-cards" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-xl transition cursor-pointer">📚 عرض الكل (${remainingCount})</button>
+              </div>
+            `;
+            loadMoreBar.classList.remove('hidden');
+            const moreBtn = document.getElementById('btn-load-more-cards');
+            const allBtn = document.getElementById('btn-load-all-cards');
+            if (moreBtn) {
+              moreBtn.onclick = () => {
+                visibleCardsLimit += CARDS_PAGE_SIZE;
+                renderList();
+              };
+            }
+            if (allBtn) {
+              allBtn.onclick = () => {
+                visibleCardsLimit = filtered.length;
+                renderList();
+              };
+            }
+          } else {
+            loadMoreBar.innerHTML = '';
+            loadMoreBar.classList.add('hidden');
+          }
+        }
       }
 
       function applyViewSwitcherUI() {
@@ -5067,6 +5099,7 @@
 
       searchInput.addEventListener('input', function () {
         currentSearch = this.value;
+        visibleCardsLimit = CARDS_PAGE_SIZE;
         clearSearchBtn.classList.toggle('hidden', !currentSearch);
         renderList();
       });
@@ -5074,6 +5107,7 @@
       clearSearchBtn.addEventListener('click', function () {
         searchInput.value = '';
         currentSearch = '';
+        visibleCardsLimit = CARDS_PAGE_SIZE;
         this.classList.add('hidden');
         renderList();
         searchInput.focus();
@@ -5088,6 +5122,7 @@
 
       pageSelect.addEventListener('change', function () {
         currentPage = this.value;
+        visibleCardsLimit = CARDS_PAGE_SIZE;
         renderList();
       });
 
@@ -5103,6 +5138,7 @@
             pageSelect.value = opts[opts.length - 1];
           }
           currentPage = pageSelect.value;
+          visibleCardsLimit = CARDS_PAGE_SIZE;
           renderList();
         });
       }
@@ -5117,6 +5153,7 @@
             pageSelect.value = opts[1];
           }
           currentPage = pageSelect.value;
+          visibleCardsLimit = CARDS_PAGE_SIZE;
           renderList();
         });
       }
@@ -5124,6 +5161,7 @@
       if (sortSelect) {
         sortSelect.addEventListener('change', function () {
           currentSort = this.value;
+          visibleCardsLimit = CARDS_PAGE_SIZE;
           applySortingAndNumbering();
           renderList();
         });
@@ -5132,6 +5170,7 @@
       document.querySelectorAll('.status-filter-btn').forEach(btn => {
         btn.addEventListener('click', function () {
           currentStatus = this.getAttribute('data-status');
+          visibleCardsLimit = CARDS_PAGE_SIZE;
           document.querySelectorAll('.status-filter-btn').forEach(b => {
             b.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-900', 'scale-105');
           });
@@ -5139,6 +5178,29 @@
           renderList();
         });
       });
+
+      const enrichVisibleBtn = document.getElementById('enrich-visible-btn');
+      if (enrichVisibleBtn) {
+        enrichVisibleBtn.addEventListener('click', async function () {
+          const slice = getFilteredItems().slice(0, visibleCardsLimit);
+          if (!currentDocumentId || slice.length === 0) return;
+          this.disabled = true;
+          const origLabel = this.textContent;
+          this.textContent = '⏳ جاري التحديث...';
+          try {
+            usageEnrichAttemptedIds.clear();
+            prepEnrichAttemptedIds.clear();
+            synEnrichAttemptedIds.clear();
+            await enqueueMissingUsageEnrichment(currentDocumentId, slice);
+            await enqueueMissingPrepositionEnrichment(currentDocumentId, slice);
+            await enqueueMissingSynonymEnrichment(currentDocumentId, slice);
+            showToast('✨ تم تحديث الشرح والأمثلة والمرادفات للدفعة المعروضة.');
+          } finally {
+            this.disabled = false;
+            this.textContent = origLabel;
+          }
+        });
+      }
 
       document.getElementById('mark-visible-btn').addEventListener('click', async function () {
         const visible = getFilteredItems();
@@ -5557,62 +5619,6 @@
           if (syncVocabItemsWithClips()) {
             updateProgressUI();
             renderList();
-          }
-
-          const missing = cachedVocabClips.filter(c => !isUsageMetaV6Complete(c.usage_meta));
-          if (missing.length > 0 && !clipsUsageEnrichPending) {
-            clipsUsageEnrichPending = true;
-            fetch('/api/clips/enrich-usage', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ limit: 40 })
-            })
-              .then(r => (r.ok ? r.json() : null))
-              .then(info => {
-                if (info && Array.isArray(info.items)) {
-                  cachedVocabClips = info.items;
-                  cachedVocabClips.forEach(c => learnGenderFromGermanTerm(c.text));
-                  renderVocabClipsDrawer();
-                }
-              })
-              .catch(() => {})
-              .finally(() => { clipsUsageEnrichPending = false; });
-          }
-
-          const missingPreps = cachedVocabClips.filter(c => !c.preposition_meta || c.preposition_meta.schema_version !== 3);
-          if (missingPreps.length > 0 && !clipsPrepEnrichPending) {
-            clipsPrepEnrichPending = true;
-            fetch('/api/clips/enrich-prepositions', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' }
-            })
-              .then(r => (r.ok ? r.json() : null))
-              .then(info => {
-                if (info && Array.isArray(info.items)) {
-                  cachedVocabClips = info.items;
-                  renderVocabClipsDrawer();
-                }
-              })
-              .catch(() => {})
-              .finally(() => { clipsPrepEnrichPending = false; });
-          }
-
-          const missingSyns = cachedVocabClips.filter(c => (c.synonyms || []).length > 0 && !isSynonymMetaComplete(c));
-          if (missingSyns.length > 0 && !clipsSynEnrichPending) {
-            clipsSynEnrichPending = true;
-            fetch('/api/clips/enrich-synonyms', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' }
-            })
-              .then(r => (r.ok ? r.json() : null))
-              .then(info => {
-                if (info && Array.isArray(info.items)) {
-                  cachedVocabClips = info.items;
-                  renderVocabClipsDrawer();
-                }
-              })
-              .catch(() => {})
-              .finally(() => { clipsSynEnrichPending = false; });
           }
         } catch (err) {
           console.error('Failed to load shared clips:', err);
