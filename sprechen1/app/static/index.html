@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v35)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v36)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -81,23 +81,24 @@
       }
     }
 
-    /* Floating Selection Toolbar (Identical to German Coach) */
+    /* Floating Selection Toolbar (2-line wrap, zero horizontal clipping) */
     .selection-popup {
       position: fixed;
       z-index: 99999;
       background: #0F172A;
       color: #FFFFFF;
-      border-radius: 9999px;
-      padding: 6px 12px;
+      border-radius: 14px;
+      padding: 8px 12px;
       display: none;
-      align-items: center;
-      flex-wrap: nowrap;
-      gap: 8px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
       box-shadow: 0 10px 28px -5px rgba(0, 0, 0, 0.55), 0 8px 12px -6px rgba(0, 0, 0, 0.4);
       border: 1px solid rgba(255, 255, 255, 0.18);
       font-size: 0.8rem;
       pointer-events: auto;
-      max-width: min(94vw, 760px);
+      width: max-content;
+      max-width: min(520px, 92vw);
       box-sizing: border-box;
       animation: selPopupFadeIn 0.14s ease-out;
     }
@@ -112,18 +113,19 @@
     }
 
     .sel-meaning-box {
-      display: inline-flex;
-      align-items: center;
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
       gap: 6px;
       background: rgba(255, 255, 255, 0.12);
-      padding: 3px 10px;
-      border-radius: 9999px;
+      padding: 5px 10px;
+      border-radius: 10px;
       font-size: 0.82rem;
-      max-width: min(320px, 44vw);
+      max-width: 100%;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow: visible;
+      white-space: normal;
+      line-height: 1.4;
     }
 
     .sel-word-de {
@@ -131,11 +133,9 @@
       font-weight: 700;
       direction: ltr;
       display: inline-block;
-      flex-shrink: 0;
-      max-width: 150px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
     .sel-meaning-sep {
@@ -148,9 +148,9 @@
       color: #F8FAFC;
       font-weight: 600;
       direction: rtl;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
     .sel-meaning-loading {
@@ -161,8 +161,10 @@
     }
 
     .sel-actions-group {
-      display: inline-flex;
+      display: flex;
       align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
       gap: 5px;
       flex-shrink: 0;
     }
@@ -1297,19 +1299,18 @@
 
     @media (max-width: 640px) {
       .selection-popup {
-        padding: 6px 10px;
+        padding: 7px 10px;
         gap: 6px;
         font-size: 0.76rem;
-        flex-wrap: wrap;
-        justify-content: center;
-        border-radius: 16px;
+        max-width: 94vw;
+        border-radius: 14px;
       }
       .sel-meaning-box {
-        max-width: 240px;
-        font-size: 0.75rem;
+        max-width: 100%;
+        font-size: 0.76rem;
       }
       .selection-btn {
-        padding: 2px 6px;
+        padding: 3px 6px;
         font-size: 0.72rem;
       }
     }
@@ -1376,7 +1377,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v35</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v36</span>
               </span>
             </a>
           </div>
@@ -1544,12 +1545,15 @@
             </select>
           </div>
 
-          <!-- View Mode Switcher -->
-          <div class="lg:col-span-1 flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
-            <button id="view-cards-btn" type="button" title="عرض البطاقات" class="flex-1 py-0.5 px-1 text-xs font-bold rounded bg-white text-sky-700 shadow-sm transition cursor-pointer text-center">
-              🗂️
+          <!-- View Mode Switcher (Vertical Default) -->
+          <div class="lg:col-span-1 flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 gap-0.5">
+            <button id="view-cards-btn" type="button" title="عرض عمودي (بطاقة في كل سطر)" class="flex-1 py-0.5 px-1 text-[10px] font-bold rounded bg-white text-sky-700 shadow-sm transition cursor-pointer text-center whitespace-nowrap">
+              ☰ طولي
             </button>
-            <button id="view-table-btn" type="button" title="عرض الجدول" class="flex-1 py-0.5 px-1 text-xs font-bold rounded text-slate-600 hover:text-slate-900 transition cursor-pointer text-center">
+            <button id="view-grid-btn" type="button" title="عرض شبكي (3 أعمدة)" class="flex-1 py-0.5 px-1 text-[10px] font-bold rounded text-slate-600 hover:text-slate-900 transition cursor-pointer text-center whitespace-nowrap">
+              ⊞ شبكي
+            </button>
+            <button id="view-table-btn" type="button" title="عرض الجدول" class="flex-1 py-0.5 px-1 text-[10px] font-bold rounded text-slate-600 hover:text-slate-900 transition cursor-pointer text-center whitespace-nowrap">
               📋
             </button>
           </div>
@@ -1766,8 +1770,8 @@
   <div id="view-study" class="hidden flex-1 flex flex-col">
     <!-- Main Content Area -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4">
-      <!-- Cards View -->
-      <div id="cards-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <!-- Cards View (Default Vertical Single-Column) -->
+      <div id="cards-container" class="max-w-[820px] mx-auto grid grid-cols-1 gap-4"></div>
 
       <!-- Table View -->
       <div id="table-container" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -2115,6 +2119,36 @@
       let currentSort = 'alpha';
       let currentSearch = '';
       let currentView = 'cards';
+      let cardLayout = (localStorage.getItem('vocab_tutor_card_layout_v2') === 'grid') ? 'grid' : 'vertical';
+      let liveInteractiveActive = 0;
+      let lastLiveInteractiveTs = 0;
+
+      function beginLiveInteractive() {
+        liveInteractiveActive++;
+        lastLiveInteractiveTs = Date.now();
+      }
+      function endLiveInteractive() {
+        liveInteractiveActive = Math.max(0, liveInteractiveActive - 1);
+        lastLiveInteractiveTs = Date.now();
+      }
+      function isLiveInteractiveBusy() {
+        return liveInteractiveActive > 0 || (Date.now() - lastLiveInteractiveTs) < 6000;
+      }
+
+      const RATE_LIMIT_CLEAN_AR = '⏳ وصلنا للحد المجاني المؤقت للطلبات (15 طلب/دقيقة). انتظر بضع ثوانٍ ثم اضغط إعادة المحاولة.';
+      function isRateLimitMessage(statusCode, rawMsg) {
+        if (statusCode === 429) return true;
+        const s = String(rawMsg || '').toUpperCase();
+        return s.includes('429') || s.includes('RESOURCE_EXHAUSTED') || s.includes('QUOTA') || s.includes('الحد المجاني');
+      }
+      function formatCleanAssistantError(statusCode, rawMsg) {
+        if (isRateLimitMessage(statusCode, rawMsg)) return RATE_LIMIT_CLEAN_AR;
+        const s = String(rawMsg || '').trim();
+        if (!s || s.includes('{') || s.includes('Assistant error:') || s.includes('Traceback')) {
+          return '⚠️ تعذر الاتصال بالمساعد الذكي مؤقتاً. اضغط إعادة المحاولة.';
+        }
+        return `⚠️ ${s}`;
+      }
       let germanVoices = [];
 
       // View Elements
@@ -2162,6 +2196,7 @@
       const rateSelect = document.getElementById('rate-select');
       const resultsCounter = document.getElementById('results-counter');
       const viewCardsBtn = document.getElementById('view-cards-btn');
+      const viewGridBtn = document.getElementById('view-grid-btn');
       const viewTableBtn = document.getElementById('view-table-btn');
       const ttsToast = document.getElementById('tts-toast');
       const ttsToastWord = document.getElementById('tts-toast-word');
@@ -3049,7 +3084,7 @@
               >
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-teal-200/80 text-teal-950 group-hover:bg-white/20 group-hover:text-white shrink-0">⏳ Perfekt</span>
-                  <span class="text-xs sm:text-sm font-extrabold font-german truncate">${escapeHTML(item.perfekt)}</span>
+                  <span class="text-xs sm:text-sm font-extrabold font-german whitespace-normal break-words text-left leading-snug">${escapeHTML(item.perfekt)}</span>
                 </div>
                 <span class="text-xs shrink-0 opacity-80 group-hover:opacity-100">🔊 نطق</span>
               </button>
@@ -3065,7 +3100,7 @@
               >
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 group-hover:bg-white/20 group-hover:text-white shrink-0">📜 Präteritum</span>
-                  <span class="text-xs sm:text-sm font-extrabold font-german truncate">${escapeHTML(item.praeteritum)}</span>
+                  <span class="text-xs sm:text-sm font-extrabold font-german whitespace-normal break-words text-left leading-snug">${escapeHTML(item.praeteritum)}</span>
                 </div>
                 <span class="text-xs shrink-0 opacity-80 group-hover:opacity-100">🔊 نطق</span>
               </button>
@@ -3454,6 +3489,10 @@
         if (!docId || usageBatchRunning || !Array.isArray(items) || items.length === 0) return;
         const missing = items.filter(it => !isUsageMetaV6Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
+        if (isLiveInteractiveBusy()) {
+          setTimeout(() => enqueueMissingUsageEnrichment(docId, items), 4500);
+          return;
+        }
 
         const batch = missing.slice(0, 15);
         batch.forEach(it => usageEnrichAttemptedIds.add(it.id));
@@ -3469,6 +3508,9 @@
           });
           if (res.ok) {
             const data = await res.json();
+            if (data.deferred) {
+              batch.forEach(it => usageEnrichAttemptedIds.delete(it.id));
+            }
             const map = data.usage_map || {};
             Object.entries(map).forEach(([idStr, meta]) => {
               const wid = parseInt(idStr, 10);
@@ -3493,7 +3535,7 @@
           usageBatchRunning = false;
           const remaining = items.filter(it => !isUsageMetaV6Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
           if (remaining.length > 0 && currentDocumentId === docId) {
-            setTimeout(() => enqueueMissingUsageEnrichment(docId, items), 2000);
+            setTimeout(() => enqueueMissingUsageEnrichment(docId, items), 4500);
           }
         }
       }
@@ -3678,6 +3720,10 @@
         if (!docId || prepBatchRunning || !Array.isArray(items) || items.length === 0) return;
         const missing = items.filter(it => (!it.preposition_meta || it.preposition_meta.schema_version !== 3) && it.id && !prepEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
+        if (isLiveInteractiveBusy()) {
+          setTimeout(() => enqueueMissingPrepositionEnrichment(docId, items), 4500);
+          return;
+        }
 
         const batch = missing.slice(0, 15);
         batch.forEach(it => prepEnrichAttemptedIds.add(it.id));
@@ -3693,6 +3739,9 @@
           });
           if (res.ok) {
             const data = await res.json();
+            if (data.deferred) {
+              batch.forEach(it => prepEnrichAttemptedIds.delete(it.id));
+            }
             const map = data.preposition_map || {};
             let prepCountChanged = false;
             Object.entries(map).forEach(([idStr, meta]) => {
@@ -3715,7 +3764,7 @@
           prepBatchRunning = false;
           const remaining = items.filter(it => (!it.preposition_meta || it.preposition_meta.schema_version !== 3) && it.id && !prepEnrichAttemptedIds.has(it.id));
           if (remaining.length > 0 && currentDocumentId === docId) {
-            setTimeout(() => enqueueMissingPrepositionEnrichment(docId, items), 250);
+            setTimeout(() => enqueueMissingPrepositionEnrichment(docId, items), 4500);
           }
         }
       }
@@ -3830,6 +3879,10 @@
         if (!docId || synBatchRunning || !Array.isArray(items) || items.length === 0) return;
         const missing = items.filter(it => (it.synonymList || []).length > 0 && !isSynonymMetaComplete(it) && it.id && !synEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
+        if (isLiveInteractiveBusy()) {
+          setTimeout(() => enqueueMissingSynonymEnrichment(docId, items), 4500);
+          return;
+        }
 
         const batch = missing.slice(0, 20);
         batch.forEach(it => synEnrichAttemptedIds.add(it.id));
@@ -3845,6 +3898,9 @@
           });
           if (res.ok) {
             const data = await res.json();
+            if (data.deferred) {
+              batch.forEach(it => synEnrichAttemptedIds.delete(it.id));
+            }
             const map = data.synonym_map || {};
             Object.entries(map).forEach(([idStr, metaList]) => {
               const wid = parseInt(idStr, 10);
@@ -3866,7 +3922,7 @@
           synBatchRunning = false;
           const remaining = items.filter(it => (it.synonymList || []).length > 0 && !isSynonymMetaComplete(it) && it.id && !synEnrichAttemptedIds.has(it.id));
           if (remaining.length > 0 && currentDocumentId === docId) {
-            setTimeout(() => enqueueMissingSynonymEnrichment(docId, items), 2000);
+            setTimeout(() => enqueueMissingSynonymEnrichment(docId, items), 4500);
           }
         }
       }
@@ -4160,7 +4216,7 @@
                     dir="ltr"
                   >
                     <div class="min-w-0">
-                      <span class="text-base sm:text-lg font-black font-german text-slate-900 group-hover:text-sky-700 transition truncate block">
+                      <span class="text-base sm:text-lg font-black font-german text-slate-900 group-hover:text-sky-700 transition block whitespace-normal break-words text-left leading-snug">
                         ${highlightGermanGendersHtml(item.word)}
                       </span>
                     </div>
@@ -4352,35 +4408,51 @@
           tableBody.innerHTML = trs.join('');
         }
 
-        enqueueMissingUsageEnrichment(currentDocumentId, filtered);
-        enqueueMissingPrepositionEnrichment(currentDocumentId, filtered);
-        enqueueMissingSynonymEnrichment(currentDocumentId, filtered);
+        if (currentView === 'cards') {
+          cardsContainer.className = cardLayout === 'grid'
+            ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
+            : 'max-w-[820px] mx-auto grid grid-cols-1 gap-4';
+        }
+        setTimeout(() => enqueueMissingUsageEnrichment(currentDocumentId, filtered), 300);
+        setTimeout(() => enqueueMissingPrepositionEnrichment(currentDocumentId, filtered), 1800);
+        setTimeout(() => enqueueMissingSynonymEnrichment(currentDocumentId, filtered), 3400);
       }
+
+      function applyViewSwitcherUI() {
+        const activeCls = 'flex-1 py-0.5 px-1 text-[10px] font-bold rounded bg-white text-sky-700 shadow-sm transition cursor-pointer text-center whitespace-nowrap';
+        const idleCls = 'flex-1 py-0.5 px-1 text-[10px] font-bold rounded text-slate-600 hover:text-slate-900 transition cursor-pointer text-center whitespace-nowrap';
+        if (viewCardsBtn) viewCardsBtn.className = (currentView === 'cards' && cardLayout === 'vertical') ? activeCls : idleCls;
+        if (viewGridBtn) viewGridBtn.className = (currentView === 'cards' && cardLayout === 'grid') ? activeCls : idleCls;
+        if (viewTableBtn) viewTableBtn.className = currentView === 'table' ? activeCls : idleCls;
+      }
+      applyViewSwitcherUI();
 
       // ==========================================
       // GLOBAL EVENT DELEGATION FOR CARDS & TABLE
       // ==========================================
-      document.body.addEventListener('submit', async function (e) {
-        const form = e.target && e.target.closest ? e.target.closest('.deep-ask-form') : null;
-        if (!form) return;
-        e.preventDefault();
-        e.stopPropagation();
+      async function submitDeepAsk(form, qOverride) {
         const input = form.querySelector('.deep-ask-input');
         const ansBox = form.parentElement ? form.parentElement.querySelector('.deep-ask-answer') : null;
-        const q = (input && input.value ? input.value : '').trim();
+        const q = String(qOverride != null ? qOverride : (input && input.value ? input.value : '')).trim();
         if (!q || !ansBox) return;
         const ctx = form.getAttribute('data-deep-ask-ctx') || '';
         const btn = form.querySelector('.deep-ask-btn');
         if (btn) btn.disabled = true;
         ansBox.classList.add('open');
         ansBox.innerHTML = '<span>⏳ جاري الإجابة...</span>';
+        beginLiveInteractive();
         try {
           const res = await fetch('/api/ask', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ question: q, current_sentence: ctx }),
           });
-          if (!res.ok) throw new Error('تعذر الاتصال بالمساعد الذكي');
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            const cleanText = formatCleanAssistantError(res.status, errBody.detail || errBody.error || '');
+            ansBox.innerHTML = `<div class="space-y-1.5"><div class="text-amber-800 font-bold">${escapeHTML(cleanText)}</div><button type="button" data-retry-deep-q="${escapeHTML(q)}" class="text-xs font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg transition cursor-pointer">🔄 إعادة المحاولة</button></div>`;
+            return;
+          }
           const data = await res.json();
           let html = `<div>${escapeHTML(data.answer_ar || '')}</div>`;
           if (data.german_highlight) {
@@ -4389,13 +4461,45 @@
           ansBox.innerHTML = html;
           if (input) input.value = '';
         } catch (err) {
-          ansBox.innerHTML = `<span class="text-rose-600 font-bold">⚠️ ${escapeHTML(err.message)}</span>`;
+          const cleanText = formatCleanAssistantError(0, err && err.message ? err.message : '');
+          ansBox.innerHTML = `<div class="space-y-1.5"><div class="text-amber-800 font-bold">${escapeHTML(cleanText)}</div><button type="button" data-retry-deep-q="${escapeHTML(q)}" class="text-xs font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg transition cursor-pointer">🔄 إعادة المحاولة</button></div>`;
         } finally {
+          endLiveInteractive();
           if (btn) btn.disabled = false;
         }
+      }
+
+      document.body.addEventListener('submit', async function (e) {
+        const form = e.target && e.target.closest ? e.target.closest('.deep-ask-form') : null;
+        if (!form) return;
+        e.preventDefault();
+        e.stopPropagation();
+        await submitDeepAsk(form);
       });
 
       document.body.addEventListener('click', async function (e) {
+        // Retry deep-ask inside card
+        const retryDeepBtn = e.target.closest('[data-retry-deep-q]');
+        if (retryDeepBtn) {
+          e.stopPropagation();
+          const wrap = retryDeepBtn.closest('.deep-explain-drawer');
+          const form = wrap ? wrap.querySelector('.deep-ask-form') : null;
+          const retryQ = retryDeepBtn.getAttribute('data-retry-deep-q') || '';
+          if (form && retryQ) await submitDeepAsk(form, retryQ);
+          return;
+        }
+
+        // Retry main AI assistant question
+        const retryAssistBtn = e.target.closest('[data-retry-assistant-q]');
+        if (retryAssistBtn) {
+          e.stopPropagation();
+          const retryQ = retryAssistBtn.getAttribute('data-retry-assistant-q') || '';
+          const parentBubble = retryAssistBtn.closest('.assistant-msg');
+          if (parentBubble) parentBubble.remove();
+          if (retryQ) await sendAssistantQuestion(retryQ, { skipUserBubble: true });
+          return;
+        }
+
         // Synonym diff tooltip toggle
         const synDiffBtn = e.target.closest('[data-syn-diff]');
         if (synDiffBtn) {
@@ -4854,15 +4958,25 @@
 
       viewCardsBtn.addEventListener('click', function () {
         currentView = 'cards';
-        viewCardsBtn.className = 'flex-1 py-1 px-1.5 text-xs font-bold rounded-lg bg-white text-sky-700 shadow-sm transition cursor-pointer text-center';
-        viewTableBtn.className = 'flex-1 py-1 px-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer text-center';
+        cardLayout = 'vertical';
+        try { localStorage.setItem('vocab_tutor_card_layout_v2', 'vertical'); } catch (_) {}
+        applyViewSwitcherUI();
         renderList();
       });
 
+      if (viewGridBtn) {
+        viewGridBtn.addEventListener('click', function () {
+          currentView = 'cards';
+          cardLayout = 'grid';
+          try { localStorage.setItem('vocab_tutor_card_layout_v2', 'grid'); } catch (_) {}
+          applyViewSwitcherUI();
+          renderList();
+        });
+      }
+
       viewTableBtn.addEventListener('click', function () {
         currentView = 'table';
-        viewTableBtn.className = 'flex-1 py-1 px-1.5 text-xs font-bold rounded-lg bg-white text-sky-700 shadow-sm transition cursor-pointer text-center';
-        viewCardsBtn.className = 'flex-1 py-1 px-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer text-center';
+        applyViewSwitcherUI();
         renderList();
       });
 
@@ -5351,17 +5465,20 @@
       if (btnCloseAssistantDrawer) btnCloseAssistantDrawer.addEventListener('click', closeAssistantDrawer);
       if (assistantBackdrop) assistantBackdrop.addEventListener('click', closeAssistantDrawer);
 
-      async function sendAssistantQuestion() {
-        const q = (assistantInput.value || '').trim();
+      async function sendAssistantQuestion(overrideQ, opts = {}) {
+        if (!assistantInput || !assistantChatList) return;
+        const q = String(typeof overrideQ === 'string' ? overrideQ : (assistantInput.value || '')).trim();
         if (!q) return;
 
         // Render Question Bubble
-        const qBubble = document.createElement('div');
-        qBubble.className = 'assistant-msg q';
-        qBubble.textContent = q;
-        assistantChatList.appendChild(qBubble);
-        assistantInput.value = '';
-        assistantChatList.scrollTop = assistantChatList.scrollHeight;
+        if (!opts.skipUserBubble) {
+          const qBubble = document.createElement('div');
+          qBubble.className = 'assistant-msg q';
+          qBubble.textContent = q;
+          assistantChatList.appendChild(qBubble);
+          assistantInput.value = '';
+          assistantChatList.scrollTop = assistantChatList.scrollHeight;
+        }
 
         // Render Loading Answer Bubble
         const aBubble = document.createElement('div');
@@ -5370,6 +5487,7 @@
         assistantChatList.appendChild(aBubble);
         assistantChatList.scrollTop = assistantChatList.scrollHeight;
 
+        beginLiveInteractive();
         try {
           const res = await fetch('/api/ask', {
             method: 'POST',
@@ -5382,7 +5500,9 @@
 
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.detail || err.error || 'فشل استلام رد من المساعد الذكي');
+            const cleanMsg = formatCleanAssistantError(res.status, err.detail || err.error || '');
+            aBubble.innerHTML = `<div class="space-y-2"><div class="text-amber-300 font-bold leading-relaxed">${escapeHTML(cleanMsg)}</div><button type="button" data-retry-assistant-q="${escapeHTML(q)}" class="text-xs font-extrabold bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/50 px-3 py-1 rounded-lg transition cursor-pointer">🔄 إعادة المحاولة</button></div>`;
+            return;
           }
 
           const data = await res.json();
@@ -5400,7 +5520,10 @@
           aBubble.innerHTML = html;
           assistantChatList.scrollTop = assistantChatList.scrollHeight;
         } catch (err) {
-          aBubble.innerHTML = `<span class="text-rose-400 font-bold">⚠️ ${escapeHTML(err.message)}</span>`;
+          const cleanMsg = formatCleanAssistantError(0, err && err.message ? err.message : '');
+          aBubble.innerHTML = `<div class="space-y-2"><div class="text-amber-300 font-bold leading-relaxed">${escapeHTML(cleanMsg)}</div><button type="button" data-retry-assistant-q="${escapeHTML(q)}" class="text-xs font-extrabold bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/50 px-3 py-1 rounded-lg transition cursor-pointer">🔄 إعادة المحاولة</button></div>`;
+        } finally {
+          endLiveInteractive();
         }
       }
 
@@ -5678,7 +5801,7 @@
           currentLookupWord = text;
           currentLookupMeaning = '';
 
-          if (meaningBox) meaningBox.style.display = 'inline-flex';
+          if (meaningBox) meaningBox.style.display = 'flex';
           wordDeEl.textContent = text;
           wordArEl.innerHTML = '<span class="sel-meaning-loading">⏳ جاري الترجمة...</span>';
           repositionPopupIfVisible();
@@ -5721,6 +5844,7 @@
             try { controller.abort(); } catch (_) {}
           }, 10000);
 
+          beginLiveInteractive();
           try {
             const res = await fetch('/api/word', {
               method: 'POST',
@@ -5747,6 +5871,8 @@
                 wordDeEl.textContent = germanTerm;
                 wordArEl.textContent = 'غير متوفر';
               }
+            } else if (res.status === 429) {
+              wordArEl.textContent = '⏳ الحد المؤقت — أعد المحاولة بعد لحظات';
             } else {
               wordArEl.textContent = 'تعذر الترجمة';
             }
@@ -5754,6 +5880,7 @@
             if (reqId !== lookupSeq) return;
             wordArEl.textContent = err.name === 'AbortError' ? 'انتهت مهلة الترجمة' : 'تعذر الترجمة';
           } finally {
+            endLiveInteractive();
             clearTimeout(timeoutId);
             if (reqId === lookupSeq) {
               repositionPopupIfVisible();
@@ -5764,7 +5891,7 @@
         function openToolbarForTarget(text, rect, sentence) {
           currentSourceSentence = sentence || text;
           // Populate text first so measured popup width matches full toolbar
-          if (meaningBox) meaningBox.style.display = 'inline-flex';
+          if (meaningBox) meaningBox.style.display = 'flex';
           wordDeEl.textContent = text;
           if (!memoryCache[text.toLowerCase()]) {
             wordArEl.innerHTML = '<span class="sel-meaning-loading">⏳ جاري الترجمة...</span>';

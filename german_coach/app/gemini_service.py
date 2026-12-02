@@ -7,16 +7,24 @@ from google import genai
 from google.genai import types
 from google.genai.errors import APIError
 from app.config import GEMINI_API_KEY, GEMINI_MODEL
+from app.gemini_keys import (
+    GeminiRateLimitError,
+    generate_with_key_rotation,
+    is_rate_limit_error,
+    live_request_guard,
+    parse_configured_keys,
+)
 from app.preposition_service import normalize_preposition_meta
 
 logger = logging.getLogger(__name__)
 
 
-def _get_client() -> genai.Client:
-    """Creates a configured Gemini API client with a 30s network timeout."""
+def _get_client(api_key: Optional[str] = None, timeout_ms: int = 15000) -> genai.Client:
+    """Creates a configured Gemini API client with bounded network timeout."""
+    chosen = (api_key or GEMINI_API_KEY or "").strip()
     return genai.Client(
-        api_key=GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=30000),
+        api_key=chosen,
+        http_options=types.HttpOptions(timeout=timeout_ms),
     )
 
 
@@ -63,21 +71,23 @@ def compute_word_diff(original: str, corrected: str) -> List[Dict[str, str]]:
 
 
 def _call_gemini_json(
-    client: genai.Client,
+    client: Optional[genai.Client],
     prompt: str,
     system_instruction: Optional[str] = None,
     temperature: float = 0.1,
+    timeout_ms: int = 15000,
+    raise_on_rate_limit: bool = True,
 ) -> str:
     """
-    Executes a Gemini API call optimized for ultra-low latency with zero thinking budget,
-    and automatic resilient fallback across supported flash models.
+    Executes a Gemini API call with fast key+model rotation, cooldown tracking on 429,
+    and bounded per-attempt timeouts.
     """
-    candidate_models = []
-    if GEMINI_MODEL:
-        candidate_models.append(GEMINI_MODEL)
-    candidate_models.extend(["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"])
+    candidate_models = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+    if GEMINI_MODEL and GEMINI_MODEL not in candidate_models:
+        candidate_models.insert(0, GEMINI_MODEL)
+    elif GEMINI_MODEL == "gemini-3.1-flash-lite":
+        candidate_models = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
 
-    # Unique models preserving order
     seen = set()
     unique_models = [m for m in candidate_models if m and not (m in seen or seen.add(m))]
 
@@ -87,25 +97,43 @@ def _call_gemini_json(
         temperature=temperature,
     )
 
-    last_error = None
-    for model_name in unique_models:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=config,
-            )
-            if response and response.text:
-                return response.text
-        except APIError as api_err:
-            last_error = api_err
-            logger.warning(f"Gemini model '{model_name}' encountered APIError: {api_err}. Trying fallback...")
-            continue
-        except Exception as err:
-            last_error = err
-            logger.warning(f"Gemini model '{model_name}' failed: {err}. Trying fallback...")
-            continue
+    keys = parse_configured_keys(GEMINI_API_KEY)
+    if keys:
+        text, err = generate_with_key_rotation(
+            GEMINI_API_KEY,
+            unique_models,
+            lambda k: _get_client(api_key=k, timeout_ms=timeout_ms),
+            contents=prompt,
+            config=config,
+            logger_obj=logger,
+            raise_on_rate_limit=raise_on_rate_limit,
+        )
+        if text:
+            return text
+        if isinstance(err, GeminiRateLimitError):
+            raise err
+        raise GeminiServiceError(f"All candidate Gemini models failed. Last error: {err}")
 
+    last_error = None
+    if client is not None:
+        for model_name in unique_models:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=config,
+                )
+                if response and response.text:
+                    return response.text
+            except Exception as err:
+                last_error = err
+                if is_rate_limit_error(err) and raise_on_rate_limit:
+                    continue
+                logger.warning(f"Gemini model '{model_name}' failed: {err}. Trying fallback...")
+                continue
+
+    if last_error and is_rate_limit_error(last_error) and raise_on_rate_limit:
+        raise GeminiRateLimitError()
     raise GeminiServiceError(f"All candidate Gemini models failed. Last error: {last_error}")
 
 
@@ -191,7 +219,7 @@ def correct_sentence(text: str, level: str = "B2", tone: str = "du") -> Dict[str
     Corrects a German sentence using the Gemini API and prepares data for the upgraded UI
     with 4-layer analysis, dual solutions (direct & native), and Arabic trap detection.
     """
-    if not GEMINI_API_KEY:
+    if not parse_configured_keys(GEMINI_API_KEY):
         raise GeminiKeyMissingError(
             "GEMINI_API_KEY is not configured in .env. Please set a valid Gemini API key to enable live AI correction."
         )
@@ -208,15 +236,16 @@ def correct_sentence(text: str, level: str = "B2", tone: str = "du") -> Dict[str
     tone_desc = "Sie (formell/geschäftlich)" if target_tone == "Sie" else "du (freundschaftlich/informell)"
 
     try:
-        client = _get_client()
-        user_prompt = f"Zielniveau: {target_level}\nTonalität: {tone_desc}\nEingegebener Satz:\n\"{clean_text}\""
+        with live_request_guard():
+            user_prompt = f"Zielniveau: {target_level}\nTonalität: {tone_desc}\nEingegebener Satz:\n\"{clean_text}\""
 
-        raw_response = _call_gemini_json(
-            client=client,
-            prompt=user_prompt,
-            system_instruction=CORRECTION_SYSTEM_PROMPT,
-            temperature=0.1,
-        )
+            raw_response = _call_gemini_json(
+                client=None,
+                prompt=user_prompt,
+                system_instruction=CORRECTION_SYSTEM_PROMPT,
+                temperature=0.1,
+                timeout_ms=15000,
+            )
 
         parsed = json.loads(raw_response or "{}")
 
@@ -330,7 +359,7 @@ def ask_assistant(question: str, current_sentence: Optional[str] = None) -> Dict
     """
     Answers a learner's quick question about German grammar or the current sentence.
     """
-    if not GEMINI_API_KEY:
+    if not parse_configured_keys(GEMINI_API_KEY):
         raise GeminiKeyMissingError("GEMINI_API_KEY is not configured in .env.")
 
     clean_q = question.strip()
@@ -342,13 +371,14 @@ def ask_assistant(question: str, current_sentence: Optional[str] = None) -> Dict
         context_prompt += f"\nAktueller Satz im Kontext: \"{current_sentence.strip()}\""
 
     try:
-        client = _get_client()
-        raw_response = _call_gemini_json(
-            client=client,
-            prompt=context_prompt,
-            system_instruction=ASSISTANT_SYSTEM_PROMPT,
-            temperature=0.1,
-        )
+        with live_request_guard():
+            raw_response = _call_gemini_json(
+                client=None,
+                prompt=context_prompt,
+                system_instruction=ASSISTANT_SYSTEM_PROMPT,
+                temperature=0.1,
+                timeout_ms=15000,
+            )
         parsed = json.loads(raw_response or "{}")
         return {
             "question": clean_q,
@@ -356,7 +386,11 @@ def ask_assistant(question: str, current_sentence: Optional[str] = None) -> Dict
             "german_highlight": parsed.get("german_highlight", "").strip(),
             "examples": parsed.get("examples") or [],
         }
+    except GeminiRateLimitError:
+        raise
     except Exception as e:
+        if is_rate_limit_error(e):
+            raise GeminiRateLimitError() from e
         logger.error(f"AI Assistant failed: {e}")
         raise GeminiServiceError(f"AI Assistant error: {str(e)}") from e
 
@@ -1054,7 +1088,7 @@ def explain_word(word: str) -> Dict[str, Any]:
     """
     Retrieves the meaning, article, usage_meta, and examples for a German word.
     """
-    if not GEMINI_API_KEY:
+    if not parse_configured_keys(GEMINI_API_KEY):
         raise GeminiKeyMissingError("GEMINI_API_KEY is not configured in .env.")
 
     clean_word = word.strip()
@@ -1062,14 +1096,15 @@ def explain_word(word: str) -> Dict[str, Any]:
         raise ValueError("Word cannot be empty.")
 
     try:
-        client = _get_client()
-        prompt = f"Erkläre folgendes Wort: \"{clean_word}\""
-        raw_response = _call_gemini_json(
-            client=client,
-            prompt=prompt,
-            system_instruction=WORD_SYSTEM_PROMPT,
-            temperature=0.1,
-        )
+        with live_request_guard():
+            prompt = f"Erkläre folgendes Wort: \"{clean_word}\""
+            raw_response = _call_gemini_json(
+                client=None,
+                prompt=prompt,
+                system_instruction=WORD_SYSTEM_PROMPT,
+                temperature=0.1,
+                timeout_ms=10000,
+            )
         parsed = json.loads(raw_response or "{}")
         return {
             "word": clean_word.lower(),
@@ -1079,7 +1114,11 @@ def explain_word(word: str) -> Dict[str, Any]:
             "usage_meta": normalize_usage_meta(parsed.get("usage_meta"), clean_word),
             "preposition_meta": normalize_preposition_meta(parsed.get("preposition_meta"), clean_word),
         }
+    except GeminiRateLimitError:
+        raise
     except Exception as e:
+        if is_rate_limit_error(e):
+            raise GeminiRateLimitError() from e
         logger.error(f"Explain word failed: {e}")
         raise GeminiServiceError(f"Explain word error: {str(e)}") from e
 
@@ -1155,7 +1194,7 @@ def explain_clip(text: str) -> Dict[str, Any]:
     """
     Deeply analyzes and annotates a saved clip with grammar explanation, synonyms, examples, and usage_meta.
     """
-    if not GEMINI_API_KEY:
+    if not parse_configured_keys(GEMINI_API_KEY):
         raise GeminiKeyMissingError("GEMINI_API_KEY is not configured in .env.")
 
     clean_text = text.strip()
@@ -1163,14 +1202,15 @@ def explain_clip(text: str) -> Dict[str, Any]:
         raise ValueError("Clip text cannot be empty.")
 
     try:
-        client = _get_client()
-        prompt = f"Analysiere folgenden Ausdruck:\n\"{clean_text}\""
-        raw_response = _call_gemini_json(
-            client=client,
-            prompt=prompt,
-            system_instruction=CLIP_SYSTEM_PROMPT,
-            temperature=0.1,
-        )
+        with live_request_guard():
+            prompt = f"Analysiere folgenden Ausdruck:\n\"{clean_text}\""
+            raw_response = _call_gemini_json(
+                client=None,
+                prompt=prompt,
+                system_instruction=CLIP_SYSTEM_PROMPT,
+                temperature=0.1,
+                timeout_ms=15000,
+            )
         parsed = json.loads(raw_response or "{}")
         return {
             "german_text": parsed.get("german_text", clean_text),
@@ -1195,7 +1235,7 @@ def analyze_usage_batch(texts: List[str]) -> Dict[str, Dict[str, Any]]:
     if not clean_texts:
         return {}
 
-    if not GEMINI_API_KEY:
+    if not parse_configured_keys(GEMINI_API_KEY):
         logger.warning("GEMINI_API_KEY missing; skipping analyze_usage_batch without dummy fallback.")
         return {}
 
@@ -1229,13 +1269,14 @@ Felder pro Item:
 Antworte ausschließlich als JSON-Objekt: {"items": [ ... ]}
 """
     try:
-        client = _get_client()
         prompt = f"Analysiere diese Liste:\n{json.dumps(clean_texts, ensure_ascii=False)}"
         raw_response = _call_gemini_json(
-            client=client,
+            client=None,
             prompt=prompt,
             system_instruction=system_prompt,
             temperature=0.05,
+            timeout_ms=18000,
+            raise_on_rate_limit=False,
         )
         parsed = json.loads(raw_response or "{}")
         arr = parsed.get("items") if isinstance(parsed, dict) else parsed

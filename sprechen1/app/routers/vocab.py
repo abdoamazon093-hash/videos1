@@ -532,12 +532,18 @@ async def api_word_lookup(payload: WordLookupRequest):
         logger.warning(f"Local vocab db lookup failed for {clean_word}: {dbe}")
 
     # 2. Try querying Coach dictionary on port 8000 if available
+    from app.services.gemini_keys import RATE_LIMIT_ARABIC_MSG, live_request_guard
     try:
         import httpx
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            resp = await client.post("http://localhost:8000/api/word", json={"word": clean_word})
-            if resp.status_code == 200:
-                return resp.json()
+        with live_request_guard():
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post("http://localhost:8000/api/word", json={"word": clean_word})
+                if resp.status_code == 200:
+                    return resp.json()
+                if resp.status_code == 429:
+                    raise HTTPException(status_code=429, detail=RATE_LIMIT_ARABIC_MSG)
+    except HTTPException:
+        raise
     except Exception:
         pass
 
@@ -600,6 +606,9 @@ async def enrich_vocab_usage_batch(payload: UsageBatchRequest):
             missing_items.append({"id": wid, "word": r["word"], "arabic": r["arabic"]})
 
     if missing_items:
+        from app.services.gemini_keys import is_live_priority_active
+        if is_live_priority_active():
+            return {"usage_map": usage_map, "deferred": True}
         enriched = await asyncio.to_thread(enrich_usage_batch_ai, missing_items)
         with get_db() as conn:
             for wid, meta in enriched.items():
@@ -669,6 +678,9 @@ async def enrich_vocab_synonym_batch(payload: UsageBatchRequest):
             })
 
     if missing_items:
+        from app.services.gemini_keys import is_live_priority_active
+        if is_live_priority_active():
+            return {"synonym_map": syn_map, "deferred": True}
         enriched = await asyncio.to_thread(enrich_synonym_batch_ai, missing_items)
         with get_db() as conn:
             for wid, meta_list in enriched.items():
@@ -720,6 +732,21 @@ async def enrich_vocab_preposition_batch(payload: UsageBatchRequest):
             missing_items.append({"id": wid, "word": r["word"], "arabic": r["arabic"]})
 
     if missing_items:
+        from app.services.gemini_keys import is_live_priority_active
+        # Keep instant curated dictionary lookups working even if AI batch defers
+        ai_check = [it for it in missing_items]
+        if is_live_priority_active():
+            from app.services.preposition_analyzer import lookup_known_preposition
+            with get_db() as conn:
+                for it in ai_check:
+                    curated = lookup_known_preposition(it["word"])
+                    if curated and is_preposition_meta_valid_v3(curated):
+                        conn.execute(
+                            "UPDATE vocabulary_words SET preposition_meta_json = ? WHERE id = ?",
+                            (json.dumps(curated, ensure_ascii=False), it["id"]),
+                        )
+                        prep_map[str(it["id"])] = curated
+            return {"preposition_map": prep_map, "deferred": True}
         enriched = await asyncio.to_thread(enrich_preposition_batch_ai, missing_items)
         with get_db() as conn:
             for wid, meta in enriched.items():

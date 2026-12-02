@@ -1771,24 +1771,26 @@ body {
   gap: 6px;
 }
 
-/* Floating Selection Popup */
+/* Floating Selection Popup (2-line wrap, zero horizontal clipping) */
 .selection-popup {
   position: absolute;
   z-index: 1100;
   background: #0F172A;
   color: #FFFFFF;
-  border-radius: var(--radius-full);
-  padding: 5px 12px;
+  border-radius: 14px;
+  padding: 8px 12px;
   display: none;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45), 0 8px 10px -6px rgba(0, 0, 0, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.15);
   font-size: 0.8rem;
   transform: translate(-50%, -100%);
   margin-top: -8px;
   pointer-events: auto;
-  max-width: 92vw;
+  width: max-content;
+  max-width: min(520px, 92vw);
   box-sizing: border-box;
   animation: selPopupFadeIn 0.15s ease-out;
 }
@@ -1803,17 +1805,18 @@ body {
 }
 
 .sel-meaning-box {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
   gap: 6px;
   background: rgba(255, 255, 255, 0.12);
-  padding: 3px 10px;
-  border-radius: 9999px;
+  padding: 5px 10px;
+  border-radius: 10px;
   font-size: 0.82rem;
-  max-width: 340px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow: visible;
+  white-space: normal;
+  line-height: 1.4;
 }
 
 .sel-word-de {
@@ -1821,17 +1824,24 @@ body {
   font-weight: 700;
   direction: ltr;
   display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .sel-meaning-sep {
   color: #94A3B8;
   font-size: 0.75rem;
+  flex-shrink: 0;
 }
 
 .sel-word-ar {
   color: #F8FAFC;
   font-weight: 600;
   direction: rtl;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .sel-meaning-loading {
@@ -1843,9 +1853,11 @@ body {
 }
 
 .sel-actions-group {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
 }
 
 .selection-btn {
@@ -1882,20 +1894,38 @@ body {
 
 @media (max-width: 600px) {
   .selection-popup {
-    padding: 6px 10px;
+    padding: 7px 10px;
     gap: 6px;
-    border-radius: var(--radius-md);
-    flex-wrap: wrap;
-    justify-content: center;
+    border-radius: 14px;
+    max-width: 94vw;
   }
   .sel-meaning-box {
-    max-width: 280px;
+    max-width: 100%;
     font-size: 0.78rem;
   }
   .selection-btn {
     font-size: 0.75rem;
-    padding: 2px 5px;
+    padding: 3px 6px;
   }
+}
+
+.assistant-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #f59e0b;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+}
+.assistant-retry-btn:hover {
+  background: #fde68a;
 }
 
 /* AI Assistant Drawer / Card */

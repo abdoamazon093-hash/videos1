@@ -4,13 +4,17 @@ import re
 from typing import Dict, List, Optional
 from google import genai
 from google.genai import types
-from google.genai.errors import APIError
 from app.config import GEMINI_API_KEY
+from app.services.gemini_keys import (
+    generate_with_key_rotation,
+    live_request_guard,
+    parse_configured_keys,
+)
 
 logger = logging.getLogger("example_generator")
 
 SUPPORTED_LEVELS = {"A1", "A2", "B1", "B2", "C1"}
-CANDIDATE_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+CANDIDATE_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
 
 
 def _clean_json_output(raw_text: str) -> str:
@@ -41,14 +45,9 @@ def generate_ai_example(
     prev_list = previous_examples or []
     clean_meaning = (meaning or "").strip()
 
-    if not GEMINI_API_KEY:
+    if not parse_configured_keys(GEMINI_API_KEY):
         logger.error("GEMINI_API_KEY is not configured in environment.")
         raise RuntimeError("GEMINI_API_KEY is missing on server.")
-
-    client = genai.Client(
-        api_key=GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=15000),
-    )
 
     prompt = f"""Du bist ein erfahrener Deutschlehrer und Linguist.
 Erstelle genau EINEN authentischen, natürlichen Beispielsatz für das deutsche Wort oder den Ausdruck: "{clean_word}"
@@ -68,35 +67,31 @@ Regeln:
         temperature=0.3,
     )
 
-    last_error = None
-    for model_name in CANDIDATE_MODELS:
+    with live_request_guard():
+        raw_text, last_error = generate_with_key_rotation(
+            GEMINI_API_KEY,
+            CANDIDATE_MODELS,
+            lambda api_key: genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=12000)),
+            contents=prompt,
+            config=config,
+            logger_obj=logger,
+        )
+    if raw_text:
         try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=config,
-            )
-            if response and response.text:
-                cleaned = _clean_json_output(response.text)
-                parsed = json.loads(cleaned)
-                german_text = parsed.get("german", "").strip()
-                arabic_text = parsed.get("arabic", "").strip()
+            cleaned = _clean_json_output(raw_text)
+            parsed = json.loads(cleaned)
+            german_text = parsed.get("german", "").strip()
+            arabic_text = parsed.get("arabic", "").strip()
 
-                if german_text:
-                    return {
-                        "status": "success",
-                        "word": clean_word,
-                        "level": norm_level,
-                        "german": german_text,
-                        "arabic": arabic_text,
-                    }
-        except APIError as api_err:
-            last_error = api_err
-            logger.warning(f"Model '{model_name}' encountered APIError: {api_err}. Trying fallback...")
-            continue
-        except Exception as err:
-            last_error = err
-            logger.warning(f"Model '{model_name}' failed: {err}. Trying fallback...")
-            continue
+            if german_text:
+                return {
+                    "status": "success",
+                    "word": clean_word,
+                    "level": norm_level,
+                    "german": german_text,
+                    "arabic": arabic_text,
+                }
+        except Exception as parse_err:
+            last_error = parse_err
 
     raise RuntimeError(f"All candidate Gemini models failed to generate example. Last error: {last_error}")

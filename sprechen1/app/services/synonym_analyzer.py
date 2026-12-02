@@ -5,6 +5,10 @@ from typing import Any, Dict, List, Optional
 from google import genai
 from google.genai import types
 from app.config import GEMINI_API_KEY
+from app.services.gemini_keys import (
+    generate_with_key_rotation,
+    parse_configured_keys,
+)
 from app.services.usage_analyzer import (
     CANDIDATE_MODELS,
     _ENGLISH_LEAK_RE,
@@ -211,7 +215,7 @@ def enrich_synonym_batch_ai(items: List[Dict[str, Any]]) -> Dict[int, List[Dict[
     if not items:
         return {}
 
-    if not GEMINI_API_KEY:
+    if not parse_configured_keys(GEMINI_API_KEY):
         logger.warning("GEMINI_API_KEY missing; skipping synonym_meta batch without overwriting DB.")
         return {}
 
@@ -234,43 +238,36 @@ def enrich_synonym_batch_ai(items: List[Dict[str, Any]]) -> Dict[int, List[Dict[
         return {}
 
     prompt = build_synonym_batch_prompt(compact_input)
-    client = genai.Client(
-        api_key=GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=35000),
-    )
     config = types.GenerateContentConfig(
         response_mime_type="application/json",
         temperature=0.05,
     )
 
     result: Dict[int, List[Dict[str, Any]]] = {}
-    for attempt_idx, model_name in enumerate(CANDIDATE_MODELS):
-        if attempt_idx > 0:
-            time.sleep(2.0)
+    raw_text, _err = generate_with_key_rotation(
+        GEMINI_API_KEY,
+        CANDIDATE_MODELS,
+        lambda api_key: genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=18000)),
+        contents=prompt,
+        config=config,
+        logger_obj=logger,
+    )
+    if raw_text:
         try:
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=config,
-            )
-            if resp and resp.text:
-                parsed = json.loads(_strip_json_fences(resp.text))
-                arr = parsed.get("items") if isinstance(parsed, dict) else parsed
-                if isinstance(arr, list):
-                    for entry in arr:
-                        if not isinstance(entry, dict) or "id" not in entry:
-                            continue
-                        wid = int(entry["id"])
-                        expected = expected_by_id.get(wid)
-                        if not expected:
-                            continue
-                        normed = normalize_synonym_meta_list(entry.get("synonyms"), expected)
-                        if normed and is_synonym_meta_valid(normed, expected):
-                            result[wid] = normed
-                    if result:
-                        break
-        except Exception as err:
-            logger.warning(f"Synonym analyzer model '{model_name}' failed: {err}. Trying fallback model...")
-            continue
+            parsed = json.loads(_strip_json_fences(raw_text))
+            arr = parsed.get("items") if isinstance(parsed, dict) else parsed
+            if isinstance(arr, list):
+                for entry in arr:
+                    if not isinstance(entry, dict) or "id" not in entry:
+                        continue
+                    wid = int(entry["id"])
+                    expected = expected_by_id.get(wid)
+                    if not expected:
+                        continue
+                    normed = normalize_synonym_meta_list(entry.get("synonyms"), expected)
+                    if normed and is_synonym_meta_valid(normed, expected):
+                        result[wid] = normed
+        except Exception as parse_err:
+            logger.warning(f"Synonym analyzer JSON parse failed: {parse_err}")
 
     return result

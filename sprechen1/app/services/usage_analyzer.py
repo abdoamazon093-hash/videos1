@@ -6,6 +6,10 @@ from typing import Any, Dict, List, Optional
 from google import genai
 from google.genai import types
 from app.config import GEMINI_API_KEY
+from app.services.gemini_keys import (
+    generate_with_key_rotation,
+    parse_configured_keys,
+)
 
 logger = logging.getLogger("usage_analyzer")
 
@@ -641,7 +645,7 @@ def enrich_usage_batch_ai(items: List[Dict[str, Any]]) -> Dict[int, Dict[str, An
     if not items:
         return {}
 
-    if not GEMINI_API_KEY:
+    if not parse_configured_keys(GEMINI_API_KEY):
         logger.warning("GEMINI_API_KEY missing; skipping usage_meta batch without overwriting DB.")
         return {}
 
@@ -685,10 +689,6 @@ Input:
 
 Antworte ausschließlich als JSON-Objekt: {{"items": [...]}}"""
 
-    client = genai.Client(
-        api_key=GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=30000),
-    )
     config = types.GenerateContentConfig(
         response_mime_type="application/json",
         temperature=0.05,
@@ -696,31 +696,28 @@ Antworte ausschließlich als JSON-Objekt: {{"items": [...]}}"""
 
     result: Dict[int, Dict[str, Any]] = {}
     src_by_id = {int(it["id"]): it for it in items}
-    for attempt_idx, model_name in enumerate(CANDIDATE_MODELS):
-        if attempt_idx > 0:
-            time.sleep(2.0)
+    raw_text, _err = generate_with_key_rotation(
+        GEMINI_API_KEY,
+        CANDIDATE_MODELS,
+        lambda api_key: genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=18000)),
+        contents=prompt,
+        config=config,
+        logger_obj=logger,
+    )
+    if raw_text:
         try:
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=config,
-            )
-            if resp and resp.text:
-                parsed = json.loads(_strip_json_fences(resp.text))
-                arr = parsed.get("items") if isinstance(parsed, dict) else parsed
-                if isinstance(arr, list):
-                    for entry in arr:
-                        if not isinstance(entry, dict) or "id" not in entry:
-                            continue
-                        wid = int(entry["id"])
-                        src = src_by_id.get(wid, {})
-                        normed = normalize_usage_meta(entry, src.get("word", ""), src.get("arabic", ""))
-                        if normed and is_usage_meta_valid_v6(normed, src.get("word", "")):
-                            result[wid] = normed
-                    if result:
-                        break
-        except Exception as err:
-            logger.warning(f"Usage analyzer model '{model_name}' failed: {err}. Trying fallback model...")
-            continue
+            parsed = json.loads(_strip_json_fences(raw_text))
+            arr = parsed.get("items") if isinstance(parsed, dict) else parsed
+            if isinstance(arr, list):
+                for entry in arr:
+                    if not isinstance(entry, dict) or "id" not in entry:
+                        continue
+                    wid = int(entry["id"])
+                    src = src_by_id.get(wid, {})
+                    normed = normalize_usage_meta(entry, src.get("word", ""), src.get("arabic", ""))
+                    if normed and is_usage_meta_valid_v6(normed, src.get("word", "")):
+                        result[wid] = normed
+        except Exception as parse_err:
+            logger.warning(f"Usage analyzer JSON parse failed: {parse_err}")
 
     return result

@@ -16,7 +16,12 @@ UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 DB_PATH = Path(os.getenv("DB_PATH", str(DATA_DIR / "vocab_tutor.db")))
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_API_KEYS = [
+    k.strip() for k in os.getenv("GEMINI_API_KEYS", "").split(",") if k.strip()
+]
+if GEMINI_API_KEY and GEMINI_API_KEY not in GEMINI_API_KEYS:
+    GEMINI_API_KEYS.insert(0, GEMINI_API_KEY)
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 

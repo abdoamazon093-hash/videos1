@@ -3,6 +3,7 @@ import logging
 import re
 from typing import Any, Dict, List, Optional
 from app.config import GEMINI_API_KEY
+from app.gemini_keys import parse_configured_keys
 from app.gemini_service import (
     _ENGLISH_LEAK_RE,
     _call_gemini_json,
@@ -179,7 +180,7 @@ def analyze_synonyms_batch(items: List[Dict[str, Any]]) -> Dict[int, List[Dict[s
     Batch-evaluates synonyms for clips (match %, street/work/both register, concise diff_ar).
     NEVER returns or persists dummy fallbacks on API failure.
     """
-    if not items or not GEMINI_API_KEY:
+    if not items or not parse_configured_keys(GEMINI_API_KEY):
         return {}
 
     compact_input = []
@@ -208,12 +209,13 @@ Bewerte für jedes Wort/Ausdruck ALLE vorgegebenen Synonyme aus "synonyms" nach 
 Antworte ausschließlich als JSON: {"items": [{"id": 1, "synonyms": [{"word": "...", "match_pct": 80, "register": "both", "diff_ar": "..."}]}]}"""
 
     try:
-        client = _get_client()
         raw_response = _call_gemini_json(
-            client=client,
+            client=None,
             prompt=json.dumps(compact_input, ensure_ascii=False),
             system_instruction=system_prompt,
             temperature=0.05,
+            timeout_ms=18000,
+            raise_on_rate_limit=False,
         )
         parsed = json.loads(raw_response or "{}")
         arr = parsed.get("items") if isinstance(parsed, dict) else parsed

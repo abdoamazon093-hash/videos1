@@ -40,6 +40,12 @@ from app.db import (
     update_clip,
     update_clip_special_by_text,
 )
+from app.gemini_keys import (
+    RATE_LIMIT_ARABIC_MSG,
+    GeminiRateLimitError,
+    is_live_priority_active,
+    is_rate_limit_error,
+)
 from app.gemini_service import (
     GeminiKeyMissingError,
     GeminiServiceError,
@@ -125,7 +131,7 @@ class CorrectionRequest(BaseModel):
 
 
 class WordRequest(BaseModel):
-    word: str = Field(..., min_length=1, max_length=100, description="German word to lookup.")
+    word: str = Field(..., min_length=1, max_length=250, description="German word or phrase to lookup.")
 
 
 class AskRequest(BaseModel):
@@ -266,7 +272,17 @@ async def correct_endpoint(payload: CorrectionRequest):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(kme),
         )
+    except GeminiRateLimitError:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=RATE_LIMIT_ARABIC_MSG,
+        )
     except GeminiServiceError as gse:
+        if is_rate_limit_error(gse):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=RATE_LIMIT_ARABIC_MSG,
+            )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"AI Correction Service Error: {str(gse)}",
@@ -331,8 +347,12 @@ async def word_lookup_endpoint(payload: WordRequest):
 
     except GeminiKeyMissingError as kme:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(kme))
+    except GeminiRateLimitError:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=RATE_LIMIT_ARABIC_MSG)
     except Exception as e:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Word lookup error: {str(e)}")
+        if is_rate_limit_error(e):
+            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=RATE_LIMIT_ARABIC_MSG)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="تعذر جلب ترجمة الكلمة مؤقتاً. حاول مرة أخرى.")
 
 
 # ============================================================================
@@ -357,8 +377,12 @@ async def ask_endpoint(payload: AskRequest):
         return saved
     except GeminiKeyMissingError as kme:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(kme))
+    except GeminiRateLimitError:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=RATE_LIMIT_ARABIC_MSG)
     except Exception as e:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Assistant error: {str(e)}")
+        if is_rate_limit_error(e):
+            raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=RATE_LIMIT_ARABIC_MSG)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="تعذر الاتصال بالمساعد الذكي مؤقتاً. حاول مرة أخرى.")
 
 
 @app.get("/api/ask/history", tags=["Assistant"])
@@ -555,6 +579,8 @@ async def enrich_clips_usage_endpoint():
     missing = [c for c in clips if not is_usage_meta_valid_v6(c.get("usage_meta"), c.get("text", ""))]
     if not missing:
         return {"status": "ok", "enriched_count": 0, "items": clips}
+    if is_live_priority_active():
+        return {"status": "deferred", "enriched_count": 0, "items": clips}
 
     target_batch = missing[:12]
     texts = [c["text"] for c in target_batch]
@@ -577,6 +603,8 @@ async def enrich_clips_prepositions_endpoint():
     missing = [c for c in clips if not is_preposition_meta_valid_v3(c.get("preposition_meta"))]
     if not missing:
         return {"status": "ok", "enriched_count": 0, "items": clips}
+    if is_live_priority_active():
+        return {"status": "deferred", "enriched_count": 0, "items": clips}
 
     target_batch = missing[:30]
     texts = [c["text"] for c in target_batch]
@@ -602,6 +630,8 @@ async def enrich_clips_synonyms_endpoint():
     ]
     if not missing:
         return {"status": "ok", "enriched_count": 0, "items": clips}
+    if is_live_priority_active():
+        return {"status": "deferred", "enriched_count": 0, "items": clips}
 
     target_batch = missing[:20]
     syn_map = await asyncio.to_thread(analyze_synonyms_batch, target_batch)

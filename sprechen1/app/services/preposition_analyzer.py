@@ -5,6 +5,11 @@ from typing import Any, Dict, List, Optional
 from google import genai
 from google.genai import types
 from app.config import GEMINI_API_KEY
+from app.services.gemini_keys import (
+    generate_with_key_rotation,
+    live_request_guard,
+    parse_configured_keys,
+)
 
 logger = logging.getLogger("preposition_analyzer")
 
@@ -1043,7 +1048,7 @@ def enrich_preposition_batch_ai(items: List[Dict[str, Any]]) -> Dict[int, Dict[s
         else:
             ai_needed.append({"id": wid, "word": word, "arabic": arabic})
 
-    if not ai_needed or not GEMINI_API_KEY:
+    if not ai_needed or not parse_configured_keys(GEMINI_API_KEY):
         return result
 
     prompt = f"""Du bist ein hochpräziser deutscher Grammatik-Experte für DaF (Goethe/Duden B1-C2) mit perfektem Hocharabisch.
@@ -1076,39 +1081,35 @@ Input:
 
 Antworte ausschließlich als JSON: {{"items": [...]}}"""
 
-    client = genai.Client(
-        api_key=GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=20000),
-    )
     config = types.GenerateContentConfig(
         response_mime_type="application/json",
         temperature=0.0,
     )
 
     src_by_id = {int(it["id"]): it for it in ai_needed}
-    for model_name in CANDIDATE_MODELS:
+    raw_text, _err = generate_with_key_rotation(
+        GEMINI_API_KEY,
+        CANDIDATE_MODELS,
+        lambda api_key: genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=15000)),
+        contents=prompt,
+        config=config,
+        logger_obj=logger,
+    )
+    if raw_text:
         try:
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=config,
-            )
-            if resp and resp.text:
-                parsed = json.loads(_strip_json_fences(resp.text))
-                arr = parsed.get("items") if isinstance(parsed, dict) else parsed
-                if isinstance(arr, list):
-                    for entry in arr:
-                        if not isinstance(entry, dict) or "id" not in entry:
-                            continue
-                        wid = int(entry["id"])
-                        src = src_by_id.get(wid, {})
-                        normalized = normalize_preposition_meta(entry, src.get("word", ""), src.get("arabic", ""))
-                        if normalized:
-                            result[wid] = normalized
-                    break
-        except Exception as err:
-            logger.warning(f"Preposition analyzer model '{model_name}' failed: {err}. Trying fallback...")
-            continue
+            parsed = json.loads(_strip_json_fences(raw_text))
+            arr = parsed.get("items") if isinstance(parsed, dict) else parsed
+            if isinstance(arr, list):
+                for entry in arr:
+                    if not isinstance(entry, dict) or "id" not in entry:
+                        continue
+                    wid = int(entry["id"])
+                    src = src_by_id.get(wid, {})
+                    normalized = normalize_preposition_meta(entry, src.get("word", ""), src.get("arabic", ""))
+                    if normalized:
+                        result[wid] = normalized
+        except Exception as parse_err:
+            logger.warning(f"Preposition analyzer JSON parse failed: {parse_err}")
 
     return result
 
@@ -1170,7 +1171,7 @@ def fallback_deep_explain(word: str, arabic: str = "", preposition_meta: Optiona
 def generate_deep_explain(word: str, arabic: str = "", preposition_meta: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Generates a deep, concise 3-part teacher guide ('فهمني أكتر') with trap comparison & 2 extra examples."""
     clean_w = (word or "").strip()
-    if not clean_w or not GEMINI_API_KEY:
+    if not clean_w or not parse_configured_keys(GEMINI_API_KEY):
         return fallback_deep_explain(word, arabic, preposition_meta)
 
     meta_hint = json.dumps(preposition_meta, ensure_ascii=False) if isinstance(preposition_meta, dict) else "{}"
@@ -1195,61 +1196,59 @@ def generate_deep_explain(word: str, arabic: str = "", preposition_meta: Optiona
 أجب حصراً بصيغة JSON:
 {{"summary_ar": "...", "meanings": [{{"title_ar": "...", "pattern": "...", "example_de": "...", "example_ar": "..."}}], "reflexive_note_ar": null, "mistake_pair": {{"wrong_de": "...", "reason_ar": "...", "correct_de": "..."}}, "extra_examples": [{{"de": "...", "ar": "..."}}, {{"de": "...", "ar": "..."}}]}}"""
 
-    client = genai.Client(
-        api_key=GEMINI_API_KEY,
-        http_options=types.HttpOptions(timeout=20000),
-    )
     config = types.GenerateContentConfig(
         response_mime_type="application/json",
         temperature=0.15,
     )
 
-    for model_name in CANDIDATE_MODELS:
+    with live_request_guard():
+        raw_text, _err = generate_with_key_rotation(
+            GEMINI_API_KEY,
+            CANDIDATE_MODELS,
+            lambda api_key: genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=15000)),
+            contents=prompt,
+            config=config,
+            logger_obj=logger,
+        )
+    if raw_text:
         try:
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=config,
-            )
-            if resp and resp.text:
-                parsed = json.loads(_strip_json_fences(resp.text))
-                if isinstance(parsed, dict) and parsed.get("summary_ar"):
-                    meanings = []
-                    for m in (parsed.get("meanings") or [])[:4]:
-                        if isinstance(m, dict) and (m.get("example_de") or m.get("pattern")):
-                            meanings.append({
-                                "title_ar": str(m.get("title_ar") or "").strip(),
-                                "pattern": str(m.get("pattern") or "").strip(),
-                                "example_de": str(m.get("example_de") or "").strip(),
-                                "example_ar": str(m.get("example_ar") or "").strip(),
-                            })
-                    refl = parsed.get("reflexive_note_ar")
-                    if refl and str(refl).strip().lower() in ("null", "none", "-"):
-                        refl = None
-                    raw_mp = parsed.get("mistake_pair") if isinstance(parsed.get("mistake_pair"), dict) else {}
-                    mistake_pair = {
-                        "wrong_de": str(raw_mp.get("wrong_de") or "").strip(),
-                        "reason_ar": str(raw_mp.get("reason_ar") or parsed.get("common_mistake_ar") or "").strip(),
-                        "correct_de": str(raw_mp.get("correct_de") or "").strip(),
-                    }
-                    extra_examples = []
-                    for ex in (parsed.get("extra_examples") or [])[:2]:
-                        if isinstance(ex, dict) and ex.get("de") and ex.get("ar"):
-                            extra_examples.append({
-                                "de": str(ex["de"]).strip(),
-                                "ar": str(ex["ar"]).strip(),
-                            })
-                    return {
-                        "schema_version": DEEP_EXPLAIN_SCHEMA_VERSION,
-                        "summary_ar": str(parsed.get("summary_ar") or "").strip(),
-                        "meanings": meanings,
-                        "reflexive_note_ar": str(refl).strip() if refl else None,
-                        "mistake_pair": mistake_pair,
-                        "extra_examples": extra_examples,
-                        "common_mistake_ar": mistake_pair["reason_ar"],
-                    }
+            parsed = json.loads(_strip_json_fences(raw_text))
+            if isinstance(parsed, dict) and parsed.get("summary_ar"):
+                meanings = []
+                for m in (parsed.get("meanings") or [])[:4]:
+                    if isinstance(m, dict) and (m.get("example_de") or m.get("pattern")):
+                        meanings.append({
+                            "title_ar": str(m.get("title_ar") or "").strip(),
+                            "pattern": str(m.get("pattern") or "").strip(),
+                            "example_de": str(m.get("example_de") or "").strip(),
+                            "example_ar": str(m.get("example_ar") or "").strip(),
+                        })
+                refl = parsed.get("reflexive_note_ar")
+                if refl and str(refl).strip().lower() in ("null", "none", "-"):
+                    refl = None
+                raw_mp = parsed.get("mistake_pair") if isinstance(parsed.get("mistake_pair"), dict) else {}
+                mistake_pair = {
+                    "wrong_de": str(raw_mp.get("wrong_de") or "").strip(),
+                    "reason_ar": str(raw_mp.get("reason_ar") or parsed.get("common_mistake_ar") or "").strip(),
+                    "correct_de": str(raw_mp.get("correct_de") or "").strip(),
+                }
+                extra_examples = []
+                for ex in (parsed.get("extra_examples") or [])[:2]:
+                    if isinstance(ex, dict) and ex.get("de") and ex.get("ar"):
+                        extra_examples.append({
+                            "de": str(ex["de"]).strip(),
+                            "ar": str(ex["ar"]).strip(),
+                        })
+                return {
+                    "schema_version": DEEP_EXPLAIN_SCHEMA_VERSION,
+                    "summary_ar": str(parsed.get("summary_ar") or "").strip(),
+                    "meanings": meanings,
+                    "reflexive_note_ar": str(refl).strip() if refl else None,
+                    "mistake_pair": mistake_pair,
+                    "extra_examples": extra_examples,
+                    "common_mistake_ar": mistake_pair["reason_ar"],
+                }
         except Exception as err:
-            logger.warning(f"Deep explain model '{model_name}' failed: {err}. Trying fallback...")
-            continue
+            logger.warning(f"Deep explain JSON parse failed: {err}")
 
     return fallback_deep_explain(word, arabic, preposition_meta)

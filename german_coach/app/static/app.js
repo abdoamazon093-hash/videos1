@@ -1661,30 +1661,46 @@
     let currentLookupWord = '';
     let currentLookupAbort = null;
     let selectionDebounceTimer = null;
+    let lastAnchorRect = null;
 
-    // Helper: Position popup near bounding rect with edge clamping
+    // Helper: Position popup near bounding rect with accurate multi-line viewport clamping
     function positionPopupAtRect(rect) {
       if (!rect || (rect.width === 0 && rect.height === 0)) return;
+      lastAnchorRect = rect;
 
-      const popupWidth = selectionPopup.offsetWidth || 300;
+      const wasShown = selectionPopup.classList.contains('show');
+      if (!wasShown) {
+        selectionPopup.style.visibility = 'hidden';
+        selectionPopup.classList.add('show');
+      }
+
+      const popupWidth = selectionPopup.offsetWidth || 340;
+      const popupHeight = selectionPopup.offsetHeight || 76;
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
       let left = rect.left + rect.width / 2;
       const minLeft = (popupWidth / 2) + 12;
-      const maxLeft = window.innerWidth - (popupWidth / 2) - 12;
-      left = Math.max(minLeft, Math.min(left, maxLeft));
+      const maxLeft = vw - (popupWidth / 2) - 12;
+      left = Math.max(minLeft, Math.min(left, Math.max(minLeft, maxLeft)));
 
       let top = rect.top + window.scrollY - 8;
       let transform = 'translate(-50%, -100%)';
 
-      // If too close to viewport top, flip below the word/range
-      if (rect.top < 65) {
+      // If too close to viewport top for full multi-line height, flip cleanly below selection
+      if (rect.top < (popupHeight + 16)) {
         top = rect.bottom + window.scrollY + 8;
         transform = 'translate(-50%, 0)';
       }
 
-      selectionPopup.style.left = `${left}px`;
-      selectionPopup.style.top = `${top}px`;
+      selectionPopup.style.left = `${Math.round(left)}px`;
+      selectionPopup.style.top = `${Math.round(top)}px`;
       selectionPopup.style.transform = transform;
-      selectionPopup.classList.add('show');
+      selectionPopup.style.visibility = 'visible';
+    }
+
+    function repositionPopupIfVisible() {
+      if (selectionPopup.classList.contains('show') && lastAnchorRect) {
+        positionPopupAtRect(lastAnchorRect);
+      }
     }
 
     // Helper: Fetch Arabic meaning for word or phrase
@@ -1706,9 +1722,10 @@
       state.currentSelectedMeaning = '';
 
       if (selMeaningBox && selWordDe && selWordAr) {
-        selMeaningBox.style.display = 'inline-flex';
+        selMeaningBox.style.display = 'flex';
         selWordDe.textContent = text;
         selWordAr.innerHTML = '<span class="sel-meaning-loading">⏳ جاري البحث...</span>';
+        repositionPopupIfVisible();
       }
 
       // Fast check in session data: last correction errors or clips
@@ -1723,6 +1740,7 @@
         }
       }
 
+      beginLiveInteractive();
       try {
         const res = await fetch('/api/word', {
           method: 'POST',
@@ -1742,7 +1760,8 @@
             if (selMeaningBox && selWordDe && selWordAr) {
               selWordDe.textContent = germanTerm;
               selWordAr.textContent = arabicMeaning;
-              selMeaningBox.style.display = 'inline-flex';
+              selMeaningBox.style.display = 'flex';
+              repositionPopupIfVisible();
             }
 
             // Sync with Section 3 inspector if open/available
@@ -1752,10 +1771,15 @@
               wordInspector.classList.add('show');
             }
           }
+        } else if (res.status === 429 && selMeaningBox && selWordDe && selWordAr) {
+          selWordDe.textContent = text;
+          selWordAr.textContent = '⏳ الحد المؤقت — أعد المحاولة بعد لحظات';
+          repositionPopupIfVisible();
         } else if (fastMeaning && selMeaningBox && selWordDe && selWordAr) {
           selWordDe.textContent = text;
           selWordAr.textContent = fastMeaning;
           state.currentSelectedMeaning = fastMeaning;
+          repositionPopupIfVisible();
         }
       } catch (err) {
         if (err.name === 'AbortError') return;
@@ -1763,7 +1787,10 @@
           selWordDe.textContent = text;
           selWordAr.textContent = fastMeaning;
           state.currentSelectedMeaning = fastMeaning;
+          repositionPopupIfVisible();
         }
+      } finally {
+        endLiveInteractive();
       }
     }
 
@@ -1955,21 +1982,55 @@
   }
 
   // ============================================================================
+  // Live Interactive Priority & Clean Assistant Error Helpers
+  // ============================================================================
+  let liveInteractiveActive = 0;
+  let lastLiveInteractiveTs = 0;
+  function beginLiveInteractive() {
+    liveInteractiveActive++;
+    lastLiveInteractiveTs = Date.now();
+  }
+  function endLiveInteractive() {
+    liveInteractiveActive = Math.max(0, liveInteractiveActive - 1);
+    lastLiveInteractiveTs = Date.now();
+  }
+  function isLiveInteractiveBusy() {
+    return liveInteractiveActive > 0 || (Date.now() - lastLiveInteractiveTs) < 6000;
+  }
+
+  const RATE_LIMIT_CLEAN_AR = '⏳ وصلنا للحد المجاني المؤقت للطلبات (15 طلب/دقيقة). انتظر بضع ثوانٍ ثم اضغط إعادة المحاولة.';
+  function isRateLimitMessage(statusCode, rawMsg) {
+    if (statusCode === 429) return true;
+    const s = String(rawMsg || '').toUpperCase();
+    return s.includes('429') || s.includes('RESOURCE_EXHAUSTED') || s.includes('QUOTA') || s.includes('الحد المجاني');
+  }
+  function formatCleanAssistantError(statusCode, rawMsg) {
+    if (isRateLimitMessage(statusCode, rawMsg)) return RATE_LIMIT_CLEAN_AR;
+    const s = String(rawMsg || '').trim();
+    if (!s || s.includes('{') || s.includes('Assistant error:') || s.includes('Traceback')) {
+      return '⚠️ تعذر الاتصال بالمساعد الذكي مؤقتاً. اضغط إعادة المحاولة.';
+    }
+    return `⚠️ ${s}`;
+  }
+
+  // ============================================================================
   // Section 3: AI Assistant Q&A (/api/ask)
   // ============================================================================
-  async function sendAssistantQuestion() {
-    const q = assistantQuestionInput.value.trim();
+  async function sendAssistantQuestion(overrideQ, opts = {}) {
+    const q = String(typeof overrideQ === 'string' ? overrideQ : assistantQuestionInput.value).trim();
     if (!q) return;
 
     const currentSentence = state.lastCorrection ? state.lastCorrection.corrected_text : mainInput.value.trim();
 
     // Render Question Bubble
-    const qBubble = document.createElement('div');
-    qBubble.className = 'chat-bubble q';
-    qBubble.textContent = q;
-    assistantChatList.appendChild(qBubble);
-    assistantQuestionInput.value = '';
-    assistantChatList.scrollTop = assistantChatList.scrollHeight;
+    if (!opts.skipUserBubble) {
+      const qBubble = document.createElement('div');
+      qBubble.className = 'chat-bubble q';
+      qBubble.textContent = q;
+      assistantChatList.appendChild(qBubble);
+      assistantQuestionInput.value = '';
+      assistantChatList.scrollTop = assistantChatList.scrollHeight;
+    }
 
     // Loading indicator
     const aBubble = document.createElement('div');
@@ -1977,13 +2038,26 @@
     aBubble.textContent = 'جاري التفكير... ⏳';
     assistantChatList.appendChild(aBubble);
 
+    beginLiveInteractive();
     try {
       const res = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: q, current_sentence: currentSentence }),
       });
-      if (!res.ok) throw new Error('فشل الرد من المساعد');
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        const cleanMsg = formatCleanAssistantError(res.status, errBody.detail || errBody.error || '');
+        aBubble.innerHTML = `<div style="color:#92400E; font-weight:700;">${escapeHtml(cleanMsg)}</div><button type="button" class="assistant-retry-btn" data-retry-main-q="${escapeHtml(q)}">🔄 إعادة المحاولة</button>`;
+        const rBtn = aBubble.querySelector('[data-retry-main-q]');
+        if (rBtn) {
+          rBtn.onclick = () => {
+            aBubble.remove();
+            sendAssistantQuestion(q, { skipUserBubble: true });
+          };
+        }
+        return;
+      }
 
       const data = await res.json();
       let html = `<div>${escapeHtml(data.answer_ar)}</div>`;
@@ -1998,7 +2072,17 @@
       aBubble.innerHTML = html;
       assistantChatList.scrollTop = assistantChatList.scrollHeight;
     } catch (e) {
-      aBubble.textContent = `❌ ${e.message}`;
+      const cleanMsg = formatCleanAssistantError(0, e && e.message ? e.message : '');
+      aBubble.innerHTML = `<div style="color:#92400E; font-weight:700;">${escapeHtml(cleanMsg)}</div><button type="button" class="assistant-retry-btn" data-retry-main-q="${escapeHtml(q)}">🔄 إعادة المحاولة</button>`;
+      const rBtn = aBubble.querySelector('[data-retry-main-q]');
+      if (rBtn) {
+        rBtn.onclick = () => {
+          aBubble.remove();
+          sendAssistantQuestion(q, { skipUserBubble: true });
+        };
+      }
+    } finally {
+      endLiveInteractive();
     }
   }
 
@@ -2611,27 +2695,31 @@
     });
   }
 
-  document.addEventListener('submit', async (ev) => {
-    const form = ev.target && ev.target.closest ? ev.target.closest('.deep-ask-form') : null;
-    if (!form) return;
-    ev.preventDefault();
-    ev.stopPropagation();
+  async function submitDeepAskCoach(form, qOverride) {
     const input = form.querySelector('.deep-ask-input');
     const ansBox = form.parentElement ? form.parentElement.querySelector('.deep-ask-answer') : null;
-    const q = (input && input.value ? input.value : '').trim();
+    const q = String(typeof qOverride === 'string' ? qOverride : (input && input.value ? input.value : '')).trim();
     if (!q || !ansBox) return;
     const ctx = form.getAttribute('data-deep-ask-ctx') || '';
     const btn = form.querySelector('.deep-ask-btn');
     if (btn) btn.disabled = true;
     ansBox.classList.add('open');
     ansBox.innerHTML = '<span>⏳ جاري الإجابة...</span>';
+    beginLiveInteractive();
     try {
       const res = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: q, current_sentence: ctx }),
       });
-      if (!res.ok) throw new Error('تعذر الاتصال بالمساعد الذكي');
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        const cleanMsg = formatCleanAssistantError(res.status, errBody.detail || errBody.error || '');
+        ansBox.innerHTML = `<div style="color:#92400E; font-weight:700;">${escapeHtml(cleanMsg)}</div><button type="button" class="assistant-retry-btn" data-retry-deep-coach="1">🔄 إعادة المحاولة</button>`;
+        const rBtn = ansBox.querySelector('[data-retry-deep-coach]');
+        if (rBtn) rBtn.onclick = () => submitDeepAskCoach(form, q);
+        return;
+      }
       const data = await res.json();
       let html = `<div>${escapeHtml(data.answer_ar || '')}</div>`;
       if (data.german_highlight) {
@@ -2640,10 +2728,22 @@
       ansBox.innerHTML = html;
       if (input) input.value = '';
     } catch (err) {
-      ansBox.innerHTML = `<span style="color:#B91C1C;">⚠️ ${escapeHtml(err.message)}</span>`;
+      const cleanMsg = formatCleanAssistantError(0, err && err.message ? err.message : '');
+      ansBox.innerHTML = `<div style="color:#92400E; font-weight:700;">${escapeHtml(cleanMsg)}</div><button type="button" class="assistant-retry-btn" data-retry-deep-coach="1">🔄 إعادة المحاولة</button>`;
+      const rBtn = ansBox.querySelector('[data-retry-deep-coach]');
+      if (rBtn) rBtn.onclick = () => submitDeepAskCoach(form, q);
     } finally {
+      endLiveInteractive();
       if (btn) btn.disabled = false;
     }
+  }
+
+  document.addEventListener('submit', async (ev) => {
+    const form = ev.target && ev.target.closest ? ev.target.closest('.deep-ask-form') : null;
+    if (!form) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    await submitDeepAskCoach(form);
   });
 
   let isEnrichingClipUsage = false;
@@ -2656,6 +2756,8 @@
       const data = await res.json();
       state.clipsList = data.items || [];
       renderClips();
+
+      if (isLiveInteractiveBusy()) return;
 
       const hasMissingUsage = state.clipsList.some((c) => !isUsageMetaV6Complete(c.usage_meta));
       if (hasMissingUsage && !isEnrichingClipUsage) {
