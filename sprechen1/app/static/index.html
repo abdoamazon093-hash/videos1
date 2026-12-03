@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v42)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v43)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -52,14 +52,14 @@
     .vocab-card {
       background: #ffffff;
       border: 1px solid #e5e7eb;
-      border-radius: 14px;
-      padding: 12px 14px;
+      border-radius: 12px;
+      padding: 8px 12px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 8px;
+      gap: 5px;
       content-visibility: auto;
-      contain-intrinsic-size: 260px;
+      contain-intrinsic-size: 190px;
     }
 
     .card-learned {
@@ -142,16 +142,28 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 7px;
+      gap: 5px;
       direction: ltr;
       text-align: left;
+    }
+
+    .headword-arrow {
+      user-select: none;
+      -webkit-user-select: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #2563eb;
+      flex-shrink: 0;
+      pointer-events: none;
+      line-height: 1;
     }
 
     .hero-word-btn {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      font-size: 18px;
+      gap: 5px;
+      font-size: 17.5px;
       font-weight: 800;
       color: #0f172a;
       background: transparent;
@@ -159,7 +171,7 @@
       padding: 0;
       cursor: pointer;
       text-align: left;
-      line-height: 1.3;
+      line-height: 1.25;
     }
 
     .hero-word-btn:hover {
@@ -187,11 +199,11 @@
     }
 
     .hero-ar-meaning {
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 600;
       color: #334155;
-      line-height: 1.45;
-      margin-top: 2px;
+      line-height: 1.35;
+      margin-top: 1px;
       direction: rtl;
       text-align: right;
     }
@@ -199,18 +211,18 @@
     .alt-syn-list {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
 
     .alt-syn-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 5px;
       flex-wrap: wrap;
-      min-height: 32px;
+      min-height: 28px;
       padding: 4px 8px;
-      border-radius: 8px;
+      border-radius: 7px;
       background: #f8fafc;
       border: 1px solid #e5e7eb;
       font-size: 12px;
@@ -537,19 +549,19 @@
       font-size: 11px;
     }
     .starter-ex-box {
-      margin-top: 6px;
-      padding: 8px 11px;
-      border-radius: 9px;
+      margin-top: 4px;
+      padding: 6px 10px;
+      border-radius: 8px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-inline-start: 3px solid #64748b;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
     }
     .starter-ex-box.compact {
-      margin-top: 4px;
-      padding: 5px 8px;
+      margin-top: 3px;
+      padding: 4px 8px;
     }
     .starter-ex-de-row {
       display: flex;
@@ -1679,309 +1691,234 @@
       }
     }
 
-    /* Compact Fixed Top Chrome & Auto-Collapse on Scroll */
+    /* Ultra-Slim Fixed Single Top Chrome (Click-Only Drawer, Zero Auto-Drop) */
     #top-chrome-wrapper {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
       z-index: 40;
-      transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
-      will-change: transform, opacity;
     }
-    #top-chrome-wrapper.collapsed {
-      transform: translateY(-100%);
-      opacity: 0;
-      pointer-events: none;
+    .in-portal #vocab-global-header .vocab-header-row {
+      padding-inline-end: 90px;
     }
     #top-chrome-spacer {
-      height: 44px;
+      height: 39px;
       flex-shrink: 0;
-    }
-    #vocab-restore-chrome-pill {
-      position: fixed;
-      top: 8px;
-      left: 12px;
-      z-index: 99990;
-      display: none;
-      align-items: center;
-      gap: 4px;
-      background: rgba(15, 23, 42, 0.82);
-      backdrop-filter: blur(8px);
-      color: #F8FAFC;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 9999px;
-      padding: 4px 11px;
-      font-size: 0.72rem;
-      font-weight: 800;
-      cursor: pointer;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-      transition: background 0.15s ease, transform 0.15s ease;
-    }
-    #vocab-restore-chrome-pill:hover {
-      background: #0F172A;
-      transform: translateY(1px);
-    }
-    #vocab-restore-chrome-pill.visible {
-      display: inline-flex;
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Unified Fixed Compact Top Chrome (Auto-collapses on scroll) -->
+  <!-- Unified Ultra-Slim Single Top Bar + Click-Only Menu Drawer -->
   <div id="top-chrome-wrapper" class="no-print">
-    <!-- Top Global Header / Navigation Bar (Slim Mode) -->
-    <header id="vocab-global-header" class="bg-slate-900 text-white shadow border-b-2 border-sky-500">
-      <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <!-- Logo & Version Badge -->
-          <div class="flex items-center gap-2">
-            <a href="#/" class="flex items-center gap-1.5 text-white hover:text-sky-300 transition group cursor-pointer">
-              <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
-              <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
-                <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v42</span>
-              </span>
-            </a>
+    <header id="vocab-global-header" class="bg-slate-900 text-white shadow-sm border-b border-sky-500/80">
+      <div class="vocab-header-row max-w-7xl mx-auto px-2.5 sm:px-4 min-h-[38px] py-1 flex items-center justify-between gap-2">
+        <!-- Right Side: Brand + Click-Only Menu Toggle + Search (Study) OR Quick Actions (Library) -->
+        <div class="flex items-center gap-1.5 flex-1 min-w-0">
+          <a href="#/" class="flex items-center gap-1 text-white hover:text-sky-300 transition shrink-0 cursor-pointer" title="مكتبة الملفات">
+            <span class="text-sm leading-none">📚</span>
+            <span class="hidden sm:inline text-xs font-black tracking-tight">Vocab Tutor</span>
+            <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.2 rounded-full">v43</span>
+          </a>
+
+          <!-- Study Inline Controls (Single 38px Bar) -->
+          <div id="study-inline-controls" class="hidden flex items-center gap-1.5 flex-1 min-w-0">
+            <button
+              id="toggle-filters-drawer-btn"
+              type="button"
+              aria-expanded="false"
+              class="h-7 px-2 text-[11px] font-extrabold rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
+              title="فتح قائمة الملف والفلاتر والأدوات"
+            >
+              <span>☰</span>
+              <span>القائمة والفلاتر</span>
+            </button>
+
+            <div class="relative flex-1 min-w-[110px] max-w-[230px]">
+              <input
+                id="search-input"
+                type="search"
+                placeholder="ابحث..."
+                class="w-full h-7 pl-6 pr-6 text-xs bg-slate-800 text-white placeholder-slate-400 border border-slate-700 rounded-md focus:outline-none focus:ring-1 focus:ring-sky-400 focus:bg-slate-950 transition"
+              >
+              <span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 text-[11px] pointer-events-none">🔍</span>
+              <button id="clear-search-btn" type="button" title="مسح البحث" class="hidden absolute left-1 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white text-[10px] bg-slate-700 px-1 rounded">✕</button>
+            </div>
           </div>
 
-          <!-- Navigation Buttons (Compact) -->
-          <div class="flex flex-wrap items-center gap-1.5">
-            <!-- Smart Clipboard Button with Live Item Counter -->
+          <!-- Library Inline Controls -->
+          <div id="library-inline-controls" class="flex items-center gap-1.5">
             <button
-              id="btn-vocab-clips"
+              id="lib-clips-shortcut-btn"
               type="button"
-              class="flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-indigo-300 hover:text-white border border-indigo-500/40 font-bold text-xs px-2.5 py-1 rounded-lg transition cursor-pointer"
-              title="الحافظة الذكية المشتركة (Smart Clipboard)"
+              class="h-7 px-2 text-[11px] font-bold rounded-md bg-slate-800 hover:bg-slate-700 text-indigo-300 hover:text-white border border-indigo-500/40 transition cursor-pointer flex items-center gap-1"
             >
               <span>📌 الحافظة</span>
-              <span id="vocab-clips-count-badge" class="bg-indigo-600 text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full min-w-[18px] text-center">0</span>
+              <span id="lib-clips-count-badge" class="bg-indigo-600 text-white text-[10px] font-extrabold px-1.5 rounded-full min-w-[16px] text-center">0</span>
             </button>
-
-            <!-- Back to Library Button (visible only in study view) -->
-            <a
-              id="nav-back-to-library-btn"
-              href="#/"
-              class="hidden items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-sky-300 hover:text-sky-200 border border-sky-500/40 font-bold text-xs px-2.5 py-1 rounded-lg transition cursor-pointer"
-            >
-              <span>🔙</span>
-              <span>مكتبة الملفات</span>
-            </a>
-
-            <!-- Upload New Document Button -->
             <button
-              id="open-upload-modal-btn"
+              id="lib-upload-shortcut-btn"
               type="button"
-              class="flex items-center justify-center gap-1 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-extrabold text-xs px-2.5 py-1 rounded-lg shadow transition cursor-pointer"
+              class="h-7 px-2.5 text-[11px] font-extrabold rounded-md bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer flex items-center gap-1"
             >
-              <span>➕</span>
-              <span>رفع ملف جديد</span>
-            </button>
-
-            <!-- Study Actions (visible only in study view) -->
-            <div id="nav-study-actions" class="hidden flex items-center gap-1.5">
-              <button
-                id="export-standalone-btn"
-                type="button"
-                title="تنزيل صفحة مستقلة تعمل بدون إنترنت لهذا الملف"
-                class="flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-2.5 py-1 rounded-lg transition cursor-pointer"
-              >
-                <span>📥</span>
-                <span class="hidden sm:inline">تصدير HTML</span>
-              </button>
-              <button
-                id="print-pdf-btn"
-                type="button"
-                class="flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-bold text-xs px-2.5 py-1 rounded-lg transition cursor-pointer"
-              >
-                <span>🖨️</span>
-                <span class="hidden sm:inline">طباعة</span>
-              </button>
-            </div>
-
-            <!-- Audio Test Button -->
-            <button
-              id="test-audio-btn"
-              type="button"
-              class="flex items-center justify-center gap-1 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-2.5 py-1 rounded-lg border border-slate-600 transition cursor-pointer"
-            >
-              <span>🔊</span>
-              <span class="hidden sm:inline">اختبار الصوت</span>
+              <span>➕ رفع ملف جديد</span>
             </button>
           </div>
+        </div>
+
+        <!-- Left Side: Compact View Toggle + Live Word Counter -->
+        <div id="study-inline-right" class="hidden flex items-center gap-1.5 shrink-0">
+          <div class="flex rounded-md bg-slate-800 p-0.5 border border-slate-700 gap-0.5">
+            <button id="view-cards-btn" type="button" title="عرض طولي (عمود واحد)" class="py-0.5 px-1.5 text-[10px] font-bold rounded bg-white text-sky-700 shadow-sm transition cursor-pointer text-center whitespace-nowrap">
+              ☰ طولي
+            </button>
+            <button id="view-grid-btn" type="button" title="عرض شبكي (3 أعمدة)" class="py-0.5 px-1.5 text-[10px] font-bold rounded text-slate-300 hover:text-white transition cursor-pointer text-center whitespace-nowrap">
+              ⊞ شبكي
+            </button>
+            <button id="view-table-btn" type="button" title="عرض الجدول" class="py-0.5 px-1.5 text-[10px] font-bold rounded text-slate-300 hover:text-white transition cursor-pointer text-center whitespace-nowrap">
+              📋
+            </button>
+          </div>
+          <span id="study-word-count-pill" class="text-[11px] font-bold text-sky-200 bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-md whitespace-nowrap">0 كلمة</span>
         </div>
       </div>
     </header>
 
-    <!-- Compact Slim Study Bar + Collapsible Filters Drawer (Visible only in Study View) -->
-    <div id="study-compact-bar" class="hidden bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
-      <!-- Slim 1-Row Primary Controls -->
-      <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5 flex flex-wrap items-center gap-1.5 justify-between">
-        <div class="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
-          <!-- File Switcher -->
-          <select id="study-doc-select" aria-label="تبديل الملف" class="py-1 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 font-bold text-slate-800 cursor-pointer max-w-[180px] sm:max-w-[220px] truncate">
+    <!-- Click-Only Collapsible Menu & Filters Drawer (Closed by Default!) -->
+    <div id="study-tools-drawer" class="hidden border-b border-slate-200 bg-slate-50/98 backdrop-blur-md text-slate-800 shadow-md">
+      <div class="max-w-7xl mx-auto px-2.5 sm:px-4 py-2 space-y-2">
+        <!-- Row 1: File, Sort & PDF Page -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <select id="study-doc-select" aria-label="تبديل الملف" class="h-7 px-2 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-1 focus:ring-sky-500 font-bold text-slate-800 cursor-pointer max-w-[200px] truncate">
             <option value="">📚 اختر الملف...</option>
           </select>
 
-          <!-- Search Input -->
-          <div class="relative flex-1 min-w-[150px] max-w-[260px]">
-            <input
-              id="search-input"
-              type="search"
-              placeholder="ابحث بالكلمة، البيرفكت، الترجمة..."
-              class="w-full pl-7 pr-7 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white transition"
-            >
-            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
-            <button id="clear-search-btn" type="button" title="مسح البحث" class="hidden absolute left-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-[10px] bg-slate-200 px-1.5 py-0.5 rounded">✕</button>
-          </div>
+          <select id="sort-select" aria-label="ترتيب الكلمات وتصفية الحالات" class="h-7 px-2 text-xs bg-white border border-slate-300 rounded-md font-bold text-slate-800 cursor-pointer">
+            <option value="alpha" selected>🔤 أبجدي (A - Z)</option>
+            <option value="akk_only" class="case-option">🎯 أفعال Akkusativ فقط</option>
+            <option value="dat_only" class="case-option">💎 أفعال Dativ فقط</option>
+            <option value="both_only" class="case-option">🎯+💎 أفعال Dativ + Akkusativ معاً</option>
+            <option value="akk_then_dat" class="case-option">🎯 الأكوزاتيف أولاً ثم 💎 الداتيف (مجمّع)</option>
+            <option value="alpha_desc">🔤 أبجدي عكسي (Z - A)</option>
+            <option value="original">📄 حسب ورود الكلمات</option>
+          </select>
 
-          <!-- Compact Page Switcher (PDF Pages) -->
           <div class="flex items-center gap-1">
-            <button id="prev-page-btn" type="button" title="الصفحة السابقة" class="py-1 px-2 text-[11px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition cursor-pointer">
-              ◀
-            </button>
-            <select id="page-select" aria-label="تصفية حسب الصفحة" class="py-1 px-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 font-semibold text-slate-700 cursor-pointer max-w-[115px]">
+            <button id="prev-page-btn" type="button" title="الصفحة السابقة" class="h-7 px-2 text-[11px] font-bold rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition cursor-pointer">◀</button>
+            <select id="page-select" aria-label="تصفية حسب الصفحة" class="h-7 px-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-1 focus:ring-sky-500 font-semibold text-slate-700 cursor-pointer max-w-[120px]">
               <option value="all">📄 كل الصفحات</option>
             </select>
-            <button id="next-page-btn" type="button" title="الصفحة التالية" class="py-1 px-2 text-[11px] font-bold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition cursor-pointer">
-              ▶
-            </button>
+            <button id="next-page-btn" type="button" title="الصفحة التالية" class="h-7 px-2 text-[11px] font-bold rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition cursor-pointer">▶</button>
           </div>
 
-          <!-- View Mode Switcher (Vertical Default) -->
-          <div class="flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 gap-0.5">
-            <button id="view-cards-btn" type="button" title="عرض عمودي (بطاقة في كل سطر)" class="flex-1 py-0.5 px-1.5 text-[10px] font-bold rounded bg-white text-sky-700 shadow-sm transition cursor-pointer text-center whitespace-nowrap">
-              ☰ طولي
-            </button>
-            <button id="view-grid-btn" type="button" title="عرض شبكي (3 أعمدة)" class="flex-1 py-0.5 px-1.5 text-[10px] font-bold rounded text-slate-600 hover:text-slate-900 transition cursor-pointer text-center whitespace-nowrap">
-              ⊞ شبكي
-            </button>
-            <button id="view-table-btn" type="button" title="عرض الجدول" class="flex-1 py-0.5 px-1.5 text-[10px] font-bold rounded text-slate-600 hover:text-slate-900 transition cursor-pointer text-center whitespace-nowrap">
-              📋
-            </button>
-          </div>
+          <span id="study-doc-badge" class="hidden">جارٍ التحميل...</span>
+          <h1 id="study-main-title" class="hidden">قاموس الملف</h1>
+          <span id="results-counter" class="bg-white px-2 py-0.5 rounded-md border border-slate-200 text-[11px] font-semibold text-slate-600">
+            <strong class="text-sky-700">0</strong>
+          </span>
         </div>
 
-        <div class="flex items-center gap-1.5 shrink-0">
-          <span id="study-page-summary" class="text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg">1 / 1</span>
-          <span id="study-progress-badge" class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold px-2 py-0.5 rounded-lg">0%</span>
-          <button
-            id="toggle-filters-drawer-btn"
-            type="button"
-            class="py-1 px-2.5 text-xs font-extrabold rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer flex items-center gap-1"
-            title="إظهار أو إخفاء الفلاتر والأدوات المتقدمة"
-          >
-            <span>🎛️</span>
-            <span>فلاتر وأدوات</span>
+        <!-- Row 2: Essential Filter Chips -->
+        <div class="flex flex-wrap items-center gap-1" id="status-filters">
+          <button type="button" data-status="all" class="status-filter-btn px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer bg-slate-900 text-white border-slate-900 ring-1 ring-slate-900">
+            📚 الكل (<span id="filter-all-count">0</span>)
+          </button>
+          <button type="button" data-status="akk" id="filter-akk-btn" class="status-filter-btn px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer bg-sky-50 text-sky-900 border-sky-300 hover:bg-sky-100 hidden">
+            🎯 الأكوزاتيف (<span id="filter-akk-count">0</span>)
+          </button>
+          <button type="button" data-status="dat" id="filter-dat-btn" class="status-filter-btn px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer bg-purple-50 text-purple-900 border-purple-300 hover:bg-purple-100 hidden">
+            💎 الداتيف (<span id="filter-dat-count">0</span>)
+          </button>
+          <button type="button" data-status="both" id="filter-both-btn" class="status-filter-btn px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer bg-indigo-50 text-indigo-900 border-indigo-300 hover:bg-indigo-100 hidden">
+            🎯+💎 كلاهما (<span id="filter-both-count">0</span>)
+          </button>
+          <button type="button" data-status="verbs" class="status-filter-btn px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer bg-teal-50 text-teal-900 border-teal-300 hover:bg-teal-100">
+            ⏳ الأفعال والبيرفكت (<span id="filter-verbs-count">0</span>)
+          </button>
+          <button type="button" data-status="prep" class="status-filter-btn px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer bg-cyan-50 text-cyan-900 border-cyan-300 hover:bg-cyan-100" title="الكلمات التي تأخذ حرف جر ثابت">
+            🔗 حروف جر ثابتة (<span id="filter-prep-count">0</span>)
+          </button>
+          <button type="button" data-status="special" class="status-filter-btn px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100">
+            ⭐ مميز جداً (<span id="filter-special-count">0</span>)
+          </button>
+          <button type="button" data-status="learned" class="status-filter-btn px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100">
+            ✅ المحفوظة (<span id="filter-learned-count">0</span>)
           </button>
         </div>
-      </div>
 
-      <!-- Collapsible Filters & Tools Drawer (Closed by Default to Reclaim 85-90% Viewport!) -->
-      <div id="study-tools-drawer" class="hidden border-t border-slate-200 bg-slate-50/95">
-        <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2 space-y-2">
-          <!-- Status Filter Pills -->
-          <div class="flex flex-wrap items-center gap-1" id="status-filters">
-            <button type="button" data-status="all" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-slate-900 text-white border-slate-900 ring-1 ring-slate-900">
-              📚 الكل (<span id="filter-all-count">0</span>)
+        <!-- Row 3: Essential Utility Actions -->
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] pt-1 border-t border-slate-200">
+          <button
+            id="btn-vocab-clips"
+            type="button"
+            class="inline-flex items-center gap-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold px-2 py-0.5 rounded-md transition cursor-pointer"
+            title="الحافظة الذكية المشتركة (Smart Clipboard)"
+          >
+            <span>📌 الحافظة</span>
+            <span id="vocab-clips-count-badge" class="bg-indigo-600 text-white text-[10px] font-extrabold px-1.5 rounded-full min-w-[16px] text-center">0</span>
+          </button>
+
+          <a
+            id="nav-back-to-library-btn"
+            href="#/"
+            class="inline-flex items-center gap-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold px-2 py-0.5 rounded-md transition cursor-pointer"
+          >
+            <span>🔙 مكتبة الملفات</span>
+          </a>
+
+          <button
+            id="open-upload-modal-btn"
+            type="button"
+            class="inline-flex items-center gap-1 bg-sky-600 hover:bg-sky-500 text-white font-bold px-2 py-0.5 rounded-md transition cursor-pointer"
+          >
+            <span>➕ رفع ملف جديد</span>
+          </button>
+
+          <div id="nav-study-actions" class="inline-flex items-center gap-1.5">
+            <button
+              id="export-standalone-btn"
+              type="button"
+              title="تنزيل صفحة مستقلة تعمل بدون إنترنت لهذا الملف"
+              class="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2 py-0.5 rounded-md transition cursor-pointer"
+            >
+              <span>📥 تصدير HTML</span>
             </button>
-            <button type="button" data-status="akk" id="filter-akk-btn" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-sky-50 text-sky-900 border-sky-300 hover:bg-sky-100 hidden">
-              🎯 الأكوزاتيف (<span id="filter-akk-count">0</span>)
-            </button>
-            <button type="button" data-status="dat" id="filter-dat-btn" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-purple-50 text-purple-900 border-purple-300 hover:bg-purple-100 hidden">
-              💎 الداتيف (<span id="filter-dat-count">0</span>)
-            </button>
-            <button type="button" data-status="both" id="filter-both-btn" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-indigo-50 text-indigo-900 border-indigo-300 hover:bg-indigo-100 hidden">
-              🎯+💎 كلاهما (<span id="filter-both-count">0</span>)
-            </button>
-            <button type="button" data-status="verbs" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-teal-50 text-teal-900 border-teal-300 hover:bg-teal-100">
-              ⏳ الأفعال والبيرفكت (<span id="filter-verbs-count">0</span>)
-            </button>
-            <button type="button" data-status="prep" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-cyan-50 text-cyan-900 border-cyan-300 hover:bg-cyan-100" title="الكلمات التي تأخذ حرف جر ثابت">
-              🔗 حروف جر ثابتة (<span id="filter-prep-count">0</span>)
-            </button>
-            <button type="button" data-status="special" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100">
-              ⭐ مميز جداً (<span id="filter-special-count">0</span>)
-            </button>
-            <button type="button" data-status="learned" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100">
-              ✅ المحفوظة (<span id="filter-learned-count">0</span>)
-            </button>
-            <button type="button" data-status="unlearned" class="status-filter-btn px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer bg-sky-50 text-sky-800 border-sky-300 hover:bg-sky-100">
-              ⏳ غير المحفوظة (<span id="filter-unlearned-count">0</span>)
+            <button
+              id="print-pdf-btn"
+              type="button"
+              class="inline-flex items-center gap-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold px-2 py-0.5 rounded-md transition cursor-pointer"
+            >
+              <span>🖨️ طباعة</span>
             </button>
           </div>
 
-          <!-- Sort, Rate, Progress & Tools Row -->
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <select id="sort-select" aria-label="ترتيب الكلمات وتصفية الحالات" class="py-1 px-2 text-xs bg-white border border-slate-300 rounded-lg font-bold text-slate-800 cursor-pointer">
-                <option value="alpha" selected>🔤 أبجدي (A - Z)</option>
-                <option value="akk_only" class="case-option">🎯 أفعال Akkusativ فقط</option>
-                <option value="dat_only" class="case-option">💎 أفعال Dativ فقط</option>
-                <option value="both_only" class="case-option">🎯+💎 أفعال Dativ + Akkusativ معاً</option>
-                <option value="akk_then_dat" class="case-option">🎯 الأكوزاتيف أولاً ثم 💎 الداتيف (مجمّع)</option>
-                <option value="alpha_desc">🔤 أبجدي عكسي (Z - A)</option>
-                <option value="original">📄 حسب ورود الكلمات</option>
-              </select>
+          <button
+            id="test-audio-btn"
+            type="button"
+            class="inline-flex items-center gap-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold px-2 py-0.5 rounded-md transition cursor-pointer"
+          >
+            <span>🔊 اختبار الصوت</span>
+          </button>
 
-              <select id="rate-select" aria-label="سرعة النطق" class="py-1 px-2 text-xs bg-white border border-slate-300 rounded-lg font-semibold text-slate-700 cursor-pointer">
-                <option value="0.95">🎙️ سرعة: عادية (0.95x)</option>
-                <option value="0.8">🎙️ سرعة: هادئة (0.80x)</option>
-                <option value="0.65">🎙️ سرعة: بطيئة (0.65x)</option>
-                <option value="1.1">🎙️ سرعة: سريعة (1.10x)</option>
-              </select>
+          <button id="mark-visible-btn" type="button" class="inline-flex items-center gap-1 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md font-bold transition cursor-pointer">
+            ✅ تحديد المعروض كمحفوظ
+          </button>
 
-              <div class="flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-2 py-0.5 text-[11px]" title="تمييز أدوات التعريف للأجناس الألمانية">
-                <span class="font-bold text-slate-600">الأدوات:</span>
-                <span class="gender-der gender-legend-chip" dir="ltr">der (أزرق)</span>
-                <span class="gender-das gender-legend-chip" dir="ltr">das (أخضر)</span>
-                <span class="gender-die gender-legend-chip" dir="ltr">die (بمبي)</span>
-              </div>
+          <button id="clear-review-btn" type="button" class="hidden inline-flex items-center gap-1 text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md font-bold transition cursor-pointer">
+            ⭐ إخلاء المراجعة
+          </button>
 
-              <button id="toggle-all-examples-btn" type="button" class="px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-                📖 إظهار كل الأمثلة المحلية
-              </button>
-              <span id="results-counter" class="bg-white px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-600">
-                المعروض: <strong class="text-sky-700">0</strong>
-              </span>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span id="study-doc-badge" class="bg-slate-200 text-slate-800 font-bold px-2 py-0.5 rounded-full truncate max-w-[160px]">جارٍ التحميل...</span>
-              <h1 id="study-main-title" class="hidden">قاموس الملف</h1>
-              <div class="w-16 h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                <div id="study-progress-bar-fill" class="h-full bg-emerald-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
-              </div>
-              <span class="text-slate-600 font-semibold">✅ <strong id="learned-total-count" class="text-emerald-700">0</strong> | ⭐ <strong id="special-total-count" class="text-amber-700">0</strong> | ⏳ <strong id="remaining-total-count" class="text-sky-700">0</strong> | 📚 <strong id="total-words-count" class="text-slate-900">0</strong></span>
-              <span id="syn-coverage-badge" class="bg-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded font-bold text-[11px]" title="عدد الكلمات التي تم تحليل جميع مرادفاتها بنجاح">المرادفات المكتملة: <strong id="syn-coverage-done" class="text-emerald-700">0</strong> / <strong id="syn-coverage-total">0</strong></span>
-              <button id="enrich-visible-btn" type="button" class="text-slate-800 hover:text-slate-950 bg-white hover:bg-slate-100 border border-slate-300 px-2 py-0.5 rounded font-bold transition cursor-pointer" title="تحديث الشرح والأمثلة والمرادفات للدفعة المعروضة عند الطلب فقط">
-                ✨ تحديث الشرح بالذكاء الاصطناعي
-              </button>
-              <button id="mark-visible-btn" type="button" class="text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded font-bold transition cursor-pointer">
-                ✅ تحديد المعروض كمحفوظ
-              </button>
-              <button id="clear-review-btn" type="button" class="hidden text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded font-bold transition cursor-pointer">
-                ⭐ إخلاء المراجعة
-              </button>
-              <button id="reset-progress-btn" type="button" class="text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded font-bold transition cursor-pointer">
-                🗑️ تصفير
-              </button>
-              <button id="backup-btn" type="button" class="text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded font-bold transition cursor-pointer" title="أخذ نسخة احتياطية وإرسالها للتليجرام">
-                💾 نسخ احتياطي
-              </button>
-            </div>
-          </div>
+          <button id="backup-btn" type="button" class="inline-flex items-center gap-1 text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-md font-bold transition cursor-pointer" title="أخذ نسخة احتياطية وإرسالها للتليجرام">
+            💾 نسخ احتياطي
+          </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Fixed-height layout spacer matching expanded #top-chrome-wrapper (prevents scroll jump on collapse) -->
+  <!-- Layout spacer matching #top-chrome-wrapper height -->
   <div id="top-chrome-spacer" class="no-print" aria-hidden="true"></div>
-
-  <!-- Minimal Floating Pill to Expand Collapsed Header -->
-  <button id="vocab-restore-chrome-pill" type="button" class="no-print" title="إظهار الشريط والقائمة">▼ القائمة</button>
 
   <!-- ========================================== -->
   <!-- VIEW 1: LIBRARY VIEW (صفحة مكتبة الملفات والكتب) -->
@@ -2136,12 +2073,9 @@
   <!-- ========================================== -->
   <div id="view-study" class="hidden flex-1 flex flex-col">
     <!-- Main Content Area -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3">
-      <!-- Top Pagination Bar (Slim 15-card paging) -->
-      <div id="vocab-pagination-top" class="hidden max-w-[780px] mx-auto mb-2.5 bg-white border border-slate-200 rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs no-print"></div>
-
+    <main class="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-4 py-2">
       <!-- Cards View (Default Vertical Single-Column) -->
-      <div id="cards-container" class="max-w-[780px] mx-auto grid grid-cols-1 gap-3"></div>
+      <div id="cards-container" class="max-w-[780px] mx-auto grid grid-cols-1 gap-2"></div>
 
       <!-- Table View -->
       <div id="table-container" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -2161,8 +2095,9 @@
         </div>
       </div>
 
-      <!-- Bottom Pagination Bar (15 cards per page default) -->
-      <div id="vocab-load-more-bar" class="hidden max-w-[780px] mx-auto mt-3 mb-2 bg-white border border-slate-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs no-print"></div>
+      <!-- Infinite Scroll Sentinel & Subtle Completion Footer -->
+      <div id="vocab-scroll-sentinel" class="h-4 w-full no-print" aria-hidden="true"></div>
+      <div id="vocab-scroll-footer" class="hidden max-w-[780px] mx-auto mt-2 mb-3 py-2 text-center text-[11px] font-bold text-slate-400 no-print"></div>
 
       <!-- Empty State -->
       <div id="empty-state" class="hidden text-center py-16 bg-white rounded-2xl border border-slate-200 my-4 p-6">
@@ -2546,21 +2481,28 @@
       const studyDocBadge = document.getElementById('study-doc-badge');
       const studyMainTitle = document.getElementById('study-main-title');
       const studyDocSelect = document.getElementById('study-doc-select');
-      const studyProgressBadge = document.getElementById('study-progress-badge');
-      const studyProgressBarFill = document.getElementById('study-progress-bar-fill');
       const studyExportBtn = document.getElementById('study-export-btn');
+      const studyInlineControls = document.getElementById('study-inline-controls');
+      const studyInlineRight = document.getElementById('study-inline-right');
+      const libraryInlineControls = document.getElementById('library-inline-controls');
+      const libClipsShortcutBtn = document.getElementById('lib-clips-shortcut-btn');
+      const libUploadShortcutBtn = document.getElementById('lib-upload-shortcut-btn');
+      const libClipsCountBadge = document.getElementById('lib-clips-count-badge');
+      const studyWordCountPill = document.getElementById('study-word-count-pill');
 
       const cardsContainer = document.getElementById('cards-container');
       const tableContainer = document.getElementById('table-container');
       const tableBody = document.getElementById('table-body');
-      const paginationTop = document.getElementById('vocab-pagination-top');
-      const loadMoreBar = document.getElementById('vocab-load-more-bar');
-      const studyPageSummary = document.getElementById('study-page-summary');
+      const scrollSentinel = document.getElementById('vocab-scroll-sentinel');
+      const scrollFooter = document.getElementById('vocab-scroll-footer');
       const toggleFiltersDrawerBtn = document.getElementById('toggle-filters-drawer-btn');
       const studyToolsDrawer = document.getElementById('study-tools-drawer');
       const emptyState = document.getElementById('empty-state');
-      let cardsPerPage = 15;
-      let currentCardPage = 1;
+      const INFINITE_BATCH_SIZE = 20;
+      let currentFilteredItems = [];
+      let renderedItemsCount = 0;
+      let renderLastGroup = null;
+      let infiniteObserver = null;
       const searchInput = document.getElementById('search-input');
       const clearSearchBtn = document.getElementById('clear-search-btn');
       const pageSelect = document.getElementById('page-select');
@@ -2573,14 +2515,12 @@
       const filterBothCount = document.getElementById('filter-both-count');
       const prevPageBtn = document.getElementById('prev-page-btn');
       const nextPageBtn = document.getElementById('next-page-btn');
-      const rateSelect = document.getElementById('rate-select');
       const resultsCounter = document.getElementById('results-counter');
       const viewCardsBtn = document.getElementById('view-cards-btn');
       const viewGridBtn = document.getElementById('view-grid-btn');
       const viewTableBtn = document.getElementById('view-table-btn');
       const ttsToast = document.getElementById('tts-toast');
       const ttsToastWord = document.getElementById('tts-toast-word');
-      const toggleAllExamplesBtn = document.getElementById('toggle-all-examples-btn');
       const exportStandaloneBtn = document.getElementById('export-standalone-btn');
 
       // Modal Upload Elements
@@ -2667,7 +2607,7 @@
       function speakGermanText(id, spokenText) {
         const cleanText = String(spokenText || '').trim();
         if (!cleanText) return;
-        const rate = parseFloat(rateSelect.value) || 0.95;
+        const rate = 0.95;
         const seq = ++ttsPlaySeq;
 
         if (currentTtsAudio) {
@@ -2760,13 +2700,12 @@
 
       window.addEventListener('hashchange', handleRouting);
 
-      // Compact Chrome & Scroll Auto-Collapse Helpers
+      // Compact Click-Only Chrome Helpers (Zero Auto-Drop on Scroll)
       const topChromeWrapper = document.getElementById('top-chrome-wrapper');
       const topChromeSpacer = document.getElementById('top-chrome-spacer');
-      const studyCompactBar = document.getElementById('study-compact-bar');
-      const restoreChromePill = document.getElementById('vocab-restore-chrome-pill');
-      let isChromeCollapsed = false;
-      let chromeToggleAt = 0;
+      if (window.parent && window.parent !== window) {
+        document.body.classList.add('in-portal');
+      }
 
       function updateTopChromeSpacer() {
         if (!topChromeWrapper || !topChromeSpacer) return;
@@ -2776,20 +2715,18 @@
         }
       }
 
-      function setChromeCollapsed(collapsed, force = false) {
-        if (!topChromeWrapper) return;
-        if (!force && isChromeCollapsed === collapsed) return;
-        isChromeCollapsed = collapsed;
-        chromeToggleAt = Date.now();
-        topChromeWrapper.classList.toggle('collapsed', collapsed);
-        if (restoreChromePill) {
-          restoreChromePill.classList.toggle('visible', collapsed);
-        }
-        if (window.parent && window.parent !== window) {
-          try {
-            window.parent.postMessage({ type: 'vocab-header-collapse', collapsed: collapsed }, '*');
-          } catch (_) {}
-        }
+      function setStudyDrawerOpen(open) {
+        if (!studyToolsDrawer || !toggleFiltersDrawerBtn) return;
+        const shouldOpen = Boolean(open);
+        studyToolsDrawer.classList.toggle('hidden', !shouldOpen);
+        toggleFiltersDrawerBtn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+        toggleFiltersDrawerBtn.classList.toggle('bg-sky-600', shouldOpen);
+        toggleFiltersDrawerBtn.classList.toggle('border-sky-400', shouldOpen);
+        toggleFiltersDrawerBtn.classList.toggle('text-white', shouldOpen);
+        toggleFiltersDrawerBtn.classList.toggle('bg-slate-800', !shouldOpen);
+        toggleFiltersDrawerBtn.classList.toggle('border-slate-700', !shouldOpen);
+        toggleFiltersDrawerBtn.classList.toggle('text-slate-100', !shouldOpen);
+        updateTopChromeSpacer();
       }
 
       function populateStudyDocSelect(docs) {
@@ -2824,12 +2761,11 @@
       // ==========================================
       async function showLibraryView() {
         viewStudy.classList.add('hidden');
-        if (studyCompactBar) studyCompactBar.classList.add('hidden');
+        if (studyInlineControls) studyInlineControls.classList.add('hidden');
+        if (studyInlineRight) studyInlineRight.classList.add('hidden');
+        if (libraryInlineControls) libraryInlineControls.classList.remove('hidden');
         viewLibrary.classList.remove('hidden');
-        navBackToLibraryBtn.classList.add('hidden');
-        navBackToLibraryBtn.classList.remove('inline-flex');
-        navStudyActions.classList.add('hidden');
-        setChromeCollapsed(false, true);
+        setStudyDrawerOpen(false);
         updateTopChromeSpacer();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         await loadLibraryDocuments();
@@ -2980,12 +2916,11 @@
       async function showStudyView(docId) {
         currentDocumentId = docId;
         viewLibrary.classList.add('hidden');
+        if (libraryInlineControls) libraryInlineControls.classList.add('hidden');
+        if (studyInlineControls) studyInlineControls.classList.remove('hidden');
+        if (studyInlineRight) studyInlineRight.classList.remove('hidden');
         viewStudy.classList.remove('hidden');
-        if (studyCompactBar) studyCompactBar.classList.remove('hidden');
-        navBackToLibraryBtn.classList.remove('hidden');
-        navBackToLibraryBtn.classList.add('inline-flex');
-        navStudyActions.classList.remove('hidden');
-        setChromeCollapsed(false, true);
+        setStudyDrawerOpen(false);
         updateTopChromeSpacer();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         await loadDocumentWords(docId);
@@ -3156,7 +3091,8 @@
           const data = await res.json();
           currentDocInfo = data.document;
           vocabItems = data.words || [];
-          currentCardPage = 1;
+          renderedItemsCount = 0;
+          renderLastGroup = null;
           usageEnrichAttemptedIds.clear();
           prepEnrichAttemptedIds.clear();
           synEnrichAttemptedIds.clear();
@@ -3234,7 +3170,7 @@
 
           syncVocabItemsWithClips();
           updateProgressUI();
-          renderList();
+          renderList({ reset: true });
         } catch (e) {
           console.error('Error loading document words:', e);
         }
@@ -3246,29 +3182,21 @@
         const specialCount = vocabItems.filter(i => Boolean(i.is_special)).length;
         const prepCount = vocabItems.filter(i => Boolean(i.preposition_meta && i.preposition_meta.usage_mode !== 'direct_only' && i.preposition_meta.has_preposition && Array.isArray(i.preposition_meta.items) && i.preposition_meta.items.length > 0)).length;
         const verbsCount = vocabItems.filter(i => Boolean(i.perfekt || i.praeteritum || i.is_verb)).length;
-        const remainingCount = Math.max(0, total - learnedCount);
-        const percent = total > 0 ? Math.round((learnedCount / total) * 100) : 0;
 
-        document.getElementById('learned-total-count').textContent = learnedCount;
-        const specialTotalEl = document.getElementById('special-total-count');
-        if (specialTotalEl) specialTotalEl.textContent = specialCount;
-        const revTotalEl = document.getElementById('review-total-count');
-        if (revTotalEl) revTotalEl.textContent = reviewSet.size;
-        document.getElementById('remaining-total-count').textContent = remainingCount;
-        document.getElementById('total-words-count').textContent = total;
-        studyProgressBadge.textContent = `${percent}%`;
-        studyProgressBarFill.style.width = `${percent}%`;
+        if (studyWordCountPill) studyWordCountPill.textContent = `${total} كلمة`;
 
-        document.getElementById('filter-all-count').textContent = total;
-        document.getElementById('filter-verbs-count').textContent = verbsCount;
+        const filterAllEl = document.getElementById('filter-all-count');
+        if (filterAllEl) filterAllEl.textContent = total;
+        const filterVerbsEl = document.getElementById('filter-verbs-count');
+        if (filterVerbsEl) filterVerbsEl.textContent = verbsCount;
         const filterPrepEl = document.getElementById('filter-prep-count');
         if (filterPrepEl) filterPrepEl.textContent = prepCount;
         const filterSpecialEl = document.getElementById('filter-special-count');
         if (filterSpecialEl) filterSpecialEl.textContent = specialCount;
         const filterRevEl = document.getElementById('filter-review-count');
         if (filterRevEl) filterRevEl.textContent = reviewSet.size;
-        document.getElementById('filter-learned-count').textContent = learnedCount;
-        document.getElementById('filter-unlearned-count').textContent = remainingCount;
+        const filterLearnedEl = document.getElementById('filter-learned-count');
+        if (filterLearnedEl) filterLearnedEl.textContent = learnedCount;
 
         // Case breakdown counts (Akkusativ, Dativ, Both)
         const pureAkkCount = vocabItems.filter(i => getItemCase(i) === 'akk').length;
@@ -3313,13 +3241,6 @@
           filterBothBtn.classList.remove('hidden');
           filterBothCount.textContent = bothCount;
         }
-
-        const synWithList = vocabItems.filter(i => Array.isArray(i.synonymList) && i.synonymList.length > 0);
-        const synDoneCount = synWithList.filter(i => isSynonymMetaComplete(i)).length;
-        const covDoneEl = document.getElementById('syn-coverage-done');
-        const covTotEl = document.getElementById('syn-coverage-total');
-        if (covDoneEl) covDoneEl.textContent = synDoneCount;
-        if (covTotEl) covTotEl.textContent = synWithList.length;
       }
 
 
@@ -4838,41 +4759,318 @@
         `;
       }
 
-      function renderList() {
-        const filtered = getFilteredItems();
-        let sortDesc = 'أبجدي A - Z';
-        if (currentSort === 'akk_only') sortDesc = 'أفعال Akkusativ فقط';
-        else if (currentSort === 'dat_only') sortDesc = 'أفعال Dativ فقط';
-        else if (currentSort === 'both_only') sortDesc = 'أفعال Dativ + Akkusativ معاً';
-        else if (currentSort === 'akk_then_dat') sortDesc = 'الأكوزاتيف أولاً ثم الداتيف';
-        else if (currentSort === 'alpha_desc') sortDesc = 'أبجدي عكسي Z - A';
-        else if (currentSort === 'original') sortDesc = 'حسب ورود الكلمات بالملف';
+      const HEADWORD_ARROW_HTML = '<span class="headword-arrow" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>';
 
-        const totalPages = Math.max(1, Math.ceil(filtered.length / cardsPerPage));
-        if (currentCardPage > totalPages) currentCardPage = totalPages;
-        if (currentCardPage < 1) currentCardPage = 1;
-        const startIdx = (currentCardPage - 1) * cardsPerPage;
-        const renderSlice = filtered.slice(startIdx, startIdx + cardsPerPage);
-        const shownStart = filtered.length > 0 ? startIdx + 1 : 0;
-        const shownEnd = startIdx + renderSlice.length;
+      function buildGroupBannerHTML(cCase, isTable) {
+        let bannerTitle = '';
+        let bannerDesc = '';
+        let bannerStyle = '';
 
-        if (studyPageSummary) {
-          studyPageSummary.textContent = `${currentCardPage} / ${totalPages}`;
-        }
-        if (currentPage !== 'all') {
-          resultsCounter.innerHTML = `المعروض: <strong class="text-sky-700">${shownStart}–${shownEnd}</strong> من ${filtered.length} كلمة في صفحة ${currentPage} (${sortDesc})`;
+        if (cCase === 'akk') {
+          bannerTitle = '🎯 أفعال تأخذ مفعولاً به منصوباً — Akkusativ (+A)';
+          bannerDesc = 'القسم الأول: أفعال الأكوزاتيف المنصوبة';
+          bannerStyle = isTable ? 'bg-sky-100/80 text-sky-950 font-black' : 'bg-sky-50 border-sky-200 text-sky-900';
+        } else if (cCase === 'both') {
+          bannerTitle = '🎯+💎 أفعال تأخذ الحالتين معاً — Dativ + Akkusativ (+D+A)';
+          bannerDesc = 'القسم الثاني: أفعال تأخذ داتيف للشخص وأكوزاتيف للشيء';
+          bannerStyle = isTable ? 'bg-indigo-100/80 text-indigo-950 font-black' : 'bg-slate-100 border-slate-300 text-slate-900';
+        } else if (cCase === 'dat') {
+          bannerTitle = '💎 أفعال تأخذ حالة الجر — Dativ (+D)';
+          bannerDesc = 'القسم الثالث: أفعال الداتيف المجرورة';
+          bannerStyle = isTable ? 'bg-purple-100/80 text-purple-950 font-black' : 'bg-purple-50 border-purple-200 text-purple-900';
         } else {
-          resultsCounter.innerHTML = `المعروض: <strong class="text-sky-700">${shownStart}–${shownEnd}</strong> من ${filtered.length} (${sortDesc})`;
+          bannerTitle = isTable ? '📝 مفردات وأفعال عامة' : '📝 أفعال ومفردات إضافية';
+          bannerDesc = 'مفردات عامة';
+          bannerStyle = isTable ? 'bg-slate-200 text-slate-800 font-black' : 'bg-slate-100 border-slate-200 text-slate-800';
         }
-        if (filtered.length === 0) {
+
+        if (isTable) {
+          return `<tr class="${bannerStyle}"><td colspan="5" class="py-2.5 px-4 text-sm">${bannerTitle}</td></tr>`;
+        }
+        return `
+          <div class="col-span-full py-1.5 px-3 rounded-lg border font-bold text-xs flex items-center justify-between mt-1 first:mt-0 ${bannerStyle}">
+            <span>📌 ${bannerTitle}</span>
+            <span class="text-[11px] opacity-75">${bannerDesc}</span>
+          </div>
+        `;
+      }
+
+      function buildVocabCardHTML(item, itemNum, cCase) {
+        const isLearned = learnedSet.has(item.id);
+        const isSpecial = Boolean(item.is_special);
+        const cardStyleClass = isSpecial ? 'card-special' : (isLearned ? 'card-learned' : 'card-default');
+        const compactCaseTag = cCase === 'akk'
+          ? '<span class="meta-chip" dir="ltr" title="Akkusativ (+A)">+A</span>'
+          : (cCase === 'dat'
+            ? '<span class="meta-chip" dir="ltr" title="Dativ (+D)">+D</span>'
+            : (cCase === 'both' ? '<span class="meta-chip" dir="ltr" title="Dativ + Akkusativ">+D/+A</span>' : ''));
+
+        return `
+          <article data-word-card="${item.id}" class="vocab-card ${cardStyleClass}">
+            <!-- ZONE 1: Single Slim Top Metadata Bar -->
+            <div class="card-meta-bar">
+              <div class="flex items-center gap-1 flex-wrap">
+                <span class="meta-chip font-extrabold text-slate-800" title="الترتيب #${itemNum}">#${itemNum}</span>
+                ${compactCaseTag}
+                <span data-usage-slot="${item.id}">${renderUsageTopPillHTML(item.usage_meta)}</span>
+                ${item.from_clipboard ? '<span class="meta-chip" title="من الحافظة">📌</span>' : ''}
+                <span class="text-[10.5px] font-semibold text-slate-400 px-1">ص${item.page}</span>
+              </div>
+
+              <div class="flex items-center gap-1 no-print">
+                <button type="button" data-popup-type="images" data-word-id="${item.id}" class="meta-util-btn" title="صور الكلمة">🖼️ صور</button>
+                <button type="button" data-popup-type="youglish" data-word-id="${item.id}" class="meta-util-btn" title="نطق بالفيديو على YouGlish">🎬 YouGlish</button>
+                <button
+                  type="button"
+                  data-toggle-special="${item.id}"
+                  class="toggle-special-btn meta-util-btn${isSpecial ? ' active-special' : ''}"
+                  title="${isSpecial ? 'إزالة من مميز جداً والحافظة' : 'إضافة إلى مميز جداً والحافظة'}"
+                >⭐ مميز</button>
+                <button
+                  type="button"
+                  data-toggle-learned="${item.id}"
+                  class="toggle-learned-btn meta-util-btn${isLearned ? ' active-learned' : ''}"
+                >✓ ${isLearned ? 'محفوظة' : 'حفظ'}</button>
+              </div>
+            </div>
+
+            <!-- ZONE 2: Hero Study Focus (Headword Arrow + Word + Perfekt + Arabic Meaning + Main Sentence) -->
+            <div>
+              <div class="hero-word-row">
+                ${HEADWORD_ARROW_HTML}
+                <button
+                  type="button"
+                  data-speak-id="${item.id}"
+                  data-spoken-word="${escapeHTML(item.spokenWord)}"
+                  title="اضغط لسماع النطق الألماني الدقيق"
+                  class="word-speak-btn hero-word-btn font-german"
+                  dir="ltr"
+                >
+                  <span>${highlightGermanGendersHtml(cleanDisplayHeadword(item.word))}</span>
+                  <span class="text-xs opacity-65">🔊</span>
+                </button>
+                ${renderPerfektBadgeHTML(item)}
+              </div>
+
+              <p class="hero-ar-meaning">${escapeHTML(item.arabic)}</p>
+
+              <!-- Main Sentence Box (Primary Focus & Live Swap Target) -->
+              <div data-starter-slot="${item.id}" data-starter-compact="0">${renderStarterExampleHTML(item)}</div>
+            </div>
+
+            <!-- ZONE 3: Ranked Substitutes & Synonyms + Compact Preposition Strip + Lazy Examples -->
+            <div class="space-y-1.5">
+              <div data-syn-slot="${item.id}">${renderSynonymsInteractiveHTML(item)}</div>
+              <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta, { wordId: item.id, deepExplain: item.deep_explain, contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}` })}</div>
+              ${renderExampleBoxHTML(item)}
+            </div>
+
+            <!-- Bottom Slim Action -->
+            <div class="pt-1 border-t border-slate-100 flex items-center justify-between text-[11px] no-print">
+              <button
+                type="button"
+                data-toggle-example-id="${item.id}"
+                class="py-0.5 text-slate-500 hover:text-slate-800 font-bold flex items-center gap-1 transition cursor-pointer"
+              >
+                <span>${(showAllExamples || openExampleIds.has(item.id)) ? '🔼 إخفاء الأمثلة الإضافية' : 'إظهار أمثلة إضافية (A1–C1)'}</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }
+
+      function buildVocabTableRowHTML(item, itemNum) {
+        const isLearned = learnedSet.has(item.id);
+        const isSpecial = Boolean(item.is_special);
+        const trClass = isSpecial ? 'bg-amber-50/70' : (isLearned ? 'bg-emerald-50/60' : 'hover:bg-slate-50');
+        return `
+          <tr class="${trClass} transition">
+            <td class="py-3 px-3 text-center align-top">
+              <div class="font-extrabold text-slate-800 text-sm">#${itemNum}</div>
+              <div class="text-[11px] text-slate-400">ص ${item.page}</div>
+            </td>
+            <td class="py-3 px-3 text-center align-top no-print">
+              <div class="flex flex-col gap-1.5 items-center">
+                <button
+                  type="button"
+                  data-toggle-learned="${item.id}"
+                  class="toggle-learned-btn w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer ${
+                    isLearned ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'
+                  }"
+                >
+                  ${isLearned ? '✅ محفوظ' : 'حفظ'}
+                </button>
+                <button
+                  type="button"
+                  data-toggle-special="${item.id}"
+                  class="toggle-special-btn w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer ${
+                    isSpecial ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'
+                  }"
+                >
+                  ⭐ مميز جداً
+                </button>
+              </div>
+            </td>
+            <td class="py-3 px-4 align-top" dir="ltr">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${HEADWORD_ARROW_HTML}
+                <button
+                  type="button"
+                  data-speak-id="${item.id}"
+                  data-spoken-word="${escapeHTML(item.spokenWord)}"
+                  class="text-left font-black font-german text-slate-900 hover:text-sky-600 text-sm sm:text-base flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>${highlightGermanGendersHtml(cleanDisplayHeadword(item.word))}</span>
+                  <span class="text-xs text-sky-600">🔊</span>
+                </button>
+                ${renderCaseBadgeHTML(item)}
+              </div>
+              ${item.perfekt ? `
+                <div class="mt-1">
+                  <button
+                    type="button"
+                    data-speak-custom="${escapeHTML(item.perfekt.replace(/\//g, ' oder '))}"
+                    data-word-id="${item.id}"
+                    class="text-xs font-extrabold font-german text-teal-700 hover:text-teal-900 bg-teal-50 px-2 py-0.5 rounded border border-teal-200 cursor-pointer"
+                  >
+                    ⏳ Perfekt: ${escapeHTML(item.perfekt)} 🔊
+                  </button>
+                </div>
+              ` : ''}
+              ${item.praeteritum ? `
+                <div class="mt-1">
+                  <button
+                    type="button"
+                    data-speak-custom="${escapeHTML(item.praeteritum.replace(/\//g, ' oder '))}"
+                    data-word-id="${item.id}"
+                    class="text-xs font-extrabold font-german text-amber-800 hover:text-amber-950 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 cursor-pointer"
+                  >
+                    📜 Präteritum: ${escapeHTML(item.praeteritum)} 🔊
+                  </button>
+                </div>
+              ` : ''}
+              <div class="mt-1 flex items-center gap-2 text-xs no-print">
+                <button type="button" data-popup-type="youglish" data-word-id="${item.id}" class="text-rose-600 hover:underline">🎬 YouGlish</button>
+                <span>•</span>
+                <button type="button" data-popup-type="images" data-word-id="${item.id}" class="text-indigo-600 hover:underline">🖼️ صور</button>
+              </div>
+            </td>
+            <td class="py-3 px-4 align-top">
+              <div class="font-bold text-slate-900 text-sm">${escapeHTML(item.arabic)}</div>
+              <div data-starter-slot="${item.id}" data-starter-compact="1">${renderStarterExampleHTML(item, { compact: true })}</div>
+              <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
+              <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta, { wordId: item.id, deepExplain: item.deep_explain, contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}` })}</div>
+            </td>
+            <td class="py-3 px-4 align-top" dir="ltr" data-syn-table-slot="${item.id}">
+              ${renderSynonymTableHTML(item)}
+            </td>
+          </tr>
+        `;
+      }
+
+      function updateInfiniteStatusUI() {
+        const total = currentFilteredItems.length;
+        const loaded = Math.min(renderedItemsCount, total);
+        if (studyWordCountPill) {
+          studyWordCountPill.textContent = `${total} كلمة`;
+        }
+        if (resultsCounter) {
+          if (currentPage !== 'all') {
+            resultsCounter.innerHTML = `المعروض: <strong class="text-sky-700">${loaded}</strong> من ${total} (ص${currentPage})`;
+          } else {
+            resultsCounter.innerHTML = `المعروض: <strong class="text-sky-700">${loaded}</strong> من ${total}`;
+          }
+        }
+        if (scrollFooter) {
+          if (total === 0) {
+            scrollFooter.classList.add('hidden');
+            scrollFooter.textContent = '';
+          } else if (loaded >= total) {
+            scrollFooter.classList.remove('hidden');
+            scrollFooter.textContent = `تم عرض جميع الكلمات (${total})`;
+          } else {
+            scrollFooter.classList.add('hidden');
+            scrollFooter.textContent = '';
+          }
+        }
+      }
+
+      function appendNextBatch(batchSize = INFINITE_BATCH_SIZE) {
+        if (!Array.isArray(currentFilteredItems) || renderedItemsCount >= currentFilteredItems.length) {
+          updateInfiniteStatusUI();
+          return 0;
+        }
+        const slice = currentFilteredItems.slice(renderedItemsCount, renderedItemsCount + batchSize);
+        if (slice.length === 0) {
+          updateInfiniteStatusUI();
+          return 0;
+        }
+        const pieces = [];
+        const isTable = currentView !== 'cards';
+
+        slice.forEach((item, offset) => {
+          const itemNum = renderedItemsCount + offset + 1;
+          const cCase = getItemCase(item);
+          if (currentSort === 'akk_then_dat' && cCase !== renderLastGroup) {
+            renderLastGroup = cCase;
+            pieces.push(buildGroupBannerHTML(cCase, isTable));
+          }
+          pieces.push(isTable ? buildVocabTableRowHTML(item, itemNum) : buildVocabCardHTML(item, itemNum, cCase));
+        });
+
+        if (isTable) {
+          const tblTmp = document.createElement('tbody');
+          tblTmp.innerHTML = pieces.join('');
+          const frag = document.createDocumentFragment();
+          while (tblTmp.firstChild) frag.appendChild(tblTmp.firstChild);
+          tableBody.appendChild(frag);
+        } else {
+          const tpl = document.createElement('template');
+          tpl.innerHTML = pieces.join('');
+          cardsContainer.appendChild(tpl.content);
+        }
+
+        renderedItemsCount += slice.length;
+        updateInfiniteStatusUI();
+
+        if (infiniteObserver && scrollSentinel) {
+          infiniteObserver.unobserve(scrollSentinel);
+          if (renderedItemsCount < currentFilteredItems.length) {
+            infiniteObserver.observe(scrollSentinel);
+          }
+        }
+        return slice.length;
+      }
+
+      function ensureInfiniteScrollObserver() {
+        if (!scrollSentinel || typeof IntersectionObserver === 'undefined') return;
+        if (infiniteObserver) infiniteObserver.disconnect();
+        infiniteObserver = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting && viewStudy && !viewStudy.classList.contains('hidden')) {
+              appendNextBatch(INFINITE_BATCH_SIZE);
+              break;
+            }
+          }
+        }, { root: null, rootMargin: '700px 0px', threshold: 0 });
+        if (renderedItemsCount < currentFilteredItems.length) {
+          infiniteObserver.observe(scrollSentinel);
+        }
+      }
+
+      function renderList(options = {}) {
+        const shouldReset = Boolean(options && options.reset);
+        const prevLoaded = renderedItemsCount;
+        currentFilteredItems = getFilteredItems();
+
+        if (currentFilteredItems.length === 0) {
+          renderedItemsCount = 0;
+          renderLastGroup = null;
           cardsContainer.innerHTML = '';
           tableBody.innerHTML = '';
-          if (paginationTop) { paginationTop.innerHTML = ''; paginationTop.classList.add('hidden'); }
-          if (loadMoreBar) {
-            loadMoreBar.innerHTML = '';
-            loadMoreBar.classList.add('hidden');
-          }
+          if (infiniteObserver && scrollSentinel) infiniteObserver.unobserve(scrollSentinel);
           emptyState.classList.remove('hidden');
+          updateInfiniteStatusUI();
           return;
         }
         emptyState.classList.add('hidden');
@@ -4880,320 +5078,24 @@
         if (currentView === 'cards') {
           cardsContainer.classList.remove('hidden');
           tableContainer.classList.add('hidden');
-
-          let lastGroup = null;
-          const pieces = [];
-
-          renderSlice.forEach((item, idx) => {
-            const isLearned = learnedSet.has(item.id);
-            const isSpecial = Boolean(item.is_special);
-            const cardStyleClass = isSpecial ? 'card-special' : (isLearned ? 'card-learned' : 'card-default');
-            const cCase = getItemCase(item);
-            const itemNum = startIdx + idx + 1;
-
-            // Group divider in akk_then_dat sort mode
-            if (currentSort === 'akk_then_dat' && cCase !== lastGroup) {
-              lastGroup = cCase;
-              let bannerTitle = '';
-              let bannerDesc = '';
-              let bannerStyle = '';
-
-              if (cCase === 'akk') {
-                bannerTitle = '🎯 أفعال تأخذ مفعولاً به منصوباً — Akkusativ (+A)';
-                bannerDesc = 'القسم الأول: أفعال الأكوزاتيف المنصوبة';
-                bannerStyle = 'bg-sky-50 border-sky-200 text-sky-900';
-              } else if (cCase === 'both') {
-                bannerTitle = '🎯+💎 أفعال تأخذ الحالتين معاً — Dativ + Akkusativ (+D+A)';
-                bannerDesc = 'القسم الثاني: أفعال تأخذ داتيف للشخص وأكوزاتيف للشيء';
-                bannerStyle = 'bg-slate-100 border-slate-300 text-slate-900';
-              } else if (cCase === 'dat') {
-                bannerTitle = '💎 أفعال تأخذ حالة الجر — Dativ (+D)';
-                bannerDesc = 'القسم الثالث: أفعال الداتيف المجرورة';
-                bannerStyle = 'bg-purple-50 border-purple-200 text-purple-900';
-              } else {
-                bannerTitle = '📝 أفعال ومفردات إضافية';
-                bannerDesc = 'مفردات عامة';
-                bannerStyle = 'bg-slate-100 border-slate-200 text-slate-800';
-              }
-
-              pieces.push(`
-                <div class="col-span-full py-2 px-3 rounded-xl border font-bold text-xs flex items-center justify-between mt-2 first:mt-0 ${bannerStyle}">
-                  <span>📌 ${bannerTitle}</span>
-                  <span class="text-[11px] opacity-75">${bannerDesc}</span>
-                </div>
-              `);
-            }
-
-            const compactCaseTag = cCase === 'akk'
-              ? '<span class="meta-chip" dir="ltr" title="Akkusativ (+A)">+A</span>'
-              : (cCase === 'dat'
-                ? '<span class="meta-chip" dir="ltr" title="Dativ (+D)">+D</span>'
-                : (cCase === 'both' ? '<span class="meta-chip" dir="ltr" title="Dativ + Akkusativ">+D/+A</span>' : ''));
-
-            pieces.push(`
-              <article data-word-card="${item.id}" class="vocab-card ${cardStyleClass}">
-                <!-- ZONE 1: Single Slim Top Metadata Bar -->
-                <div class="card-meta-bar">
-                  <div class="flex items-center gap-1 flex-wrap">
-                    <span class="meta-chip font-extrabold text-slate-800" title="الترتيب #${itemNum}">#${itemNum}</span>
-                    ${compactCaseTag}
-                    <span data-usage-slot="${item.id}">${renderUsageTopPillHTML(item.usage_meta)}</span>
-                    ${item.from_clipboard ? '<span class="meta-chip" title="من الحافظة">📌</span>' : ''}
-                    <span class="text-[10.5px] font-semibold text-slate-400 px-1">ص${item.page}</span>
-                  </div>
-
-                  <div class="flex items-center gap-1 no-print">
-                    <button type="button" data-popup-type="images" data-word-id="${item.id}" class="meta-util-btn" title="صور الكلمة">🖼️ صور</button>
-                    <button type="button" data-popup-type="youglish" data-word-id="${item.id}" class="meta-util-btn" title="نطق بالفيديو على YouGlish">🎬 YouGlish</button>
-                    <button
-                      type="button"
-                      data-toggle-special="${item.id}"
-                      class="toggle-special-btn meta-util-btn${isSpecial ? ' active-special' : ''}"
-                      title="${isSpecial ? 'إزالة من مميز جداً والحافظة' : 'إضافة إلى مميز جداً والحافظة'}"
-                    >⭐ مميز</button>
-                    <button
-                      type="button"
-                      data-toggle-learned="${item.id}"
-                      class="toggle-learned-btn meta-util-btn${isLearned ? ' active-learned' : ''}"
-                    >✓ ${isLearned ? 'محفوظة' : 'حفظ'}</button>
-                  </div>
-                </div>
-
-                <!-- ZONE 2: Hero Study Focus (Word + Perfekt + Arabic Meaning + Main Sentence) -->
-                <div>
-                  <div class="hero-word-row">
-                    <button
-                      type="button"
-                      data-speak-id="${item.id}"
-                      data-spoken-word="${escapeHTML(item.spokenWord)}"
-                      title="اضغط لسماع النطق الألماني الدقيق"
-                      class="word-speak-btn hero-word-btn font-german"
-                      dir="ltr"
-                    >
-                      <span>${highlightGermanGendersHtml(cleanDisplayHeadword(item.word))}</span>
-                      <span class="text-xs opacity-65">🔊</span>
-                    </button>
-                    ${renderPerfektBadgeHTML(item)}
-                  </div>
-
-                  <p class="hero-ar-meaning">${escapeHTML(item.arabic)}</p>
-
-                  <!-- Main Sentence Box (Primary Focus & Live Swap Target) -->
-                  <div data-starter-slot="${item.id}" data-starter-compact="0">${renderStarterExampleHTML(item)}</div>
-                </div>
-
-                <!-- ZONE 3: Ranked Substitutes & Synonyms + Compact Preposition Strip + Lazy Examples -->
-                <div class="space-y-2">
-                  <div data-syn-slot="${item.id}">${renderSynonymsInteractiveHTML(item)}</div>
-                  <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta, { wordId: item.id, deepExplain: item.deep_explain, contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}` })}</div>
-                  ${renderExampleBoxHTML(item)}
-                </div>
-
-                <!-- Bottom Slim Action -->
-                <div class="pt-1 border-t border-slate-100 flex items-center justify-between text-[11px] no-print">
-                  <button
-                    type="button"
-                    data-toggle-example-id="${item.id}"
-                    class="text-slate-500 hover:text-slate-800 font-bold flex items-center gap-1 transition cursor-pointer"
-                  >
-                    <span>${(showAllExamples || openExampleIds.has(item.id)) ? '🔼 إخفاء الأمثلة الإضافية' : 'إظهار أمثلة إضافية (A1–C1)'}</span>
-                  </button>
-                </div>
-              </article>
-            `);
-          });
-
-          cardsContainer.innerHTML = pieces.join('');
+          cardsContainer.className = cardLayout === 'grid'
+            ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2'
+            : 'max-w-[780px] mx-auto grid grid-cols-1 gap-2';
         } else {
           cardsContainer.classList.add('hidden');
           tableContainer.classList.remove('hidden');
-
-          let lastGroup = null;
-          const trs = [];
-
-          renderSlice.forEach((item, idx) => {
-            const isLearned = learnedSet.has(item.id);
-            const isSpecial = Boolean(item.is_special);
-            const trClass = isSpecial ? 'bg-amber-50/70' : (isLearned ? 'bg-emerald-50/60' : 'hover:bg-slate-50');
-            const cCase = getItemCase(item);
-            const itemNum = startIdx + idx + 1;
-
-            if (currentSort === 'akk_then_dat' && cCase !== lastGroup) {
-              lastGroup = cCase;
-              let bannerTitle = '';
-              let bannerStyle = '';
-              if (cCase === 'akk') {
-                bannerTitle = '🎯 أفعال تأخذ مفعولاً به منصوباً — Akkusativ (+A)';
-                bannerStyle = 'bg-sky-100/80 text-sky-950 font-black';
-              } else if (cCase === 'both') {
-                bannerTitle = '🎯+💎 أفعال تأخذ الحالتين معاً — Dativ + Akkusativ (+D+A)';
-                bannerStyle = 'bg-indigo-100/80 text-indigo-950 font-black';
-              } else if (cCase === 'dat') {
-                bannerTitle = '💎 أفعال تأخذ حالة الجر — Dativ (+D)';
-                bannerStyle = 'bg-purple-100/80 text-purple-950 font-black';
-              } else {
-                bannerTitle = '📝 مفردات وأفعال عامة';
-                bannerStyle = 'bg-slate-200 text-slate-800 font-black';
-              }
-              trs.push(`
-                <tr class="${bannerStyle}">
-                  <td colspan="5" class="py-2.5 px-4 text-sm">${bannerTitle}</td>
-                </tr>
-              `);
-            }
-
-            trs.push(`
-              <tr class="${trClass} transition">
-                <td class="py-3 px-3 text-center align-top">
-                  <div class="font-extrabold text-slate-800 text-sm">#${itemNum}</div>
-                  <div class="text-[11px] text-slate-400">ص ${item.page}</div>
-                </td>
-                <td class="py-3 px-3 text-center align-top no-print">
-                  <div class="flex flex-col gap-1.5 items-center">
-                    <button
-                      type="button"
-                      data-toggle-learned="${item.id}"
-                      class="toggle-learned-btn w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer ${
-                        isLearned ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-emerald-50'
-                      }"
-                    >
-                      ${isLearned ? '✅ محفوظ' : 'حفظ'}
-                    </button>
-                    <button
-                      type="button"
-                      data-toggle-special="${item.id}"
-                      class="toggle-special-btn w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer ${
-                        isSpecial ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'
-                      }"
-                    >
-                      ⭐ مميز جداً
-                    </button>
-                  </div>
-                </td>
-                <td class="py-3 px-4 align-top" dir="ltr">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      data-speak-id="${item.id}"
-                      data-spoken-word="${escapeHTML(item.spokenWord)}"
-                      class="text-left font-black font-german text-slate-900 hover:text-sky-600 text-sm sm:text-base flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <span>${highlightGermanGendersHtml(cleanDisplayHeadword(item.word))}</span>
-                      <span class="text-xs text-sky-600">🔊</span>
-                    </button>
-                    ${renderCaseBadgeHTML(item)}
-                  </div>
-                  ${item.perfekt ? `
-                    <div class="mt-1">
-                      <button
-                        type="button"
-                        data-speak-custom="${escapeHTML(item.perfekt.replace(/\//g, ' oder '))}"
-                        data-word-id="${item.id}"
-                        class="text-xs font-extrabold font-german text-teal-700 hover:text-teal-900 bg-teal-50 px-2 py-0.5 rounded border border-teal-200 cursor-pointer"
-                      >
-                        ⏳ Perfekt: ${escapeHTML(item.perfekt)} 🔊
-                      </button>
-                    </div>
-                  ` : ''}
-                  ${item.praeteritum ? `
-                    <div class="mt-1">
-                      <button
-                        type="button"
-                        data-speak-custom="${escapeHTML(item.praeteritum.replace(/\//g, ' oder '))}"
-                        data-word-id="${item.id}"
-                        class="text-xs font-extrabold font-german text-amber-800 hover:text-amber-950 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 cursor-pointer"
-                      >
-                        📜 Präteritum: ${escapeHTML(item.praeteritum)} 🔊
-                      </button>
-                    </div>
-                  ` : ''}
-                  <div class="mt-1 flex items-center gap-2 text-xs no-print">
-                    <button type="button" data-popup-type="youglish" data-word-id="${item.id}" class="text-rose-600 hover:underline">🎬 YouGlish</button>
-                    <span>•</span>
-                    <button type="button" data-popup-type="images" data-word-id="${item.id}" class="text-indigo-600 hover:underline">🖼️ صور</button>
-                  </div>
-                </td>
-                <td class="py-3 px-4 align-top">
-                  <div class="font-bold text-slate-900 text-sm">${escapeHTML(item.arabic)}</div>
-                  <div data-starter-slot="${item.id}" data-starter-compact="1">${renderStarterExampleHTML(item, { compact: true })}</div>
-                  <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
-                  <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta, { wordId: item.id, deepExplain: item.deep_explain, contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}` })}</div>
-                </td>
-                <td class="py-3 px-4 align-top" dir="ltr" data-syn-table-slot="${item.id}">
-                  ${renderSynonymTableHTML(item)}
-                </td>
-              </tr>
-            `);
-          });
-
-          tableBody.innerHTML = trs.join('');
         }
 
-        if (currentView === 'cards') {
-          cardsContainer.className = cardLayout === 'grid'
-            ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3'
-            : 'max-w-[780px] mx-auto grid grid-cols-1 gap-3';
-        }
-        const renderPaginationControls = (container, isTop) => {
-          if (!container) return;
-          if (filtered.length <= 15 && totalPages <= 1) {
-            container.innerHTML = '';
-            container.classList.add('hidden');
-            return;
-          }
-          container.innerHTML = `
-            <div class="flex items-center gap-1.5 text-slate-600 font-bold">
-              <span>عرض <strong class="text-slate-900">${shownStart}–${shownEnd}</strong> من <strong class="text-slate-900">${filtered.length}</strong></span>
-              <span class="text-slate-300">|</span>
-              <label class="inline-flex items-center gap-1">
-                <span>لكل صفحة:</span>
-                <select class="vocab-per-page-select bg-slate-50 border border-slate-300 rounded-md px-1.5 py-0.5 text-xs font-bold text-slate-800 cursor-pointer">
-                  <option value="15"${cardsPerPage === 15 ? ' selected' : ''}>15</option>
-                  <option value="30"${cardsPerPage === 30 ? ' selected' : ''}>30</option>
-                </select>
-              </label>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" class="vocab-page-prev px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold transition cursor-pointer disabled:opacity-40" ${currentCardPage <= 1 ? 'disabled' : ''}>◀ السابق</button>
-              <span class="px-2 py-0.5 font-extrabold text-slate-800">صفحة ${currentCardPage} من ${totalPages}</span>
-              <button type="button" class="vocab-page-next px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold transition cursor-pointer disabled:opacity-40" ${currentCardPage >= totalPages ? 'disabled' : ''}>التالي ▶</button>
-            </div>
-          `;
-          container.classList.remove('hidden');
-          const sel = container.querySelector('.vocab-per-page-select');
-          if (sel) {
-            sel.onchange = () => {
-              const v = parseInt(sel.value, 10);
-              if (v === 15 || v === 30) {
-                cardsPerPage = v;
-                currentCardPage = 1;
-                renderList();
-              }
-            };
-          }
-          const prevB = container.querySelector('.vocab-page-prev');
-          if (prevB) {
-            prevB.onclick = () => {
-              if (currentCardPage > 1) {
-                currentCardPage--;
-                renderList();
-                if (!isTop) window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            };
-          }
-          const nextB = container.querySelector('.vocab-page-next');
-          if (nextB) {
-            nextB.onclick = () => {
-              if (currentCardPage < totalPages) {
-                currentCardPage++;
-                renderList();
-                if (!isTop) window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            };
-          }
-        };
-        renderPaginationControls(paginationTop, true);
-        renderPaginationControls(loadMoreBar, false);
+        cardsContainer.innerHTML = '';
+        tableBody.innerHTML = '';
+        renderedItemsCount = 0;
+        renderLastGroup = null;
+
+        const targetCount = shouldReset
+          ? INFINITE_BATCH_SIZE
+          : Math.max(INFINITE_BATCH_SIZE, prevLoaded);
+        appendNextBatch(Math.min(currentFilteredItems.length, targetCount));
+        ensureInfiniteScrollObserver();
       }
 
       function applyViewSwitcherUI() {
@@ -5754,25 +5656,17 @@
       // ==========================================
       // TOOLBAR & FILTER LISTENERS
       // ==========================================
-      toggleAllExamplesBtn.addEventListener('click', function () {
-        showAllExamples = !showAllExamples;
-        this.textContent = showAllExamples ? '🙈 إخفاء كل الأمثلة المحلية' : '📖 إظهار كل الأمثلة المحلية';
-        renderList();
-      });
-
       searchInput.addEventListener('input', function () {
         currentSearch = this.value;
-        currentCardPage = 1;
         clearSearchBtn.classList.toggle('hidden', !currentSearch);
-        renderList();
+        renderList({ reset: true });
       });
 
       clearSearchBtn.addEventListener('click', function () {
         searchInput.value = '';
         currentSearch = '';
-        currentCardPage = 1;
         this.classList.add('hidden');
-        renderList();
+        renderList({ reset: true });
         searchInput.focus();
       });
 
@@ -5785,8 +5679,7 @@
 
       pageSelect.addEventListener('change', function () {
         currentPage = this.value;
-        currentCardPage = 1;
-        renderList();
+        renderList({ reset: true });
       });
 
       if (prevPageBtn) {
@@ -5801,8 +5694,7 @@
             pageSelect.value = opts[opts.length - 1];
           }
           currentPage = pageSelect.value;
-          currentCardPage = 1;
-          renderList();
+          renderList({ reset: true });
         });
       }
 
@@ -5816,110 +5708,68 @@
             pageSelect.value = opts[1];
           }
           currentPage = pageSelect.value;
-          currentCardPage = 1;
-          renderList();
+          renderList({ reset: true });
         });
       }
 
       if (sortSelect) {
         sortSelect.addEventListener('change', function () {
           currentSort = this.value;
-          currentCardPage = 1;
           applySortingAndNumbering();
-          renderList();
+          renderList({ reset: true });
         });
       }
 
       document.querySelectorAll('.status-filter-btn').forEach(btn => {
         btn.addEventListener('click', function () {
           currentStatus = this.getAttribute('data-status');
-          currentCardPage = 1;
           document.querySelectorAll('.status-filter-btn').forEach(b => {
             b.classList.remove('ring-2', 'ring-offset-1', 'ring-slate-900', 'scale-105');
           });
           this.classList.add('ring-2', 'ring-offset-1', 'ring-slate-900', 'scale-105');
-          renderList();
+          renderList({ reset: true });
         });
       });
 
       if (toggleFiltersDrawerBtn && studyToolsDrawer) {
         toggleFiltersDrawerBtn.addEventListener('click', function () {
           const willOpen = studyToolsDrawer.classList.contains('hidden');
-          studyToolsDrawer.classList.toggle('hidden', !willOpen);
-          this.classList.toggle('bg-slate-900', willOpen);
-          this.classList.toggle('text-white', willOpen);
-          this.classList.toggle('border-slate-900', willOpen);
-          this.classList.toggle('bg-slate-100', !willOpen);
-          this.classList.toggle('text-slate-800', !willOpen);
-          updateTopChromeSpacer();
+          setStudyDrawerOpen(willOpen);
         });
       }
 
-      const enrichVisibleBtn = document.getElementById('enrich-visible-btn');
-      if (enrichVisibleBtn) {
-        enrichVisibleBtn.addEventListener('click', async function () {
-          const filtered = getFilteredItems();
-          const start = (currentCardPage - 1) * cardsPerPage;
-          const slice = filtered.slice(start, start + cardsPerPage);
-          if (!currentDocumentId || slice.length === 0) return;
-          this.disabled = true;
-          const origLabel = this.textContent;
-          this.textContent = '⏳ جاري التحديث...';
-          try {
-            usageEnrichAttemptedIds.clear();
-            prepEnrichAttemptedIds.clear();
-            synEnrichAttemptedIds.clear();
-            await enqueueMissingUsageEnrichment(currentDocumentId, slice);
-            await enqueueMissingPrepositionEnrichment(currentDocumentId, slice);
-            await enqueueMissingSynonymEnrichment(currentDocumentId, slice);
-            showToast('✨ تم تحديث الشرح والأمثلة والمرادفات للصفحة المعروضة.');
-          } finally {
-            this.disabled = false;
-            this.textContent = origLabel;
-          }
-        });
-      }
-
-      document.getElementById('mark-visible-btn').addEventListener('click', async function () {
-        const visible = getFilteredItems();
-        if (visible.length === 0) return;
-        visible.forEach(item => learnedSet.add(item.id));
-        updateProgressUI();
-        renderList();
-        saveProgressToLocalStorage(currentDocumentId);
-        try {
-          await fetch(`/api/documents/${currentDocumentId}/mark-all-learned`, { method: 'POST' });
-        } catch (e) {}
-      });
-
-      document.getElementById('clear-review-btn').addEventListener('click', async function () {
-        if (reviewSet.size === 0) return;
-        if (window.confirm('هل تريد إزالة جميع الكلمات من قائمة المراجعة ⭐ في هذا الملف نهائياً؟')) {
-          reviewSet.clear();
-          saveProgressToLocalStorage(currentDocumentId);
+      const markVisibleBtn = document.getElementById('mark-visible-btn');
+      if (markVisibleBtn) {
+        markVisibleBtn.addEventListener('click', async function () {
+          const visible = getFilteredItems();
+          if (visible.length === 0) return;
+          visible.forEach(item => learnedSet.add(item.id));
           updateProgressUI();
           renderList();
-          try {
-            await fetch(`/api/documents/${currentDocumentId}/clear-review`, { method: 'POST' });
-          } catch (e) {
-            console.warn('Backend clear review error:', e);
-          }
-        }
-      });
-
-      document.getElementById('reset-progress-btn').addEventListener('click', async function () {
-        if (learnedSet.size === 0 && reviewSet.size === 0) return;
-        if (window.confirm('هل أنت متأكد من تصفير الكلمات المحفوظة وقائمة المراجعة لهذا الملف بالكامل؟')) {
-          learnedSet.clear();
-          reviewSet.clear();
           saveProgressToLocalStorage(currentDocumentId);
-          updateProgressUI();
-          renderList();
           try {
-            await fetch(`/api/documents/${currentDocumentId}/reset-progress`, { method: 'POST' });
+            await fetch(`/api/documents/${currentDocumentId}/mark-all-learned`, { method: 'POST' });
           } catch (e) {}
-        }
-      });
+        });
+      }
+
+      const clearReviewBtn = document.getElementById('clear-review-btn');
+      if (clearReviewBtn) {
+        clearReviewBtn.addEventListener('click', async function () {
+          if (reviewSet.size === 0) return;
+          if (window.confirm('هل تريد إزالة جميع الكلمات من قائمة المراجعة ⭐ في هذا الملف نهائياً؟')) {
+            reviewSet.clear();
+            saveProgressToLocalStorage(currentDocumentId);
+            updateProgressUI();
+            renderList();
+            try {
+              await fetch(`/api/documents/${currentDocumentId}/clear-review`, { method: 'POST' });
+            } catch (e) {
+              console.warn('Backend clear review error:', e);
+            }
+          }
+        });
+      }
 
       document.getElementById('backup-btn').addEventListener('click', async function () {
         const btn = this;
@@ -5946,7 +5796,7 @@
         cardLayout = 'vertical';
         try { localStorage.setItem('vocab_tutor_card_layout_v3', 'vertical'); } catch (_) {}
         applyViewSwitcherUI();
-        renderList();
+        renderList({ reset: true });
       });
 
       if (viewGridBtn) {
@@ -5955,14 +5805,14 @@
           cardLayout = 'grid';
           try { localStorage.setItem('vocab_tutor_card_layout_v3', 'grid'); } catch (_) {}
           applyViewSwitcherUI();
-          renderList();
+          renderList({ reset: true });
         });
       }
 
       viewTableBtn.addEventListener('click', function () {
         currentView = 'table';
         applyViewSwitcherUI();
-        renderList();
+        renderList({ reset: true });
       });
 
       document.getElementById('reset-filters-btn').addEventListener('click', function () {
@@ -5972,7 +5822,7 @@
         searchInput.value = '';
         pageSelect.value = 'all';
         clearSearchBtn.classList.add('hidden');
-        renderList();
+        renderList({ reset: true });
       });
 
       document.getElementById('test-audio-btn').addEventListener('click', () => {
@@ -6135,6 +5985,7 @@
         sharedClipsCount = totalCount;
 
         if (vocabClipsCountBadge) vocabClipsCountBadge.textContent = totalCount;
+        if (libClipsCountBadge) libClipsCountBadge.textContent = totalCount;
         if (drawerClipsCountBadge) drawerClipsCountBadge.textContent = totalCount;
         if (drawerFilterAllCount) drawerFilterAllCount.textContent = totalCount;
         if (drawerFilterSpecialCount) drawerFilterSpecialCount.textContent = specialCount;
@@ -6993,12 +6844,13 @@
           hidePopup();
         });
 
-        // Escape key dismisses popups and drawers
+        // Escape key dismisses popups and click-only drawers
         document.addEventListener('keydown', (e) => {
           if (e.key === 'Escape') {
             hidePopup();
             closeClipsDrawer();
             closeAssistantDrawer();
+            setStudyDrawerOpen(false);
           }
         });
 
@@ -7067,7 +6919,7 @@
         }
       }
 
-      function setupScrollCollapseChrome() {
+      function setupStaticTopChromeObserver() {
         updateTopChromeSpacer();
 
         if (typeof ResizeObserver !== 'undefined' && topChromeWrapper) {
@@ -7076,58 +6928,11 @@
         }
         window.addEventListener('resize', updateTopChromeSpacer);
 
-        let lastScrollY = window.scrollY || 0;
-        let upwardScrollAccum = 0;
-        const COLLAPSE_THRESHOLD = 60;
-        const EXPAND_TOP_THRESHOLD = 16;
-        const UPWARD_GESTURE_DELTA = 180;
-        const COOLDOWN_MS = 260;
-
-        window.addEventListener('scroll', () => {
-          const currentY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
-          const delta = currentY - lastScrollY;
-          lastScrollY = currentY;
-
-          // Only auto-collapse in Study View when reading cards
-          const inStudyView = viewStudy && !viewStudy.classList.contains('hidden');
-          if (!inStudyView) {
-            if (isChromeCollapsed) setChromeCollapsed(false);
-            return;
-          }
-
-          // Always expand cleanly when scrolled back near the top of the page
-          if (currentY <= EXPAND_TOP_THRESHOLD) {
-            upwardScrollAccum = 0;
-            if (isChromeCollapsed) setChromeCollapsed(false);
-            return;
-          }
-
-          // Ignore tiny jitter right after a state transition
-          if (Date.now() - chromeToggleAt < COOLDOWN_MS) {
-            return;
-          }
-
-          if (delta > 0) {
-            // Scrolling down
-            upwardScrollAccum = 0;
-            if (!isChromeCollapsed && currentY > COLLAPSE_THRESHOLD) {
-              setChromeCollapsed(true);
-            }
-          } else if (delta < 0) {
-            // Deliberate upward scroll gesture restores bars
-            upwardScrollAccum += Math.abs(delta);
-            if (isChromeCollapsed && upwardScrollAccum >= UPWARD_GESTURE_DELTA) {
-              upwardScrollAccum = 0;
-              setChromeCollapsed(false);
-            }
-          }
-        }, { passive: true });
-
-        if (restoreChromePill) {
-          restoreChromePill.addEventListener('click', () => {
-            upwardScrollAccum = 0;
-            setChromeCollapsed(false, true);
-          });
+        if (libClipsShortcutBtn && btnVocabClips) {
+          libClipsShortcutBtn.addEventListener('click', () => btnVocabClips.click());
+        }
+        if (libUploadShortcutBtn && openUploadModalBtn) {
+          libUploadShortcutBtn.addEventListener('click', () => openUploadModalBtn.click());
         }
       }
 
@@ -7139,7 +6944,7 @@
       });
 
       // Initial Bootstrap
-      setupScrollCollapseChrome();
+      setupStaticTopChromeObserver();
       setupSelectionPopup();
       loadVocabClips();
       handleRouting();

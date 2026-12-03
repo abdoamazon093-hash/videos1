@@ -19,6 +19,9 @@ def test_unified_portal_home(client):
     assert "tab-btn-coach" in response.text
     assert "/en/vocab/" in response.text
     assert "/en/coach/" in response.text
+    assert '<header id="master-header" class="hidden">' in response.text
+    assert "☰ المنصة" in response.text
+    assert "vocab-header-collapse" not in response.text
 
 def test_vocab_view(client):
     response = client.get("/vocab/")
