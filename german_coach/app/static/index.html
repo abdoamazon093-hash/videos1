@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>German Coach 🇩🇪 (v44) | مُدرّب الألمانية الذكي</title>
+  <title>German Coach 🇩🇪 (v45) | مُدرّب الألمانية الذكي</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Lexend:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=49.0">
+  <link rel="stylesheet" href="/static/styles.css?v=50.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🇩🇪</text></svg>">
   <!-- JSZip for clean client-side Word (.docx) generation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -15,21 +15,18 @@
 <body>
   <div class="app-container">
 
-    <!-- Top Sticky Navigation -->
+    <!-- Ultra-Slim Single Top Bar + Click-Only Menu Drawer -->
     <header class="top-nav">
       <div class="nav-main-row">
-        <!-- Brand -->
+        <!-- Compact Brand Badge -->
         <div class="brand-box">
           <span class="brand-icon">🇩🇪</span>
-          <div class="brand-text">
-            <h1>German Coach</h1>
-            <p>مُدرّب الألمانية السياقي المتطور (B1–C2)</p>
-          </div>
+          <span class="brand-title-pill">DE Coach</span>
+          <span class="coach-ver-badge" id="coach-version-badge">v45</span>
         </div>
 
-        <!-- Header Actions -->
+        <!-- Slim Inline Controls -->
         <div class="nav-actions">
-          <!-- Level Selector -->
           <div class="level-selector-wrap">
             <span>المستوى:</span>
             <select id="level-select" class="level-select" aria-label="اختيار المستوى">
@@ -40,7 +37,6 @@
             </select>
           </div>
 
-          <!-- Tone / Social Context Selector -->
           <div class="level-selector-wrap" title="تحديد السياق الاجتماعي ونبرة الحديث">
             <span>السياق:</span>
             <select id="tone-select" class="level-select" aria-label="اختيار السياق الاجتماعي">
@@ -49,38 +45,40 @@
             </select>
           </div>
 
-          <!-- Smart Clips Button with Counter -->
           <a href="#sec-6" class="btn-header primary" id="btn-clips-counter" title="الانتقال للحافظة الذكية">
             <span>📌 الحافظة</span>
             <span id="clips-count-badge" class="badge-count">0</span>
           </a>
 
-          <!-- Export Word Docx Button -->
-          <button type="button" class="btn-header" id="btn-export-word" title="توليد وتحميل ملف Word .docx للحافظة">
-            <span>📄 Word (.docx)</span>
-          </button>
-
-          <!-- Telegram Backup Button -->
-          <button type="button" class="btn-header" id="btn-telegram-backup" title="نسخ قاعدة بيانات SQLite احتياطياً إلى تليجرام">
-            <span>📦 نسخ لتليجرام</span>
-          </button>
-
-          <!-- Help Guide Button -->
-          <button type="button" class="btn-header" id="btn-open-help" title="دليل الاستخدام السريع">
-            <span>💡 الدليل</span>
+          <button type="button" class="btn-header menu-toggle-btn" id="toggle-coach-menu-btn" aria-expanded="false" title="فتح قائمة الأدوات والأقسام">
+            <span>☰ أدوات وأقسام</span>
           </button>
         </div>
       </div>
 
-      <!-- Quick Section Anchor Pills -->
-      <nav class="nav-sections-bar" aria-label="التنقل بين الأقسام">
-        <a href="#sec-1" class="nav-pill">١. الإدخال الصوتي والكتابي</a>
-        <a href="#sec-2" class="nav-pill">٢. النص قبل التصحيح</a>
-        <a href="#sec-3" class="nav-pill">٣. الألماني الصحيح والمساعد</a>
-        <a href="#sec-4" class="nav-pill">٤. الأخطاء المستبدلة</a>
-        <a href="#sec-5" class="nav-pill">٥. رادار القواعد</a>
-        <a href="#sec-6" class="nav-pill">٦. الحافظة الذكية 📌</a>
-      </nav>
+      <!-- Click-Only Collapsible Tools & Quick Section Jumps Drawer (Closed by Default) -->
+      <div id="coach-tools-drawer" class="coach-tools-drawer">
+        <div class="coach-drawer-tools">
+          <button type="button" class="btn-header" id="btn-export-word" title="توليد وتحميل ملف Word .docx للحافظة">
+            <span>📄 Word (.docx)</span>
+          </button>
+          <button type="button" class="btn-header" id="btn-telegram-backup" title="نسخ قاعدة بيانات SQLite احتياطياً إلى تليجرام">
+            <span>📦 نسخ لتليجرام</span>
+          </button>
+          <button type="button" class="btn-header" id="btn-open-help" title="دليل الاستخدام السريع">
+            <span>💡 الدليل</span>
+          </button>
+        </div>
+
+        <nav class="nav-sections-bar" aria-label="التنقل بين الأقسام">
+          <a href="#sec-1" class="nav-pill">١. الإدخال</a>
+          <a href="#sec-2" class="nav-pill">٢. قبل التصحيح</a>
+          <a href="#sec-3" class="nav-pill">٣. الصحيح والمساعد</a>
+          <a href="#sec-4" class="nav-pill">٤. الأخطاء</a>
+          <a href="#sec-5" class="nav-pill">٥. رادار القواعد</a>
+          <a href="#sec-6" class="nav-pill">٦. الحافظة</a>
+        </nav>
+      </div>
     </header>
 
     <!-- Real Server Status Bar -->
@@ -463,6 +461,6 @@
   </div>
 
   <!-- Main Application Script -->
-  <script src="/static/app.js?v=49.0"></script>
+  <script src="/static/app.js?v=50.0"></script>
 </body>
 </html>

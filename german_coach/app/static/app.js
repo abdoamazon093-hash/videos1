@@ -158,13 +158,22 @@
   const importJsonFileInput = document.getElementById('import-json-file-input');
   const btnClearAllClips = document.getElementById('btn-clear-all-clips');
 
-  // Top Nav Actions
+  // Top Nav Actions & Click-Only Tools Drawer
   const btnExportWord = document.getElementById('btn-export-word');
   const btnClearTurns = document.getElementById('btn-clear-turns');
   const btnTelegramBackup = document.getElementById('btn-telegram-backup');
   const btnOpenHelp = document.getElementById('btn-open-help');
   const btnCloseHelp = document.getElementById('btn-close-help');
   const helpModal = document.getElementById('help-modal');
+  const toggleCoachMenuBtn = document.getElementById('toggle-coach-menu-btn');
+  const coachToolsDrawer = document.getElementById('coach-tools-drawer');
+
+  function setCoachMenuOpen(open) {
+    if (!coachToolsDrawer || !toggleCoachMenuBtn) return;
+    const shouldOpen = Boolean(open);
+    coachToolsDrawer.classList.toggle('open', shouldOpen);
+    toggleCoachMenuBtn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+  }
 
   // Toast
   const toastBox = document.getElementById('toast-box');
@@ -3811,13 +3820,43 @@
     });
 
     // Telegram Backup
-    btnTelegramBackup.addEventListener('click', triggerTelegramBackup);
+    if (btnTelegramBackup) {
+      btnTelegramBackup.addEventListener('click', () => {
+        setCoachMenuOpen(false);
+        triggerTelegramBackup();
+      });
+    }
+
+    // Click-Only Header Tools & Sections Drawer
+    if (toggleCoachMenuBtn && coachToolsDrawer) {
+      toggleCoachMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setCoachMenuOpen(!coachToolsDrawer.classList.contains('open'));
+      });
+      coachToolsDrawer.querySelectorAll('.nav-pill').forEach((link) => {
+        link.addEventListener('click', () => setCoachMenuOpen(false));
+      });
+      if (btnExportWord) {
+        btnExportWord.addEventListener('click', () => setCoachMenuOpen(false));
+      }
+    }
 
     // Help modal
-    btnOpenHelp.addEventListener('click', () => helpModal.classList.add('open'));
+    if (btnOpenHelp) {
+      btnOpenHelp.addEventListener('click', () => {
+        setCoachMenuOpen(false);
+        helpModal.classList.add('open');
+      });
+    }
     btnCloseHelp.addEventListener('click', () => helpModal.classList.remove('open'));
     helpModal.addEventListener('click', (e) => {
       if (e.target === helpModal) helpModal.classList.remove('open');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        setCoachMenuOpen(false);
+        helpModal.classList.remove('open');
+      }
     });
 
     // Notice close
@@ -3833,6 +3872,9 @@
   // Initialization
   // ============================================================================
   document.addEventListener('DOMContentLoaded', () => {
+    if (window.parent && window.parent !== window) {
+      document.body.classList.add('in-portal');
+    }
     setupEventListeners();
     setupSelectionPopup();
     checkServerHealth();

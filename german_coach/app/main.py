@@ -190,6 +190,16 @@ class HealthResponse(BaseModel):
 # System Endpoints
 # ============================================================================
 
+@app.get("/api/version", tags=["System"])
+async def get_version():
+    vf = BASE_DIR / "VERSION"
+    if vf.exists():
+        val = vf.read_text(encoding="utf-8").strip()
+        if val:
+            return {"version": val}
+    return {"version": "v45"}
+
+
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])
 async def health_check():
     """Returns server and database health, along with configuration status without leaking secret values."""

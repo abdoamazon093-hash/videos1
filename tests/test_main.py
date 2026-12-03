@@ -51,12 +51,17 @@ def test_coach_static_assets(client):
     assert "tab-btn-native" in res_js.text
     assert "strike-logic" in res_js.text
     assert "sec4Filter" in res_js.text
+    assert "setCoachMenuOpen" in res_js.text
 
 def test_coach_view(client):
     response = client.get("/coach/")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "German Coach" in response.text
+    assert "(v45)" in response.text
+    assert "DE Coach" in response.text
+    assert "toggle-coach-menu-btn" in response.text
+    assert "coach-tools-drawer" in response.text
     assert "btn-mic-stop" in response.text
     assert "tone-select" in response.text
     assert "sec2-legend-bar" in response.text
