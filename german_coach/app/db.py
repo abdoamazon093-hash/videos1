@@ -308,6 +308,24 @@ def save_correction(
         conn.close()
 
 
+def update_correction_details(
+    correction_id: int,
+    contextual_examples: Optional[List[str]] = None,
+) -> None:
+    """Updates contextual_examples on an existing corrections row after async Stage 2 completes."""
+    if not correction_id:
+        return
+    conn = get_connection()
+    try:
+        with conn:
+            conn.execute(
+                "UPDATE corrections SET contextual_examples = ? WHERE id = ?",
+                (json.dumps(contextual_examples or [], ensure_ascii=False), int(correction_id)),
+            )
+    finally:
+        conn.close()
+
+
 def get_history(limit: int = 20, offset: int = 0) -> List[Dict[str, Any]]:
     """Fetches the latest saved corrections with their categorized errors."""
     conn = get_connection()

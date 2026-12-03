@@ -41,6 +41,7 @@ from app.db import (
     set_cached_word,
     update_clip,
     update_clip_special_by_text,
+    update_correction_details,
 )
 from app.gemini_keys import (
     RATE_LIMIT_ARABIC_MSG,
@@ -56,6 +57,7 @@ from app.gemini_service import (
     correct_sentence,
     explain_clip,
     explain_word,
+    generate_correction_details,
     is_usage_meta_valid_v6,
     normalize_usage_meta,
 )
@@ -133,6 +135,14 @@ class CorrectionRequest(BaseModel):
     force_refresh: bool = Field(default=False, description="Whether to bypass SQLite cache and force a new AI generation.")
 
 
+class CorrectionDetailsRequest(BaseModel):
+    original_text: str = Field(..., min_length=1, max_length=2000, description="Original user sentence.")
+    direct_correction: Optional[str] = Field(default="", description="Corrected German sentence from Stage 1.")
+    level: str = Field(default="B2", pattern="^(B1|B2|C1|C2|b1|b2|c1|c2)$", description="Target CEFR level.")
+    tone: str = Field(default="du", pattern="^(du|Sie|DU|SIE)$", description="Social context / tone: du or Sie.")
+    correction_id: Optional[int] = Field(default=None, description="Optional Stage 1 corrections row ID to update.")
+
+
 class WordRequest(BaseModel):
     word: str = Field(..., min_length=1, max_length=250, description="German word or phrase to lookup.")
 
@@ -197,7 +207,7 @@ async def get_version():
         val = vf.read_text(encoding="utf-8").strip()
         if val:
             return {"version": val}
-    return {"version": "v45"}
+    return {"version": "v46"}
 
 
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])
@@ -310,6 +320,69 @@ async def correct_endpoint(payload: CorrectionRequest):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Unexpected server error: {str(e)}",
         )
+
+
+@app.post("/api/correct/details", status_code=status.HTTP_200_OK, tags=["Correction"])
+async def correct_details_endpoint(payload: CorrectionDetailsRequest):
+    """
+    Stage 2 Non-Blocking Details: fetches radar_rules and contextual_examples after Stage 1,
+    merges them into SQLite cache & history, and never blocks core correction latency.
+    """
+    clean_text = payload.original_text.strip()
+    target_level = payload.level.upper()
+    target_tone = "Sie" if payload.tone.lower() == "sie" else "du"
+    cache_key = normalize_cache_key(clean_text, target_level, target_tone)
+
+    t_start = time.perf_counter()
+    cached_result = get_cached_correction(cache_key)
+    if cached_result and cached_result.get("details_loaded"):
+        elapsed_ms = round((time.perf_counter() - t_start) * 1000, 2)
+        return {
+            "radar_rules": cached_result.get("radar_rules") or [],
+            "contextual_examples": cached_result.get("contextual_examples") or [],
+            "cached": True,
+            "elapsed_ms": elapsed_ms,
+        }
+
+    try:
+        details = await asyncio.to_thread(
+            generate_correction_details,
+            original_text=clean_text,
+            direct_correction=(payload.direct_correction or clean_text).strip(),
+            level=target_level,
+            tone=target_tone,
+        )
+        radar_rules = details.get("radar_rules") or []
+        contextual_examples = details.get("contextual_examples") or []
+
+        if payload.correction_id:
+            try:
+                update_correction_details(payload.correction_id, contextual_examples)
+            except Exception as db_err:
+                logger.warning(f"Failed updating correction details row: {db_err}")
+
+        if cached_result is not None:
+            cached_result["radar_rules"] = radar_rules
+            cached_result["contextual_examples"] = contextual_examples
+            cached_result["details_pending"] = False
+            cached_result["details_loaded"] = True
+            set_cached_correction(cache_key, target_level, cached_result)
+
+        elapsed_ms = round((time.perf_counter() - t_start) * 1000, 2)
+        return {
+            "radar_rules": radar_rules,
+            "contextual_examples": contextual_examples,
+            "cached": False,
+            "elapsed_ms": elapsed_ms,
+        }
+    except Exception as e:
+        logger.warning(f"Stage 2 details async fetch skipped cleanly: {e}")
+        return {
+            "radar_rules": [],
+            "contextual_examples": [],
+            "cached": False,
+            "elapsed_ms": round((time.perf_counter() - t_start) * 1000, 2),
+        }
 
 
 # ============================================================================

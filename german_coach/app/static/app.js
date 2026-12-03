@@ -20,12 +20,15 @@
     activeMicLang: null, // 'de-DE' | 'ar-EG'
     recognition: null,
     silenceTimer: null,
-    silenceDelayMs: 1800, // 1.8s silence debounce before auto-correcting speech
+    silenceDelayMs: [900, 1200, 1800].includes(parseInt(localStorage.getItem('coach_silence_ms') || '1200', 10))
+      ? parseInt(localStorage.getItem('coach_silence_ms'), 10)
+      : 1200, // 1.2s default silence debounce before auto-correcting speech
     correctionRequestId: 0, // Sequence ID to drop obsolete/stale in-flight responses
     micSilenceAutoStopTimer: null,
     lastSpeechTimestamp: 0,
     typingTimer: null,
     currentAbortController: null,
+    detailsAbortController: null,
     currentWordData: null,
     lastCorrection: null,
     lastSubmittedText: '',
@@ -167,6 +170,7 @@
   const helpModal = document.getElementById('help-modal');
   const toggleCoachMenuBtn = document.getElementById('toggle-coach-menu-btn');
   const coachToolsDrawer = document.getElementById('coach-tools-drawer');
+  const silenceDelaySelect = document.getElementById('silence-delay-select');
 
   function setCoachMenuOpen(open) {
     if (!coachToolsDrawer || !toggleCoachMenuBtn) return;
@@ -543,14 +547,14 @@
         // Reset silence timer on any speech event (cancels premature mid-sentence submissions)
         clearTimeout(state.silenceTimer);
 
-        // Debounce: Wait for 1.8s of complete silence before sending auto-correction
+        // Debounce: Wait for configured silence delay (default 1.2s) before sending auto-correction
         const textToSubmit = mainInput.value.trim();
         if (textToSubmit.length >= 3 && textToSubmit !== state.lastSubmittedText) {
           state.silenceTimer = setTimeout(() => {
             if (!state.isTtsSpeaking) {
               submitCorrection(true, true);
             }
-          }, state.silenceDelayMs || 1800);
+          }, state.silenceDelayMs || 1200);
         }
       };
 
@@ -808,10 +812,15 @@
       return;
     }
 
-    // Cancel previous in-flight request and generate a new sequence ID
+    // Cancel previous in-flight Stage 1 & Stage 2 requests and generate a new sequence ID
     if (state.currentAbortController) {
       try {
         state.currentAbortController.abort();
+      } catch {}
+    }
+    if (state.detailsAbortController) {
+      try {
+        state.detailsAbortController.abort();
       } catch {}
     }
     state.currentAbortController = new AbortController();
@@ -931,6 +940,12 @@
         }
       }
 
+      const needsStage2Details = (
+        !result.is_correct &&
+        !result.details_loaded &&
+        !(Array.isArray(result.radar_rules) && result.radar_rules.length > 0)
+      );
+
       // REPLACE (استبدال تام بدل الإضافة): Overwrite the current active passage
       state.sessionPassages = [{
         original: original,
@@ -944,6 +959,8 @@
         errors: taggedErrors,
         replacements: replacements,
         radarRules: result.radar_rules || [],
+        contextualExamples: result.contextual_examples || [],
+        detailsLoading: needsStage2Details,
         summaryAr: result.summary_ar || '',
         isCorrect: !!result.is_correct,
       }];
@@ -960,7 +977,7 @@
       }
       updateSessionStatsUI();
 
-      // Render sections with the single unified result
+      // Render core sections immediately (Stage 1 Fast Core!)
       renderSection2();
       renderSection3();
       renderSection4();
@@ -976,7 +993,12 @@
       }
 
       updateLiveStatus(result.cached ? '⚡ تم التصحيح الفوري (كاش)' : '✅ تم التصحيح والتحليل بنجاح');
-      showToast(result.cached ? '⚡ استجابة فورية من كاش SQLite' : '✅ تم التصحيح والتحليل بنجاح', 2000);
+      showToast(result.cached ? '⚡ استجابة فورية من كاش SQLite' : '✅ تم التصحيح السريع بنجاح', 1800);
+
+      // Stage 2: Non-Blocking Async Details (radar_rules + contextual_examples)
+      if (needsStage2Details) {
+        fetchCorrectionDetailsAsync(requestId, result);
+      }
 
     } catch (err) {
       if (err.name === 'AbortError' || requestId !== state.correctionRequestId) return; // Silently discarded
@@ -987,6 +1009,52 @@
         btnSubmitCorrect.disabled = false;
         spinnerCorrect.style.display = 'none';
         state.currentAbortController = null;
+      }
+    }
+  }
+
+  // Stage 2 Non-Blocking Details Fetch (/api/correct/details)
+  async function fetchCorrectionDetailsAsync(requestId, stage1Result) {
+    if (!stage1Result || stage1Result.is_correct) return;
+    const ctrl = new AbortController();
+    state.detailsAbortController = ctrl;
+    try {
+      const res = await fetch('/api/correct/details', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          original_text: stage1Result.original_text || '',
+          direct_correction: stage1Result.direct_correction || stage1Result.corrected_text || '',
+          level: stage1Result.level || state.level,
+          tone: stage1Result.tone || state.tone,
+          correction_id: stage1Result.id || null,
+        }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok || requestId !== state.correctionRequestId) return;
+      const details = await res.json();
+      if (requestId !== state.correctionRequestId) return;
+
+      if (state.lastCorrection) {
+        state.lastCorrection.radar_rules = details.radar_rules || [];
+        state.lastCorrection.contextual_examples = details.contextual_examples || [];
+        state.lastCorrection.details_loaded = true;
+      }
+      if (state.sessionPassages[0]) {
+        state.sessionPassages[0].radarRules = details.radar_rules || [];
+        state.sessionPassages[0].contextualExamples = details.contextual_examples || [];
+        state.sessionPassages[0].detailsLoading = false;
+      }
+      renderSection5();
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      if (requestId === state.correctionRequestId && state.sessionPassages[0]) {
+        state.sessionPassages[0].detailsLoading = false;
+        renderSection5();
+      }
+    } finally {
+      if (state.detailsAbortController === ctrl) {
+        state.detailsAbortController = null;
       }
     }
   }
@@ -1501,10 +1569,14 @@
 
     if (allRules.length === 0) {
       if (state.sessionPassages.length > 0) {
-        radarRulesContainer.innerHTML = `
-          <div style="background:#FFFFFF; border:1px solid var(--sec5-border); border-radius:var(--radius-md); padding:12px; color:#0891B2;">
-            لا توجد تراكيب نحوية متقدمة إضافية مرصودة في هذه الجملة.
-          </div>`;
+        const isDetailsPending = state.sessionPassages.some((p) => p.detailsLoading);
+        radarRulesContainer.innerHTML = isDetailsPending
+          ? `<div style="background:#FFFFFF; border:1px solid var(--sec5-border); border-radius:var(--radius-md); padding:10px 12px; color:#0891B2; font-weight:600; font-size:0.86rem;">
+              ⏳ جاري تحليل قواعد B2–C2 والأمثلة السياقية بالخلفية...
+             </div>`
+          : `<div style="background:#FFFFFF; border:1px solid var(--sec5-border); border-radius:var(--radius-md); padding:12px; color:#0891B2;">
+              لا توجد تراكيب نحوية متقدمة إضافية مرصودة في هذه الجملة.
+             </div>`;
       }
       return;
     }
@@ -3561,9 +3633,9 @@
         return;
       }
 
-      // Controlled debounce while typing: 1000ms on sentence punctuation, 1600ms on natural pause
+      // Snappy debounce while typing: 800ms on sentence punctuation, 1200ms on natural pause
       const isSentenceEnd = /[.!?؟\n]$/.test(text);
-      const delay = isSentenceEnd ? 1000 : 1600;
+      const delay = isSentenceEnd ? 800 : 1200;
 
       updateLiveStatus('⚡ جاري المتابعة التلقائية...');
 
@@ -3827,7 +3899,16 @@
       });
     }
 
-    // Click-Only Header Tools & Sections Drawer
+    // Click-Only Header Tools & Sections Drawer + Speech Pause Sensitivity Selector
+    if (silenceDelaySelect) {
+      silenceDelaySelect.value = String(state.silenceDelayMs || 1200);
+      silenceDelaySelect.addEventListener('change', () => {
+        const val = parseInt(silenceDelaySelect.value, 10) || 1200;
+        state.silenceDelayMs = val;
+        try { localStorage.setItem('coach_silence_ms', String(val)); } catch (_) {}
+        showToast(`🎙️ تم ضبط مهلة التوقف الصوتي على ${(val / 1000).toFixed(1)} ثانية`, 1800);
+      });
+    }
     if (toggleCoachMenuBtn && coachToolsDrawer) {
       toggleCoachMenuBtn.addEventListener('click', (e) => {
         e.stopPropagation();

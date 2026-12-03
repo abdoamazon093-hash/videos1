@@ -19,7 +19,7 @@ GEMINI_API_KEYS: list = [
 ]
 if GEMINI_API_KEY and GEMINI_API_KEY not in GEMINI_API_KEYS:
     GEMINI_API_KEYS.insert(0, GEMINI_API_KEY)
-GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite").strip()
+GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
 # Telegram Configuration
 TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()

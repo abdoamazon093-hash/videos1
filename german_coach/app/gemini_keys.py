@@ -6,6 +6,7 @@ from typing import Dict, Iterator, List, Optional, Tuple
 
 DEFAULT_COOLDOWN_SECONDS = 55.0
 PER_DAY_MODEL_COOLDOWN_SECONDS = 600.0
+MODEL_UNAVAILABLE_COOLDOWN_SECONDS = 90.0
 RATE_LIMIT_ARABIC_MSG = (
     "⏳ وصلنا للحد المجاني المؤقت للطلبات (15 طلب/دقيقة). "
     "انتظر بضع ثوانٍ ثم اضغط إعادة المحاولة."
@@ -14,6 +15,7 @@ RATE_LIMIT_ARABIC_MSG = (
 _LOCK = threading.Lock()
 _PAIR_COOLDOWN_UNTIL: Dict[Tuple[str, str], float] = {}
 _KEY_COOLDOWN_UNTIL: Dict[str, float] = {}
+_MODEL_COOLDOWN_UNTIL: Dict[str, float] = {}
 _ACTIVE_LIVE_REQUESTS = 0
 _LAST_LIVE_REQUEST_TS = 0.0
 
@@ -68,6 +70,39 @@ def is_rate_limit_error(err_or_text: object) -> bool:
     return "429" in s or "RESOURCE_EXHAUSTED" in s or "QUOTA" in s or "RATE LIMIT" in s
 
 
+def is_model_unavailable_error(err_or_text: object) -> bool:
+    s = str(err_or_text or "").upper()
+    return any(
+        tok in s
+        for tok in (
+            "503",
+            "UNAVAILABLE",
+            "HIGH DEMAND",
+            "504",
+            "DEADLINE_EXCEEDED",
+            "TIMED OUT",
+            "TIMEOUT",
+            "404",
+            "NOT_FOUND",
+        )
+    )
+
+
+def mark_model_unavailable(
+    model_name: Optional[str],
+    cooldown_seconds: float = MODEL_UNAVAILABLE_COOLDOWN_SECONDS,
+) -> None:
+    """Places an unhealthy/overloaded model (503/504/timeout) into global cooldown across all keys."""
+    if not model_name:
+        return
+    now = time.monotonic()
+    with _LOCK:
+        _MODEL_COOLDOWN_UNTIL[model_name] = max(
+            _MODEL_COOLDOWN_UNTIL.get(model_name, 0.0),
+            now + cooldown_seconds,
+        )
+
+
 def mark_rate_limited(
     api_key: str,
     model_name: Optional[str] = None,
@@ -108,6 +143,8 @@ def get_available_key_model_pairs(
     pairs: List[Tuple[str, str]] = []
     with _LOCK:
         for model_name in models:
+            if now < _MODEL_COOLDOWN_UNTIL.get(model_name, 0.0):
+                continue
             for api_key in keys:
                 pair_until = _PAIR_COOLDOWN_UNTIL.get((api_key, model_name), 0.0)
                 key_until = _KEY_COOLDOWN_UNTIL.get(api_key, 0.0)
@@ -122,6 +159,7 @@ def clear_cooldowns() -> None:
     with _LOCK:
         _PAIR_COOLDOWN_UNTIL.clear()
         _KEY_COOLDOWN_UNTIL.clear()
+        _MODEL_COOLDOWN_UNTIL.clear()
         _ACTIVE_LIVE_REQUESTS = 0
         _LAST_LIVE_REQUEST_TS = 0.0
 
@@ -171,10 +209,23 @@ def generate_with_key_rotation(
         return None, None
 
     pairs = get_available_key_model_pairs(keys, models)
+    allow_cooled_fallback = False
     if not pairs:
-        if raise_on_rate_limit:
-            raise GeminiRateLimitError()
-        return None, GeminiRateLimitError()
+        now = time.monotonic()
+        has_uncooled_key = any(now >= _KEY_COOLDOWN_UNTIL.get(k, 0.0) for k in keys)
+        if has_uncooled_key and models:
+            earliest_model = min(models, key=lambda m: _MODEL_COOLDOWN_UNTIL.get(m, 0.0))
+            pairs = [
+                (k, earliest_model)
+                for k in keys
+                if now >= _KEY_COOLDOWN_UNTIL.get(k, 0.0)
+                and now >= _PAIR_COOLDOWN_UNTIL.get((k, earliest_model), 0.0)
+            ]
+            allow_cooled_fallback = bool(pairs)
+        if not pairs:
+            if raise_on_rate_limit:
+                raise GeminiRateLimitError()
+            return None, GeminiRateLimitError()
 
     last_err: Optional[Exception] = None
     saw_rate_limit = False
@@ -184,6 +235,7 @@ def generate_with_key_rotation(
             if (
                 now < _PAIR_COOLDOWN_UNTIL.get((api_key, model_name), 0.0)
                 or now < _KEY_COOLDOWN_UNTIL.get(api_key, 0.0)
+                or (not allow_cooled_fallback and now < _MODEL_COOLDOWN_UNTIL.get(model_name, 0.0))
             ):
                 continue
         try:
@@ -204,6 +256,12 @@ def generate_with_key_rotation(
                 if logger_obj:
                     logger_obj.warning(
                         f"Gemini 429 on key={mask_key(api_key)} model={model_name}; rotating immediately."
+                    )
+            elif is_model_unavailable_error(err):
+                mark_model_unavailable(model_name)
+                if logger_obj:
+                    logger_obj.warning(
+                        f"Gemini unavailable ({type(err).__name__}) on model={model_name}; cooling model for {MODEL_UNAVAILABLE_COOLDOWN_SECONDS:.0f}s."
                     )
             else:
                 if logger_obj:

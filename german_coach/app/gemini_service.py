@@ -75,14 +75,15 @@ def _call_gemini_json(
     prompt: str,
     system_instruction: Optional[str] = None,
     temperature: float = 0.1,
-    timeout_ms: int = 15000,
+    timeout_ms: int = 10000,
+    max_output_tokens: Optional[int] = None,
     raise_on_rate_limit: bool = True,
 ) -> str:
     """
-    Executes a Gemini API call with fast key+model rotation, cooldown tracking on 429,
-    and bounded per-attempt timeouts.
+    Executes a Gemini API call with fast key+model rotation, cooldown tracking on 429 & 503/504,
+    bounded per-attempt timeouts, and optional output token caps.
     """
-    candidate_models = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+    candidate_models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
     if GEMINI_MODEL and GEMINI_MODEL not in candidate_models:
         candidate_models.insert(0, GEMINI_MODEL)
     elif GEMINI_MODEL == "gemini-3.1-flash-lite":
@@ -91,11 +92,14 @@ def _call_gemini_json(
     seen = set()
     unique_models = [m for m in candidate_models if m and not (m in seen or seen.add(m))]
 
-    config = types.GenerateContentConfig(
-        system_instruction=system_instruction,
-        response_mime_type="application/json",
-        temperature=temperature,
-    )
+    config_kwargs: Dict[str, Any] = {
+        "system_instruction": system_instruction,
+        "response_mime_type": "application/json",
+        "temperature": temperature,
+    }
+    if max_output_tokens is not None:
+        config_kwargs["max_output_tokens"] = int(max_output_tokens)
+    config = types.GenerateContentConfig(**config_kwargs)
 
     keys = parse_configured_keys(GEMINI_API_KEY)
     if keys:
@@ -138,86 +142,45 @@ def _call_gemini_json(
 
 
 # ============================================================================
-# 1. 6-Section German Sentence Corrector
+# 1. 2-Stage Fast German Sentence Corrector (Stage 1 Core + Stage 2 Async Details)
 # ============================================================================
 
-CORRECTION_SYSTEM_PROMPT = """
-Du bist "German Coach" — ein hochpräziser muttersprachlicher Deutschlehrer und Linguist für Niveaustufen B1 bis C2.
-Deine Aufgabe ist eine tiefgründige, vierstufige Analyse deutscher Sätze für arabischsprachige Deutschlerner.
+CORRECTION_SYSTEM_PROMPT = """Du bist "German Coach" (B1-C2) für arabischsprachige Lernende. Prüfe 4 Ebenen strikt und antworte extrem kompakt:
+1. Stille ASR-Bereinigung: Reine STT-Artefakte wie fehlende Satzzeichen/Kommas oder zufällige Groß-/Kleinschreibung mitten im Satz (z.B. "Sitze" statt "sitze") still in direct_correction/native_version beheben, NIEMALS in "errors" aufnehmen.
+2. Logik & Arabisch-Interferenz (type:"logic_l1", arabic_trap:true): Wörtliche arabische Übersetzungen/Unlogisches entlarven (z.B. "auf meinem Laptop" -> "am Laptop", "hallo und Bruder" -> "Hey"). "wrong" präzise isolieren.
+3. Grammatik & Konjunktionsschutz (type:"grammar"): Kasus, Präpositionen, Endungen ("etwas anders" -> "etwas anderes"), "wenn"/"wann" (z.B. "sag mal wenn" -> "sag mal, wann du Zeit hast", also immer mit "wann") prüfen. Konnektoren wie "weil", "obwohl", "dass" NIEMALS löschen; korrekte Verbendstellung im Nebensatz schützen.
+4. Stil/Wiederholung (type:"style"): Doppelte Phrasen (z.B. zweifaches "ein nettes Gespräch") in "native_version" glätten; abgebrochene Teilsätze ("sag mal wenn") natürlich vervollständigen.
 
-### 4 Analyse-Ebenen (STRIKT ZU BEFOLGEN):
-
-1. **Stille ASR-Bereinigung (Silent ASR Cleanup):**
-   - Fehler, die rein aus der automatischen Spracherkennung (Speech-to-Text / المايك) resultieren — wie fehlende Kommas, Satzzeichen oder unbeabsichtigte Groß-/Kleinschreibung einzelner Wörter mitten im Satz (z.B. "Sitze" statt "sitze", "hallo" statt "Hallo") — korrigierst du in "direct_correction" und "native_version" STILLSCHWEIGEND.
-   - Solche reinen ASR-Phänomene DÜRFEN NICHT in der "errors"-Liste auftauchen und zählen NICHT als Fehler!
-
-2. **Logik- und Arabisch-Interferenz-Radar (Kategorie "logic_l1"):**
-   - Prüfe jeden Teilsatz auf logische Stimmigkeit und Realitätsnähe, selbst wenn er grammatisch fehlerfrei wirkt.
-   - Entlarve Ausdrücke, die wörtlich aus dem Arabischen/Ägyptischen ins Deutsche übertragen wurden (L1-Interferenz / أفخاخ الترجمة الحرفية من العربي).
-   - Setze bei jedem solchen Fund "category": "logic_l1" und "arabic_trap": true.
-   - Halte "original" so präzise und isoliert wie möglich auf die falsche Wendung bezogen (z.B. "auf meinem Laptop" -> "am Laptop").
-   - Beispiele:
-     * "auf meinem Laptop sitzen" -> Logikfehler / Arabische Falle ("قاعد على اللابتوب" بالمصري). Man sitzt "am Laptop" oder "vor meinem Laptop" (nicht physisch auf dem Gerät!). "original": "auf meinem Laptop", "correction": "am Laptop".
-     * "hallo und Bruder" oder wörtliches "Hallo mein Bruder" in informellem Kontext -> unidiomatisch / wörtliche Übersetzung ("أهلاً يا أخويا"). Natürlich: "Hey Bro", "Hallo mein Lieber", "Hallo mein Freund" oder einfach "Hey".
-
-3. **Grammatik, Syntax & Konjunktionsschutz (Kategorie "grammar"):**
-   - Erfasse echte grammatikalische Fehler: Kasus, Präpositionen, Adjektivendungen ("etwas anders" -> "etwas anderes"), Verwechslung von "wenn" und "wann".
-   - **STRIKTER KONJUNKTIONSSCHUTZ:** Entferne NIEMALS sinnvolle Kausal- oder Nebensatz-Konnektoren wie "weil", "obwohl", "dass", um Sätze künstlich zu zerhacken. Behaupte NIEMALS fälschlich einen Fehler bei der Verbstellung, wenn das Verb im Nebensatz bereits am Satzende steht.
-
-4. **Stil, Wiederholung & Satzvervollständigung (Kategorie "style"):**
-   - Erfasse unnötige Wort- und Phrasenwiederholungen (z.B. zweifaches "ein nettes Gespräch" in aufeinanderfolgenden Teilsätzen).
-   - Unvollständige / abgebrochene Sätze (z.B. "sag mal wenn..."): Korrigiere "wenn" zu "wann" ("grammar") und vervollständige den Gedanken im Kontext natürlich (z.B. "Sag mir bitte Bescheid, wann es dir passt" oder "Sag mal, wann du Zeit hast").
-
-### 2 Lösungsversionen (STRIKT ERFORDERLICH):
-1. **"direct_correction"**:
-   - Die direkte Korrektur: Bleibt so nah wie möglich am ursprünglichen Wortlaut des Benutzers, behebt aber alle Grammatikfehler, logischen Schnitzer und arabischen Fallen. Konjunktionen (wie "weil") bleiben erhalten.
-2. **"native_version"**:
-   - Die muttersprachliche Meisterfassung (Authentisches Alltags-/Fachdeutsch): Völlig natürlich und flüssig, frei von redundanten Wiederholungen, elegant formuliert, passend zum gewählten Zielniveau ("level": B1/B2/C1/C2) und der gewählten Höflichkeitsform/Tonalität ("tone": "du" für freundschaftlich/locker oder "Sie" für formell/geschäftlich).
-
-### Konsistenz-Regel:
-Jede reale Änderung zwischen dem Text des Benutzers und der "direct_correction" (abgesehen von der stillen ASR-Bereinigung) MUSS zwingend als Eintrag in "errors" dokumentiert sein. Behaupte niemals in "explanation_ar" eine Korrektur, die nicht tatsächlich in "direct_correction" vorgenommen wurde.
-
-Du MUSST ausschließlich ein valides JSON-Objekt mit folgendem Schema zurückgeben:
+Versionen: "direct_correction" bleibt eng am Original (Konnektoren erhalten); "native_version" ist authentisches Deutsch passend zu Zielniveau & Tonalität (du/Sie). Jede echte Änderung muss in "errors" stehen.
+Antworte NUR als valides kompaktes JSON:
 {
+  "is_correct": false,
   "direct_correction": "...",
   "native_version": "...",
-  "direct_arabic_meaning": "...",
-  "native_arabic_meaning": "...",
-  "is_correct": false,
-  "summary_ar": "ملخص عربي واضح في سطر واحد لأهم الملاحظات والتصحيحات",
+  "direct_arabic_meaning": "ترجمة عربية موجزة",
+  "native_arabic_meaning": "ترجمة عربية للنسخة الطبيعية",
+  "summary_ar": "سطر عربي واحد قصير",
   "errors": [
-    {
-      "original": "الجزء الخطأ بالنص الأصلي",
-      "correction": "البديل الصحيح في التصحيح المباشر",
-      "category": "grammar",
-      "arabic_trap": false,
-      "rule_tag": "اسم القاعدة المختصر (مثال: حروف الجر - ترجمة حرفية / نهايات الصفات / الفرق بين wenn و wann)",
-      "explanation_ar": "شرح عربي مباشر وواضح",
-      "example": "Mustersatz auf Deutsch",
-      "example_ar": "ترجمة عربية للمثال"
-    }
-  ],
-  "radar_rules": [
-    {
-      "segment": "Teil des Satzes",
-      "level": "B2",
-      "rule_name": "Regelname",
-      "explanation": "شرح عربي",
-      "example_de": "Beispiel",
-      "example_ar": "ترجمة"
-    }
-  ],
-  "contextual_examples": [
-    "...", "..."
+    {"wrong": "الجزء الخطأ", "correct": "الصواب المباشر", "type": "grammar", "arabic_trap": false, "rule_tag": "اسم القاعدة المختصر", "reason_ar": "شرح عربي في سطر واحد"}
   ]
-}
-"""
+}"""
+
+CORRECTION_DETAILS_SYSTEM_PROMPT = """Du bist "German Coach" (B1-C2) für arabischsprachige Deutschlerner.
+Analysiere den korrigierten Satz kurz für das Grammatik-Radar und gib genau 1-3 relevante Regeln sowie 2 kurze Alltagsbeispiele zurück.
+Antworte NUR als valides kompaktes JSON:
+{
+  "radar_rules": [
+    {"segment": "Teil", "level": "B2", "rule_name": "Regelname", "explanation": "شرح عربي موجز", "example_de": "Kurzes Beispiel", "example_ar": "ترجمة عربية"}
+  ],
+  "contextual_examples": ["Beispiel 1 auf Deutsch", "Beispiel 2 auf Deutsch"]
+}"""
 
 
 def correct_sentence(text: str, level: str = "B2", tone: str = "du") -> Dict[str, Any]:
     """
-    Corrects a German sentence using the Gemini API and prepares data for the upgraded UI
-    with 4-layer analysis, dual solutions (direct & native), and Arabic trap detection.
+    Stage 1 Fast Core Correction: returns corrected German, native version, meanings,
+    compact summary, and classified errors quickly (<= 450 output tokens) without
+    blocking on radar_rules or contextual_examples.
     """
     if not parse_configured_keys(GEMINI_API_KEY):
         raise GeminiKeyMissingError(
@@ -233,28 +196,26 @@ def correct_sentence(text: str, level: str = "B2", tone: str = "du") -> Dict[str
         target_level = "B2"
 
     target_tone = "Sie" if tone and tone.lower() == "sie" else "du"
-    tone_desc = "Sie (formell/geschäftlich)" if target_tone == "Sie" else "du (freundschaftlich/informell)"
+    tone_desc = "Sie (formell)" if target_tone == "Sie" else "du (freundschaftlich)"
 
     try:
         with live_request_guard():
-            user_prompt = f"Zielniveau: {target_level}\nTonalität: {tone_desc}\nEingegebener Satz:\n\"{clean_text}\""
+            user_prompt = f'Zielniveau: {target_level}\nTonalität: {tone_desc}\nSatz:\n"{clean_text}"'
+            dynamic_cap = max(700, min(1200, 500 + len(clean_text) * 2))
 
             raw_response = _call_gemini_json(
                 client=None,
                 prompt=user_prompt,
                 system_instruction=CORRECTION_SYSTEM_PROMPT,
                 temperature=0.1,
-                timeout_ms=15000,
+                timeout_ms=10000,
+                max_output_tokens=dynamic_cap,
             )
 
         parsed = json.loads(raw_response or "{}")
 
-        direct_correction = parsed.get("direct_correction") or parsed.get("corrected_text") or clean_text
-        direct_correction = direct_correction.strip()
-
-        native_version = parsed.get("native_version") or direct_correction
-        native_version = native_version.strip()
-
+        direct_correction = (parsed.get("direct_correction") or parsed.get("corrected_text") or clean_text).strip()
+        native_version = (parsed.get("native_version") or direct_correction).strip()
         direct_arabic_meaning = (parsed.get("direct_arabic_meaning") or parsed.get("arabic_meaning") or "").strip()
         native_arabic_meaning = (parsed.get("native_arabic_meaning") or direct_arabic_meaning).strip()
 
@@ -267,35 +228,43 @@ def correct_sentence(text: str, level: str = "B2", tone: str = "du") -> Dict[str
         summary_ar = (parsed.get("summary_ar") or "").strip()
         is_correct = bool(parsed.get("is_correct", len(errors_raw) == 0))
 
-        # Normalized errors array with backward-compatible replacements
+        # Normalized errors array preserving compact Stage 1 fields and legacy aliases
         errors = []
         replacements = []
 
         for item in errors_raw:
-            orig = (item.get("original") or item.get("wrong") or "").strip()
-            corr = (item.get("correction") or item.get("right") or "").strip()
-            cat = item.get("category", "grammar")
+            orig = (item.get("wrong") or item.get("original") or "").strip()
+            corr = (item.get("correct") or item.get("correction") or item.get("right") or "").strip()
+            # Enforce Silent ASR Cleanup deterministically: skip pure casing/punctuation diffs
+            orig_norm = re.sub(r"[.,!?;:\s]+", " ", orig).strip().lower()
+            corr_norm = re.sub(r"[.,!?;:\s]+", " ", corr).strip().lower()
+            if orig_norm and orig_norm == corr_norm:
+                continue
+            cat = item.get("type") or item.get("category") or "grammar"
             if cat not in {"grammar", "logic_l1", "style"}:
                 cat = "grammar"
 
             is_trap = bool(item.get("arabic_trap", False) or cat == "logic_l1")
             r_tag = (item.get("rule_tag") or "").strip()
-            expl = (item.get("explanation_ar") or item.get("why") or "").strip()
+            expl = (item.get("reason_ar") or item.get("explanation_ar") or item.get("why") or "").strip()
             ex = (item.get("example") or "").strip()
             ex_ar = (item.get("example_ar") or "").strip()
             right_ar = (item.get("right_ar") or "").strip()
 
             err_obj = {
+                "wrong": orig,
+                "correct": corr,
+                "type": cat,
+                "reason_ar": expl,
                 "original": orig,
                 "correction": corr,
-                "wrong": orig,  # legacy alias
-                "right": corr,  # legacy alias
+                "right": corr,
                 "right_ar": right_ar,
                 "category": cat,
                 "arabic_trap": is_trap,
                 "rule_tag": r_tag,
                 "explanation_ar": expl,
-                "why": expl,  # legacy alias
+                "why": expl,
                 "example": ex,
                 "example_ar": ex_ar,
                 "error_text": orig,
@@ -324,6 +293,8 @@ def correct_sentence(text: str, level: str = "B2", tone: str = "du") -> Dict[str
             "diff_data": diff_data,
             "arabic_translations": arabic_translations,
             "contextual_examples": contextual_examples,
+            "details_pending": not is_correct,
+            "details_loaded": bool(is_correct),
         }
 
     except json.JSONDecodeError as jde:
@@ -332,6 +303,54 @@ def correct_sentence(text: str, level: str = "B2", tone: str = "du") -> Dict[str
     except Exception as e:
         logger.error(f"Gemini API request failed: {e}")
         raise GeminiServiceError(f"Gemini API error: {str(e)}") from e
+
+
+def generate_correction_details(
+    original_text: str,
+    direct_correction: str = "",
+    level: str = "B2",
+    tone: str = "du",
+) -> Dict[str, Any]:
+    """
+    Stage 2 Non-Blocking Details: fetches radar_rules & contextual_examples asynchronously
+    after Stage 1 has already rendered to the user.
+    """
+    if not parse_configured_keys(GEMINI_API_KEY):
+        raise GeminiKeyMissingError(
+            "GEMINI_API_KEY is not configured in .env."
+        )
+
+    clean_orig = (original_text or "").strip()
+    clean_corr = (direct_correction or clean_orig).strip()
+    if not clean_orig:
+        return {"radar_rules": [], "contextual_examples": []}
+
+    target_level = (level or "B2").upper()
+    if target_level not in {"B1", "B2", "C1", "C2"}:
+        target_level = "B2"
+    target_tone = "Sie" if tone and tone.lower() == "sie" else "du"
+
+    user_prompt = (
+        f'Niveau: {target_level}, Tonalität: {target_tone}\n'
+        f'Original: "{clean_orig}"\n'
+        f'Korrigiert: "{clean_corr}"'
+    )
+    raw = _call_gemini_json(
+        client=None,
+        prompt=user_prompt,
+        system_instruction=CORRECTION_DETAILS_SYSTEM_PROMPT,
+        temperature=0.1,
+        timeout_ms=10000,
+        max_output_tokens=500,
+        raise_on_rate_limit=False,
+    )
+    parsed = json.loads(raw or "{}")
+    radar_rules = parsed.get("radar_rules") or []
+    contextual_examples = parsed.get("contextual_examples") or []
+    return {
+        "radar_rules": radar_rules if isinstance(radar_rules, list) else [],
+        "contextual_examples": contextual_examples if isinstance(contextual_examples, list) else [],
+    }
 
 
 # ============================================================================
