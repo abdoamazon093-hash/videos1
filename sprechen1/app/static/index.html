@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v40)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v41)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -1015,6 +1015,25 @@
       color: #ffffff;
       border-color: #059669;
     }
+    .syn-own-btn {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid #fde68a;
+      background: #fffbeb;
+      color: #b45309;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      direction: rtl;
+    }
+    .syn-own-btn:hover,
+    .syn-own-btn.active {
+      background: #d97706;
+      color: #ffffff;
+      border-color: #d97706;
+    }
     .syn-other-ctx-pill {
       font-size: 10px;
       font-weight: 800;
@@ -1090,6 +1109,17 @@
       background: #10b981;
       color: #022c22;
       border-color: #10b981;
+    }
+    #vocab-clips-drawer .syn-own-btn {
+      background: rgba(120, 53, 15, 0.45);
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.4);
+    }
+    #vocab-clips-drawer .syn-own-btn:hover,
+    #vocab-clips-drawer .syn-own-btn.active {
+      background: #f59e0b;
+      color: #1c1917;
+      border-color: #f59e0b;
     }
     #vocab-clips-drawer .syn-other-ctx-pill {
       background: rgba(120, 53, 15, 0.4);
@@ -1662,7 +1692,7 @@
               <span class="text-lg p-1 bg-sky-500/20 rounded-lg border border-sky-400/30">📚</span>
               <span class="text-sm sm:text-base font-black tracking-tight flex items-center gap-1.5">
                 <span>Vocab Tutor</span>
-                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v40</span>
+                <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full">v41</span>
               </span>
             </a>
           </div>
@@ -3671,18 +3701,86 @@
         return Array.from(new Set(tokens)).sort((a, b) => b.length - a.length);
       }
 
+      const _SEPARABLE_PREFIX_LIST = [
+        'zusammen', 'zurück', 'weiter', 'hinein', 'herein', 'heraus', 'hinaus',
+        'vorbei', 'voran', 'fest', 'nach', 'auf', 'aus', 'bei', 'ein', 'her',
+        'hin', 'los', 'mit', 'vor', 'weg', 'ab', 'an', 'zu'
+      ];
+      const _NON_SEP_VERB_TOKENS = new Set(['arbeiten', 'antworten', 'atmen', 'altern', 'ahnen', 'angeln', 'ankern', 'einigen', 'zufrieden', 'zusammen']);
+
+      function _buildVerbStemPattern(stem) {
+        let esc = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        // Handle e<->i/ie and umlaut stem vowel shifts (nehmen->nimmt, fallen->fällt, lassen->lässt, sehen->sieht)
+        if (esc.includes('nehm')) esc = esc.replace('nehm', '(?:nehm|nimm)');
+        else if (esc.includes('seh')) esc = esc.replace('seh', '(?:seh|sieh)');
+        else if (esc.includes('geb')) esc = esc.replace('geb', '(?:geb|gib)');
+        else if (esc.includes('tret')) esc = esc.replace('tret', '(?:tret|tritt)');
+        else esc = esc.replace(/au/i, '(?:au|äu)').replace(/a(?![eiu])/i, '(?:a|ä)').replace(/o(?![eu])/i, '(?:o|ö)');
+        return esc;
+      }
+
+      function extractStarterTargetParts(wordText) {
+        const raw = String(wordText || '');
+        const splitPrefixes = [];
+        const stemParts = [];
+
+        // Detect explicit slash form like "ab/sacken", "aus/helfen"
+        const slashRx = /([A-Za-zÄÖÜäöüß]+)\s*\/\s*([A-Za-zÄÖÜäöüß]+)/g;
+        let sm;
+        while ((sm = slashRx.exec(raw)) !== null) {
+          const pref = sm[1].toLowerCase();
+          const verb = sm[2].toLowerCase();
+          if (pref.length >= 2) splitPrefixes.push(pref);
+          if (verb.length >= 3) {
+            const vStem = verb.length >= 6 ? verb.slice(0, verb.length - 2) : (verb.endsWith('en') ? verb.slice(0, -2) : verb);
+            if (vStem.length >= 3) stemParts.push(_buildVerbStemPattern(vStem));
+          }
+        }
+
+        const tokens = extractStarterTargetTokens(raw);
+        for (const t of tokens) {
+          const stem = t.length >= 6 ? t.slice(0, t.length - 2) : t;
+          stemParts.push(_buildVerbStemPattern(stem));
+          if (!_NON_SEP_VERB_TOKENS.has(t) && !t.endsWith('ieren') && /(?:en|ern|eln)$/.test(t)) {
+            for (const p of _SEPARABLE_PREFIX_LIST) {
+              if (t.startsWith(p) && t.length - p.length >= 5) {
+                const rest = t.slice(p.length);
+                if (!rest.startsWith('ge') && !rest.startsWith('zu')) {
+                  splitPrefixes.push(p);
+                  const rStem = rest.length >= 6 ? rest.slice(0, rest.length - 2) : (rest.endsWith('en') ? rest.slice(0, -2) : rest);
+                  if (rStem.length >= 3) {
+                    stemParts.push(_buildVerbStemPattern(rStem));
+                  }
+                }
+                break;
+              }
+            }
+          }
+        }
+        return {
+          stemParts: Array.from(new Set(stemParts)),
+          splitPrefixes: Array.from(new Set(splitPrefixes)),
+        };
+      }
+
       function highlightStarterTargetHTML(sentence, targetWord) {
         const genderHtml = highlightGermanGendersHtml(String(sentence || ''));
-        const tokens = extractStarterTargetTokens(targetWord);
-        if (!tokens.length) return genderHtml;
-        const stemParts = tokens.map(t => {
-          const stem = t.length >= 6 ? t.slice(0, t.length - 2) : t;
-          return stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        });
-        const rx = new RegExp(`([A-Za-zÄÖÜäöüß]*(?:${stemParts.join('|')})[A-Za-zÄÖÜäöüß]*)`, 'gi');
+        const { stemParts, splitPrefixes } = extractStarterTargetParts(targetWord);
+        if (!stemParts.length && !splitPrefixes.length) return genderHtml;
+        const stemRx = stemParts.length
+          ? new RegExp(`([A-Za-zÄÖÜäöüß]*(?:${stemParts.join('|')})[A-Za-zÄÖÜäöüß]*)`, 'gi')
+          : null;
+        const prefEsc = splitPrefixes.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        // Highlight separated prefix only as a standalone clause-end particle (Satzklammer), not prepositions mid-sentence
+        const prefRx = prefEsc.length
+          ? new RegExp(`(^|[^A-Za-zÄÖÜäöüß])(${prefEsc.join('|')})(?=[.,!?;:]*(?:\\s+(?:und|oder|aber|denn|dass|weil|wenn|als|ob|damit)\\b|\\s*$))`, 'gi')
+          : null;
         return genderHtml.split(/(<[^>]+>)/g).map(seg => {
           if (!seg || seg.startsWith('<')) return seg;
-          return seg.replace(rx, '<span class="starter-target-mark">$1</span>');
+          let out = seg;
+          if (stemRx) out = out.replace(stemRx, '<span class="starter-target-mark">$1</span>');
+          if (prefRx) out = out.replace(prefRx, '$1<span class="starter-target-mark">$2</span>');
+          return out;
         }).join('');
       }
 
@@ -3707,14 +3805,18 @@
         const compactCls = opts.compact ? ' compact' : '';
         const swapState = (!opts.requireMetaQuick && itemOrClip.id) ? activeSwappedSynByWord.get(itemOrClip.id) : null;
         if (swapState && swapState.swappedDe) {
+          const isOwnMode = swapState.mode === 'own';
+          const boxStyle = isOwnMode ? 'border-color:#fde68a; background:#fffbeb;' : 'border-color:#6ee7b7; background:#ecfdf5;';
+          const barColor = isOwnMode ? ' style="color:#92400e;"' : '';
+          const modeLabel = isOwnMode ? '📝 مثال لسياق مختلف:' : '🔁 بالمرادف:';
           return `
-            <div class="starter-ex-box${compactCls}" style="border-color:#6ee7b7; background:#ecfdf5;">
-              <div class="starter-swap-bar">
-                <span>🔁 بالمرادف: <bdi class="bidi-de font-german" dir="ltr">${escapeHTML(swapState.synWord)}</bdi></span>
+            <div class="starter-ex-box${compactCls}" style="${boxStyle}">
+              <div class="starter-swap-bar"${barColor}>
+                <span>${modeLabel} <bdi class="bidi-de font-german" dir="ltr">${escapeHTML(swapState.synWord)}</bdi></span>
                 <button type="button" class="starter-reset-btn" data-syn-reset-id="${itemOrClip.id}" title="الرجوع للجملة الأصلية">↩️ الأصلية</button>
               </div>
               <div class="starter-ex-de-row">
-                <button type="button" class="starter-ex-speak" data-speak-custom="${escapeHTML(cleanSpokenStreetAlt(swapState.swappedDe))}" data-word-id="${itemOrClip.id}" title="استمع للجملة بالمرادف">🔊</button>
+                <button type="button" class="starter-ex-speak" data-speak-custom="${escapeHTML(cleanSpokenStreetAlt(swapState.swappedDe))}" data-word-id="${itemOrClip.id}" title="استمع للجملة">🔊</button>
                 <span class="starter-ex-de font-german" dir="ltr">${highlightStarterTargetHTML(swapState.swappedDe, swapState.synWord)}</span>
               </div>
               ${swapState.swappedAr ? `<div class="starter-ex-ar">${formatMixedArabicHTML(swapState.swappedAr)}</div>` : ''}
@@ -4172,12 +4274,12 @@
         const list = rawList
           .map((s, idx) => ({ s: String(s).trim(), idx, meta: metaMap.get(String(s).trim().toLowerCase()) }))
           .sort((a, b) => {
+            const af = a.meta && a.meta.fits_main_sentence === true && a.meta.swapped_example ? 1 : 0;
+            const bf = b.meta && b.meta.fits_main_sentence === true && b.meta.swapped_example ? 1 : 0;
+            if (bf !== af) return bf - af;
             const ap = a.meta && typeof a.meta.match_pct === 'number' ? a.meta.match_pct : -1;
             const bp = b.meta && typeof b.meta.match_pct === 'number' ? b.meta.match_pct : -1;
             if (bp !== ap) return bp - ap;
-            const af = a.meta && a.meta.fits_main_sentence ? 0 : 1;
-            const bf = b.meta && b.meta.fits_main_sentence ? 0 : 1;
-            if (af !== bf) return af - bf;
             return a.idx - b.idx;
           });
         const regDisplay = {
@@ -4209,9 +4311,11 @@
               ? `<button type="button" class="syn-diff-btn no-print" data-syn-diff="${escapeHTML(diffText)}" data-syn-word="${escapeHTML(synText)}" data-syn-target="${escapeHTML(slotKey)}" title="${escapeHTML(diffText)}">ⓘ</button>`
               : '';
             let fitControlHtml = '';
+            const isActiveSwap = Boolean(activeSwap && activeSwap.synWord && activeSwap.synWord.toLowerCase() === synText.toLowerCase());
             if (meta.fits_main_sentence === true && meta.swapped_example) {
-              const isActiveSwap = Boolean(activeSwap && activeSwap.synWord && activeSwap.synWord.toLowerCase() === synText.toLowerCase());
-              fitControlHtml = `<button type="button" class="syn-swap-btn no-print${isActiveSwap ? ' active' : ''}" data-syn-swap-word="${escapeHTML(synText)}" ${opts.wordId ? `data-syn-swap-id="${opts.wordId}"` : ''} ${opts.clipId ? `data-syn-swap-clip="${opts.clipId}"` : ''} data-syn-slot-key="${escapeHTML(slotKey)}" data-swapped-de="${escapeHTML(String(meta.swapped_example || '').trim())}" data-swapped-ar="${escapeHTML(String(meta.swapped_example_ar || '').trim())}" title="جرّب هذا المرادف مكان الكلمة في المثال">🔁 في الجملة</button>`;
+              fitControlHtml = `<button type="button" class="syn-swap-btn no-print${isActiveSwap ? ' active' : ''}" data-syn-swap-word="${escapeHTML(synText)}" data-syn-swap-mode="swap" ${opts.wordId ? `data-syn-swap-id="${opts.wordId}"` : ''} ${opts.clipId ? `data-syn-swap-clip="${opts.clipId}"` : ''} data-syn-slot-key="${escapeHTML(slotKey)}" data-swapped-de="${escapeHTML(String(meta.swapped_example || '').trim())}" data-swapped-ar="${escapeHTML(String(meta.swapped_example_ar || '').trim())}" title="جرّب هذا المرادف مكان الكلمة في المثال">🔁 في الجملة</button>`;
+            } else if (meta.fits_main_sentence === false && meta.own_example) {
+              fitControlHtml = `<button type="button" class="syn-own-btn no-print${isActiveSwap ? ' active' : ''}" data-syn-swap-word="${escapeHTML(synText)}" data-syn-swap-mode="own" ${opts.wordId ? `data-syn-swap-id="${opts.wordId}"` : ''} ${opts.clipId ? `data-syn-swap-clip="${opts.clipId}"` : ''} data-syn-slot-key="${escapeHTML(slotKey)}" data-swapped-de="${escapeHTML(String(meta.own_example || '').trim())}" data-swapped-ar="${escapeHTML(String(meta.own_example_ar || '').trim())}" title="عرض مثال من سياق هذا المرادف نفسه">📝 مثالها</button>`;
             } else if (meta.fits_main_sentence === false) {
               fitControlHtml = `<span class="syn-other-ctx-pill no-print" title="${escapeHTML(diffText || 'يُستخدم في سياق مختلف')}">⚠️ لسياق آخر</span>`;
             }
@@ -4309,6 +4413,8 @@
               fits: m.fits_main_sentence === true && Boolean(m.swapped_example),
               swappedDe: String(m.swapped_example || '').trim(),
               swappedAr: String(m.swapped_example_ar || '').trim(),
+              ownDe: String(m.own_example || '').trim(),
+              ownAr: String(m.own_example_ar || '').trim(),
               noteAr: String(m.diff_ar || '').trim(),
               isStreetAlt: false,
             });
@@ -4322,6 +4428,8 @@
               fits: false,
               swappedDe: '',
               swappedAr: '',
+              ownDe: '',
+              ownAr: '',
               noteAr: '',
               isStreetAlt: false,
             });
@@ -4331,10 +4439,12 @@
         if (rows.length === 0) return '';
 
         rows.sort((a, b) => {
+          const af = a.fits ? 1 : 0;
+          const bf = b.fits ? 1 : 0;
+          if (bf !== af) return bf - af;
           const ap = typeof a.pct === 'number' ? a.pct : -1;
           const bp = typeof b.pct === 'number' ? b.pct : -1;
           if (bp !== ap) return bp - ap;
-          if (a.fits !== b.fits) return a.fits ? -1 : 1;
           return 0;
         });
 
@@ -4353,9 +4463,15 @@
             const pctCls = r.pct >= 85 ? 'syn-pct-high' : (r.pct >= 70 ? 'syn-pct-mid' : 'syn-pct-low');
             pctBadge = `<span class="syn-pct-badge ${pctCls}">${r.pct}%</span>`;
           }
+          const hasOwnEx = !r.fits && Boolean(r.ownDe);
+          const previewDe = r.fits ? r.swappedDe : (hasOwnEx ? r.ownDe : '');
+          const previewAr = r.fits ? r.swappedAr : (hasOwnEx ? r.ownAr : '');
+          const previewMode = r.fits ? 'swap' : (hasOwnEx ? 'own' : '');
           const swapCtrl = r.fits
-            ? `<button type="button" class="syn-swap-btn no-print${isActiveSwap ? ' active' : ''}" data-syn-swap-word="${escapeHTML(r.word)}" data-syn-swap-id="${item.id}" data-syn-slot-key="${slotKey}" data-swapped-de="${escapeHTML(r.swappedDe)}" data-swapped-ar="${escapeHTML(r.swappedAr)}" title="تبديل الكلمة في الجملة الرئيسية مباشرة">🔁 نفس الجملة</button>`
-            : (typeof r.pct === 'number' ? `<span class="text-[10px] font-semibold text-slate-400">سياق آخر</span>` : '');
+            ? `<button type="button" class="syn-swap-btn no-print${isActiveSwap ? ' active' : ''}" data-syn-swap-word="${escapeHTML(r.word)}" data-syn-swap-mode="swap" data-syn-swap-id="${item.id}" data-syn-slot-key="${slotKey}" data-swapped-de="${escapeHTML(r.swappedDe)}" data-swapped-ar="${escapeHTML(r.swappedAr)}" title="تبديل الكلمة في الجملة الرئيسية مباشرة">🔁 نفس الجملة</button>`
+            : (hasOwnEx
+              ? `<button type="button" class="syn-own-btn no-print${isActiveSwap ? ' active' : ''}" data-syn-swap-word="${escapeHTML(r.word)}" data-syn-swap-mode="own" data-syn-swap-id="${item.id}" data-syn-slot-key="${slotKey}" data-swapped-de="${escapeHTML(r.ownDe)}" data-swapped-ar="${escapeHTML(r.ownAr)}" title="عرض جملة حقيقية من سياق هذا المرادف نفسه">📝 مثالها</button>`
+              : (typeof r.pct === 'number' ? `<span class="text-[10px] font-semibold text-slate-400">سياق آخر</span>` : ''));
           const regInfo = regDisplay[r.register] || regDisplay.both;
           const regBadge = typeof r.pct === 'number' ? `<span class="syn-reg-badge ${regInfo.cls}">${regInfo.label}</span>` : '';
           const diffBtn = r.noteAr
@@ -4363,7 +4479,7 @@
             : '';
 
           return `
-            <div class="alt-syn-row${isActiveSwap ? ' active-swap' : ''}"${r.fits ? ` data-syn-swap-row="${escapeHTML(r.word)}" data-syn-swap-id="${item.id}" data-syn-slot-key="${slotKey}" data-swapped-de="${escapeHTML(r.swappedDe)}" data-swapped-ar="${escapeHTML(r.swappedAr)}"` : ''}>
+            <div class="alt-syn-row${isActiveSwap ? ' active-swap' : ''}"${previewDe ? ` data-syn-swap-row="${escapeHTML(r.word)}" data-syn-swap-mode="${previewMode}" data-syn-swap-id="${item.id}" data-syn-slot-key="${slotKey}" data-swapped-de="${escapeHTML(previewDe)}" data-swapped-ar="${escapeHTML(previewAr)}"` : ''}>
               <div class="flex items-center gap-1.5 flex-wrap min-w-0">
                 ${pctBadge}
                 ${swapCtrl}
@@ -5056,6 +5172,7 @@
         if (synSwapBtn && !e.target.closest('[data-speak-custom], [data-syn-diff]')) {
           e.stopPropagation();
           const synWord = synSwapBtn.getAttribute('data-syn-swap-word') || synSwapBtn.getAttribute('data-syn-swap-row') || '';
+          const swapMode = synSwapBtn.getAttribute('data-syn-swap-mode') || 'swap';
           const swappedDe = synSwapBtn.getAttribute('data-swapped-de') || '';
           const swappedAr = synSwapBtn.getAttribute('data-swapped-ar') || '';
           const wid = parseInt(synSwapBtn.getAttribute('data-syn-swap-id') || '0', 10);
@@ -5067,7 +5184,7 @@
             if (isSame) {
               activeSwappedSynByWord.delete(wid);
             } else {
-              activeSwappedSynByWord.set(wid, { synWord, swappedDe, swappedAr });
+              activeSwappedSynByWord.set(wid, { synWord, swappedDe, swappedAr, mode: swapMode });
             }
             const found = vocabItems.find(x => x.id === wid);
             if (found) {
@@ -5090,23 +5207,23 @@
             const preview = document.querySelector(`[data-syn-clip-preview="${CSS.escape(slotKey)}"]`);
             if (preview) {
               const isSame = preview.classList.contains('open') && preview.getAttribute('data-active-syn') === synWord;
-              document.querySelectorAll(`[data-syn-clip-preview="${CSS.escape(slotKey)}"]`).forEach(() => {});
               synSwapBtn.closest('.clip-details-drawer')?.querySelectorAll('[data-syn-swap-word]').forEach(b => b.classList.remove('active'));
               if (isSame) {
                 preview.classList.remove('open');
                 preview.removeAttribute('data-active-syn');
                 preview.innerHTML = '';
               } else {
+                const isOwnMode = swapMode === 'own';
                 synSwapBtn.classList.add('active');
                 preview.setAttribute('data-active-syn', synWord);
                 preview.innerHTML = `
-                  <div class="flex items-center justify-between gap-2 mb-1 text-[10.5px] font-bold text-emerald-300" dir="rtl">
-                    <span>🔁 بالمرادف: <bdi class="bidi-de font-german" dir="ltr">${escapeHTML(synWord)}</bdi></span>
-                    <button type="button" class="text-[10px] underline text-emerald-200 cursor-pointer" data-close-clip-preview="${escapeHTML(slotKey)}">✕ إغلاق</button>
+                  <div class="flex items-center justify-between gap-2 mb-1 text-[10.5px] font-bold ${isOwnMode ? 'text-amber-300' : 'text-emerald-300'}" dir="rtl">
+                    <span>${isOwnMode ? '📝 مثال لسياق مختلف:' : '🔁 بالمرادف:'} <bdi class="bidi-de font-german" dir="ltr">${escapeHTML(synWord)}</bdi></span>
+                    <button type="button" class="text-[10px] underline ${isOwnMode ? 'text-amber-200' : 'text-emerald-200'} cursor-pointer" data-close-clip-preview="${escapeHTML(slotKey)}">✕ إغلاق</button>
                   </div>
                   <div class="flex items-start gap-2" dir="ltr">
-                    <button type="button" class="starter-ex-speak" data-speak-clip-syn="${escapeHTML(cleanSpokenStreetAlt(swappedDe))}" title="استمع للمثال بالمرادف">🔊</button>
-                    <span class="font-german text-emerald-200 font-bold leading-relaxed">${highlightStarterTargetHTML(swappedDe, synWord)}</span>
+                    <button type="button" class="starter-ex-speak" data-speak-clip-syn="${escapeHTML(cleanSpokenStreetAlt(swappedDe))}" title="استمع للمثال">🔊</button>
+                    <span class="font-german ${isOwnMode ? 'text-amber-200' : 'text-emerald-200'} font-bold leading-relaxed">${highlightStarterTargetHTML(swappedDe, synWord)}</span>
                   </div>
                   ${swappedAr ? `<div class="text-slate-200 text-[11px] mt-1" dir="rtl">${formatMixedArabicHTML(swappedAr)}</div>` : ''}
                 `;

@@ -24,7 +24,7 @@ from app.services.usage_analyzer import (
 
 logger = logging.getLogger("synonym_analyzer")
 
-SYNONYM_SCHEMA_VERSION = 2
+SYNONYM_SCHEMA_VERSION = 3
 VALID_REGISTERS = {"street", "work", "both"}
 REGISTER_LABEL_AR: Dict[str, str] = {
     "street": "شارع",
@@ -190,6 +190,21 @@ def normalize_synonym_meta_list(
 
         swapped_de: Optional[str] = None
         swapped_ar: Optional[str] = None
+        own_de: Optional[str] = None
+        own_ar: Optional[str] = None
+
+        raw_own_de = str(entry.get("own_example") or "").strip()
+        raw_own_ar = _normalize_arabic_short(entry.get("own_example_ar"), max_words=28)
+        if (
+            raw_own_de
+            and raw_own_ar
+            and (not q_ex or raw_own_de.lower() != q_ex.lower())
+            and not has_foreign_script(raw_own_de)
+            and _looks_like_conjugated_sentence(raw_own_de)
+        ):
+            own_de = raw_own_de
+            own_ar = raw_own_ar
+
         if fits:
             cand_de = str(entry.get("swapped_example") or "").strip()
             cand_ar = _normalize_arabic_short(entry.get("swapped_example_ar"), max_words=28)
@@ -204,6 +219,9 @@ def normalize_synonym_meta_list(
                 swapped_ar = cand_ar
             else:
                 fits = False
+
+        if raw_fits is False and (not own_de or not own_ar):
+            return None
 
         when_short_ar = _normalize_when_short_ar(entry.get("when_short_ar"))
         diff_ar = _normalize_arabic_short(entry.get("diff_ar"), max_words=18)
@@ -225,6 +243,8 @@ def normalize_synonym_meta_list(
             "fits_main_sentence": fits,
             "swapped_example": swapped_de if fits else None,
             "swapped_example_ar": swapped_ar if fits else None,
+            "own_example": own_de if not fits else None,
+            "own_example_ar": own_ar if not fits else None,
             "diff_ar": diff_ar,
         })
 
@@ -303,6 +323,15 @@ def is_synonym_meta_valid(
         else:
             if item.get("swapped_example") is not None:
                 return False
+            own_de = item.get("own_example")
+            own_ar = item.get("own_example_ar")
+            if own_de is not None:
+                o_s = str(own_de).strip()
+                if not _looks_like_conjugated_sentence(o_s) or has_foreign_script(o_s):
+                    return False
+                o_ar = str(own_ar or "").strip()
+                if not o_ar or not has_arabic_chars(o_ar) or has_foreign_script(o_ar) or _ENGLISH_LEAK_RE.search(o_ar):
+                    return False
 
         when_short_ar = item.get("when_short_ar")
         if when_short_ar is not None:
@@ -323,23 +352,32 @@ def is_synonym_meta_valid(
 
 def build_synonym_batch_prompt(compact_input: List[Dict[str, Any]]) -> str:
     return f"""Du bist ein hochpräziser DACH-Deutsch-Linguist und Lexikograph für arabischsprachige Lernende.
-Bewerte für jedes Hauptwort ALLE vorgegebenen Synonyme aus `"synonyms"` im **Schema v2**:
+Bewerte für jedes Hauptwort ALLE vorgegebenen Synonyme aus `"synonyms"` im **Schema v3**:
 
-STRENGE REGELN (NIEMALS SCHUMMELN ODER HINEINZWÄNGEN!):
+STRENGE REGELN (NIEMALS SCHUMMELN, KEINE FALSCHEN SATZ-TAUSCHE, TRENNBARE VERBEN IMMER TRENNEN!):
 1. EXAKT ALLE vorgegebenen `"synonyms"` bewerten (exakt gleiche Schreibweise in `"word"`!). Keine neuen erfinden, keines weglassen.
 2. `"meaning_ar"` (PFLICHT FÜR JEDES SYNONYM!) + `"when_short_ar"` (PFLICHT: 3-7 arabische Wörter, wann man genau dieses Wort benutzt!):
    - `"meaning_ar"`: Kurze, präzise arabische Übersetzung (1-4 Wörter, z.B. `"يفترض"`).
-   - `"when_short_ar"`: Konkreter Auslöser in 3-7 arabischen Wörtern OHNE Füllwörter wie `"ملاحظة:"`/`"توضيح:"` (z.B. `"توقع منطقي مبني على دليل"`, `"إحساس شخصي أو حدس داخلي"`, `"قرار إداري أو تقني رسمي"`).
+   - `"when_short_ar"`: Konkreter Auslöser in 3-7 arabischen Wörtern OHNE Füllwörter wie `"ملاحظة:"`/`"توضيح:"` (z.B. `"توقع منطقي مبني على دليل"`, `"امتصاص السوائل كالإسفنجة"`, `"قرار إداري أو تقني رسمي"`).
 3. `"pos"` (`"noun"|"verb"|"adjective"|"phrase"`) + `"same_pos"` (boolean):
    - Vergleiche strikt mit `"headword_pos"`. Adjektiv/Adverb = `"adjective"`, Nomen = `"noun"`, Verb = `"verb"`, Phrase = `"phrase"`.
-4. `"fits_main_sentence"` (boolean) + IDENTISCHER SATZ-TAUSCH-TEST gegen `"quick_example"`:
-   - Prüfe ehrlich: (a) Hat das Synonym exakt dieselbe Wortart (`same_pos == true`) UND (b) passt es völlig natürlich und idiomatisch in `"quick_example"`, indem man **NUR** das Zielwort ersetzt (mit minimal nötiger Artikel-/Endungsanpassung, KEINE Kontextwörter weglassen!)?
-   - **Wenn JA (`"fits_main_sentence": true`):** Gib `"swapped_example"` (EXAKT derselbe Satz wie `"quick_example"`, nur mit dem Synonym!) + präzises `"swapped_example_ar"`.
-     * Beispiel: `"quick_example"`: `"Wir haben das Thema ausgiebig diskutiert."`:
-       - `ausführlich` -> `"fits_main_sentence": true`, `"swapped_example": "Wir haben das Thema ausführlich diskutiert."`
-       - `gründlich` -> `"fits_main_sentence": true`, `"swapped_example": "Wir haben das Thema gründlich diskutiert."`
-   - **Wenn NEIN (`"fits_main_sentence": false`):** (z.B. `reichlich` passt NICHT zu `diskutiert`! Oder unterschiedliche Wortart / unnatürlich im Satz):
-     * **NIEMALS hineinzwängen!** Setze `"fits_main_sentence": false`, `"swapped_example": null`, `"swapped_example_ar": null`, und erkläre in `"diff_ar"` kurz den Grund (z.B. `"بوفرة (للطعام أو الوقت، لا تصلح في جملة النقاش أعلاه)"`).
+4. STRENGER DREIFACH-TEST FÜR `"fits_main_sentence"` (KEIN BLINDES ABSTEMPELN!):
+   Setze `"fits_main_sentence": true` **NUR**, wenn ALLE 3 Bedingungen gleichzeitig erfüllt sind:
+   - (a) `same_pos == true`.
+   - (b) **ECHTE KOLLOKATION & KERNBEDEUTUNG:** Ein deutscher Muttersprachler würde dieses Synonym mit **EXAKT demselben Subjekt & Objekt** aus `"quick_example"` verwenden, ohne den Sinn zu verfälschen:
+     * Beispiel `"Die dunklen Wände absorbieren viel Licht."`:
+       - `aufnehmen`: akzeptabel -> `"fits_main_sentence": true`, `"swapped_example": "Die dunklen Wände nehmen viel Licht auf."` (sauber getrennt!).
+       - `aufsaugen` (für Flüssigkeiten/Schwämme, NICHT für Licht!): **MUSS `"fits_main_sentence": false`** sein!
+       - `dämpfen` (verändert den Kernsinn zu „abmildern/leiser machen“): **MUSS `"fits_main_sentence": false`** sein!
+     * Beispiel `"Wir haben das Thema ausgiebig diskutiert."`:
+       - `ausführlich` / `gründlich` -> `true`; `reichlich` (für Essen/Zeit, NICHT Diskussion!) -> `false`.
+   - (c) **GRAMMATIKALISCH SAUBER KONJUGIERT & GETRENNT (`trennbares Verb`!):**
+     * Bei trennbaren Verben (z.B. `aufnehmen`, `aufsaugen`, `absinken`, `abfallen`, `nachlassen`, `voraussehen`) im Hauptsatz **IMMER** das Verb konjugieren und das Präfix ans Satzende stellen (`"nehmen ... auf"`, `"sinken ... ab"`, `"fallen ... ab"`, `"lassen ... nach"`, `"saugt ... auf"`).
+     * **NIEMALS** einen ungetrennten Infinitiv direkt hinter das Subjekt setzen (NIEMALS `"Die dunklen Wände aufnehmen viel Licht."` oder `"Die Preise absinken heute stark."`!)!
+   - **Wenn `"fits_main_sentence": true`:** Gib `"swapped_example"` (exakt derselbe Satz wie `"quick_example"`, sauber konjugiert & getrennt!) + `"swapped_example_ar"`, und `"own_example": null, "own_example_ar": null`.
+   - **Wenn `"fits_main_sentence": false`:** Setze `"swapped_example": null, "swapped_example_ar": null` **UND GIB PFLICHTGEMAESS** `"own_example"` + `"own_example_ar"` (einen kurzen, natürlichen, korrekt konjugierten & getrennten Satz im **echten typischen Kontext** dieses Synonyms!):
+     * z.B. `aufsaugen` -> `"own_example": "Der Schwamm saugt das Wasser schnell auf."`, `"own_example_ar": "الإسفنجة تمتص الماء بسرعة."`
+     * z.B. `dämpfen` -> `"own_example": "Dicke Vorhänge dämpfen den Lärm von der Straße."`, `"own_example_ar": "الستائر السميكة تخفف ضجيج الشارع."`
 5. EHRLICHE `"match_pct"` (`10-100`, NIE pauschal 100%) + `"register"` (`"street"|"work"|"both"`):
    - `"street"` (🗣️ شارع), `"work"` (💼 عمل), `"both"` (⚖️ شارع وعمل).
 6. `"diff_ar"` (Arabisch, max 10 Wörter, NULL englische Wörter!): Pflicht bei `match_pct < 95` oder `fits_main_sentence == false`.
@@ -348,7 +386,7 @@ Input:
 {json.dumps(compact_input, ensure_ascii=False)}
 
 Antworte ausschließlich als JSON-Objekt:
-{{"items": [{{"id": 1, "synonyms": [{{"word": "...", "meaning_ar": "...", "when_short_ar": "...", "pos": "adjective", "same_pos": true, "match_pct": 90, "register": "both", "fits_main_sentence": true, "swapped_example": "...", "swapped_example_ar": "...", "diff_ar": "..."}}]}}]}}"""
+{{"items": [{{"id": 1, "synonyms": [{{"word": "...", "meaning_ar": "...", "when_short_ar": "...", "pos": "verb", "same_pos": true, "match_pct": 80, "register": "both", "fits_main_sentence": false, "swapped_example": null, "swapped_example_ar": null, "own_example": "...", "own_example_ar": "...", "diff_ar": "..."}}]}}]}}"""
 
 
 def enrich_synonym_batch_ai(items: List[Dict[str, Any]]) -> Dict[int, List[Dict[str, Any]]]:

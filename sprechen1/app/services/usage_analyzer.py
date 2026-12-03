@@ -341,6 +341,86 @@ def _has_broken_v2_swap(q_tokens: List[str], s_tokens: List[str], alt_word: str 
     return False
 
 
+_SEP_PREFIXES = (
+    "zusammen", "zurück", "weiter", "hinein", "herein", "heraus", "hinaus",
+    "vorbei", "voran", "fest", "nach", "auf", "aus", "bei", "ein", "her",
+    "hin", "los", "mit", "vor", "weg", "ab", "an", "zu",
+)
+_MODAL_AUX_TRIGGERS = {
+    "kann", "kannst", "können", "könnt", "konnte", "konnten", "könnte", "könntest", "könnten", "könntet",
+    "muss", "musst", "müssen", "müsst", "musste", "mussten", "müsste", "müsstest", "müssten", "müsstet",
+    "will", "willst", "wollen", "wollt", "wollte", "wollten",
+    "soll", "sollst", "sollen", "sollt", "sollte", "solltest", "sollten", "solltet",
+    "darf", "darfst", "dürfen", "dürft", "durfte", "durften", "dürfte", "dürftest", "dürften", "dürftet",
+    "mag", "magst", "mögen", "mögt", "möchte", "möchtest", "möchten", "möchtet",
+    "wird", "werde", "wirst", "werden", "werdet", "würde", "würdest", "würden", "würdet",
+    "lasst", "lässt", "lasse", "lassen", "ließ", "ließen",
+    "bleibt", "bleiben", "geht", "gehen", "hilft", "helfen", "braucht", "brauchen", "scheint", "scheinen",
+}
+_PERFECT_TRIGGERS = {
+    "habe", "hast", "hat", "haben", "habt", "hatte", "hatten", "hätte", "hätten",
+    "bin", "bist", "ist", "sind", "seid", "war", "waren", "wäre", "wären",
+    "wird", "werden", "wurde", "wurden", "worden", "sein",
+}
+_NON_VERB_SEP_FALSE_POSITIVES = {
+    "zufrieden", "zusammen", "zuweilen", "zusehends", "einzeln", "einigen", "einzigen", "eigenen",
+    "beiden", "mitten", "vorhanden", "abhanden", "vorigen", "weiteren", "weiterhin", "außen",
+    "angeln", "ankern", "ahnen", "arbeiten", "antworten", "atmen", "altern", "vorbehalten",
+}
+_SUBORD_CONJUNCTIONS = {
+    "dass", "weil", "obwohl", "ob", "wenn", "als", "während", "bevor",
+    "nachdem", "sobald", "damit", "falls", "wo", "wie", "weshalb", "warum",
+}
+
+
+def has_unsplit_separable_verb_error(sentence: Any) -> bool:
+    """
+    Deterministic validator: rejects German main-clause sentences containing an unsplit
+    separable verb infinitive at position 2 without a modal/future/causative/zu trigger
+    (e.g. rejects 'Die dunklen Wände aufnehmen viel Licht.' and 'Die Preise absacken heute stark.').
+    """
+    s = str(sentence or "").strip()
+    if not s:
+        return False
+    clauses = re.split(r"[,;]+|\b(?:und|oder|aber|denn|sondern)\b", s)
+    for cl in clauses:
+        raw_words = [w for w in cl.strip().split() if w]
+        if not raw_words:
+            continue
+        toks = [re.sub(r"^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$", "", w) for w in raw_words]
+        toks = [t for t in toks if t]
+        if len(toks) < 3:
+            continue
+        lows = [t.lower() for t in toks]
+        is_sub = lows[0] in _SUBORD_CONJUNCTIONS
+        has_modal = any(l in _MODAL_AUX_TRIGGERS for l in lows)
+        has_perf = any(l in _PERFECT_TRIGGERS for l in lows)
+        for idx, raw_t in enumerate(toks):
+            if not raw_t[0].islower():
+                continue
+            lt = raw_t.lower()
+            if (
+                lt in _NON_VERB_SEP_FALSE_POSITIVES
+                or lt.endswith("ieren")
+                or re.search(r"(?:igen|ischen|lichen|baren|haften|losen|samen|vollen|mäßigen|wertigen|enden)$", lt)
+            ):
+                continue
+            if idx > 0 and lows[idx - 1] == "zu":
+                continue
+            for p in _SEP_PREFIXES:
+                if lt.startswith(p) and len(lt) - len(p) >= 5:
+                    rest = lt[len(p):]
+                    if re.match(r"^[a-zäöüß]+(?:en|ern|eln)$", rest) and not rest.startswith("zu"):
+                        if rest.startswith("ge") and (has_perf or rest not in {"gehen", "gehören", "gelten", "geschehen"}):
+                            break
+                        is_last = idx == len(toks) - 1
+                        if is_last and (is_sub or has_modal):
+                            break
+                        return True
+                    break
+    return False
+
+
 def _looks_like_conjugated_sentence(sentence: Any) -> bool:
     s = str(sentence or "").strip()
     if not s or len(s) < 8 or has_arabic_chars(s) or "..." in s or "…" in s:
@@ -350,6 +430,9 @@ def _looks_like_conjugated_sentence(sentence: Any) -> bool:
         return False
     # Reject accidental duplicated consecutive words (e.g. "ist ist")
     if _DUPLICATE_CONSECUTIVE_WORD_RE.search(s):
+        return False
+    # Reject unsplit separable verb infinitives dropped into main-clause position 2
+    if has_unsplit_separable_verb_error(s):
         return False
     if any(sig in s for sig in _META_EXAMPLE_SIGNATURES):
         return False
@@ -842,7 +925,10 @@ Analysiere jedes Wort aus der Liste im **Schema v7** — KOMPAKT, PRÄZISE, 1-ZU
 STRENGE REGELN (GLOBAL FÜR ALLE WÖRTER):
 1. `quick_example` + `quick_example_ar` (PFLICHT FÜR JEDES WORT!):
    - Gib für JEDES Wort einen kurzen, natürlichen konjugierten Starter-Satz (6-12 Wörter) mit dem **Ausgangswort selbst** + knappe arabische Übersetzung.
-   - **TRENNBARE VERBEN:** Bei Verben mit `/` im Stichwort (z.B. `ab/weichen`, `aus/helfen`, `ab/dichten`) NIEMALS `/` im Satz schreiben! Immer sauber im Präsens konjugieren und das Präfix ans Satzende setzen (z.B. `"Die Ergebnisse weichen stark von der Norm ab."`, NIEMALS `"ab/weichen"` oder `"ab/ weichen"`!).
+   - **TRENNBARE VERBEN (SEHR WICHTIG!):** Bei ALLEN trennbaren Verben (mit oder ohne `/`, z.B. `ab/weichen`, `ab/sacken`, `an/regen`, `anbauen`, `aufnehmen`, `absinken`) NIEMALS `/` schreiben und NIEMALS den ungetrennten Infinitiv an Position 2 lassen! Immer im Präsens konjugieren und das Präfix ans Satzende setzen:
+     * `"Die Ergebnisse weichen stark von der Norm ab."` (NICHT `"ab/weichen"`!)
+     * `"Die Preise auf dem Markt sacken heute stark ab."` (NIEMALS `"Die Preise auf dem Markt absacken heute stark."`!)
+     * `"Die dunklen Wände nehmen viel Licht auf."` (NIEMALS `"Die dunklen Wände aufnehmen viel Licht."`!)
 2. STRIKTE 1-ZU-1 WORTART-SPERRE (`street_alt_pos == headword_pos`!):
    - Nomen -> NUR Nomen (mit Artikel falls passend, z.B. `der Auslauf` -> `die Bewegung`).
    - Verb -> NUR Verb (ungetrennter Infinitiv, z.B. `aus/helfen` -> `helfen`, `ab/kürzen` -> `es kurz machen`, `ab/weichen` -> `anders sein` / `sich unterscheiden`). NIEMALS formelle lateinische Verben wie `differieren` als Alltagssprache ausgeben!

@@ -18,7 +18,7 @@ from app.gemini_service import (
 
 logger = logging.getLogger("synonym_service")
 
-SYNONYM_SCHEMA_VERSION = 2
+SYNONYM_SCHEMA_VERSION = 3
 VALID_REGISTERS = {"street", "work", "both"}
 REGISTER_LABEL_AR: Dict[str, str] = {
     "street": "شارع",
@@ -181,6 +181,21 @@ def normalize_synonym_meta_list(
 
         swapped_de: Optional[str] = None
         swapped_ar: Optional[str] = None
+        own_de: Optional[str] = None
+        own_ar: Optional[str] = None
+
+        raw_own_de = str(entry.get("own_example") or "").strip()
+        raw_own_ar = _normalize_arabic_short(entry.get("own_example_ar"), max_words=28)
+        if (
+            raw_own_de
+            and raw_own_ar
+            and (not q_ex or raw_own_de.lower() != q_ex.lower())
+            and not has_foreign_script(raw_own_de)
+            and _looks_like_conjugated_sentence(raw_own_de)
+        ):
+            own_de = raw_own_de
+            own_ar = raw_own_ar
+
         if fits:
             cand_de = str(entry.get("swapped_example") or "").strip()
             cand_ar = _normalize_arabic_short(entry.get("swapped_example_ar"), max_words=28)
@@ -195,6 +210,9 @@ def normalize_synonym_meta_list(
                 swapped_ar = cand_ar
             else:
                 fits = False
+
+        if raw_fits is False and (not own_de or not own_ar):
+            return None
 
         when_short_ar = _normalize_when_short_ar(entry.get("when_short_ar"))
         diff_ar = _normalize_arabic_short(entry.get("diff_ar"), max_words=18)
@@ -216,6 +234,8 @@ def normalize_synonym_meta_list(
             "fits_main_sentence": fits,
             "swapped_example": swapped_de if fits else None,
             "swapped_example_ar": swapped_ar if fits else None,
+            "own_example": own_de if not fits else None,
+            "own_example_ar": own_ar if not fits else None,
             "diff_ar": diff_ar,
         })
 
@@ -294,6 +314,15 @@ def is_synonym_meta_valid(
         else:
             if item.get("swapped_example") is not None:
                 return False
+            own_de = item.get("own_example")
+            own_ar = item.get("own_example_ar")
+            if own_de is not None:
+                o_s = str(own_de).strip()
+                if not _looks_like_conjugated_sentence(o_s) or has_foreign_script(o_s):
+                    return False
+                o_ar = str(own_ar or "").strip()
+                if not o_ar or not has_arabic_chars(o_ar) or has_foreign_script(o_ar) or _ENGLISH_LEAK_RE.search(o_ar):
+                    return False
 
         when_short_ar = item.get("when_short_ar")
         if when_short_ar is not None:
@@ -350,17 +379,18 @@ def analyze_synonyms_batch(items: List[Dict[str, Any]]) -> Dict[int, List[Dict[s
         return {}
 
     system_prompt = """Du bist ein hochpräziser DACH-Deutsch-Linguist.
-Bewerte für jedes Item ALLE vorgegebenen `"synonyms"` im Schema v2:
+Bewerte für jedes Item ALLE vorgegebenen `"synonyms"` im Schema v3 (KEIN blindes Abstempeln, trennbare Verben IMMER konjugieren und trennen!):
 - "word": exakt gleicher Eingabetext aus synonyms
 - "meaning_ar": kurze präzise arabische Übersetzung (1-4 Wörter, PFLICHT!)
-- "when_short_ar": 3-7 arabische Wörter: wann genau benutzt man dieses Synonym (z.B. "توقع منطقي مبني على دليل", ohne "ملاحظة:")
+- "when_short_ar": 3-7 arabische Wörter: wann genau benutzt man dieses Synonym (z.B. "امتصاص السوائل كالإسفنجة", ohne "ملاحظة:")
 - "pos": "noun"|"verb"|"adjective"|"phrase"; "same_pos": true wenn pos == headword_pos
 - "match_pct": ehrlich 10..100 (NIE pauschal 100!)
 - "register": "street" (🗣️ شارع) | "work" (💼 عمل) | "both" (⚖️ شارع وعمل)
-- "fits_main_sentence": true NUR wenn same_pos == true UND das Synonym ohne Kontextverlust 1:1 natürlich in "quick_example" passt! Sonst false (NIEMALS hineinzwängen!)
-- "swapped_example" + "swapped_example_ar": EXAKT derselbe Satz wie quick_example, nur mit dem Synonym (oder null bei fits_main_sentence=false)
+- "fits_main_sentence": true NUR wenn (a) same_pos == true, (b) echte Kollokation & gleicher Kernsinn mit Subjekt & Objekt aus "quick_example" (z.B. "aufsaugen" für Licht -> false! "dämpfen" ändert Sinn -> false!), UND (c) sauber konjugiertes & getrenntes trennbares Verb ("nehmen ... auf", "fallen ... ab", NIEMALS ungetrennt an Position 2!).
+- "swapped_example" + "swapped_example_ar": EXAKT derselbe Satz wie quick_example, sauber konjugiert & getrennt (oder null bei fits_main_sentence=false)
+- "own_example" + "own_example_ar": PFLICHT wenn fits_main_sentence=false (kurzer natürlicher Satz im eigenen Kontext des Synonyms, sauber konjugiert & getrennt, z.B. "Der Schwamm saugt das Wasser schnell auf."); sonst null.
 - "diff_ar": Max 10 arabische Wörter (PFLICHT bei match_pct < 95 oder fits_main_sentence=false).
-Antworte ausschließlich als JSON: {"items": [{"id": 1, "synonyms": [{"word": "...", "meaning_ar": "...", "when_short_ar": "...", "pos": "adjective", "same_pos": true, "match_pct": 85, "register": "both", "fits_main_sentence": true, "swapped_example": "...", "swapped_example_ar": "...", "diff_ar": "..."}]}]}"""
+Antworte ausschließlich als JSON: {"items": [{"id": 1, "synonyms": [{"word": "...", "meaning_ar": "...", "when_short_ar": "...", "pos": "verb", "same_pos": true, "match_pct": 80, "register": "both", "fits_main_sentence": false, "swapped_example": null, "swapped_example_ar": null, "own_example": "...", "own_example_ar": "...", "diff_ar": "..."}]}]}"""
 
     try:
         raw_response = _call_gemini_json(
