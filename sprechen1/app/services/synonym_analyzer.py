@@ -104,8 +104,10 @@ _SYN_FILLER_PREFIX_RE = re.compile(r"^(?:ملاحظة|توضيح|متى|يستخ
 
 
 def _norm_syn_key(s: str) -> str:
-    cleaned = re.sub(r"\([^)]*\)", " ", str(s or ""))
+    cleaned = re.sub(r"[\u0600-\u06FF]+", " ", str(s or ""))
+    cleaned = re.sub(r"\([^)]*\)", " ", cleaned)
     cleaned = re.sub(r"\+\s*(?:AKK|DAT|GEN|A|D|G)\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"[,;:.!?،]+$", "", cleaned.strip())
     return re.sub(r"\s+", " ", cleaned).strip().lower()
 
 
@@ -270,18 +272,23 @@ def is_synonym_meta_valid(
     q_ex = str(quick_example or "").strip()
 
     expected_set = {s.lower() for s in expected}
+    expected_norm_set = {_norm_syn_key(s) for s in expected if _norm_syn_key(s)}
     seen = set()
     for item in meta_list:
         if not isinstance(item, dict):
             return False
-        if item.get("schema_version") != SYNONYM_SCHEMA_VERSION:
+        if item.get("schema_version") not in (2, SYNONYM_SCHEMA_VERSION):
             return False
         w = str(item.get("word") or "").strip()
-        if not w or w.lower() not in expected_set or w.lower() in seen:
+        wl = w.lower()
+        wn = _norm_syn_key(w)
+        matched_key = wl if wl in expected_set else (wn if wn in expected_norm_set else "")
+        if not w or not matched_key or matched_key in seen:
             return False
-        if has_arabic_chars(w) or has_foreign_script(w):
+        w_de = re.sub(r"[\u0600-\u06FF]+", "", w).strip()
+        if not w_de or has_foreign_script(w_de):
             return False
-        seen.add(w.lower())
+        seen.add(matched_key)
 
         meaning_ar = str(item.get("meaning_ar") or "").strip()
         if not meaning_ar or not has_arabic_chars(meaning_ar) or has_foreign_script(meaning_ar) or _ENGLISH_LEAK_RE.search(meaning_ar):
@@ -347,7 +354,7 @@ def is_synonym_meta_valid(
         if (pct < 95 or not fits) and (not diff_ar or len(str(diff_ar).strip().split()) < 2):
             return False
 
-    return len(seen) == len(expected_set)
+    return len(seen) == len(expected_set) or len(seen) == len(expected_norm_set)
 
 
 def build_synonym_batch_prompt(compact_input: List[Dict[str, Any]]) -> str:
@@ -378,8 +385,10 @@ STRENGE REGELN (NIEMALS SCHUMMELN, KEINE FALSCHEN SATZ-TAUSCHE, TRENNBARE VERBEN
    - **Wenn `"fits_main_sentence": false`:** Setze `"swapped_example": null, "swapped_example_ar": null` **UND GIB PFLICHTGEMAESS** `"own_example"` + `"own_example_ar"` (einen kurzen, natürlichen, korrekt konjugierten & getrennten Satz im **echten typischen Kontext** dieses Synonyms!):
      * z.B. `aufsaugen` -> `"own_example": "Der Schwamm saugt das Wasser schnell auf."`, `"own_example_ar": "الإسفنجة تمتص الماء بسرعة."`
      * z.B. `dämpfen` -> `"own_example": "Dicke Vorhänge dämpfen den Lärm von der Straße."`, `"own_example_ar": "الستائر السميكة تخفف ضجيج الشارع."`
-5. EHRLICHE `"match_pct"` (`10-100`, NIE pauschal 100%) + `"register"` (`"street"|"work"|"both"`):
-   - `"street"` (🗣️ شارع), `"work"` (💼 عمل), `"both"` (⚖️ شارع وعمل).
+5. EHRLICHE `"match_pct"` (`10-100`, NIE pauschal 100%) + STRENGES `"register"` (`"street"|"work"|"both"`):
+   - `"work"` (💼 عمل): Für formelle, journalistische, juristische, medizinische, wissenschaftliche oder gehobene Wörter (z.B. `besorgniserregend`, `Erhöhung`, `Heraufsetzung`, `Steigerung`, `kultivieren`, `Umstellungsphase`) — NIEMALS Nachrichten- oder Behördensprache fälschlich als `"street"` markieren!
+   - `"street"` (🗣️ شارع): NUR für echte umgangssprachliche Alltagsausdrücke.
+   - `"both"` (⚖️ شارع وعمل): Wenn das Wort sowohl im Büro als auch im normalen Alltag völlig natürlich klingt.
 6. `"diff_ar"` (Arabisch, max 10 Wörter, NULL englische Wörter!): Pflicht bei `match_pct < 95` oder `fits_main_sentence == false`.
 
 Input:

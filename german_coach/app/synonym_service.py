@@ -98,8 +98,10 @@ _SYN_FILLER_PREFIX_RE = re.compile(r"^(?:ملاحظة|توضيح|متى|يستخ
 
 
 def _norm_syn_key(s: str) -> str:
-    cleaned = re.sub(r"\([^)]*\)", " ", str(s or ""))
+    cleaned = re.sub(r"[\u0600-\u06FF]+", " ", str(s or ""))
+    cleaned = re.sub(r"\([^)]*\)", " ", cleaned)
     cleaned = re.sub(r"\+\s*(?:AKK|DAT|GEN|A|D|G)\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"[,;:.!?،]+$", "", cleaned.strip())
     return re.sub(r"\s+", " ", cleaned).strip().lower()
 
 
@@ -261,18 +263,23 @@ def is_synonym_meta_valid(
     q_ex = str(quick_example or "").strip()
 
     expected_set = {s.lower() for s in expected}
+    expected_norm_set = {_norm_syn_key(s) for s in expected if _norm_syn_key(s)}
     seen = set()
     for item in meta_list:
         if not isinstance(item, dict):
             return False
-        if item.get("schema_version") != SYNONYM_SCHEMA_VERSION:
+        if item.get("schema_version") not in (2, SYNONYM_SCHEMA_VERSION):
             return False
         w = str(item.get("word") or "").strip()
-        if not w or w.lower() not in expected_set or w.lower() in seen:
+        wl = w.lower()
+        wn = _norm_syn_key(w)
+        matched_key = wl if wl in expected_set else (wn if wn in expected_norm_set else "")
+        if not w or not matched_key or matched_key in seen:
             return False
-        if has_arabic_chars(w) or has_foreign_script(w):
+        w_de = re.sub(r"[\u0600-\u06FF]+", "", w).strip()
+        if not w_de or has_foreign_script(w_de):
             return False
-        seen.add(w.lower())
+        seen.add(matched_key)
 
         meaning_ar = str(item.get("meaning_ar") or "").strip()
         if not meaning_ar or not has_arabic_chars(meaning_ar) or has_foreign_script(meaning_ar) or _ENGLISH_LEAK_RE.search(meaning_ar):
@@ -338,7 +345,7 @@ def is_synonym_meta_valid(
         if (pct < 95 or not fits) and (not diff_ar or len(str(diff_ar).strip().split()) < 2):
             return False
 
-    return len(seen) == len(expected_set)
+    return len(seen) == len(expected_set) or len(seen) == len(expected_norm_set)
 
 
 def analyze_synonyms_batch(items: List[Dict[str, Any]]) -> Dict[int, List[Dict[str, Any]]]:
@@ -385,7 +392,7 @@ Bewerte für jedes Item ALLE vorgegebenen `"synonyms"` im Schema v3 (KEIN blinde
 - "when_short_ar": 3-7 arabische Wörter: wann genau benutzt man dieses Synonym (z.B. "امتصاص السوائل كالإسفنجة", ohne "ملاحظة:")
 - "pos": "noun"|"verb"|"adjective"|"phrase"; "same_pos": true wenn pos == headword_pos
 - "match_pct": ehrlich 10..100 (NIE pauschal 100!)
-- "register": "street" (🗣️ شارع) | "work" (💼 عمل) | "both" (⚖️ شارع وعمل)
+- "register": "street" (🗣️ شارع — NUR echte Umgangssprache!) | "work" (💼 عمل — für formelle/journalistische Wörter wie `besorgniserregend`, `Erhöhung`, `kultivieren`) | "both" (⚖️ شارع وعمل)
 - "fits_main_sentence": true NUR wenn (a) same_pos == true, (b) echte Kollokation & gleicher Kernsinn mit Subjekt & Objekt aus "quick_example" (z.B. "aufsaugen" für Licht -> false! "dämpfen" ändert Sinn -> false!), UND (c) sauber konjugiertes & getrenntes trennbares Verb ("nehmen ... auf", "fallen ... ab", NIEMALS ungetrennt an Position 2!).
 - "swapped_example" + "swapped_example_ar": EXAKT derselbe Satz wie quick_example, sauber konjugiert & getrennt (oder null bei fits_main_sentence=false)
 - "own_example" + "own_example_ar": PFLICHT wenn fits_main_sentence=false (kurzer natürlicher Satz im eigenen Kontext des Synonyms, sauber konjugiert & getrennt, z.B. "Der Schwamm saugt das Wasser schnell auf."); sonst null.

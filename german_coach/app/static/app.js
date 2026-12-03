@@ -2255,14 +2255,35 @@
     });
   }
 
+  function normalizeCoachSynKey(raw) {
+    return String(raw || '')
+      .replace(/[\u0600-\u06FF]+/g, ' ')
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/\+\s*(?:AKK|DAT|GEN|A|D|G)\b/gi, ' ')
+      .replace(/[,;:.!?،]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
   function renderClipSynonymsHTML(clip) {
     const rawList = Array.isArray(clip && clip.synonyms) ? clip.synonyms.filter((s) => String(s || '').trim()) : [];
     if (rawList.length === 0) return '';
-    const metaMap = new Map(
-      (Array.isArray(clip.synonym_meta) ? clip.synonym_meta : []).map((m) => [String(m && m.word || '').trim().toLowerCase(), m])
-    );
+    const byLow = new Map();
+    const byNorm = new Map();
+    (Array.isArray(clip.synonym_meta) ? clip.synonym_meta : []).forEach((m) => {
+      if (!m || !m.word) return;
+      const w = String(m.word).trim();
+      const low = w.toLowerCase();
+      if (low && !byLow.has(low)) byLow.set(low, m);
+      const norm = normalizeCoachSynKey(w);
+      if (norm && !byNorm.has(norm)) byNorm.set(norm, m);
+    });
     const list = rawList
-      .map((s, idx) => ({ s: String(s).trim(), idx, meta: metaMap.get(String(s).trim().toLowerCase()) }))
+      .map((s, idx) => {
+        const cleanS = String(s).trim();
+        return { s: cleanS, idx, meta: byLow.get(cleanS.toLowerCase()) || byNorm.get(normalizeCoachSynKey(cleanS)) };
+      })
       .sort((a, b) => {
         const af = a.meta && a.meta.fits_main_sentence === true && a.meta.swapped_example ? 1 : 0;
         const bf = b.meta && b.meta.fits_main_sentence === true && b.meta.swapped_example ? 1 : 0;
@@ -2299,9 +2320,9 @@
         let fitControlHtml = '';
         const isActive = Boolean(activeSwap && activeSwap.synWord && activeSwap.synWord.toLowerCase() === synText.toLowerCase());
         if (meta.fits_main_sentence === true && meta.swapped_example) {
-          fitControlHtml = `<button type="button" class="syn-swap-btn${isActive ? ' active' : ''}" data-syn-swap-word="${escapeHtml(synText)}" data-syn-swap-mode="swap" data-swapped-de="${escapeHtml(String(meta.swapped_example || '').trim())}" data-swapped-ar="${escapeHtml(String(meta.swapped_example_ar || '').trim())}" title="جرّب هذا المرادف مكان الكلمة في المثال">🔁 في الجملة</button>`;
+          fitControlHtml = `<button type="button" class="syn-swap-btn${isActive ? ' active' : ''}" data-syn-swap-word="${escapeHtml(synText)}" data-syn-swap-mode="swap" data-swapped-de="${escapeHtml(String(meta.swapped_example || '').trim())}" data-swapped-ar="${escapeHtml(String(meta.swapped_example_ar || '').trim())}" title="جرّب هذا المرادف مكان الكلمة في المثال">🔁 تركب هنا</button>`;
         } else if (meta.fits_main_sentence === false && meta.own_example) {
-          fitControlHtml = `<button type="button" class="syn-own-btn${isActive ? ' active' : ''}" data-syn-swap-word="${escapeHtml(synText)}" data-syn-swap-mode="own" data-swapped-de="${escapeHtml(String(meta.own_example || '').trim())}" data-swapped-ar="${escapeHtml(String(meta.own_example_ar || '').trim())}" title="عرض مثال من سياق هذا المرادف نفسه">📝 مثالها</button>`;
+          fitControlHtml = `<button type="button" class="syn-own-btn${isActive ? ' active' : ''}" data-syn-swap-word="${escapeHtml(synText)}" data-syn-swap-mode="own" data-swapped-de="${escapeHtml(String(meta.own_example || '').trim())}" data-swapped-ar="${escapeHtml(String(meta.own_example_ar || '').trim())}" title="عرض مثال حقيقي من سياق هذا المرادف نفسه">⚠️ لسياق تاني</button>`;
         } else if (meta.fits_main_sentence === false) {
           fitControlHtml = `<span class="syn-other-ctx-pill" title="${escapeHtml(diffText || 'يُستخدم في سياق مختلف')}">⚠️ لسياق آخر</span>`;
         }
@@ -2441,7 +2462,7 @@
       const isOwnMode = swapState.mode === 'own';
       const boxStyle = isOwnMode ? 'border-color:#fde68a; background:#fffbeb;' : 'border-color:#6ee7b7; background:#ecfdf5;';
       const barStyle = isOwnMode ? ' style="color:#92400e;"' : '';
-      const modeLabel = isOwnMode ? '📝 مثال لسياق مختلف:' : '🔁 بالمرادف:';
+      const modeLabel = isOwnMode ? '⚠️ مثال لسياق مختلف:' : '🔁 بالمرادف:';
       return `
         <div class="starter-ex-box" style="${boxStyle}">
           <div class="starter-swap-bar"${barStyle}>
@@ -2876,7 +2897,7 @@
               preview.setAttribute('data-active-syn', synWord);
               preview.innerHTML = `
                 <div class="starter-swap-bar"${isOwnMode ? ' style="color:#92400e;"' : ''}>
-                  <span>${isOwnMode ? '📝 مثال لسياق مختلف:' : '🔁 بالمرادف:'} <bdi class="bidi-de de-text" dir="ltr">${escapeHtml(synWord)}</bdi></span>
+                  <span>${isOwnMode ? '⚠️ مثال لسياق مختلف:' : '🔁 بالمرادف:'} <bdi class="bidi-de de-text" dir="ltr">${escapeHtml(synWord)}</bdi></span>
                   <button type="button" class="starter-reset-btn" data-close-clip-swap="1">↩️ إغلاق</button>
                 </div>
                 <div class="starter-ex-de-row">
