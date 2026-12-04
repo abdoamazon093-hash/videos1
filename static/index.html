@@ -44,8 +44,12 @@
       color: var(--text-main);
     }
 
-    /* Top Master Switcher Bar (Click-Only Expandable Shell) */
+    /* Full Top Master Switcher Bar (Click-Only Overlay When Expanded) */
     header#master-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
       min-height: var(--header-height);
       background: var(--bg-header);
       border-bottom: 1px solid var(--bg-header-border);
@@ -55,22 +59,16 @@
       justify-content: space-between;
       gap: 6px;
       padding: 4px 12px;
-      position: relative;
-      z-index: 1000;
-      transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.16s ease;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      z-index: 2500;
+      transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.14s ease;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
     }
 
     header#master-header.hidden {
-      height: 0 !important;
-      min-height: 0 !important;
-      padding-top: 0 !important;
-      padding-bottom: 0 !important;
-      border-bottom-width: 0 !important;
-      overflow: hidden;
       transform: translateY(-100%);
       opacity: 0;
       pointer-events: none;
+      visibility: hidden;
     }
 
     .brand-section {
@@ -265,10 +263,6 @@
       position: relative;
     }
 
-    header#master-header.hidden + #viewport-container {
-      height: 100%;
-    }
-
     .app-frame {
       width: 100%;
       height: 100%;
@@ -287,57 +281,72 @@
       z-index: 10;
     }
 
-    /* Permanent Fixed Top-Left Quick App Switcher + Platform Pill Bar */
-    #portal-quick-bar {
-      position: fixed;
-      top: 5px;
-      left: 8px;
-      z-index: 9999;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    #portal-quick-bar.header-open {
-      top: 44px;
-    }
-
-    .portal-float-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+    /* Ultra-Minimal Razor-Thin 28px Collapsed Strip (ZERO Overlap, Default State) */
+    #collapsed-mini-bar {
+      width: 100%;
       height: 28px;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(148, 163, 184, 0.42);
-      color: #f8fafc;
-      padding: 2px 10px;
+      min-height: 28px;
+      max-height: 28px;
+      flex-shrink: 0;
+      background: #0f172a;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 2px 8px;
+      z-index: 1000;
+    }
+
+    .mini-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 22px;
+      padding: 1px 10px;
       border-radius: 9999px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
       cursor: pointer;
       font-family: inherit;
-      font-size: 0.72rem;
+      font-size: 11.5px;
       font-weight: 800;
-      line-height: 1.2;
+      line-height: 1.1;
       white-space: nowrap;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-      transition: background-color 0.15s ease, border-color 0.15s ease;
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
 
-    .portal-float-pill:hover {
-      background: #1e293b;
-      border-color: #64748b;
+    .mini-pill-btn:hover {
+      background: #334155;
+      color: #ffffff;
     }
 
-    .portal-switch-pill {
-      background: rgba(30, 41, 59, 0.94);
-      border-color: rgba(56, 189, 248, 0.55);
-      color: #e0f2fe;
-    }
-
-    .portal-switch-pill:hover {
-      background: #0f172a;
+    .mini-pill-btn.active.mini-vocab {
+      background: #0284c7;
       border-color: #38bdf8;
       color: #ffffff;
+    }
+
+    .mini-pill-btn.active.mini-coach {
+      background: #7c3aed;
+      border-color: #a78bfa;
+      color: #ffffff;
+    }
+
+    .mini-pill-btn.mini-toggle {
+      width: 24px;
+      padding: 0;
+      font-size: 12px;
+      background: #020617;
+      border-color: #475569;
+      color: #f8fafc;
+    }
+
+    .mini-pill-btn.mini-toggle:hover {
+      background: #1e293b;
+      border-color: #94a3b8;
     }
 
     @keyframes fadeIn {
@@ -403,14 +412,11 @@
     </div>
   </header>
 
-  <!-- Permanent Fixed 1-Click Switcher + Platform Bar Toggle -->
-  <div id="portal-quick-bar">
-    <button id="quick-app-switch-btn" type="button" class="portal-float-pill portal-switch-pill" title="تبديل فوري بنقرة واحدة بين القاموس ومدرب اللغة">
-      🎙️ مدرب اللغة
-    </button>
-    <button id="restore-header-pill" type="button" class="portal-float-pill" title="إظهار قائمة المنصة وتبديل اللغة">
-      ☰ المنصة
-    </button>
+  <!-- Ultra-Minimal 28px Collapsed Top Strip (Only 2 Mini Buttons + ☰ Toggle) -->
+  <div id="collapsed-mini-bar" role="navigation" aria-label="التبديل السريع">
+    <button id="mini-tab-vocab" type="button" class="mini-pill-btn mini-vocab active" title="بنك المفردات (Alt+1)">📚 بنك المفردات</button>
+    <button id="mini-tab-coach" type="button" class="mini-pill-btn mini-coach" title="مدرب المحادثة (Alt+2)">🎙️ مدرب المحادثة</button>
+    <button id="mini-expand-btn" type="button" class="mini-pill-btn mini-toggle" title="فتح شريط المنصة" aria-label="فتح شريط المنصة" aria-expanded="false">☰</button>
   </div>
 
   <!-- Insecure HTTP Warning Banner (Fallback) -->
@@ -480,15 +486,21 @@
       const btnReload = document.getElementById('btn-reload');
       const btnExternal = document.getElementById('btn-external');
       const btnFullscreen = document.getElementById('btn-fullscreen');
-      const portalQuickBar = document.getElementById('portal-quick-bar');
-      const quickAppSwitchBtn = document.getElementById('quick-app-switch-btn');
-      const restorePill = document.getElementById('restore-header-pill');
+      const miniTabVocab = document.getElementById('mini-tab-vocab');
+      const miniTabCoach = document.getElementById('mini-tab-coach');
+      const miniExpandBtn = document.getElementById('mini-expand-btn');
+
+      // Reset any stale expanded-header localStorage state so shell ALWAYS starts collapsed
+      try {
+        localStorage.removeItem('master_header_open');
+        localStorage.removeItem('portal_header_expanded');
+      } catch (_) {}
 
       let versionData = {
         vocab_tutor_version: 'v44',
         german_coach_version: 'v47',
-        english_vocab_version: 'v40',
-        english_coach_version: 'v40',
+        english_vocab_version: 'v41',
+        english_coach_version: 'v41',
       };
 
       let currentLang = localStorage.getItem('active_platform_lang') || 'de';
@@ -517,8 +529,8 @@
           brandTitleText.textContent = 'المنصة الإنجليزية الشاملة';
           tabLabelVocab.textContent = '📚 بنك المفردات التفاعلي EN';
           tabLabelCoach.textContent = '🎙️ مدرب المحادثة والنطق EN';
-          badgeVocab.textContent = versionData.english_vocab_version || 'v40';
-          badgeCoach.textContent = versionData.english_coach_version || 'v40';
+          badgeVocab.textContent = versionData.english_vocab_version || 'v41';
+          badgeCoach.textContent = versionData.english_coach_version || 'v41';
         } else {
           langBtnDe.classList.add('active');
           langBtnEn.classList.remove('active');
@@ -529,8 +541,9 @@
           badgeVocab.textContent = versionData.vocab_tutor_version || 'v44';
           badgeCoach.textContent = versionData.german_coach_version || 'v47';
         }
-        if (quickAppSwitchBtn) {
-          quickAppSwitchBtn.textContent = currentTab === 'vocab' ? '🎙️ مدرب اللغة' : '📚 القاموس';
+        if (miniTabVocab && miniTabCoach) {
+          miniTabVocab.classList.toggle('active', currentTab === 'vocab');
+          miniTabCoach.classList.toggle('active', currentTab === 'coach');
         }
       }
 
@@ -586,11 +599,8 @@
       langBtnEn.addEventListener('click', () => switchLang('en'));
       tabBtnVocab.addEventListener('click', () => switchTab('vocab'));
       tabBtnCoach.addEventListener('click', () => switchTab('coach'));
-      if (quickAppSwitchBtn) {
-        quickAppSwitchBtn.addEventListener('click', () => {
-          switchTab(currentTab === 'vocab' ? 'coach' : 'vocab');
-        });
-      }
+      if (miniTabVocab) miniTabVocab.addEventListener('click', () => switchTab('vocab'));
+      if (miniTabCoach) miniTabCoach.addEventListener('click', () => switchTab('coach'));
 
       btnReload.addEventListener('click', () => {
         const activeFrame = getActiveFrame();
@@ -600,18 +610,21 @@
       });
 
       function setMasterHeaderOpen(open) {
-        const isHidden = !open;
-        masterHeader.classList.toggle('hidden', isHidden);
-        restorePill.style.display = isHidden ? 'inline-flex' : 'none';
-        if (portalQuickBar) {
-          portalQuickBar.classList.toggle('header-open', Boolean(open));
+        const isOpen = Boolean(open);
+        masterHeader.classList.toggle('hidden', !isOpen);
+        if (miniExpandBtn) {
+          miniExpandBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         }
       }
 
       setMasterHeaderOpen(false);
 
       btnFullscreen.addEventListener('click', () => setMasterHeaderOpen(false));
-      restorePill.addEventListener('click', () => setMasterHeaderOpen(true));
+      if (miniExpandBtn) {
+        miniExpandBtn.addEventListener('click', () => {
+          setMasterHeaderOpen(masterHeader.classList.contains('hidden'));
+        });
+      }
 
       window.addEventListener('keydown', (e) => {
         if ((e.altKey && e.key === '1') || (e.ctrlKey && e.key === '1')) {

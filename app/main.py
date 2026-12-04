@@ -282,7 +282,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v40")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v41")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v44"))
     de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v47")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
