@@ -22,6 +22,15 @@ _KEY_COOLDOWN_UNTIL: Dict[str, float] = {}
 _MODEL_COOLDOWN_UNTIL: Dict[str, float] = {}
 _ACTIVE_LIVE_REQUESTS = 0
 _LAST_LIVE_REQUEST_TS = 0.0
+_LAST_USED_MODEL_TLS = threading.local()
+
+
+def set_last_used_model(model_name: Optional[str]) -> None:
+    _LAST_USED_MODEL_TLS.model = model_name or ""
+
+
+def get_last_used_model() -> str:
+    return getattr(_LAST_USED_MODEL_TLS, "model", "") or ""
 
 
 class GeminiRateLimitError(Exception):
@@ -283,6 +292,7 @@ def generate_with_key_rotation(
         try:
             text = _try_pair(api_key, model_name)
             if text:
+                set_last_used_model(model_name)
                 return text, None
         except Exception as err:
             last_err = err
@@ -319,6 +329,7 @@ def generate_with_key_rotation(
                 if text:
                     with _LOCK:
                         _MODEL_COOLDOWN_UNTIL.pop(best_model, None)
+                    set_last_used_model(best_model)
                     return text, None
             except Exception as retry_err:
                 last_err = retry_err

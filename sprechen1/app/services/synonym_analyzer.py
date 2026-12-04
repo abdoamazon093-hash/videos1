@@ -141,7 +141,7 @@ def normalize_synonym_meta_list(
     if not expected or not isinstance(raw_list, list) or not raw_list:
         return None
 
-    hpos = _normalize_pos(headword_pos, headword) if (headword_pos or headword) else ""
+    hpos = _normalize_pos(headword_pos, headword) if headword_pos else ""
     q_ex = str(quick_example or "").strip()
 
     by_lower: Dict[str, Dict[str, Any]] = {}
@@ -268,7 +268,7 @@ def is_synonym_meta_valid(
     if not isinstance(meta_list, list) or len(meta_list) != len(expected):
         return False
 
-    hpos = _normalize_pos(headword_pos, headword) if (headword_pos or headword) else ""
+    hpos = _normalize_pos(headword_pos, headword) if headword_pos else ""
     q_ex = str(quick_example or "").strip()
 
     expected_set = {s.lower() for s in expected}

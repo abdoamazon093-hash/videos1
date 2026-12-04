@@ -750,6 +750,7 @@ def test_vocab_usage_meta_batch_and_persistence(client):
             "usage_schema_version": 7,
             "frequency": "daily",
             "context": "street",
+            "headword_usage_pct": 95,
             "spoken_note": "كلمة يومية أساسية لوصف الغرف بالمنزل",
             "headword_pos": "noun",
             "quick_example": "Unser Wohnzimmer ist sehr hell.",
@@ -777,6 +778,7 @@ def test_vocab_usage_meta_batch_and_persistence(client):
             "id": wid,
             "frequency": "daily",
             "context": "street",
+            "headword_usage_pct": 95,
             "spoken_note": "كلمة يومية أساسية لوصف الغرف بالمنزل",
             "headword_pos": "noun",
             "quick_example": "Unser Wohnzimmer ist sehr hell.",
@@ -880,6 +882,7 @@ def test_vocab_usage_meta_batch_and_persistence(client):
     nat_norm = normalize_usage_meta({
         "frequency": "daily",
         "context": "street",
+        "headword_usage_pct": 90,
         "spoken_note": "كلمة يومية طبيعية للسفر والمغادرة.",
         "headword_pos": "noun",
         "quick_example": "Unsere Abreise ist morgen früh.",
@@ -893,11 +896,14 @@ def test_vocab_usage_meta_batch_and_persistence(client):
     assert nat_norm["street_mode"] == "original_is_natural"
     assert nat_norm["street_alternative"] is None
     assert is_usage_meta_valid_v6(nat_norm, "Abreise")
+    nat_missing_pct = {**nat_norm, "headword_usage_pct": None}
+    assert not is_usage_meta_valid_v6(nat_missing_pct, "Abreise")
 
     # street_preferred with < 70% auto-downgrades to both_fine, localizes accusative & strips duplicate تنبيه:
     both_norm = normalize_usage_meta({
         "frequency": "medium",
         "context": "street",
+        "headword_usage_pct": 55,
         "spoken_note": "حرية الحركة أو خروج الحيوان للعب.",
         "headword_pos": "noun",
         "quick_example": "Der Hund braucht täglich viel Auslauf.",
@@ -931,6 +937,7 @@ def test_vocab_usage_meta_batch_and_persistence(client):
     cross_rejected = normalize_usage_meta({
         "frequency": "medium",
         "context": "work",
+        "headword_usage_pct": 65,
         "spoken_note": "تعبير رسمي للمطالبة بحق قانوني.",
         "headword_pos": "phrase",
         "quick_example": "Sie haben Anspruch auf Urlaub.",
@@ -1020,6 +1027,7 @@ def test_vocab_usage_meta_batch_and_persistence(client):
     slash_good = normalize_usage_meta({
         "frequency": "daily",
         "context": "work",
+        "headword_usage_pct": 85,
         "spoken_note": "بمعنى ينحرف أو يختلف عن المعيار.",
         "headword_pos": "verb",
         "quick_example": "Die Ergebnisse weichen stark von der Norm ab.",
@@ -1057,8 +1065,8 @@ def test_vocab_gender_highlighter_and_v23_assets(client):
     content = index_path.read_text(encoding="utf-8")
 
     for token in [
-        "Vocab Tutor (v45)",
-        ">v45</span>",
+        "Vocab Tutor (v46)",
+        ">v46</span>",
         "const INFINITE_BATCH_SIZE = 20;",
         "vocab-scroll-sentinel",
         "vocab-scroll-footer",
@@ -1368,6 +1376,7 @@ def test_rare_word_street_alt_and_synonym_meta_accuracy(client):
     rare_no_alt = normalize_usage_meta({
         "frequency": "rare",
         "context": "technical",
+        "headword_usage_pct": 18,
         "spoken_note": "يصف الزيوت العطرية النقية.",
         "headword_pos": "adjective",
         "quick_example": "Ätherische Öle helfen oft bei Erkältung.",
@@ -1384,6 +1393,7 @@ def test_rare_word_street_alt_and_synonym_meta_accuracy(client):
     rare_with_alt = normalize_usage_meta({
         "frequency": "rare",
         "context": "technical",
+        "headword_usage_pct": 15,
         "spoken_note": "صفة رسمية أو علمية للزيوت المتبخرة.",
         "headword_pos": "adjective",
         "quick_example": "Ätherische Öle riechen sehr stark.",
@@ -1806,7 +1816,7 @@ def test_quick_translate_tts_cache_and_ui_v40(client):
         html_res = client.get("/")
         assert html_res.status_code == 200
         html = html_res.text
-        assert "Vocab Tutor (v45)" in html
+        assert "Vocab Tutor (v46)" in html
         assert 'dir="ltr" title="Akkusativ (+A)"' in html
         assert "alt-syn-when" in html
         assert "headword_usage_pct" in html
@@ -1971,8 +1981,8 @@ def test_separable_verb_validator_and_own_example_v41(client):
     index_path = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
     content = index_path.read_text(encoding="utf-8")
     for tok in (
-        "Vocab Tutor (v45)",
-        ">v45</span>",
+        "Vocab Tutor (v46)",
+        ">v46</span>",
         ".syn-own-btn",
         ".syn-bare-row",
         "✨ حلّل الكارت",

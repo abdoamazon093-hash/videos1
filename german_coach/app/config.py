@@ -21,15 +21,17 @@ if GEMINI_API_KEY and GEMINI_API_KEY not in GEMINI_API_KEYS:
     GEMINI_API_KEYS.insert(0, GEMINI_API_KEY)
 GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
-# Optional OpenAI-compatible Ultra-Fast Inference Hook (Groq / Fireworks / vLLM etc.)
-FAST_LLM_API_KEY: str = os.getenv("FAST_LLM_API_KEY", "").strip()
-FAST_LLM_BASE_URL: str = os.getenv("FAST_LLM_BASE_URL", "https://api.groq.com/openai/v1").strip()
-FAST_LLM_MODEL: str = os.getenv("FAST_LLM_MODEL", "llama-3.3-70b-versatile").strip()
-
 # MyMemory Translation API & Groq Whisper STT Configuration
 MYMEMORY_EMAIL: str = os.getenv("MYMEMORY_EMAIL", "").strip()
 GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "").strip()
 GROQ_WHISPER_MODEL: str = os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3-turbo").strip()
+
+# OpenAI-compatible Ultra-Fast Inference Hook (auto-uses GROQ_API_KEY when URL points to Groq)
+FAST_LLM_BASE_URL: str = os.getenv("FAST_LLM_BASE_URL", "https://api.groq.com/openai/v1").strip()
+FAST_LLM_API_KEY: str = os.getenv("FAST_LLM_API_KEY", "").strip() or (
+    GROQ_API_KEY if "groq.com" in FAST_LLM_BASE_URL.lower() else ""
+)
+FAST_LLM_MODEL: str = os.getenv("FAST_LLM_MODEL", "qwen/qwen3.8-27b").strip()
 
 # Telegram Configuration
 TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
@@ -52,6 +54,7 @@ def get_env_status() -> dict:
         "gemini_api_key_configured": bool(GEMINI_API_KEY),
         "gemini_model": GEMINI_MODEL,
         "fast_llm_configured": bool(FAST_LLM_API_KEY),
+        "fast_llm_model": FAST_LLM_MODEL,
         "mymemory_email_configured": bool(MYMEMORY_EMAIL),
         "groq_whisper_enabled": bool(GROQ_API_KEY),
         "whisper_model": GROQ_WHISPER_MODEL,

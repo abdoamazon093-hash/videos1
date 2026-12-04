@@ -21,12 +21,14 @@ from app.gemini_keys import (
     _MODEL_COOLDOWN_UNTIL,
     generate_with_key_rotation,
     get_available_key_model_pairs,
+    get_last_used_model,
     is_model_unavailable_error,
     is_rate_limit_error,
     live_request_guard,
     mark_model_unavailable,
     mark_rate_limited,
     parse_configured_keys,
+    set_last_used_model,
 )
 from app.preposition_service import normalize_preposition_meta
 
@@ -133,6 +135,7 @@ def _call_gemini_json(
 
     keys = parse_configured_keys(GEMINI_API_KEY)
     if keys:
+        set_last_used_model("")
         text, err = generate_with_key_rotation(
             GEMINI_API_KEY,
             unique_models,
@@ -305,6 +308,7 @@ def correct_sentence(text: str, level: str = "B2", tone: str = "du") -> Dict[str
             errors.append(err_obj)
             replacements.append(err_obj)
 
+        used_model = get_last_used_model() or GEMINI_MODEL or DEFAULT_CANDIDATE_MODELS[0]
         return {
             "original_text": clean_text,
             "direct_correction": direct_correction,
@@ -326,6 +330,8 @@ def correct_sentence(text: str, level: str = "B2", tone: str = "du") -> Dict[str
             "contextual_examples": contextual_examples,
             "details_pending": not is_correct,
             "details_loaded": bool(is_correct),
+            "model": used_model,
+            "_model": used_model,
         }
 
     except json.JSONDecodeError as jde:
@@ -397,7 +403,7 @@ WORDS: <2-5 wichtige Wörter/Verben aus Eingabe oder Korrektur als: Wort = ال�
 
 def parse_fast_stream_text(raw_text: str) -> Dict[str, Any]:
     """Parses progressive or completed CORRECT: / AR: / WORDS: plain-text output."""
-    text = str(raw_text or "").replace("\r\n", "\n")
+    text = re.sub(r"<think>[\s\S]*?</think>", "", str(raw_text or ""), flags=re.IGNORECASE).replace("\r\n", "\n")
     correct_val = ""
     ar_val = ""
     words_raw = ""
@@ -441,7 +447,7 @@ def parse_fast_stream_text(raw_text: str) -> Dict[str, Any]:
 
 
 def _iter_openai_compat_fast_stream(user_prompt: str) -> Iterator[Dict[str, Any]]:
-    """Optional ultra-fast OpenAI-compatible SSE stream (e.g. Groq / Fireworks) when FAST_LLM_API_KEY is set."""
+    """Ultra-fast OpenAI-compatible SSE stream (Groq qwen/qwen3.8-27b) when FAST_LLM_API_KEY/GROQ_API_KEY is set."""
     if not FAST_LLM_API_KEY:
         return
     url = f"{FAST_LLM_BASE_URL.rstrip('/')}/chat/completions"
@@ -449,7 +455,7 @@ def _iter_openai_compat_fast_stream(user_prompt: str) -> Iterator[Dict[str, Any]
         "Authorization": f"Bearer {FAST_LLM_API_KEY}",
         "Content-Type": "application/json",
     }
-    payload = {
+    payload: Dict[str, Any] = {
         "model": FAST_LLM_MODEL,
         "messages": [
             {"role": "system", "content": FAST_CORRECTION_SYSTEM_PROMPT},
@@ -459,7 +465,9 @@ def _iter_openai_compat_fast_stream(user_prompt: str) -> Iterator[Dict[str, Any]
         "max_tokens": 240,
         "stream": True,
     }
-    with httpx.Client(timeout=httpx.Timeout(10.0, connect=3.0)) as client:
+    if "gpt-oss" in (FAST_LLM_MODEL or "").lower():
+        payload["reasoning_effort"] = "low"
+    with httpx.Client(timeout=httpx.Timeout(6.0, connect=2.5)) as client:
         with client.stream("POST", url, headers=headers, json=payload) as resp:
             if resp.status_code != 200:
                 raise RuntimeError(f"FAST_LLM upstream HTTP {resp.status_code}")

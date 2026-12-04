@@ -193,6 +193,19 @@ def _no_cache_file(file_path: Path, media_type: Optional[str] = None, not_found_
 # Front-end Direct Views & Static Assets (German & English)
 # ============================================================================
 
+@app.get("/favicon.ico", include_in_schema=False)
+def serve_favicon():
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<text y=".9em" font-size="90">🇩🇪</text></svg>'
+    )
+    return Response(
+        content=svg,
+        media_type="image/svg+xml",
+        headers={"Cache-Control": "public, max-age=604800"},
+    )
+
+
 @app.api_route("/vocab", methods=["GET", "HEAD"], response_class=FileResponse)
 @app.api_route("/vocab/", methods=["GET", "HEAD"], response_class=FileResponse)
 def serve_vocab():
@@ -286,9 +299,9 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v43")
-    de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v45"))
-    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v49")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v44")
+    de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v46"))
+    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v50")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
     en_coach_ver = await _fetch_upstream_version(EN_COACH_URL, portal_ver)
     return {

@@ -541,7 +541,7 @@ def _normalize_headword_usage_pct(raw_val: Any) -> Optional[int]:
         val = int(round(float(raw_val)))
     except Exception:
         return None
-    return max(5, min(98, val))
+    return max(1, min(100, val))
 
 
 def _original_natural_meta(
@@ -619,7 +619,7 @@ def is_usage_meta_valid_v6(meta: Any, word: str = "") -> bool:
         return False
 
     hpct = meta.get("headword_usage_pct")
-    if hpct is not None and (not isinstance(hpct, int) or isinstance(hpct, bool) or hpct < 5 or hpct > 98):
+    if not isinstance(hpct, int) or isinstance(hpct, bool) or hpct < 1 or hpct > 100:
         return False
 
     alt = meta.get("street_alternative")

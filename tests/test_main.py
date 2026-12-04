@@ -67,7 +67,10 @@ def test_coach_view(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "German Coach" in response.text
-    assert "(v49)" in response.text
+    assert "(v50)" in response.text
+    fav = client.get("/favicon.ico")
+    assert fav.status_code == 200
+    assert "svg" in fav.headers.get("content-type", "")
     assert "mode-tab-de-ar" in response.text
     assert "mode-tab-ar-de" in response.text
     assert "btn-engine-whisper" in response.text

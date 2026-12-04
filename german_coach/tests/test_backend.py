@@ -667,9 +667,9 @@ class TestGermanCoachBackend(unittest.TestCase):
 
         for token in [".gender-der", ".gender-das", ".gender-die", "#dbeafe", "#bbf7d0", "#14532d", "#4ade80", "#ffe4e6", "#1e293b", ".starter-ex-box", ".usage-pos-shift-inline", ".usage-street-box", ".usage-street-ex-row", ".usage-street-why-sit", ".usage-work-label", ".usage-scope-warn", ".bidi-de", ".syn-chip", ".syn-meaning-ar", ".syn-swap-btn", ".syn-other-ctx-pill", ".syn-pct-high", ".syn-reg-street", ".syn-diff-popover", "flex-direction: column", "overflow-wrap: anywhere", ".assistant-retry-btn"]:
             self.assertIn(token, css_text)
-        self.assertIn("(v49)", html_text)
-        self.assertIn("styles.css?v=54.0", html_text)
-        self.assertIn("app.js?v=54.0", html_text)
+        self.assertIn("(v50)", html_text)
+        self.assertIn("styles.css?v=55.0", html_text)
+        self.assertIn("app.js?v=55.0", html_text)
         self.assertIn("DE Coach", html_text)
         self.assertIn("toggle-coach-menu-btn", html_text)
         self.assertIn("coach-tools-drawer", html_text)
@@ -699,7 +699,7 @@ class TestGermanCoachBackend(unittest.TestCase):
         self.assertIn("🔄 إعادة المحاولة", js_text)
         ver_res = TestClient(app).get("/api/version")
         self.assertEqual(ver_res.status_code, 200)
-        self.assertEqual(ver_res.json().get("version"), "v49")
+        self.assertEqual(ver_res.json().get("version"), "v50")
         self.assertIn("btn-enrich-clips", html_text)
         self.assertIn("enrichMissingClipsOnDemand", js_text)
         self.assertIn("renderClipSynonymsHTML", js_text)
@@ -1511,6 +1511,69 @@ class TestGermanCoachBackend(unittest.TestCase):
                 w_data = r_ok.json()
                 self.assertEqual(w_data["text"], "Guten Tag mein Freund.")
                 self.assertEqual(w_data["engine"], "groq-whisper")
+
+    def test_fast_stream_uses_groq_and_falls_back_to_gemini(self):
+        """Verifies FAST_LLM uses qwen/qwen3.8-27b via Groq key, falls back to Gemini on error/429, and /api/correct emits model telemetry."""
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import app.config as cfg
+        import app.gemini_service as gs
+
+        self.assertEqual(cfg.FAST_LLM_MODEL, "qwen/qwen3.8-27b")
+        if cfg.GROQ_API_KEY and "groq.com" in cfg.FAST_LLM_BASE_URL.lower():
+            self.assertTrue(bool(cfg.FAST_LLM_API_KEY))
+
+        # 1. Groq primary fast stream
+        groq_chunks = [{"delta": "CORRECT: Hallo Welt.\nAR: مرحبا بالعالم.\nWORDS: Welt = العالم", "model": "qwen/qwen3.8-27b", "provider": "fast_llm"}]
+        with patch.object(gs, "FAST_LLM_API_KEY", "gsk_test"), patch.object(gs, "_iter_openai_compat_fast_stream", return_value=iter(groq_chunks)):
+            out = list(gs.iter_fast_correction_chunks("Hallo Welt", level="B2", tone="du"))
+            self.assertEqual(len(out), 1)
+            self.assertEqual(out[0]["provider"], "fast_llm")
+            self.assertEqual(out[0]["model"], "qwen/qwen3.8-27b")
+
+        # 2. Automatic Gemini streaming fallback when Groq fails with 429
+        def _failing_groq(_prompt):
+            raise RuntimeError("FAST_LLM upstream HTTP 429")
+            yield {}
+
+        class _FakeGeminiClient:
+            class _Models:
+                def generate_content_stream(self, **kwargs):
+                    return iter([SimpleNamespace(text="CORRECT: Guten Tag.\nAR: نهارك سعيد.\nWORDS: Tag = يوم")])
+            models = _Models()
+
+        with patch.object(gs, "FAST_LLM_API_KEY", "gsk_test"), \
+             patch.object(gs, "_iter_openai_compat_fast_stream", side_effect=_failing_groq), \
+             patch.object(gs, "GEMINI_API_KEY", "AIzaDummyFallbackKey"), \
+             patch.object(gs, "parse_configured_keys", return_value=["AIzaDummyFallbackKey"]), \
+             patch.object(gs, "_get_client", return_value=_FakeGeminiClient()):
+            fb_out = list(gs.iter_fast_correction_chunks("Guten Tag", level="B2", tone="du"))
+            self.assertGreaterEqual(len(fb_out), 1)
+            self.assertEqual(fb_out[0]["provider"], "gemini")
+
+        # 3. Verify POST /api/correct includes model telemetry
+        try:
+            gs.set_last_used_model("gemini-3.5-flash-lite")
+            sample = f"Ich habe ein Testbuch {int(__import__('time').time() * 1000)}."
+            fake_json = json.dumps({
+                "is_correct": True,
+                "direct_correction": sample,
+                "native_version": sample,
+                "direct_arabic_meaning": "لدي كتاب اختبار.",
+                "native_arabic_meaning": "لدي كتاب اختبار.",
+                "summary_ar": "الجملة سليمة.",
+                "errors": [],
+            })
+            client = TestClient(app)
+            with patch("app.gemini_service._call_gemini_json", return_value=fake_json), \
+                 patch("app.gemini_service.get_last_used_model", return_value="gemini-3.5-flash-lite"):
+                res = client.post("/api/correct", json={"text": sample, "level": "B2", "tone": "du"})
+                self.assertEqual(res.status_code, 200)
+                self.assertEqual(res.json().get("model"), "gemini-3.5-flash-lite")
+        finally:
+            from app.gemini_keys import clear_cooldowns
+            clear_cooldowns()
 
 
 if __name__ == "__main__":
