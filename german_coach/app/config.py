@@ -26,6 +26,11 @@ FAST_LLM_API_KEY: str = os.getenv("FAST_LLM_API_KEY", "").strip()
 FAST_LLM_BASE_URL: str = os.getenv("FAST_LLM_BASE_URL", "https://api.groq.com/openai/v1").strip()
 FAST_LLM_MODEL: str = os.getenv("FAST_LLM_MODEL", "llama-3.3-70b-versatile").strip()
 
+# MyMemory Translation API & Groq Whisper STT Configuration
+MYMEMORY_EMAIL: str = os.getenv("MYMEMORY_EMAIL", "").strip()
+GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_WHISPER_MODEL: str = os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3-turbo").strip()
+
 # Telegram Configuration
 TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID: str = os.getenv("TELEGRAM_CHAT_ID", "").strip()
@@ -47,6 +52,9 @@ def get_env_status() -> dict:
         "gemini_api_key_configured": bool(GEMINI_API_KEY),
         "gemini_model": GEMINI_MODEL,
         "fast_llm_configured": bool(FAST_LLM_API_KEY),
+        "mymemory_email_configured": bool(MYMEMORY_EMAIL),
+        "groq_whisper_enabled": bool(GROQ_API_KEY),
+        "whisper_model": GROQ_WHISPER_MODEL,
         "telegram_bot_token_configured": bool(TELEGRAM_BOT_TOKEN),
         "telegram_chat_id_configured": bool(TELEGRAM_CHAT_ID),
         "db_path": str(DB_PATH),

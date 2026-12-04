@@ -3168,4 +3168,178 @@ body {
   display: block;
 }
 
+/* ============================================================================
+   Input Mode Switcher (Correction vs Direct Instant Translation) & Mic Engine
+   ============================================================================ */
+.input-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+}
+
+.input-mode-tab {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.input-mode-tab:hover {
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.input-mode-tab.active[data-mode="correct"] {
+  background: #0F172A;
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+}
+
+.input-mode-tab.active[data-mode="de-ar"],
+.input-mode-tab.active[data-mode="ar-de"] {
+  background: #0284C7;
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3);
+}
+
+.mic-engine-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 9999px;
+  background: #E2E8F0;
+  border: 1px solid #CBD5E1;
+  gap: 2px;
+}
+
+.mic-engine-btn {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.mic-engine-btn.active {
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.15);
+}
+
+.mic-engine-btn[data-engine="whisper"].active {
+  background: #7C3AED;
+  color: #FFFFFF;
+}
+
+.mic-engine-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.direct-translate-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #F0F9FF 0%, #ECFEFF 100%);
+  border: 1.5px solid #7DD3FC;
+  box-shadow: 0 3px 12px rgba(14, 165, 233, 0.08);
+}
+
+.direct-trans-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.direct-trans-badge {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #0369A1;
+  background: #E0F2FE;
+  border: 1px solid #BAE6FD;
+  padding: 2px 9px;
+  border-radius: 9999px;
+}
+
+.direct-trans-meta {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #0F766E;
+}
+
+.direct-trans-source-hint {
+  font-size: 0.84rem;
+  color: #475569;
+  margin-bottom: 6px;
+  word-break: break-word;
+}
+
+.direct-trans-result {
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #0F172A;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  border: 1px solid #E0F2FE;
+  line-height: 1.65;
+  min-height: 44px;
+}
+
+.direct-trans-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+}
+
+.btn-sm-direct {
+  padding: 5px 11px !important;
+  font-size: 0.82rem !important;
+}
+
+.btn-direct-bridge {
+  margin-inline-start: auto;
+  padding: 6px 13px;
+  border-radius: 8px;
+  border: 1px solid #059669;
+  background: #059669;
+  color: #FFFFFF;
+  font-size: 0.83rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-direct-bridge:hover {
+  background: #047857;
+}
+
 

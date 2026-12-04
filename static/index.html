@@ -382,12 +382,12 @@
     <nav class="nav-tabs-container">
       <button id="tab-btn-vocab" class="nav-tab-btn tab-vocab active" title="بنك المفردات التفاعلي (Alt+1)">
         <span id="tab-label-vocab">📚 بنك المفردات التفاعلي</span>
-        <span class="tab-badge" id="badge-vocab">v44</span>
+        <span class="tab-badge" id="badge-vocab">v45</span>
       </button>
 
       <button id="tab-btn-coach" class="nav-tab-btn tab-coach" title="مدرب المحادثة والنطق الصوتي الذكي (Alt+2)">
         <span id="tab-label-coach">🎙️ مدرب المحادثة والنطق</span>
-        <span class="tab-badge" id="badge-coach">v48</span>
+        <span class="tab-badge" id="badge-coach">v49</span>
       </button>
     </nav>
 
@@ -497,8 +497,8 @@
       } catch (_) {}
 
       let versionData = {
-        vocab_tutor_version: 'v44',
-        german_coach_version: 'v48',
+        vocab_tutor_version: 'v45',
+        german_coach_version: 'v49',
         english_vocab_version: 'v42',
         english_coach_version: 'v42',
       };
@@ -538,8 +538,8 @@
           brandTitleText.textContent = 'المنصة الألمانية الشاملة';
           tabLabelVocab.textContent = '📚 بنك المفردات التفاعلي';
           tabLabelCoach.textContent = '🎙️ مدرب المحادثة والنطق';
-          badgeVocab.textContent = versionData.vocab_tutor_version || 'v44';
-          badgeCoach.textContent = versionData.german_coach_version || 'v48';
+          badgeVocab.textContent = versionData.vocab_tutor_version || 'v45';
+          badgeCoach.textContent = versionData.german_coach_version || 'v49';
         }
         if (miniTabVocab && miniTabCoach) {
           miniTabVocab.classList.toggle('active', currentTab === 'vocab');

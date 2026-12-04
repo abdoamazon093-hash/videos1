@@ -7,15 +7,20 @@ from contextlib import asynccontextmanager
 
 logger = logging.getLogger(__name__)
 from typing import Any, Dict, List, Optional
-from fastapi import FastAPI, HTTPException, Path, Query, status
+from fastapi import FastAPI, File, Form, HTTPException, Path, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.config import BASE_DIR, get_env_status
-from app.fast_media import get_or_create_tts_audio, quick_translate_de_to_ar
+from app.config import BASE_DIR, GROQ_API_KEY, GROQ_WHISPER_MODEL, MYMEMORY_EMAIL, get_env_status
+from app.fast_media import (
+    get_or_create_tts_audio,
+    quick_translate_de_to_ar,
+    transcribe_audio_groq,
+    translate_text_fast,
+)
 from app.db import (
     bulk_import_clips,
     bulk_insert_turns,
@@ -213,7 +218,19 @@ async def get_version():
         val = vf.read_text(encoding="utf-8").strip()
         if val:
             return {"version": val}
-    return {"version": "v48"}
+    return {"version": "v49"}
+
+
+@app.get("/api/config", tags=["System"])
+async def get_safe_config():
+    """Returns safe non-secret feature availability flags for the frontend."""
+    ver = await get_version()
+    return {
+        "groq_whisper_enabled": bool(GROQ_API_KEY),
+        "whisper_model": GROQ_WHISPER_MODEL,
+        "mymemory_configured": bool(MYMEMORY_EMAIL),
+        "version": ver["version"],
+    }
 
 
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])
@@ -609,9 +626,15 @@ async def word_lookup_endpoint(payload: WordRequest):
 
 
 class QuickTranslateRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=500)
+    text: str = Field(..., min_length=1, max_length=4000)
     source: str = Field(default="de")
     target: str = Field(default="ar")
+
+
+class DirectTranslateRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=4000)
+    source: str = Field(default="de", pattern="^(de|ar|DE|AR)$")
+    target: str = Field(default="ar", pattern="^(de|ar|DE|AR)$")
 
 
 @app.post("/api/translate/quick", tags=["Dictionary"])
@@ -622,6 +645,46 @@ async def quick_translate_endpoint(payload: QuickTranslateRequest):
         source_lang=payload.source or "de",
         target_lang=payload.target or "ar",
     )
+
+
+@app.post("/api/translate/direct", tags=["Translation"])
+async def direct_translate_endpoint(payload: DirectTranslateRequest):
+    """Zero-Gemini instant bidirectional translation (DE <-> AR) via SQLite cache + MyMemory."""
+    clean_text = (payload.text or "").strip()
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="Text cannot be empty.")
+    sl = payload.source.strip().lower()
+    tl = payload.target.strip().lower()
+    if sl == tl:
+        raise HTTPException(status_code=400, detail="Source and target languages must differ.")
+    return await translate_text_fast(clean_text, source_lang=sl, target_lang=tl)
+
+
+@app.post("/api/stt/whisper", tags=["Speech"])
+async def whisper_stt_endpoint(
+    file: UploadFile = File(...),
+    language: str = Form(default="de"),
+):
+    """Speech-to-Text endpoint powered by Groq Whisper (whisper-large-v3-turbo)."""
+    if not GROQ_API_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Groq Whisper STT is not configured.",
+        )
+    audio_bytes = await file.read()
+    try:
+        return await transcribe_audio_groq(
+            audio_bytes=audio_bytes,
+            filename=file.filename or "speech.webm",
+            content_type=file.content_type or "audio/webm",
+            language=language,
+        )
+    except Exception as e:
+        logger.warning(f"Whisper STT error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="تعذر تفريغ الصوت مؤقتاً عبر Whisper.",
+        )
 
 
 @app.get("/api/tts", tags=["Dictionary"])

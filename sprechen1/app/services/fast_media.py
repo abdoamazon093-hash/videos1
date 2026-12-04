@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import html
 import logging
 import os
 import re
@@ -8,6 +9,7 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 import httpx
 
+from app import config as app_config
 from app.config import BASE_DIR
 from app.db import get_cached_translation, save_cached_translation
 
@@ -90,18 +92,143 @@ def get_tts_cache_key(text: str, lang: str = "de", voice: str = "default", rate:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+MYMEMORY_SAFE_MAX_BYTES = 420
+_MYMEMORY_BAD_MARKERS = (
+    "MYMEMORY WARNING",
+    "QUERY LENGTH LIMIT EXCEEDED",
+    "YOU USED ALL AVAILABLE FREE TRANSLATIONS",
+    "INVALID EMAIL PROVIDED",
+    "PLEASE SELECT TWO DISTINCT LANGUAGES",
+)
+
+
+def split_text_utf8_chunks(text: str, max_bytes: int = MYMEMORY_SAFE_MAX_BYTES) -> List[str]:
+    """Splits text safely into UTF-8 chunks <= max_bytes without breaking words or multi-byte chars."""
+    clean = _clean_text(text)
+    if not clean:
+        return []
+    if len(clean.encode("utf-8")) <= max_bytes:
+        return [clean]
+
+    def _slice_token(tok: str) -> List[str]:
+        out: List[str] = []
+        buf = ""
+        for ch in tok:
+            cand = buf + ch
+            if len(cand.encode("utf-8")) <= max_bytes:
+                buf = cand
+            else:
+                if buf:
+                    out.append(buf)
+                buf = ch
+        if buf:
+            out.append(buf)
+        return out
+
+    chunks: List[str] = []
+    parts = re.split(r"(?<=[.!?؟،,;:\n])\s+", clean)
+    buf = ""
+    for part in parts:
+        if not part:
+            continue
+        if len(part.encode("utf-8")) > max_bytes:
+            for word in part.split(" "):
+                if not word:
+                    continue
+                if len(word.encode("utf-8")) > max_bytes:
+                    if buf:
+                        chunks.append(buf)
+                        buf = ""
+                    chunks.extend(_slice_token(word))
+                    continue
+                cand = f"{buf} {word}".strip() if buf else word
+                if len(cand.encode("utf-8")) <= max_bytes:
+                    buf = cand
+                else:
+                    if buf:
+                        chunks.append(buf)
+                    buf = word
+        else:
+            cand = f"{buf} {part}".strip() if buf else part
+            if len(cand.encode("utf-8")) <= max_bytes:
+                buf = cand
+            else:
+                if buf:
+                    chunks.append(buf)
+                buf = part
+    if buf:
+        chunks.append(buf)
+    return chunks
+
+
+def _decode_and_validate_mymemory(data: Dict[str, Any]) -> str:
+    status_code = str(data.get("responseStatus", "200")).strip()
+    raw = str((data.get("responseData") or {}).get("translatedText") or "")
+    decoded = _clean_text(html.unescape(raw))
+    if not decoded or status_code != "200":
+        return ""
+    upper = decoded.upper()
+    if any(marker in upper for marker in _MYMEMORY_BAD_MARKERS):
+        logger.warning(f"Rejected MyMemory warning/quota text: {decoded[:120]}")
+        return ""
+    return decoded
+
+
+async def _translate_chunk_mymemory(
+    client: httpx.AsyncClient, chunk: str, sl: str, tl: str, email: str
+) -> str:
+    params: Dict[str, str] = {"q": chunk, "langpair": f"{sl}|{tl}"}
+    if email:
+        params["de"] = email
+    resp = await client.get(
+        "https://api.mymemory.translated.net/get",
+        params=params,
+        timeout=4.0,
+    )
+    if resp.status_code != 200:
+        return ""
+    return _decode_and_validate_mymemory(resp.json() or {})
+
+
+async def _translate_via_mymemory(
+    client: httpx.AsyncClient, clean: str, sl: str, tl: str, email: str
+) -> str:
+    chunks = split_text_utf8_chunks(clean, max_bytes=MYMEMORY_SAFE_MAX_BYTES)
+    if not chunks:
+        return ""
+    if len(chunks) == 1:
+        return await _translate_chunk_mymemory(client, chunks[0], sl, tl, email)
+    results = await asyncio.gather(
+        *[_translate_chunk_mymemory(client, ch, sl, tl, email) for ch in chunks],
+        return_exceptions=True,
+    )
+    parts: List[str] = []
+    for res in results:
+        if isinstance(res, Exception) or not res:
+            return ""
+        parts.append(str(res))
+    return _clean_text(" ".join(parts))
+
+
 async def quick_translate_de_to_ar(
     text: str, source_lang: str = "de", target_lang: str = "ar"
 ) -> Dict[str, Any]:
     """
-    Fast 2-tier translation (SQLite -> fast async Google Translate endpoint),
-    strictly decoupled from slow/rate-limited Gemini calls.
+    Zero-Gemini 3-layer fast translator:
+    1) SQLite translation_cache (0ms)
+    2) MyMemory API (de=MYMEMORY_EMAIL) with UTF-8 420-byte chunking & warning guard
+    3) Non-Gemini HTTP fallback (gtx / clients5) only if MyMemory fails.
     """
     t0 = time.perf_counter()
     clean = _clean_text(text)
+    sl = (source_lang or "de").strip().lower()
+    tl = (target_lang or "ar").strip().lower()
     if not clean:
         return {
             "text": "",
+            "source_lang": sl,
+            "target_lang": tl,
+            "translated_text": "",
             "arabic_meaning": "",
             "cached": False,
             "source": "empty",
@@ -109,46 +236,55 @@ async def quick_translate_de_to_ar(
         }
 
     # Tier 1: SQLite permanent cache
-    cached_ar = await asyncio.to_thread(get_cached_translation, clean)
-    if cached_ar:
+    cached_val = await asyncio.to_thread(get_cached_translation, clean, sl, tl)
+    if cached_val:
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
         return {
             "text": clean,
-            "arabic_meaning": cached_ar,
+            "source_lang": sl,
+            "target_lang": tl,
+            "translated_text": cached_val,
+            "arabic_meaning": cached_val,
             "cached": True,
             "source": "sqlite_cache",
             "elapsed_ms": elapsed_ms,
         }
 
-    # Tier 2: Fast non-Gemini HTTP translators with automatic multi-provider fallback
     translated = ""
     source_used = "unavailable"
-    sl = (source_lang or "de").strip().lower()
-    tl = (target_lang or "ar").strip().lower()
     client = _get_http_client()
+    mymemory_email = (getattr(app_config, "MYMEMORY_EMAIL", "") or "").strip()
 
-    # Provider A: Google Translate gtx
+    # Tier 2: MyMemory API (50k chars/day with email)
     try:
-        resp = await client.get(
-            "https://translate.googleapis.com/translate_a/single",
-            params={"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": clean},
-            timeout=2.5,
-        )
-        if resp.status_code == 200:
-            data = resp.json()
-            if isinstance(data, list) and data and isinstance(data[0], list):
-                segments = [
-                    seg[0]
-                    for seg in data[0]
-                    if isinstance(seg, list) and seg and isinstance(seg[0], str)
-                ]
-                translated = _clean_text("".join(segments))
-                if translated:
-                    source_used = "google_translate"
+        translated = await _translate_via_mymemory(client, clean, sl, tl, mymemory_email)
+        if translated:
+            source_used = "mymemory"
     except Exception as e:
-        logger.debug(f"Quick translate gtx failed for {clean!r}: {e}")
+        logger.debug(f"MyMemory translate failed for {clean[:40]!r}: {e}")
 
-    # Provider B: Google Translate clients5 (backup when gtx rate-limits)
+    # Tier 3: Fast non-Gemini HTTP fallback only if MyMemory failed
+    if not translated:
+        try:
+            resp = await client.get(
+                "https://translate.googleapis.com/translate_a/single",
+                params={"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": clean},
+                timeout=3.0,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                if isinstance(data, list) and data and isinstance(data[0], list):
+                    segments = [
+                        seg[0]
+                        for seg in data[0]
+                        if isinstance(seg, list) and seg and isinstance(seg[0], str)
+                    ]
+                    translated = _clean_text(html.unescape("".join(segments)))
+                    if translated:
+                        source_used = "google_translate"
+        except Exception as e:
+            logger.debug(f"Quick translate gtx failed for {clean[:40]!r}: {e}")
+
     if not translated:
         try:
             resp = await client.get(
@@ -159,38 +295,26 @@ async def quick_translate_de_to_ar(
             if resp.status_code == 200:
                 data = resp.json()
                 if isinstance(data, list) and data and isinstance(data[0], str):
-                    translated = _clean_text(data[0])
+                    translated = _clean_text(html.unescape(data[0]))
                 elif isinstance(data, dict) and isinstance(data.get("sentences"), list):
                     translated = _clean_text(
-                        "".join(str(s.get("trans") or "") for s in data["sentences"] if isinstance(s, dict))
+                        html.unescape(
+                            "".join(str(s.get("trans") or "") for s in data["sentences"] if isinstance(s, dict))
+                        )
                     )
                 if translated:
                     source_used = "google_clients5"
         except Exception as e:
-            logger.debug(f"Quick translate clients5 failed for {clean!r}: {e}")
-
-    # Provider C: MyMemory fallback
-    if not translated:
-        try:
-            resp = await client.get(
-                "https://api.mymemory.translated.net/get",
-                params={"q": clean, "langpair": f"{sl}|{tl}"},
-                timeout=3.5,
-            )
-            if resp.status_code == 200:
-                data = resp.json() or {}
-                cand = _clean_text(str((data.get("responseData") or {}).get("translatedText") or ""))
-                if cand and "MYMEMORY WARNING" not in cand.upper():
-                    translated = cand
-                    source_used = "mymemory"
-        except Exception as e:
-            logger.debug(f"Quick translate mymemory failed for {clean!r}: {e}")
+            logger.debug(f"Quick translate clients5 failed for {clean[:40]!r}: {e}")
 
     if translated:
-        await asyncio.to_thread(save_cached_translation, clean, translated)
+        await asyncio.to_thread(save_cached_translation, clean, translated, sl, tl)
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
         return {
             "text": clean,
+            "source_lang": sl,
+            "target_lang": tl,
+            "translated_text": translated,
             "arabic_meaning": translated,
             "cached": False,
             "source": source_used,
@@ -200,11 +324,20 @@ async def quick_translate_de_to_ar(
     elapsed_ms = int((time.perf_counter() - t0) * 1000)
     return {
         "text": clean,
+        "source_lang": sl,
+        "target_lang": tl,
+        "translated_text": "",
         "arabic_meaning": "",
         "cached": False,
         "source": "unavailable",
         "elapsed_ms": elapsed_ms,
     }
+
+
+async def translate_text_fast(
+    text: str, source_lang: str = "de", target_lang: str = "ar"
+) -> Dict[str, Any]:
+    return await quick_translate_de_to_ar(text, source_lang=source_lang, target_lang=target_lang)
 
 
 async def get_or_create_tts_audio(

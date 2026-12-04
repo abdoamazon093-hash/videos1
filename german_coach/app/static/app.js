@@ -16,6 +16,17 @@
     activeSec3Tab: ['fast', 'direct', 'native'].includes(localStorage.getItem('coach_sec3_tab'))
       ? localStorage.getItem('coach_sec3_tab')
       : 'fast', // 'fast' | 'direct' | 'native'
+    inputMode: ['correct', 'de-ar', 'ar-de'].includes(localStorage.getItem('coach_input_mode'))
+      ? localStorage.getItem('coach_input_mode')
+      : 'correct', // 'correct' | 'de-ar' | 'ar-de'
+    micEngine: localStorage.getItem('coach_mic_engine') === 'browser' ? 'browser' : 'whisper',
+    groqWhisperEnabled: false,
+    whisperRecorder: null,
+    whisperChunks: [],
+    whisperHasSpeech: false,
+    whisperPauseFlushTimer: null,
+    directTransAbortController: null,
+    lastDirectTranslation: null,
     sec4Filter: 'all', // 'all' | 'logic_l1' | 'grammar' | 'style'
     fastResult: null,
     fullLoadedKey: '',
@@ -72,6 +83,19 @@
   const micNoticeClose = document.getElementById('mic-notice-close');
 
   // Section 1
+  const modeTabCorrect = document.getElementById('mode-tab-correct');
+  const modeTabDeAr = document.getElementById('mode-tab-de-ar');
+  const modeTabArDe = document.getElementById('mode-tab-ar-de');
+  const btnEngineWhisper = document.getElementById('btn-engine-whisper');
+  const btnEngineBrowser = document.getElementById('btn-engine-browser');
+  const directTranslateCard = document.getElementById('direct-translate-card');
+  const directTransMeta = document.getElementById('direct-trans-meta');
+  const directTransSourceHint = document.getElementById('direct-trans-source-hint');
+  const directTransResult = document.getElementById('direct-trans-result');
+  const btnDirectSpeak = document.getElementById('btn-direct-speak');
+  const btnDirectCopy = document.getElementById('btn-direct-copy');
+  const btnDirectClip = document.getElementById('btn-direct-clip');
+  const btnDirectBridge = document.getElementById('btn-direct-bridge');
   const mainInput = document.getElementById('main-input');
   const btnMicDe = document.getElementById('btn-mic-de');
   const btnMicAr = document.getElementById('btn-mic-ar');
@@ -253,6 +277,52 @@
     }
   }
 
+  function applyMicEngineUI() {
+    const canWhisper = Boolean(state.groqWhisperEnabled && typeof MediaRecorder !== 'undefined');
+    if (btnEngineWhisper) {
+      btnEngineWhisper.disabled = !canWhisper;
+      btnEngineWhisper.title = canWhisper
+        ? 'Groq Whisper الدقيق للألماني والعربي'
+        : 'Whisper غير متاح في هذا المتصفح/الخادم';
+    }
+    const effective = (state.micEngine === 'whisper' && canWhisper) ? 'whisper' : 'browser';
+    if (btnEngineWhisper) btnEngineWhisper.classList.toggle('active', effective === 'whisper');
+    if (btnEngineBrowser) btnEngineBrowser.classList.toggle('active', effective === 'browser');
+  }
+
+  function setMicEngine(engine, persist = true) {
+    const canWhisper = Boolean(state.groqWhisperEnabled && typeof MediaRecorder !== 'undefined');
+    const chosen = (engine === 'whisper' && canWhisper) ? 'whisper' : 'browser';
+    state.micEngine = chosen;
+    if (persist) {
+      try { localStorage.setItem('coach_mic_engine', chosen); } catch (_) {}
+    }
+    applyMicEngineUI();
+  }
+
+  async function loadSafeConfig() {
+    try {
+      const res = await fetch('/api/config');
+      if (res.ok) {
+        const cfg = await res.json();
+        state.groqWhisperEnabled = !!cfg.groq_whisper_enabled;
+        const savedEngine = localStorage.getItem('coach_mic_engine');
+        if (state.groqWhisperEnabled && typeof MediaRecorder !== 'undefined' && savedEngine !== 'browser') {
+          state.micEngine = 'whisper';
+        } else {
+          state.micEngine = 'browser';
+        }
+      } else {
+        state.groqWhisperEnabled = false;
+        state.micEngine = 'browser';
+      }
+    } catch {
+      state.groqWhisperEnabled = false;
+      state.micEngine = 'browser';
+    }
+    applyMicEngineUI();
+  }
+
   // ============================================================================
   // Browser Speech Synthesis (TTS) & Coordinated Audio
   // ============================================================================
@@ -379,11 +449,11 @@
     }
   }
 
-  // Live Audio Level Visualizer via Web Audio API (Provides instant proof that mic hears sound)
-  async function startAudioLevelMonitor() {
+  // Live Audio Level Visualizer via Web Audio API + Whisper VAD
+  async function startAudioLevelMonitor(existingStream = null) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = existingStream || await navigator.mediaDevices.getUserMedia({ audio: true });
       state.audioStream = stream;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -416,6 +486,26 @@
             micVolumeBar.style.background = '#F59E0B'; // Amber: silence / quiet
           }
         }
+        if (state.micEngine === 'whisper' && state.whisperRecorder) {
+          if (percent > 12) {
+            state.whisperHasSpeech = true;
+            resetMicSilenceTimer();
+            clearTimeout(state.whisperPauseFlushTimer);
+            state.whisperPauseFlushTimer = null;
+          } else if (
+            state.whisperHasSpeech &&
+            !state.whisperPauseFlushTimer &&
+            (state.autoCorrectEnabled || state.inputMode !== 'correct')
+          ) {
+            const delayMs = Math.max(state.silenceDelayMs || 1200, 1200);
+            state.whisperPauseFlushTimer = setTimeout(() => {
+              state.whisperPauseFlushTimer = null;
+              if (state.isRecording && state.micEngine === 'whisper') {
+                flushWhisperSegment(true);
+              }
+            }, delayMs);
+          }
+        }
         state.audioAnimFrame = requestAnimationFrame(checkVolume);
       }
       checkVolume();
@@ -425,6 +515,8 @@
   }
 
   function stopAudioLevelMonitor() {
+    clearTimeout(state.whisperPauseFlushTimer);
+    state.whisperPauseFlushTimer = null;
     if (state.audioAnimFrame) {
       cancelAnimationFrame(state.audioAnimFrame);
       state.audioAnimFrame = null;
@@ -446,10 +538,16 @@
 
   function flushPendingTranscriptAndAutoStopMic() {
     if (!state.isRecording) return;
+    if (state.micEngine === 'whisper') {
+      stopRecording(true);
+      updateLiveStatus('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت');
+      showToast('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت', 4000);
+      return;
+    }
     const pendingText = mainInput ? mainInput.value.trim() : '';
-    if (state.autoCorrectEnabled && pendingText.length >= 3 && pendingText !== state.lastSubmittedText) {
+    if ((state.autoCorrectEnabled || state.inputMode !== 'correct') && pendingText.length >= 2 && pendingText !== state.lastSubmittedText) {
       clearTimeout(state.silenceTimer);
-      submitCorrection(true, true);
+      handleActiveInputSubmit(true, true);
     }
     stopRecording(true);
     updateLiveStatus('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت');
@@ -563,19 +661,21 @@
           updateLiveStatus('⚡ جاهز للتصحيح التلقائي');
         }
 
-        if (!state.autoCorrectEnabled) return;
+        if (!state.autoCorrectEnabled && state.inputMode === 'correct') return;
 
         // Reset silence timer on any speech event (cancels premature mid-sentence submissions)
         clearTimeout(state.silenceTimer);
 
-        // Debounce: Wait for configured silence delay (default 1.2s) before sending auto-correction
+        // Debounce: Wait for configured silence delay before sending
         const textToSubmit = mainInput.value.trim();
-        if (textToSubmit.length >= 3 && textToSubmit !== state.lastSubmittedText) {
+        const minLen = state.inputMode === 'correct' ? 3 : 2;
+        if (textToSubmit.length >= minLen && textToSubmit !== state.lastSubmittedText) {
+          const delayMs = state.inputMode === 'correct' ? (state.silenceDelayMs || 1200) : 650;
           state.silenceTimer = setTimeout(() => {
             if (!state.isTtsSpeaking) {
-              submitCorrection(true, true);
+              handleActiveInputSubmit(true, true);
             }
-          }, state.silenceDelayMs || 1200);
+          }, delayMs);
         }
       };
 
@@ -655,6 +755,155 @@
     }
   }
 
+  function pickWhisperMimeType() {
+    if (typeof MediaRecorder === 'undefined') return '';
+    const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'];
+    for (const mime of candidates) {
+      if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(mime)) {
+        return mime;
+      }
+    }
+    return '';
+  }
+
+  async function transcribeBlobWithWhisper(blob, langCode) {
+    if (!blob || blob.size < 400) return '';
+    const fd = new FormData();
+    const ext = blob.type && blob.type.includes('ogg') ? 'ogg' : 'webm';
+    fd.append('file', blob, `speech.${ext}`);
+    fd.append('language', langCode && langCode.startsWith('ar') ? 'ar' : 'de');
+    const res = await fetch('/api/stt/whisper', { method: 'POST', body: fd });
+    if (!res.ok) {
+      const err = new Error(`Whisper HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    const data = await res.json();
+    if (latencyIndicator && data.latency_ms !== undefined) {
+      latencyIndicator.textContent = `${data.latency_ms} ms (Whisper)`;
+    }
+    return String(data.text || '').trim();
+  }
+
+  function startWhisperRecorderInstance(stream, langCode) {
+    const mime = pickWhisperMimeType();
+    const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    state.whisperChunks = [];
+    state.whisperHasSpeech = false;
+    state.whisperRecorder = recorder;
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) {
+        state.whisperChunks.push(ev.data);
+      }
+    };
+
+    recorder.onstop = async () => {
+      const chunks = state.whisperChunks.slice();
+      const hadSpeech = state.whisperHasSpeech;
+      state.whisperChunks = [];
+      state.whisperHasSpeech = false;
+
+      const mimeUsed = (recorder.mimeType || mime || 'audio/webm').split(';')[0];
+      const blob = new Blob(chunks, { type: mimeUsed });
+
+      if (state.isRecording && state.micEngine === 'whisper' && state.audioStream && state.continuousMicEnabled) {
+        try {
+          startWhisperRecorderInstance(state.audioStream, state.activeMicLang || langCode);
+        } catch (err) {
+          console.warn('Whisper segment restart error:', err);
+        }
+      }
+
+      if (blob.size < 450 || (!hadSpeech && blob.size < 2500)) {
+        return;
+      }
+
+      try {
+        updateLiveStatus('⚡ جاري تفريغ الصوت عبر Groq Whisper...');
+        const transcript = await transcribeBlobWithWhisper(blob, langCode);
+        if (transcript) {
+          const prev = mainInput.value.trim();
+          const joined = prev ? `${prev} ${transcript}` : transcript;
+          mainInput.value = joined;
+          state.accumulatedSpeech = joined;
+          updateLiveStatus('✅ تم التفريغ عبر Whisper');
+          handleActiveInputSubmit(false, true);
+        }
+      } catch (err) {
+        console.warn('Groq Whisper STT failed, falling back to browser Web Speech:', err);
+        showToast('⚠️ تعذر التفريغ عبر Whisper — تم التحويل تلقائياً لمايك المتصفح', 3500);
+        setMicEngine('browser');
+        const resumeLang = state.activeMicLang || langCode;
+        if (state.isRecording && resumeLang) {
+          stopAudioLevelMonitor();
+          startRecordingSession(resumeLang);
+          startAudioLevelMonitor();
+        }
+      }
+    };
+
+    recorder.start(250);
+  }
+
+  function flushWhisperSegment(continueListening = true) {
+    clearTimeout(state.whisperPauseFlushTimer);
+    state.whisperPauseFlushTimer = null;
+    if (!continueListening) {
+      state.isRecording = false;
+    }
+    if (state.whisperRecorder && state.whisperRecorder.state !== 'inactive') {
+      try {
+        state.whisperRecorder.stop();
+      } catch (e) {
+        console.warn('Whisper stop error:', e);
+      }
+    }
+  }
+
+  async function startWhisperRecording(langCode) {
+    const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined' || !isSecure) {
+      setMicEngine('browser', false);
+      startRecordingSession(langCode);
+      startAudioLevelMonitor();
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!state.isRecording || state.activeMicLang !== langCode) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      if (btnMicStop) btnMicStop.classList.add('recording-active');
+      if (langCode === 'de-DE') {
+        btnMicDe.classList.add('active-recording');
+        btnMicAr.classList.remove('active-recording');
+        micStateLabel.textContent = '⚡🇩🇪 Whisper نشط بالألماني...';
+      } else {
+        btnMicAr.classList.add('active-recording');
+        btnMicDe.classList.remove('active-recording');
+        micStateLabel.textContent = '⚡🇪🇬 Whisper نشط بالعربي...';
+      }
+      updateLiveStatus('⚡🎙️ مايك Whisper متصل ويستمع...');
+      await startAudioLevelMonitor(stream);
+      startWhisperRecorderInstance(stream, langCode);
+      resetMicSilenceTimer();
+    } catch (err) {
+      console.warn('Whisper mic error:', err);
+      if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+        showToast('❌ تم حظر الميكروفون! اسمح بالمايك من إعدادات المتصفح.', 4000);
+        stopRecording();
+        return;
+      }
+      showToast('⚠️ تعذر تشغيل Whisper، جاري التحويل لمايك المتصفح', 3000);
+      setMicEngine('browser', false);
+      startRecordingSession(langCode);
+      startAudioLevelMonitor();
+    }
+  }
+
   function startRecording(langCode) {
     stopSpeaking(); // Immediately stop any voice reading when starting recording
 
@@ -664,6 +913,11 @@
       return;
     }
 
+    // Switching languages while already recording
+    if (state.isRecording && state.activeMicLang !== langCode) {
+      stopRecording(true);
+    }
+
     // Keep existing text in textarea so speech appends continuously
     state.accumulatedSpeech = mainInput.value.trim();
     state.lastProcessedLength = state.accumulatedSpeech.length;
@@ -671,19 +925,32 @@
     state.isRecording = true;
 
     resetMicSilenceTimer();
-    startRecordingSession(langCode);
-    startAudioLevelMonitor();
+    if (state.micEngine === 'whisper' && state.groqWhisperEnabled) {
+      startWhisperRecording(langCode);
+    } else {
+      startRecordingSession(langCode);
+      startAudioLevelMonitor();
+    }
   }
 
   function stopRecording(keepSpeaking = false) {
+    const wasWhisper = state.micEngine === 'whisper' && state.whisperRecorder;
     state.isRecording = false;
     state.activeMicLang = null;
     clearMicSilenceTimer();
     clearTimeout(state.silenceTimer);
     clearTimeout(state.micRestartTimer);
+    clearTimeout(state.whisperPauseFlushTimer);
+    state.whisperPauseFlushTimer = null;
     if (!keepSpeaking) {
       stopSpeaking();
     }
+
+    if (wasWhisper && state.whisperRecorder && state.whisperRecorder.state !== 'inactive') {
+      try { state.whisperRecorder.stop(); } catch {}
+    }
+    state.whisperRecorder = null;
+
     stopRecordingUI();
     stopAudioLevelMonitor();
 
@@ -701,7 +968,7 @@
     btnMicAr.classList.remove('active-recording');
     if (btnMicStop) btnMicStop.classList.remove('recording-active');
     micStateLabel.textContent = 'جاهز للاستماع';
-    updateLiveStatus('⚡ التصحيح التلقائي الفوري نشط');
+    updateLiveStatus(state.inputMode === 'correct' ? '⚡ التصحيح التلقائي الفوري نشط' : '🌐 وضع الترجمة الفورية نشط (بدون تصحيح)');
     if (micVolumeMeter) micVolumeMeter.style.display = 'none';
   }
 
@@ -1131,6 +1398,222 @@
     }
   }
 
+  function bindClickableGermanWords(containerEl) {
+    if (!containerEl) return;
+    containerEl.querySelectorAll('.clickable-word').forEach((el) => {
+      el.addEventListener('click', () => {
+        const word = el.getAttribute('data-word');
+        inspectWord(word);
+        if (typeof showPopupForElement === 'function') {
+          showPopupForElement(el, word);
+        }
+      });
+    });
+  }
+
+  const DIRECT_TRANS_LS_KEY = 'coach_direct_trans_v1';
+
+  function getDirectTransLocalCache(cacheKey) {
+    try {
+      const store = JSON.parse(localStorage.getItem(DIRECT_TRANS_LS_KEY) || '{}');
+      return store && typeof store[cacheKey] === 'string' ? store[cacheKey] : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function saveDirectTransLocalCache(cacheKey, translatedText) {
+    if (!cacheKey || !translatedText) return;
+    try {
+      const store = JSON.parse(localStorage.getItem(DIRECT_TRANS_LS_KEY) || '{}') || {};
+      const keys = Object.keys(store);
+      if (keys.length >= 200) {
+        delete store[keys[0]];
+      }
+      store[cacheKey] = translatedText;
+      localStorage.setItem(DIRECT_TRANS_LS_KEY, JSON.stringify(store));
+    } catch {}
+  }
+
+  function applyInputModeUI() {
+    const m = ['correct', 'de-ar', 'ar-de'].includes(state.inputMode) ? state.inputMode : 'correct';
+    state.inputMode = m;
+    if (modeTabCorrect) modeTabCorrect.classList.toggle('active', m === 'correct');
+    if (modeTabDeAr) modeTabDeAr.classList.toggle('active', m === 'de-ar');
+    if (modeTabArDe) modeTabArDe.classList.toggle('active', m === 'ar-de');
+
+    if (mainInput) {
+      if (m === 'ar-de') {
+        mainInput.dir = 'rtl';
+        mainInput.classList.remove('ltr-text');
+        mainInput.placeholder = 'اكتب أو انطق بالعربي للترجمة الفورية للألمانية (بدون تصحيح أو استهلاك Gemini)...';
+      } else if (m === 'de-ar') {
+        mainInput.dir = 'ltr';
+        mainInput.classList.add('ltr-text');
+        mainInput.placeholder = 'اكتب أو انطق بالألماني للترجمة الفورية للعربية (بدون تصحيح أو استهلاك Gemini)...';
+      } else {
+        mainInput.dir = 'ltr';
+        mainInput.classList.add('ltr-text');
+        mainInput.placeholder = 'تحدث بالألماني أو اكتب جملتك هنا (يمكنك كتابة كلمات عربية في المنتصف إذا نسيت الكلمة الألمانية)...';
+      }
+    }
+
+    if (btnSubmitCorrect) {
+      const spanEl = btnSubmitCorrect.querySelector('span:last-child');
+      if (spanEl) {
+        spanEl.textContent = m === 'de-ar' ? 'ترجم لعربي 🌐' : (m === 'ar-de' ? 'ترجم لألماني 🌐' : 'صحح طلقة ⚡');
+      }
+    }
+
+    if (directTranslateCard) {
+      if (m === 'correct') {
+        directTranslateCard.style.display = 'none';
+      } else {
+        directTranslateCard.style.display = 'block';
+        if (!state.lastDirectTranslation && directTransResult) {
+          directTransResult.textContent = m === 'ar-de'
+            ? 'الترجمة الألمانية الفورية ستظهر هنا خلال أقل من نصف ثانية...'
+            : 'الترجمة العربية الفورية ستظهر هنا خلال أقل من نصف ثانية...';
+          directTransResult.dir = m === 'ar-de' ? 'ltr' : 'rtl';
+        }
+      }
+    }
+
+    updateLiveStatus(m === 'correct' ? '⚡ التصحيح التلقائي الفوري نشط' : '🌐 وضع الترجمة الفورية نشط (بدون تصحيح)');
+  }
+
+  function renderDirectTranslationCard(payload) {
+    if (!directTranslateCard || !directTransResult) return;
+    directTranslateCard.style.display = 'block';
+    const { sourceText, translatedText, sourceLang, targetLang, elapsedMs, sourceProvider, cached } = payload;
+
+    if (directTransSourceHint) {
+      directTransSourceHint.textContent = sourceLang === 'ar'
+        ? `🇪🇬 النص العربي: ${sourceText}`
+        : `🇩🇪 النص الألماني: ${sourceText}`;
+    }
+
+    if (directTransMeta) {
+      const tag = cached ? '⚡ كاش 0ms' : `🌐 ${sourceProvider || 'mymemory'} · ${elapsedMs ?? 0}ms`;
+      directTransMeta.textContent = tag;
+    }
+
+    if (!translatedText) {
+      directTransResult.dir = 'rtl';
+      directTransResult.innerHTML = '<span style="color:#B91C1C;">⚠️ تعذرت الترجمة الفورية مؤقتاً. حاول مرة أخرى.</span>';
+      return;
+    }
+
+    if (targetLang === 'de') {
+      directTransResult.dir = 'ltr';
+      directTransResult.classList.add('de-text');
+      directTransResult.innerHTML = renderTokenizedGermanWithGenders(translatedText, { clickable: true });
+      bindClickableGermanWords(directTransResult);
+    } else {
+      directTransResult.dir = 'rtl';
+      directTransResult.classList.remove('de-text');
+      directTransResult.textContent = translatedText;
+    }
+  }
+
+  async function submitDirectTranslation(isAuto = false) {
+    const cleanText = mainInput ? mainInput.value.trim() : '';
+    if (!cleanText) {
+      if (!isAuto) showToast('يرجى كتابة أو نطق نص للترجمة أولاً.', 2000);
+      return;
+    }
+
+    const sourceLang = state.inputMode === 'ar-de' ? 'ar' : 'de';
+    const targetLang = sourceLang === 'ar' ? 'de' : 'ar';
+    const localKey = `${sourceLang}|${targetLang}|${cleanText.toLowerCase()}`;
+    state.lastSubmittedText = cleanText;
+
+    // Layer 1: Browser localStorage instant cache
+    const localHit = getDirectTransLocalCache(localKey);
+    if (localHit) {
+      state.lastDirectTranslation = {
+        sourceText: cleanText,
+        translatedText: localHit,
+        sourceLang,
+        targetLang,
+        elapsedMs: 0,
+        sourceProvider: 'localStorage',
+        cached: true,
+      };
+      renderDirectTranslationCard(state.lastDirectTranslation);
+      if (latencyIndicator) latencyIndicator.textContent = '0 ms (محلي ⚡)';
+      return;
+    }
+
+    if (state.directTransAbortController) {
+      try { state.directTransAbortController.abort(); } catch {}
+    }
+    const ctrl = new AbortController();
+    state.directTransAbortController = ctrl;
+
+    if (btnSubmitCorrect) btnSubmitCorrect.disabled = true;
+    if (spinnerCorrect) spinnerCorrect.style.display = 'inline-block';
+    updateLiveStatus('🌐 جاري الترجمة الفورية (بدون Gemini)...');
+
+    try {
+      const res = await fetch('/api/translate/direct', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText, source: sourceLang, target: targetLang }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const translated = String(data.translated_text || data.arabic_meaning || '').trim();
+      if (translated) {
+        saveDirectTransLocalCache(localKey, translated);
+      }
+      state.lastDirectTranslation = {
+        sourceText: cleanText,
+        translatedText: translated,
+        sourceLang,
+        targetLang,
+        elapsedMs: data.elapsed_ms ?? 0,
+        sourceProvider: data.source || 'mymemory',
+        cached: !!data.cached,
+      };
+      renderDirectTranslationCard(state.lastDirectTranslation);
+      if (latencyIndicator) {
+        latencyIndicator.textContent = `${data.elapsed_ms ?? 0} ms${data.cached ? ' (كاش ⚡)' : ''}`;
+      }
+      updateLiveStatus('✅ تمت الترجمة الفورية بدون استهلاك Gemini');
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      console.warn('Direct translation error:', err);
+      showToast('⚠️ تعذرت الترجمة الفورية حالياً.', 2200);
+    } finally {
+      if (btnSubmitCorrect) btnSubmitCorrect.disabled = false;
+      if (spinnerCorrect) spinnerCorrect.style.display = 'none';
+      if (state.directTransAbortController === ctrl) state.directTransAbortController = null;
+    }
+  }
+
+  function setInputMode(nextMode) {
+    const normalized = ['correct', 'de-ar', 'ar-de'].includes(nextMode) ? nextMode : 'correct';
+    state.inputMode = normalized;
+    state.lastSubmittedText = '';
+    try { localStorage.setItem('coach_input_mode', normalized); } catch (_) {}
+    applyInputModeUI();
+    const cur = mainInput ? mainInput.value.trim() : '';
+    if (normalized !== 'correct' && cur.length >= 2) {
+      submitDirectTranslation(true);
+    }
+  }
+
+  function handleActiveInputSubmit(isAuto = false, isFromSpeech = false) {
+    if (state.inputMode === 'de-ar' || state.inputMode === 'ar-de') {
+      clearTimeout(state.typingTimer);
+      clearTimeout(state.silenceTimer);
+      return submitDirectTranslation(isAuto);
+    }
+    return submitCorrection(isAuto, isFromSpeech);
+  }
+
   async function submitCorrection(isAuto = false, isFromSpeech = false, forceMode = null) {
     const fullText = mainInput.value.trim();
     if (!fullText) {
@@ -1499,15 +1982,7 @@
       renderFastWordsBar(fast.words || []);
 
       if (!fast.isStreaming) {
-        correctedHeroBox.querySelectorAll('.clickable-word').forEach((el) => {
-          el.addEventListener('click', () => {
-            const word = el.getAttribute('data-word');
-            inspectWord(word);
-            if (typeof showPopupForElement === 'function') {
-              showPopupForElement(el, word);
-            }
-          });
-        });
+        bindClickableGermanWords(correctedHeroBox);
       }
       return;
     }
@@ -3798,11 +4273,82 @@
     // Quick samples
     document.querySelectorAll('.btn-sample').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (state.inputMode === 'ar-de') {
+          state.inputMode = 'correct';
+          try { localStorage.setItem('coach_input_mode', 'correct'); } catch (_) {}
+          applyInputModeUI();
+        }
         mainInput.value = btn.getAttribute('data-text');
         state.accumulatedSpeech = mainInput.value.trim();
-        submitCorrection(false);
+        handleActiveInputSubmit(false, false);
       });
     });
+
+    // Input Mode Switcher (Correction vs Direct Translation Modes)
+    if (modeTabCorrect) modeTabCorrect.addEventListener('click', () => setInputMode('correct'));
+    if (modeTabDeAr) modeTabDeAr.addEventListener('click', () => setInputMode('de-ar'));
+    if (modeTabArDe) modeTabArDe.addEventListener('click', () => setInputMode('ar-de'));
+
+    // Mic Engine Toggle (Groq Whisper vs Browser Web Speech)
+    if (btnEngineWhisper) {
+      btnEngineWhisper.addEventListener('click', () => {
+        if (!state.groqWhisperEnabled) {
+          showToast('⚠️ Whisper غير مفعّل على السيرفر — نستخدم مايك المتصفح', 2500);
+          return;
+        }
+        setMicEngine('whisper');
+        showToast('⚡ تم تفعيل Groq Whisper للتفريغ الصوتي الدقيق', 1800);
+      });
+    }
+    if (btnEngineBrowser) {
+      btnEngineBrowser.addEventListener('click', () => {
+        setMicEngine('browser');
+        showToast('🎙️ تم التبديل لمايك المتصفح المباشر', 1800);
+      });
+    }
+
+    // Direct Translation Card Actions (Audio, Copy, Pin Clip, Smart AI Bridge)
+    if (btnDirectSpeak) {
+      btnDirectSpeak.addEventListener('click', () => {
+        const d = state.lastDirectTranslation;
+        if (!d) return showToast('لا توجد ترجمة للاستماع بعد.', 1800);
+        const germanSide = d.targetLang === 'de' ? d.translatedText : d.sourceText;
+        if (germanSide) speakGerman(germanSide);
+      });
+    }
+    if (btnDirectCopy) {
+      btnDirectCopy.addEventListener('click', () => {
+        const d = state.lastDirectTranslation;
+        if (d && d.translatedText) copyToClipboard(d.translatedText, 'تم نسخ الترجمة الفورية 📋');
+        else showToast('لا توجد ترجمة لنسخها.', 1800);
+      });
+    }
+    if (btnDirectClip) {
+      btnDirectClip.addEventListener('click', () => {
+        const d = state.lastDirectTranslation;
+        if (!d || !d.translatedText) return showToast('لا توجد ترجمة لحفظها.', 1800);
+        const germanSide = d.targetLang === 'de' ? d.translatedText : d.sourceText;
+        const arabicSide = d.targetLang === 'ar' ? d.translatedText : d.sourceText;
+        saveClipDirect(germanSide, arabicSide, 'ترجمة فورية');
+      });
+    }
+    if (btnDirectBridge) {
+      btnDirectBridge.addEventListener('click', () => {
+        const d = state.lastDirectTranslation;
+        const curInput = mainInput ? mainInput.value.trim() : '';
+        const textForAi = d
+          ? (d.targetLang === 'de' && d.translatedText ? d.translatedText : d.sourceText)
+          : curInput;
+        if (!textForAi) return showToast('يرجى إدخال نص أو ترجمته أولاً.', 1800);
+        state.inputMode = 'correct';
+        try { localStorage.setItem('coach_input_mode', 'correct'); } catch (_) {}
+        applyInputModeUI();
+        if (mainInput) mainInput.value = textForAi;
+        state.accumulatedSpeech = textForAi;
+        state.lastSubmittedText = '';
+        submitCorrection(false);
+      });
+    }
 
     // Mic Buttons
     btnMicDe.addEventListener('click', () => startRecording('de-DE'));
@@ -3853,35 +4399,41 @@
       state.sessionErrors = 0;
       state.sessionCorrect = 0;
       updateSessionStatsUI();
+      state.lastDirectTranslation = null;
+      if (directTransSourceHint) directTransSourceHint.textContent = '';
+      if (directTransMeta) directTransMeta.textContent = '';
+      if (directTransResult) directTransResult.textContent = '';
+      applyInputModeUI();
 
       updateLiveStatus('⚡ تم تفريغ النص والشاشات بنجاح، جاهز للبدء من جديد');
       showToast('🗑️ تم تفريغ النص والشاشات بنجاح', 1800);
     });
     btnCopyInput.addEventListener('click', () => copyToClipboard(mainInput.value, 'تم نسخ النص الكامل 📋'));
     if (btnSaveAsTurn) btnSaveAsTurn.addEventListener('click', saveCurrentTurn);
-    btnSubmitCorrect.addEventListener('click', () => submitCorrection(false));
+    btnSubmitCorrect.addEventListener('click', () => handleActiveInputSubmit(false, false));
 
-    // Real-time Auto-Correct while typing (live debounce)
+    // Real-time Auto-Submit while typing (Routes strictly by active input mode)
     mainInput.addEventListener('input', () => {
       state.accumulatedSpeech = mainInput.value.trim();
-      if (!state.autoCorrectEnabled) return;
+      const isDirectMode = state.inputMode === 'de-ar' || state.inputMode === 'ar-de';
+      if (!isDirectMode && !state.autoCorrectEnabled) return;
 
       clearTimeout(state.typingTimer);
       const text = mainInput.value.trim();
-      if (text.length < 3) {
-        updateLiveStatus('⚡ اكتب أو تحدث...');
+      const minLen = isDirectMode ? 2 : 3;
+      if (text.length < minLen) {
+        updateLiveStatus(isDirectMode ? '🌐 اكتب للترجمة الفورية...' : '⚡ اكتب أو تحدث...');
         return;
       }
 
-      // Snappy debounce while typing: 800ms on sentence punctuation, 1200ms on natural pause
       const isSentenceEnd = /[.!?؟\n]$/.test(text);
-      const delay = isSentenceEnd ? 800 : 1200;
+      const delay = isDirectMode ? 450 : (isSentenceEnd ? 800 : 1200);
 
-      updateLiveStatus('⚡ جاري المتابعة التلقائية...');
+      updateLiveStatus(isDirectMode ? '🌐 جاري الترجمة الفورية...' : '⚡ جاري المتابعة التلقائية...');
 
       state.typingTimer = setTimeout(() => {
         if (text !== state.lastSubmittedText) {
-          submitCorrection(true, false);
+          handleActiveInputSubmit(true, false);
         }
       }, delay);
     });
@@ -3891,7 +4443,7 @@
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         clearTimeout(state.typingTimer);
-        submitCorrection(false);
+        handleActiveInputSubmit(false, false);
       }
     });
 
@@ -4196,10 +4748,13 @@
     if (window.parent && window.parent !== window) {
       document.body.classList.add('in-portal');
     }
+    applyInputModeUI();
     applySec3TabsUI();
+    applyMicEngineUI();
     setupEventListeners();
     setupSelectionPopup();
     checkServerHealth();
+    loadSafeConfig();
     loadTurns();
     loadClips();
     loadRadarStats();

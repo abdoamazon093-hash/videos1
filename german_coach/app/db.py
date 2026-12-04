@@ -615,12 +615,21 @@ def set_cached_word(
         conn.close()
 
 
-def get_cached_translation(text: str) -> str:
-    """Retrieves cached quick Arabic translation from translation_cache or word_meanings_cache."""
+def _translation_cache_key(clean_text: str, source_lang: str = "de", target_lang: str = "ar") -> str:
+    sl = (source_lang or "de").strip().lower()
+    tl = (target_lang or "ar").strip().lower()
+    base = clean_text.lower()
+    return base if (sl == "de" and tl == "ar") else f"{sl}>{tl}:{base}"
+
+
+def get_cached_translation(text: str, source_lang: str = "de", target_lang: str = "ar") -> str:
+    """Retrieves cached fast translation from translation_cache (or word_meanings_cache for de->ar)."""
     clean = " ".join((text or "").split())
     if not clean:
         return ""
-    key = clean.lower()
+    sl = (source_lang or "de").strip().lower()
+    tl = (target_lang or "ar").strip().lower()
+    key = _translation_cache_key(clean, sl, tl)
     try:
         conn = get_connection()
         try:
@@ -629,13 +638,16 @@ def get_cached_translation(text: str) -> str:
                 (key,),
             ).fetchone()
             if row and row["arabic_translation"]:
-                return str(row["arabic_translation"]).strip()
-            row_w = conn.execute(
-                "SELECT arabic_meaning FROM word_meanings_cache WHERE word_lower = ? AND arabic_meaning != ''",
-                (key,),
-            ).fetchone()
-            if row_w and row_w["arabic_meaning"]:
-                return str(row_w["arabic_meaning"]).strip()
+                val = str(row["arabic_translation"]).strip()
+                if "MYMEMORY WARNING" not in val.upper():
+                    return val
+            if sl == "de" and tl == "ar":
+                row_w = conn.execute(
+                    "SELECT arabic_meaning FROM word_meanings_cache WHERE word_lower = ? AND arabic_meaning != ''",
+                    (clean.lower(),),
+                ).fetchone()
+                if row_w and row_w["arabic_meaning"]:
+                    return str(row_w["arabic_meaning"]).strip()
             return ""
         finally:
             conn.close()
@@ -643,12 +655,18 @@ def get_cached_translation(text: str) -> str:
         return ""
 
 
-def save_cached_translation(text: str, arabic_translation: str) -> None:
-    """Persists quick German->Arabic translation into SQLite translation_cache."""
+def save_cached_translation(
+    text: str,
+    translated_text: str,
+    source_lang: str = "de",
+    target_lang: str = "ar",
+) -> None:
+    """Persists fast translation permanently into SQLite translation_cache keyed by language pair."""
     clean = " ".join((text or "").split())
-    ar = " ".join((arabic_translation or "").split())
-    if not clean or not ar:
+    tr = " ".join((translated_text or "").split())
+    if not clean or not tr or "MYMEMORY WARNING" in tr.upper():
         return
+    key = _translation_cache_key(clean, source_lang, target_lang)
     try:
         conn = get_connection()
         try:
@@ -662,7 +680,7 @@ def save_cached_translation(text: str, arabic_translation: str) -> None:
                         arabic_translation = excluded.arabic_translation,
                         created_at = CURRENT_TIMESTAMP
                     """,
-                    (clean.lower(), clean, ar),
+                    (key, clean, tr),
                 )
         finally:
             conn.close()

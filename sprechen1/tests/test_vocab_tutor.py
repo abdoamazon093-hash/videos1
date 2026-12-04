@@ -639,3 +639,1432 @@ def test_case_options_always_available_across_all_documents(client):
     assert 'optDat.hidden = true' not in content
 
 
+def test_add_from_clipboard_and_deduplication(client):
+    """
+    Test adding a word from smart clipboard into Vocab Tutor dictionary,
+    verifying deduplication, persistence, and proper response format.
+    """
+    import uuid
+    unique_word = f"Kabel_{uuid.uuid4().hex[:6]}"
+    payload = {
+        "text": unique_word,
+        "arabic": "كابل / سلك كهربائي",
+        "label": "مضافة من الحافظة"
+    }
+
+    # 1. First addition should succeed
+    res = client.post("/api/vocab/add-from-clipboard", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "added"
+    assert data["exists"] is False
+    assert data["word"]["word"] == unique_word
+    assert data["word"]["arabic"] == "كابل / سلك كهربائي"
+    assert data["word"]["from_clipboard"] is True
+
+    # 2. Duplicate addition should return already_exists
+    dup_res = client.post("/api/vocab/add-from-clipboard", json=payload)
+    assert dup_res.status_code == 200
+    dup_data = dup_res.json()
+    assert dup_data["status"] == "already_exists"
+    assert dup_data["exists"] is True
+    assert "موجودة بالفعل" in dup_data["message"]
+    assert data["word"]["spokenWord"] == unique_word
+
+    # 3. Upgrade existing word to is_special without creating a duplicate
+    up_res = client.post("/api/vocab/add-from-clipboard", json={**payload, "is_special": True})
+    assert up_res.status_code == 200
+    up_data = up_res.json()
+    assert up_data["status"] == "already_exists"
+    assert up_data["upgraded_to_special"] is True
+    assert up_data["word"]["is_special"] is True
+
+    # 4. Normal save over special word must NOT downgrade it
+    no_down_res = client.post("/api/vocab/add-from-clipboard", json={**payload, "is_special": False})
+    assert no_down_res.status_code == 200
+    assert no_down_res.json()["word"]["is_special"] is True
+
+
+def test_floating_toolbar_dom_before_script_and_buttons(client):
+    """
+    Regression test for v19/v21: ensures #selection-popup, #vocab-clips-drawer,
+    #vocab-assistant-drawer, and #app-toast appear in DOM BEFORE the inline <script>
+    so setupSelectionPopup() never exits early with null DOM elements.
+    """
+    from pathlib import Path
+    index_path = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
+    content = index_path.read_text(encoding="utf-8")
+
+    script_pos = content.index("<script>\n    (function")
+    for elem_id in [
+        'id="selection-popup"',
+        'id="vocab-clips-drawer"',
+        'id="vocab-assistant-drawer"',
+        'id="app-toast"',
+    ]:
+        pos = content.index(elem_id)
+        assert pos < script_pos, f"{elem_id} must be defined BEFORE inline <script> executes"
+        assert content.count(elem_id) == 1, f"{elem_id} must appear exactly once"
+
+    for btn_id in ['id="sel-btn-copy"', 'id="sel-btn-clip"', 'id="sel-btn-special"', 'id="sel-btn-speak"', 'id="sel-btn-ask"']:
+        assert btn_id in content
+
+    # Ultra-slim single top chrome, click-only drawer controls, and drawer filter tabs
+    for ctrl_id in [
+        'id="top-chrome-wrapper"',
+        'id="top-chrome-spacer"',
+        'id="study-inline-controls"',
+        'id="toggle-filters-drawer-btn"',
+        'id="drawer-filter-all-btn"',
+        'id="drawer-filter-special-btn"',
+    ]:
+        assert ctrl_id in content
+    assert "vocab-header-collapse" not in content
+    assert "vocab-restore-chrome-pill" not in content
+    assert "ensureDocumentsLoaded" in content
+
+
+def test_vocab_usage_meta_batch_and_persistence(client):
+    """Verifies /api/vocab/usage-meta/batch stores usage_meta in SQLite and persists across reloads."""
+    import uuid
+    from unittest.mock import patch
+
+    unique_word = f"Badezimmer_{uuid.uuid4().hex[:6]}"
+    add_res = client.post("/api/vocab/add-from-clipboard", json={
+        "text": unique_word,
+        "arabic": "الحمام",
+        "is_special": False,
+    })
+    assert add_res.status_code == 200
+    word_obj = add_res.json()["word"]
+    doc_id = word_obj["document_id"]
+    wid = word_obj["id"]
+
+    # Force re-enrichment test on batch endpoint by clearing usage_meta_json first
+    from app.db import get_db
+    with get_db() as conn:
+        conn.execute("UPDATE vocabulary_words SET usage_meta_json = '' WHERE id = ?", (wid,))
+
+    mocked_results = {
+        wid: {
+            "usage_schema_version": 7,
+            "frequency": "daily",
+            "context": "street",
+            "spoken_note": "كلمة يومية أساسية لوصف الغرف بالمنزل",
+            "headword_pos": "noun",
+            "quick_example": "Unser Wohnzimmer ist sehr hell.",
+            "quick_example_ar": "غرفة معيشتنا مضيئة جداً.",
+            "street_mode": "original_is_natural",
+            "street_alternative": None,
+            "street_alt_pos": None,
+            "street_alt_meaning_ar": None,
+            "street_alt_grammar": None,
+            "street_alt_preposition": None,
+            "street_usage_pct": None,
+            "work_vs_street": None,
+            "meaning_scope_warning_ar": None,
+            "pos_shift_note_ar": None,
+            "street_example": None,
+            "street_example_ar": None,
+        }
+    }
+    # Verify enrich_usage_batch_ai prompt formats cleanly without KeyError/ValueError on braces
+    import json
+    from types import SimpleNamespace
+    import app.services.usage_analyzer as ua_mod
+    fake_resp = SimpleNamespace(text=json.dumps({
+        "items": [{
+            "id": wid,
+            "frequency": "daily",
+            "context": "street",
+            "spoken_note": "كلمة يومية أساسية لوصف الغرف بالمنزل",
+            "headword_pos": "noun",
+            "quick_example": "Unser Wohnzimmer ist sehr hell.",
+            "quick_example_ar": "غرفة معيشتنا مضيئة جداً.",
+            "street_mode": "original_is_natural",
+        }]
+    }))
+    fake_client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kw: fake_resp))
+    with patch("app.services.usage_analyzer.GEMINI_API_KEY", "dummy-key"), \
+         patch("google.genai.Client", return_value=fake_client):
+        ai_res = ua_mod.enrich_usage_batch_ai([{"id": wid, "word": "Wohnzimmer", "arabic": "غرفة المعيشة"}])
+    assert wid in ai_res
+    assert ai_res[wid]["usage_schema_version"] == 7
+
+    with patch("app.services.usage_analyzer.enrich_usage_batch_ai", return_value=mocked_results):
+        batch_res = client.post("/api/vocab/usage-meta/batch", json={
+            "word_ids": [wid]
+        })
+    assert batch_res.status_code == 200
+    usage_map = batch_res.json()["usage_map"]
+    assert usage_map[str(wid)]["frequency"] == "daily"
+    assert usage_map[str(wid)]["usage_schema_version"] == 7
+    assert usage_map[str(wid)]["street_mode"] == "original_is_natural"
+    assert usage_map[str(wid)]["quick_example"] == "Unser Wohnzimmer ist sehr hell."
+
+    # Verify failed AI batch ({}) NEVER overwrites valid existing SQLite data with dummy fallbacks
+    with patch("app.services.usage_analyzer.enrich_usage_batch_ai", return_value={}):
+        empty_res = client.post("/api/vocab/usage-meta/batch", json={"word_ids": [wid]})
+        assert empty_res.status_code == 200
+        assert empty_res.json()["usage_map"][str(wid)]["spoken_note"] == "كلمة يومية أساسية لوصف الغرف بالمنزل"
+
+    # Verify Schema v7 rules: strict 1-to-1 POS Lock, same-sentence drop-in validation, localize accusative/dative
+    from app.services.usage_analyzer import (
+        is_clean_same_sentence_swap,
+        is_usage_meta_valid_v6,
+        normalize_usage_meta,
+        sanitize_street_alternative,
+    )
+    from app.services.preposition_analyzer import _clean_tip
+    assert sanitize_street_alternative("abجات erledigen", "abarbeiten") is None
+    assert sanitize_street_alternative("abdichten", "ab/dichten") is None
+    assert sanitize_street_alternative("Summen", "das Summen") is None
+    assert sanitize_street_alternative("mir steht ... zu", "Anspruch haben auf + AKK", "phrase", "verb") is None
+    assert sanitize_street_alternative("sieht gut aus", "ansprechend", "adjective", "verb") is None
+    assert sanitize_street_alternative("ich melde mich ab", "die Abmeldung", "noun", "verb") is None
+    assert sanitize_street_alternative("es kurz machen", "ab/kürzen", "verb", "verb") == "es kurz machen"
+    assert sanitize_street_alternative("lange", "ausgiebig", "adjective", "adjective") == "lange"
+    assert "Anspruch haben" in _clean_tip("قاعدة سريعة: التعبيرspruch haben يتطلب auf.", [{"preposition": "auf", "case_short": "+A"}])
+
+    # Same-sentence drop-in swap validation (#76 ausgiebig, #77 aus/helfen +, #78 der Auslauf)
+    assert is_clean_same_sentence_swap(
+        "Wir haben das Thema ausgiebig diskutiert.",
+        "Wir haben das Thema lange diskutiert.",
+        headword="ausgiebig",
+        alt_word="lange",
+    )
+    assert not is_clean_same_sentence_swap(
+        "Wir haben das Thema ausgiebig diskutiert.",
+        "Wir haben lange darüber gesprochen.",
+        headword="ausgiebig",
+        alt_word="lange",
+    )
+    assert is_clean_same_sentence_swap(
+        "Kannst du mir heute im Büro kurz aushelfen?",
+        "Kannst du mir heute im Büro kurz helfen?",
+        headword="aus/helfen +",
+        alt_word="helfen",
+    )
+    assert not is_clean_same_sentence_swap(
+        "Kannst du mir heute im Büro kurz aushelfen?",
+        "Kannst du mir kurz helfen?",
+        headword="aus/helfen +",
+        alt_word="helfen",
+    )
+    assert is_clean_same_sentence_swap(
+        "Der Hund braucht täglich viel Auslauf.",
+        "Der Hund braucht täglich viel Bewegung.",
+        headword="der Auslauf",
+        alt_word="die Bewegung",
+    )
+
+    # Dummy fallback note or missing quick_example MUST be rejected cleanly (None)
+    assert normalize_usage_meta({
+        "frequency": "medium",
+        "context": "work",
+        "spoken_note": "مفردة شائعة في الحياة اليومية.",
+        "headword_pos": "adjective",
+        "quick_example": "Der Vertrag ist abgeschlossen.",
+        "quick_example_ar": "العقد مكتمل.",
+        "street_mode": "original_is_natural",
+    }, word="abgeschlossen") is None
+    assert normalize_usage_meta({
+        "frequency": "daily",
+        "context": "street",
+        "spoken_note": "كلمة يومية للسفر.",
+        "headword_pos": "noun",
+        "street_mode": "original_is_natural",
+    }, word="Abreise") is None
+
+    # original_is_natural drops forced alternative & keeps localized quick_example
+    nat_norm = normalize_usage_meta({
+        "frequency": "daily",
+        "context": "street",
+        "spoken_note": "كلمة يومية طبيعية للسفر والمغادرة.",
+        "headword_pos": "noun",
+        "quick_example": "Unsere Abreise ist morgen früh.",
+        "quick_example_ar": "مغادرتنا غداً صباحاً.",
+        "street_mode": "original_is_natural",
+        "street_alternative": "losfahren / Abflug",
+        "street_usage_pct": 40,
+    }, word="Abreise")
+    assert nat_norm is not None
+    assert nat_norm["usage_schema_version"] == 7
+    assert nat_norm["street_mode"] == "original_is_natural"
+    assert nat_norm["street_alternative"] is None
+    assert is_usage_meta_valid_v6(nat_norm, "Abreise")
+
+    # street_preferred with < 70% auto-downgrades to both_fine, localizes accusative & strips duplicate تنبيه:
+    both_norm = normalize_usage_meta({
+        "frequency": "medium",
+        "context": "street",
+        "spoken_note": "حرية الحركة أو خروج الحيوان للعب.",
+        "headword_pos": "noun",
+        "quick_example": "Der Hund braucht täglich viel Auslauf.",
+        "quick_example_ar": "الكلب يحتاج يومياً لحركة كثيرة بالخارج.",
+        "street_mode": "street_preferred",
+        "street_alternative": "die Bewegung",
+        "street_alt_pos": "noun",
+        "street_alt_meaning_ar": "الحركة",
+        "street_alt_grammar": "يحتاج مفعول به accusative بدون حرف جر",
+        "street_alt_preposition": None,
+        "street_usage_pct": 60,
+        "work_vs_street": {
+            "work_use_ar": "في وصفات تربية الحيوانات والتقارير.",
+            "street_use_ar": "في الكلام اليومي عن الحركة والمشي.",
+        },
+        "meaning_scope_warning_ar": "تنبيه: تنبيه: للحركة الجسدية بالخارج.",
+        "street_example": "Der Hund braucht täglich viel Bewegung.",
+        "street_example_ar": "الكلب يحتاج يومياً لحركة كثيرة.",
+    }, word="der Auslauf")
+    assert both_norm is not None
+    assert both_norm["usage_schema_version"] == 7
+    assert both_norm["street_mode"] == "both_fine"
+    assert both_norm["street_usage_pct"] == 60
+    assert both_norm["pos_shift_note_ar"] is None
+    assert "accusative" not in (both_norm["street_alt_grammar"] or "").lower()
+    assert "(+A)" in (both_norm["street_alt_grammar"] or "")
+    assert not (both_norm["meaning_scope_warning_ar"] or "").startswith("تنبيه")
+    assert is_usage_meta_valid_v6(both_norm, "der Auslauf")
+
+    # Cross-POS switch (phrase -> verb) is strictly rejected & downgraded cleanly to original_is_natural
+    cross_rejected = normalize_usage_meta({
+        "frequency": "medium",
+        "context": "work",
+        "spoken_note": "تعبير رسمي للمطالبة بحق قانوني.",
+        "headword_pos": "phrase",
+        "quick_example": "Sie haben Anspruch auf Urlaub.",
+        "quick_example_ar": "لديك الحق في إجازة.",
+        "street_mode": "street_preferred",
+        "street_alternative": "zustehen",
+        "street_alt_pos": "verb",
+        "street_alt_meaning_ar": "يستحق / من حقه",
+        "street_alt_grammar": "بدون حرف جر (+D)",
+        "street_alt_preposition": None,
+        "street_usage_pct": 85,
+        "work_vs_street": {
+            "work_use_ar": "في العقود ومراسلات الموارد البشرية للحقوق.",
+            "street_use_ar": "في الكلام اليومي عن حقك في إجازة.",
+        },
+        "pos_shift_note_ar": "تحوّل من phrase إلى verb",
+        "street_example": "Mir steht mehr Urlaub zu.",
+        "street_example_ar": "يحق لي إجازة أكثر.",
+    }, word="Anspruch haben auf + AKK")
+    assert cross_rejected is not None
+    assert cross_rejected["street_mode"] == "original_is_natural"
+    assert cross_rejected["street_alternative"] is None
+    assert cross_rejected["pos_shift_note_ar"] is None
+    assert is_usage_meta_valid_v6(cross_rejected, "Anspruch haben auf + AKK")
+
+    # Bad whole-sentence rewrite cleanly rejected to original_is_natural
+    bad_rewrite = normalize_usage_meta({
+        "frequency": "medium",
+        "context": "work",
+        "spoken_note": "بشكل مفصل ومستفيض.",
+        "headword_pos": "adjective",
+        "quick_example": "Wir haben das Thema ausgiebig diskutiert.",
+        "quick_example_ar": "ناقشنا الموضوع باستفاضة.",
+        "street_mode": "street_preferred",
+        "street_alternative": "lange",
+        "street_alt_pos": "adjective",
+        "street_alt_meaning_ar": "طويلاً",
+        "street_usage_pct": 85,
+        "work_vs_street": {
+            "work_use_ar": "في النقاشات الرسمية.",
+            "street_use_ar": "في الكلام اليومي.",
+        },
+        "street_example": "Wir haben lange darüber gesprochen.",
+        "street_example_ar": "تحدثنا عن ذلك طويلاً.",
+    }, word="ausgiebig")
+    assert bad_rewrite is not None
+    assert bad_rewrite["street_mode"] == "original_is_natural"
+    assert bad_rewrite["street_alternative"] is None
+
+    # Embedded German sentence inside street_use_ar cleanly rejected to original_is_natural
+    embedded_de = normalize_usage_meta({
+        "frequency": "medium",
+        "context": "work",
+        "spoken_note": "بمعنى متاح عبر الإنترنت.",
+        "headword_pos": "adjective",
+        "quick_example": "Die Daten sind jederzeit abrufbar.",
+        "quick_example_ar": "البيانات متاحة في أي وقت.",
+        "street_mode": "street_preferred",
+        "street_alternative": "verfügbar",
+        "street_alt_pos": "adjective",
+        "street_alt_meaning_ar": "متوفر",
+        "street_alt_grammar": "صفة",
+        "street_usage_pct": 80,
+        "work_vs_street": {
+            "work_use_ar": "للملفات أو المعلومات الرقمية المتاحة للطلب.",
+            "street_use_ar": "يقول الألمان في الشارع: Das Dokument ist jetzt da oder online.",
+        },
+        "street_example": "Die Daten sind jederzeit verfügbar.",
+        "street_example_ar": "البيانات متوفرة في أي وقت.",
+    }, word="abrufbar")
+    assert embedded_de is not None
+    assert embedded_de["street_mode"] == "original_is_natural"
+    assert embedded_de["street_alternative"] is None
+
+    # Ban literal '/' inside German example sentences (separable verbs like ab/weichen) & fake formal street labels ('differieren')
+    assert sanitize_street_alternative("differieren", "ab/weichen", "verb", "verb") is None
+    slash_bad = normalize_usage_meta({
+        "frequency": "daily",
+        "context": "work",
+        "spoken_note": "بمعنى ينحرف أو يختلف عن المعيار.",
+        "headword_pos": "verb",
+        "quick_example": "Die Ergebnisse ab/weichen stark von der Norm.",
+        "quick_example_ar": "النتائج تختلف كثيراً عن المعيار.",
+        "street_mode": "original_is_natural",
+    }, word="ab/weichen")
+    assert slash_bad is None
+    slash_good = normalize_usage_meta({
+        "frequency": "daily",
+        "context": "work",
+        "spoken_note": "بمعنى ينحرف أو يختلف عن المعيار.",
+        "headword_pos": "verb",
+        "quick_example": "Die Ergebnisse weichen stark von der Norm ab.",
+        "quick_example_ar": "النتائج تختلف بقوة عن المعيار.",
+        "street_mode": "street_preferred",
+        "street_alternative": "sich unterscheiden",
+        "street_alt_pos": "verb",
+        "street_alt_meaning_ar": "يختلف",
+        "street_alt_grammar": "فعل انعكاسي + von (+D)",
+        "street_usage_pct": 85,
+        "work_vs_street": {
+            "work_use_ar": "في التقارير والأبحاث والبيانات الرسمية.",
+            "street_use_ar": "في الكلام اليومي عن الاختلافات.",
+        },
+        "street_example": "Die Ergebnisse unterscheiden sich stark von der Norm.",
+        "street_example_ar": "النتائج تختلف كثيراً عن المعيار.",
+    }, word="ab/weichen")
+    assert slash_good is not None
+    assert slash_good["street_alternative"] == "sich unterscheiden"
+    assert is_usage_meta_valid_v6(slash_good, "ab/weichen")
+
+    doc_res = client.get(f"/api/documents/{doc_id}/words")
+    assert doc_res.status_code == 200
+    words = doc_res.json()["words"]
+    target = next(w for w in words if w["id"] == wid)
+    assert target["usage_meta"]["frequency"] == "daily"
+    assert target["usage_meta"]["context"] == "street"
+    assert target["usage_meta"]["usage_schema_version"] == 7
+
+
+def test_vocab_gender_highlighter_and_v23_assets(client):
+    """Ensures ultra-compact cards, infinite scroll (20/batch), click-only tools drawer, headword arrow, and v43 assets are present."""
+    from pathlib import Path
+    index_path = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
+    content = index_path.read_text(encoding="utf-8")
+
+    for token in [
+        "Vocab Tutor (v45)",
+        ">v45</span>",
+        "const INFINITE_BATCH_SIZE = 20;",
+        "vocab-scroll-sentinel",
+        "vocab-scroll-footer",
+        "IntersectionObserver",
+        "appendNextBatch",
+        "headword-arrow",
+        "user-select: none",
+        "القائمة والفلاتر",
+        "study-word-count-pill",
+        "toggle-filters-drawer-btn",
+        "study-tools-drawer",
+        "content-visibility: auto;",
+        "contain-intrinsic-size: 190px;",
+        "renderUnifiedSubstitutesHTML",
+        "renderUsageTopPillHTML",
+        "🔁 تركب هنا",
+        "alt-syn-row",
+        "hero-ar-meaning",
+        "card-meta-bar",
+        "max-w-[780px] mx-auto grid grid-cols-1 gap-2",
+        "☰ طولي",
+        "⊞ شبكي",
+        "vocab_tutor_card_layout_v3",
+        "flex-direction: column",
+        "overflow-wrap: anywhere",
+        "RATE_LIMIT_CLEAN_AR",
+        "data-retry-assistant-q",
+        "data-retry-deep-q",
+        ".syn-chip",
+        ".syn-meaning-ar",
+        ".syn-swap-btn",
+        ".syn-other-ctx-pill",
+        ".syn-pct-high",
+        ".syn-reg-street",
+        ".syn-reg-work",
+        ".syn-reg-both",
+        ".syn-diff-popover",
+        "⚠️ لسياق تاني",
+        "⚠️ لسياق آخر",
+        "data-syn-swap-word",
+        "renderSynonymChipsListHTML",
+        "enqueueMissingSynonymEnrichment",
+        "/api/vocab/synonym-meta/batch",
+        "🗣️ في الشارع أكتر",
+        "⚖️ الاتنين شغالين",
+        "💼 العمل:",
+        "🗣️ الشارع:",
+        "فرق المعنى:",
+        "starter-ex-box",
+        "renderStarterExampleHTML",
+        "isUsageMetaV6Complete",
+        "usage-pos-shift-inline",
+        "usage-street-box",
+        "usage-alt-meaning",
+        "usage-alt-grammar",
+        "usage-street-why-sit",
+        "usage-work-label",
+        "usage-scope-warn",
+        "formatMixedArabicHTML",
+        "usage-pos-badge",
+        "usage-street-ex-row",
+        "cleanSpokenStreetAlt",
+        ".gender-der",
+        ".gender-das",
+        ".gender-die",
+        "#dbeafe",
+        "#bbf7d0",
+        "#14532d",
+        "#4ade80",
+        "#ffe4e6",
+        "highlightGermanGendersHtml",
+        "renderUsageMetaHTML",
+        "renderPrepositionMetaHTML",
+        "renderDeepExplainBodyHTML",
+        ".prep-guide-box",
+        ".prep-mode-direct",
+        ".prep-mode-hybrid",
+        ".prep-mode-required",
+        ".btn-explain-deeper",
+        ".deep-ask-form",
+        "if (mode === 'direct_only' || !hasPrep) return '';",
+        "⚠️ يحتاج حرف جر ثابت",
+        "🔗 حرف جر شائع",
+        "#f7f1eb",
+        "#f5f0ff",
+        "#6d28d9",
+        "#fff2e6",
+        "#c2410c",
+        "#1e293b",
+        'data-toggle-special="${item.id}"',
+        'data-toggle-learned="${item.id}"',
+        'data-status="special"',
+        'data-status="prep"',
+        'id="filter-special-count"',
+        'id="filter-prep-count"',
+    ]:
+        assert token in content, f"Missing expected v43 asset token: {token}"
+
+    for removed_token in [
+        "vocab-pagination-top",
+        "vocab-load-more-bar",
+        "enrich-visible-btn",
+        "toggle-all-examples-btn",
+        "reset-progress-btn",
+        'id="rate-select"',
+        "syn-coverage-badge",
+        "filter-unlearned-count",
+        "der (أزرق)",
+        "setupScrollCollapseChrome",
+        "vocab-header-collapse",
+    ]:
+        assert removed_token not in content, f"Removed UI/auto-drop token still present: {removed_token}"
+
+    assert "#FFF7ED" not in content and "#EA580C" not in content
+    assert "✅ تُستخدم مباشرة بدون حرف جر" not in content
+    assert "✓ تُستخدم مباشرة بدون حرف جر" not in content
+    assert 'data-toggle-review="${item.id}"' not in content, "Review button must be removed from card/table UI"
+    assert "font-german truncate\">${escapeHTML(item.perfekt)}" not in content
+    assert "font-german truncate\">${escapeHTML(item.praeteritum)}" not in content
+    assert "group-hover:text-sky-700 transition truncate block" not in content
+
+
+def test_word_special_two_way_endpoints_and_slash_sync(client):
+    """Verifies /api/words/{id}/special and /api/vocab/sync-special persist and match ab/brennen <-> abbrennen."""
+    import uuid
+    from app.db import get_db
+
+    suffix = uuid.uuid4().hex[:6]
+    clip_word = f"ab/brennen_{suffix}"
+    slashless = f"abbrennen_{suffix}"
+
+    add_res = client.post("/api/vocab/add-from-clipboard", json={
+        "text": clip_word,
+        "arabic": "يحترق",
+        "is_special": False,
+    })
+    assert add_res.status_code == 200
+    word_obj = add_res.json()["word"]
+    wid = word_obj["id"]
+
+    try:
+        # 1. Toggle ON via /api/words/{id}/special
+        r1 = client.post(f"/api/words/{wid}/special?state=true")
+        assert r1.status_code == 200
+        assert r1.json()["is_special"] is True
+
+        # 2. Sync OFF via /api/vocab/sync-special using slashless spelling
+        r2 = client.post("/api/vocab/sync-special", json={"text": slashless, "is_special": False})
+        assert r2.status_code == 200
+        assert r2.json()["updated"] >= 1
+
+        with get_db() as conn:
+            row = conn.execute("SELECT is_special FROM vocabulary_words WHERE id = ?", (wid,)).fetchone()
+            assert bool(row["is_special"]) is False
+
+        # 3. Sync ON via /api/vocab/sync-special
+        r3 = client.post("/api/vocab/sync-special", json={"text": slashless, "is_special": True})
+        assert r3.status_code == 200
+        with get_db() as conn:
+            row = conn.execute("SELECT is_special FROM vocabulary_words WHERE id = ?", (wid,)).fetchone()
+            assert bool(row["is_special"]) is True
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM vocabulary_words WHERE id = ?", (wid,))
+
+
+
+def test_vocab_preposition_meta_batch_and_strict_accuracy(client):
+    """Verifies /api/vocab/preposition-meta/batch enforces strict fixed-preposition accuracy and SQLite persistence."""
+    import uuid
+    from app.db import get_db
+
+    # Use curated entries + direct-object/noun check (no false positives)
+    from app.services.preposition_analyzer import enrich_preposition_batch_ai, normalize_preposition_meta
+    res_check = enrich_preposition_batch_ai([
+        {"id": 1, "word": "sich freuen", "arabic": "يفرح"},
+        {"id": 2, "word": "die Angst", "arabic": "الخوف"},
+        {"id": 3, "word": "abschließen", "arabic": "يُنهي"},
+        {"id": 4, "word": "abarbeiten", "arabic": "ينجز عملاً"},
+        {"id": 5, "word": "der Tisch", "arabic": "الطاولة"},
+        {"id": 6, "word": "aus/setzen", "arabic": "يوقف مؤقتاً / ينتقد"},
+        {"id": 7, "word": "sich aus/setzen", "arabic": "يعرّض نفسه لخطر"},
+    ])
+    assert res_check[1]["schema_version"] == 3
+    assert res_check[1]["usage_mode"] == "required_prep"
+    assert res_check[1]["has_preposition"] is True
+    preps_1 = {x["preposition"]: x["case_short"] for x in res_check[1]["items"]}
+    assert preps_1["auf"] == "+A" and preps_1["über"] == "+A"
+
+    assert res_check[2]["schema_version"] == 3
+    assert res_check[2]["usage_mode"] == "direct_plus_common_prep"
+    assert res_check[2]["has_preposition"] is True
+    assert res_check[2]["items"][0]["preposition"] == "vor"
+    assert res_check[2]["items"][0]["case_short"] == "+D"
+
+    assert res_check[3]["schema_version"] == 3
+    assert res_check[3]["usage_mode"] == "direct_plus_common_prep"
+    assert res_check[3]["direct_pattern"]
+    assert res_check[3]["direct_example"]
+    assert res_check[3]["direct_example_ar"]
+    assert res_check[3]["items"][0]["preposition"] == "mit"
+    assert res_check[3]["items"][0]["strength"] == "common"
+
+    assert res_check[4]["schema_version"] == 3
+    assert res_check[4]["usage_mode"] == "direct_only"
+    assert res_check[4]["has_preposition"] is False
+    assert res_check[4]["direct_pattern"]
+    assert res_check[4]["direct_note_ar"]
+
+    assert res_check[5]["schema_version"] == 3
+    assert res_check[5]["usage_mode"] == "direct_only"
+    assert res_check[5]["pos"] == "noun"
+    assert res_check[5]["has_preposition"] is False
+
+    # Bug fixes: aus/setzen & sich aus/setzen & ohne blocking
+    assert res_check[6]["schema_version"] == 3
+    assert res_check[6]["usage_mode"] == "direct_plus_common_prep"
+    assert [x["preposition"] for x in res_check[6]["items"]] == ["an"]
+    assert res_check[6]["items"][0]["formula"] == "etwas an (+D) auszusetzen haben"
+    assert "Die Bank setzt die Zahlung" in res_check[6]["direct_example"]
+    assert res_check[6]["items"][0]["mini_example_ar"]
+
+    assert res_check[7]["schema_version"] == 3
+    assert res_check[7]["is_reflexive"] is True
+    assert res_check[7]["usage_mode"] == "direct_only"
+    assert "حرف جر انعكاسي" not in res_check[7]["direct_note_ar"]
+    assert "etwas / jemanden sich" not in res_check[7]["direct_pattern"]
+    assert "setzt sich" in res_check[7]["direct_example"]
+
+    # Explicit guard: AI returning 'ohne' must be stripped cleanly & ZERO lazy fallbacks
+    assert "Dativ" in res_check[7]["direct_note_ar"] and "لـ" in res_check[7]["direct_note_ar"]
+    fake_ohne = normalize_preposition_meta({
+        "usage_mode": "direct_only",
+        "direct_pattern": "etwas (+A) testen",
+        "direct_note_ar": "يأخذ مفعولاً مباشراً بدون حرف جر.",
+        "direct_example": "Wir testen das neue System.",
+        "direct_example_ar": "نحن نختبر النظام الجديد.",
+        "items": [{"preposition": "ohne", "case": "Akkusativ", "case_short": "+A", "mini_example": "Test.", "mini_example_ar": "اختبار"}],
+    }, word="testenxyz", arabic="يختبر")
+    assert fake_ohne is not None
+    assert fake_ohne["items"] == []
+    assert fake_ohne["has_preposition"] is False
+    assert normalize_preposition_meta({}, word="unknownxyz", arabic="مجهول") is None
+    from unittest.mock import patch
+    with patch("app.services.preposition_analyzer.GEMINI_API_KEY", ""):
+        no_key_res = enrich_preposition_batch_ai([{"id": 999, "word": "unknownxyz", "arabic": "مجهول"}])
+        assert 999 not in no_key_res
+
+    # Verify batch endpoint + Explain Deeper permanent caching in DB
+    add_res = client.post("/api/vocab/add-from-clipboard", json={
+        "text": f"warten_{uuid.uuid4().hex[:5]}",
+        "arabic": "ينتظر",
+        "is_special": False,
+    })
+    assert add_res.status_code == 200
+    wid = add_res.json()["word"]["id"]
+    doc_id = add_res.json()["word"]["document_id"]
+    try:
+        with get_db() as conn:
+            conn.execute("UPDATE vocabulary_words SET word = 'sich freuen', preposition_meta_json = '' WHERE id = ?", (wid,))
+        batch_res = client.post("/api/vocab/preposition-meta/batch", json={"word_ids": [wid]})
+        assert batch_res.status_code == 200
+        pm = batch_res.json()["preposition_map"][str(wid)]
+        assert pm["schema_version"] == 3
+        assert pm["has_preposition"] is True
+        assert pm["items"][0]["preposition"] == "auf"
+
+        words_res = client.get(f"/api/documents/{doc_id}/words")
+        target = next(w for w in words_res.json()["words"] if w["id"] == wid)
+        assert target["preposition_meta"]["has_preposition"] is True
+        assert target["preposition_meta"]["pattern_tip_ar"].startswith("💡")
+
+        mocked_deep = {
+            "summary_ar": "شرح الفرق بين auf و über",
+            "meanings": [{"title_ar": "للمستقبل", "pattern": "sich freuen auf (+A)", "example_de": "Ich freue mich auf morgen.", "example_ar": "أتطلع للغد."}],
+            "reflexive_note_ar": "الفعل انعكاسي مع sich",
+            "common_mistake_ar": "لا تخلط بين auf للمستقبل وüber للحاضر",
+        }
+        with patch("app.services.preposition_analyzer.generate_deep_explain", return_value=mocked_deep):
+            ed1 = client.post(f"/api/words/{wid}/explain-deeper")
+        assert ed1.status_code == 200
+        assert ed1.json()["cached"] is False
+        ed2 = client.post(f"/api/words/{wid}/explain-deeper")
+        assert ed2.status_code == 200
+        assert ed2.json()["cached"] is True
+        assert ed2.json()["deep_explain"]["summary_ar"] == "شرح الفرق بين auf و über"
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM vocabulary_words WHERE id = ?", (wid,))
+
+
+
+def test_rare_word_street_alt_and_synonym_meta_accuracy(client):
+    """Verifies Schema v7 anti-stuffing on rare words + Synonym Schema v2 (meaning_ar, POS lock, same-sentence swap) & persistence."""
+    import json
+    import uuid
+    from unittest.mock import patch
+    from app.db import get_db
+    from app.services.usage_analyzer import is_usage_meta_valid_v6, normalize_usage_meta
+    from app.services.synonym_analyzer import (
+        enrich_synonym_batch_ai,
+        is_synonym_meta_valid,
+        normalize_synonym_meta_list,
+    )
+
+    # 1. Anti-stuffing: rare word without a clean same-POS drop-in cleanly allows original_is_natural
+    rare_no_alt = normalize_usage_meta({
+        "frequency": "rare",
+        "context": "technical",
+        "spoken_note": "يصف الزيوت العطرية النقية.",
+        "headword_pos": "adjective",
+        "quick_example": "Ätherische Öle helfen oft bei Erkältung.",
+        "quick_example_ar": "الزيوت العطرية تساعد غالباً عند نزلات البرد.",
+        "street_mode": "original_is_natural",
+        "street_alternative": None,
+    }, word="ätherisch", arabic="عطري / طيار")
+    assert rare_no_alt is not None
+    assert rare_no_alt["usage_schema_version"] == 7
+    assert rare_no_alt["street_mode"] == "original_is_natural"
+    assert is_usage_meta_valid_v6(rare_no_alt, word="ätherisch")
+
+    # Rare word WITH valid same-POS drop-in + same-sentence swap passes cleanly
+    rare_with_alt = normalize_usage_meta({
+        "frequency": "rare",
+        "context": "technical",
+        "spoken_note": "صفة رسمية أو علمية للزيوت المتبخرة.",
+        "headword_pos": "adjective",
+        "quick_example": "Ätherische Öle riechen sehr stark.",
+        "quick_example_ar": "الزيوت العطرية رائحتها قوية جداً.",
+        "street_mode": "street_preferred",
+        "street_alternative": "duftend",
+        "street_alt_pos": "adjective",
+        "street_alt_meaning_ar": "عَطِر / ذو رائحة",
+        "street_alt_grammar": "صفة قبل الاسم",
+        "street_usage_pct": 85,
+        "work_vs_street": {
+            "work_use_ar": "في الطب البديل، الكيمياء، وتسمية المنتجات الرسمية.",
+            "street_use_ar": "لوصف الرائحة العطرة في الكلام اليومي.",
+        },
+        "meaning_scope_warning_ar": "في المتاجر يُقال ätherische Öle كاسم ثابت للزيت نفسه.",
+        "street_example": "Duftende Öle riechen sehr stark.",
+        "street_example_ar": "الزيوت العطرة رائحتها قوية جداً.",
+    }, word="ätherisch", arabic="عطري")
+    assert rare_with_alt is not None
+    assert rare_with_alt["street_mode"] == "street_preferred"
+    assert rare_with_alt["street_alternative"] == "duftend"
+    assert is_usage_meta_valid_v6(rare_with_alt, "ätherisch")
+
+    # 2. Synonym Meta v2 normalization: meaning_ar + same_pos + same-sentence swap test (#76 ausgiebig)
+    expected = ["ausführlich", "reichlich", "gründlich"]
+    valid_syn = normalize_synonym_meta_list(
+        [
+            {
+                "word": "ausführlich",
+                "meaning_ar": "بالتفصيل",
+                "pos": "adjective",
+                "same_pos": True,
+                "match_pct": 85,
+                "register": "work",
+                "fits_main_sentence": True,
+                "swapped_example": "Wir haben das Thema ausführlich diskutiert.",
+                "swapped_example_ar": "ناقشنا الموضوع بالتفصيل.",
+                "diff_ar": "تُركز على الشرح والتفصيل الكامل في الكلام أو الكتابة.",
+            },
+            {
+                "word": "reichlich",
+                "meaning_ar": "بوفرة / بكثرة",
+                "pos": "adjective",
+                "same_pos": True,
+                "match_pct": 55,
+                "register": "both",
+                "fits_main_sentence": True,  # Lies: rewritten unrelated sentence MUST be rejected to False!
+                "swapped_example": "Es gibt reichlich Essen.",
+                "swapped_example_ar": "يوجد طعام بوفرة.",
+                "diff_ar": "تُستخدم للكميات والوقت والطعام ولا تناسب سياق النقاش.",
+            },
+            {
+                "word": "gründlich",
+                "meaning_ar": "بعمق وإتقان",
+                "pos": "adjective",
+                "same_pos": True,
+                "match_pct": 80,
+                "register": "both",
+                "fits_main_sentence": True,
+                "swapped_example": "Wir haben das Thema gründlich diskutiert.",
+                "swapped_example_ar": "ناقشنا الموضوع بعمق.",
+                "diff_ar": "تدل على فحص ومناقشة التفاصيل بدقة تامة.",
+            },
+        ],
+        expected,
+        headword="ausgiebig",
+        headword_pos="adjective",
+        quick_example="Wir haben das Thema ausgiebig diskutiert.",
+    )
+    assert valid_syn is not None
+    assert valid_syn[0]["schema_version"] == 3
+    assert valid_syn[0]["meaning_ar"] == "بالتفصيل"
+    assert valid_syn[0]["register_label_ar"] == "عمل"
+    assert valid_syn[0]["fits_main_sentence"] is True
+    assert valid_syn[1]["fits_main_sentence"] is False
+    assert valid_syn[1]["swapped_example"] is None
+    assert valid_syn[2]["fits_main_sentence"] is True
+    assert is_synonym_meta_valid(
+        valid_syn, expected, headword="ausgiebig", headword_pos="adjective", quick_example="Wir haben das Thema ausgiebig diskutiert."
+    )
+
+    # Missing meaning_ar or diff_ar MUST be rejected
+    missing_diff = normalize_synonym_meta_list(
+        [
+            {"word": "ausführlich", "meaning_ar": "بالتفصيل", "pos": "adjective", "same_pos": True, "match_pct": 85, "register": "work", "fits_main_sentence": False, "diff_ar": None},
+            {"word": "reichlich", "meaning_ar": "بوفرة", "pos": "adjective", "same_pos": True, "match_pct": 55, "register": "both", "fits_main_sentence": False, "diff_ar": "للكميات"},
+            {"word": "gründlich", "meaning_ar": "بعمق", "pos": "adjective", "same_pos": True, "match_pct": 80, "register": "both", "fits_main_sentence": False, "diff_ar": "بدقة"},
+        ],
+        expected,
+        headword="ausgiebig",
+        headword_pos="adjective",
+        quick_example="Wir haben das Thema ausgiebig diskutiert.",
+    )
+    assert missing_diff is None
+
+    # Zero dummy fallback when GEMINI_API_KEY missing
+    with patch("app.services.synonym_analyzer.GEMINI_API_KEY", ""):
+        assert enrich_synonym_batch_ai([{"id": 1, "word": "ausgiebig", "arabic": "بإسهاب", "synonyms": expected}]) == {}
+
+    # 3. End-to-end DB + /api/vocab/synonym-meta/batch persistence
+    add_res = client.post("/api/vocab/add-from-clipboard", json={
+        "text": f"ausgiebig_{uuid.uuid4().hex[:5]}",
+        "arabic": "بإسهاب",
+        "is_special": False,
+    })
+    assert add_res.status_code == 200
+    wid = add_res.json()["word"]["id"]
+    doc_id = add_res.json()["word"]["document_id"]
+    try:
+        v7_usage = {
+            "usage_schema_version": 7,
+            "frequency": "medium",
+            "context": "work",
+            "spoken_note": "بشكل مفصل ومطوّل.",
+            "headword_pos": "adjective",
+            "quick_example": "Wir haben das Thema ausgiebig diskutiert.",
+            "quick_example_ar": "ناقشنا الموضوع باستفاضة.",
+            "street_mode": "original_is_natural",
+        }
+        with get_db() as conn:
+            conn.execute(
+                "UPDATE vocabulary_words SET synonym = ?, synonym_list_json = ?, synonym_meta_json = '', usage_meta_json = ? WHERE id = ?",
+                (", ".join(expected), json.dumps(expected, ensure_ascii=False), json.dumps(v7_usage, ensure_ascii=False), wid),
+            )
+        mocked_map = {wid: valid_syn}
+        with patch("app.services.synonym_analyzer.enrich_synonym_batch_ai", return_value=mocked_map):
+            bres = client.post("/api/vocab/synonym-meta/batch", json={"word_ids": [wid]})
+        assert bres.status_code == 200
+        returned = bres.json()["synonym_map"][str(wid)]
+        assert len(returned) == 3
+        assert returned[0]["meaning_ar"] == "بالتفصيل"
+        assert returned[0]["fits_main_sentence"] is True
+        assert returned[1]["fits_main_sentence"] is False
+
+        # Verify cached read on GET /api/documents/{doc_id}/words without hitting AI
+        wres = client.get(f"/api/documents/{doc_id}/words")
+        assert wres.status_code == 200
+        item = next(x for x in wres.json()["words"] if x["id"] == wid)
+        assert item["synonym_meta"] is not None
+        assert item["synonym_meta"][0]["word"] == "ausführlich"
+        assert item["synonym_meta"][0]["meaning_ar"] == "بالتفصيل"
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM vocabulary_words WHERE id = ?", (wid,))
+
+
+def test_gemini_key_rotation_cooldown_and_live_priority(client):
+    """Verifies multi-key parsing, instant 429 cooldown rotation, live priority deferral, and no missing-key leaks."""
+    import os
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    from app.services.gemini_keys import (
+        GeminiRateLimitError,
+        clear_cooldowns,
+        generate_with_key_rotation,
+        is_live_priority_active,
+        live_request_guard,
+        parse_configured_keys,
+    )
+
+    clear_cooldowns()
+    try:
+        assert parse_configured_keys("") == []
+        with patch.dict(os.environ, {"GEMINI_API_KEYS": "k_env_1,k_env_2,k_env_1", "GEMINI_API_KEY": "k_env_0"}, clear=False):
+            keys = parse_configured_keys()
+            assert keys == ["k_env_1", "k_env_2", "k_env_0"]
+
+        calls = []
+
+        def fake_client_factory(api_key):
+            class _Models:
+                def generate_content(self, model, contents, config):
+                    calls.append((api_key, model))
+                    if api_key == "key1":
+                        raise Exception("429 RESOURCE_EXHAUSTED quota exceeded PerMinute")
+                    return SimpleNamespace(text='{"ok": true}')
+
+            return SimpleNamespace(models=_Models())
+
+        with patch.dict(os.environ, {"GEMINI_API_KEYS": "key1,key2", "GEMINI_API_KEY": "key1"}, clear=False):
+            # 1. key1 returns 429 -> rotates immediately to key2 on same model
+            txt, err = generate_with_key_rotation(
+                "key1",
+                ["gemini-3.1-flash-lite"],
+                fake_client_factory,
+                contents="test",
+                config=None,
+            )
+            assert err is None
+            assert txt == '{"ok": true}'
+            assert calls == [("key1", "gemini-3.1-flash-lite"), ("key2", "gemini-3.1-flash-lite")]
+
+            # 2. Subsequent call skips exhausted key1 immediately (no wasted 429 call!)
+            calls.clear()
+            txt2, _ = generate_with_key_rotation(
+                "key1",
+                ["gemini-3.1-flash-lite"],
+                fake_client_factory,
+                contents="test2",
+                config=None,
+            )
+            assert txt2 == '{"ok": true}'
+            assert calls == [("key2", "gemini-3.1-flash-lite")]
+
+            # 3. Exhausting key2 as well triggers clean GeminiRateLimitError
+            def always_429(api_key):
+                class _Models:
+                    def generate_content(self, model, contents, config):
+                        raise Exception("429 RESOURCE_EXHAUSTED")
+
+                return SimpleNamespace(models=_Models())
+
+            try:
+                generate_with_key_rotation(
+                    "key1",
+                    ["gemini-3.1-flash-lite"],
+                    always_429,
+                    contents="test3",
+                    config=None,
+                    raise_on_rate_limit=True,
+                )
+                assert False, "Expected GeminiRateLimitError"
+            except GeminiRateLimitError as rl:
+                assert "15 طلب/دقيقة" in str(rl)
+
+        # 4. Live priority guard defers uncached background usage batch immediately
+        with live_request_guard():
+            assert is_live_priority_active() is True
+            # Use a fake uncached word id to force missing_items deferral path
+            from app.db import get_db
+            import uuid
+            add_res = client.post("/api/vocab/add-from-clipboard", json={
+                "text": f"prio_{uuid.uuid4().hex[:5]}",
+                "arabic": "اختبار",
+                "is_special": False,
+            })
+            wid = add_res.json()["word"]["id"]
+            try:
+                with get_db() as conn:
+                    conn.execute("UPDATE vocabulary_words SET usage_meta_json = '' WHERE id = ?", (wid,))
+                res = client.post("/api/vocab/usage-meta/batch", json={"word_ids": [wid]})
+                assert res.status_code == 200
+                assert res.json().get("deferred") is True
+            finally:
+                with get_db() as conn:
+                    conn.execute("DELETE FROM vocabulary_words WHERE id = ?", (wid,))
+    finally:
+        clear_cooldowns()
+
+
+def test_grammar_guards_headword_pct_and_when_short_ar_v40(client):
+    """Verifies duplicate-word & V2 swap rejection, headword_usage_pct, and Synonym Schema v2 when_short_ar."""
+    from app.services.usage_analyzer import (
+        _looks_like_conjugated_sentence,
+        is_clean_same_sentence_swap,
+        is_usage_meta_valid_v6,
+        normalize_usage_meta,
+    )
+    from app.services.synonym_analyzer import (
+        is_synonym_meta_valid,
+        normalize_synonym_meta_list,
+    )
+
+    # 1. Duplicate finite verb in simple clause MUST be rejected
+    assert _looks_like_conjugated_sentence("Im heutigen Spiel ist alles ist drin für uns.") is False
+    assert _looks_like_conjugated_sentence("Im heutigen Spiel ist alles drin für uns.") is True
+
+    # 2. Broken V2 word-order swap MUST be rejected
+    assert is_clean_same_sentence_swap(
+        "Im heutigen Spiel ist alles drin für uns.",
+        "Im heutigen Spiel jede Chance besteht für uns.",
+        headword="alles ist drin",
+        alt_word="jede Chance besteht",
+    ) is False
+    assert is_clean_same_sentence_swap(
+        "Im heutigen Spiel ist alles drin für uns.",
+        "Im heutigen Spiel ist alles möglich für uns.",
+        headword="alles ist drin",
+        alt_word="alles möglich",
+    ) is True
+
+    # 3. headword_usage_pct normalized cleanly in [5, 98]
+    norm_u = normalize_usage_meta({
+        "frequency": "daily",
+        "context": "street",
+        "headword_usage_pct": 91,
+        "spoken_note": "تعبير يومي شائع جداً للفرص المفتوحة.",
+        "headword_pos": "phrase",
+        "quick_example": "Im heutigen Spiel ist alles drin für uns.",
+        "quick_example_ar": "في مباراة اليوم كل شيء وارد لنا.",
+        "street_mode": "both_fine",
+        "street_alternative": "alles möglich",
+        "street_alt_pos": "phrase",
+        "street_alt_meaning_ar": "كل شيء ممكن",
+        "street_alt_grammar": "تعبير صفي مباشر",
+        "street_usage_pct": 65,
+        "work_vs_street": {
+            "work_use_ar": "يُستخدم في النقاشات غير الرسمية أثناء العمل والرياضة.",
+            "street_use_ar": "تعبير يومي منتشر جداً بين الأصدقاء والمباريات.",
+        },
+        "street_example": "Im heutigen Spiel ist alles möglich für uns.",
+        "street_example_ar": "في مباراة اليوم كل شيء ممكن لنا.",
+    }, word="alles ist drin", arabic="كل شيء ممكن / وارد")
+    assert norm_u is not None
+    assert norm_u["headword_usage_pct"] == 91
+    assert is_usage_meta_valid_v6(norm_u, word="alles ist drin")
+
+    # 4. Synonym when_short_ar + V2 rejection + normalized key matching
+    syns = normalize_synonym_meta_list(
+        [
+            {
+                "word": "alles möglich",
+                "meaning_ar": "كل شيء ممكن",
+                "when_short_ar": "تعبير محايد يصلح لكل السياقات",
+                "pos": "phrase",
+                "same_pos": True,
+                "match_pct": 90,
+                "register": "both",
+                "fits_main_sentence": True,
+                "swapped_example": "Im heutigen Spiel ist alles möglich für uns.",
+                "swapped_example_ar": "في مباراة اليوم كل شيء ممكن لنا.",
+                "diff_ar": "مرادف مباشر أوضح في السياقات العامة.",
+            },
+            {
+                "word": "jede Chance besteht",
+                "meaning_ar": "كل الفرص قائمة",
+                "when_short_ar": "تقييم رسمي للفرص قبل القرار",
+                "pos": "phrase",
+                "same_pos": True,
+                "match_pct": 75,
+                "register": "work",
+                "fits_main_sentence": True,
+                "swapped_example": "Im heutigen Spiel jede Chance besteht für uns.",
+                "swapped_example_ar": "في مباراة اليوم كل فرصة قائمة لنا.",
+                "diff_ar": "صياغة رسمية بترتيب فعل مختلف ولا تركب بنفس موضع الجملة.",
+            },
+        ],
+        ["alles möglich", "jede Chance besteht"],
+        headword="alles ist drin",
+        headword_pos="phrase",
+        quick_example="Im heutigen Spiel ist alles drin für uns.",
+    )
+    assert syns is not None
+    assert syns[0]["when_short_ar"] == "تعبير محايد يصلح لكل السياقات"
+    assert syns[0]["fits_main_sentence"] is True
+    assert syns[1]["when_short_ar"] == "تقييم رسمي للفرص قبل القرار"
+    assert syns[1]["fits_main_sentence"] is False
+    assert syns[1]["swapped_example"] is None
+    assert is_synonym_meta_valid(
+        syns,
+        ["alles möglich", "jede Chance besteht"],
+        headword="alles ist drin",
+        headword_pos="phrase",
+        quick_example="Im heutigen Spiel ist alles drin für uns.",
+    )
+
+
+def test_quick_translate_tts_cache_and_ui_v40(client):
+    """Verifies /api/translate/quick SQLite cache, /api/tts disk & immutable cache headers, and v40 UI markers."""
+    import uuid
+    from unittest.mock import AsyncMock, MagicMock, patch
+    from app.db import get_db
+    from app.services.fast_media import TTS_CACHE_DIR, get_tts_cache_key
+
+    term = f"Zufallstest_{uuid.uuid4().hex[:6]}"
+    digest = get_tts_cache_key(term, lang="de", voice="default", rate="1.0")
+    tts_file = TTS_CACHE_DIR / f"{digest}.mp3"
+
+    try:
+        # 1. /api/translate/quick Tier 2 (MyMemory) -> SQLite Tier 1 cache hit (no second HTTP call)
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
+            "responseStatus": 200,
+            "responseData": {"translatedText": "تجربة عشوائية"},
+        }
+        mock_client = MagicMock()
+        mock_client.get = AsyncMock(return_value=mock_resp)
+
+        with patch("app.services.fast_media._get_http_client", return_value=mock_client):
+            r1 = client.post("/api/translate/quick", json={"text": term})
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["arabic_meaning"] == "تجربة عشوائية"
+        assert d1["cached"] is False
+        assert mock_client.get.await_count == 1
+
+        # Second call MUST hit SQLite cache directly (upstream HTTP never called!)
+        mock_fail_client = MagicMock()
+        mock_fail_client.get = AsyncMock(side_effect=AssertionError("Should hit SQLite cache"))
+        with patch("app.services.fast_media._get_http_client", return_value=mock_fail_client):
+            r2 = client.post("/api/translate/quick", json={"text": term})
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["cached"] is True
+        assert d2["arabic_meaning"] == "تجربة عشوائية"
+
+        # 2. /api/tts disk caching & immutable browser headers
+        fake_mp3 = b"ID3\x03\x00\x00\x00\x00\x00\x00" + (b"\xff\xfb\x90\x00" * 40)
+        mock_tts_resp = MagicMock()
+        mock_tts_resp.status_code = 200
+        mock_tts_resp.content = fake_mp3
+        mock_tts_client = MagicMock()
+        mock_tts_client.get = AsyncMock(return_value=mock_tts_resp)
+
+        with patch("app.services.fast_media._get_http_client", return_value=mock_tts_client):
+            t1 = client.get("/api/tts", params={"text": term, "lang": "de"})
+        assert t1.status_code == 200
+        assert t1.headers.get("content-type", "").startswith("audio/mpeg")
+        assert "immutable" in t1.headers.get("cache-control", "")
+        assert t1.headers.get("x-tts-cache") == "MISS"
+        assert t1.content == fake_mp3
+
+        t2 = client.get("/api/tts", params={"text": term, "lang": "de"})
+        assert t2.status_code == 200
+        assert t2.headers.get("x-tts-cache") == "HIT"
+        assert t2.content == fake_mp3
+
+        # 3. Verify v40 UI markers in static/index.html
+        html_res = client.get("/")
+        assert html_res.status_code == 200
+        html = html_res.text
+        assert "Vocab Tutor (v45)" in html
+        assert 'dir="ltr" title="Akkusativ (+A)"' in html
+        assert "alt-syn-when" in html
+        assert "headword_usage_pct" in html
+        assert "/api/translate/quick" in html
+        assert "/api/tts?text=" in html
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM translation_cache WHERE text_lower = ?", (term.lower(),))
+        if tts_file.exists():
+            tts_file.unlink()
+
+
+def test_separable_verb_validator_and_own_example_v41(client):
+    """
+    Verifies deterministic separable-verb validator rejects unsplit infinitives in position 2,
+    accepts properly split/conjugated separable verbs, validates Schema v3 own_example,
+    and checks v41 UI dual-part bracket highlighting + 📝 مثالها button markers.
+    """
+    from pathlib import Path
+    from app.services.usage_analyzer import (
+        _looks_like_conjugated_sentence,
+        has_unsplit_separable_verb_error,
+    )
+    from app.services.synonym_analyzer import (
+        SYNONYM_SCHEMA_VERSION,
+        is_synonym_meta_valid,
+        normalize_synonym_meta_list,
+    )
+
+    assert SYNONYM_SCHEMA_VERSION == 3
+
+    # 1. Deterministic Python validator MUST reject unsplit separable infinitives at position 2
+    assert has_unsplit_separable_verb_error("Die dunklen Wände aufnehmen viel Licht.") is True
+    assert _looks_like_conjugated_sentence("Die dunklen Wände aufnehmen viel Licht.") is False
+    assert has_unsplit_separable_verb_error("Die Preise auf dem Markt absacken heute stark.") is True
+    assert _looks_like_conjugated_sentence("Die Preise auf dem Markt absacken heute stark.") is False
+    assert has_unsplit_separable_verb_error("Wir weggehen heute Abend zusammen aus.") is True
+    assert has_unsplit_separable_verb_error("Ich habe aus Versehen den Kaffee auf den Tisch auskippen.") is True
+    assert has_unsplit_separable_verb_error("Viele Experten anzweifeln den Erfolg dieses Plans.") is True
+
+    # 2. Properly conjugated & split separable verbs + valid modals/subordinates/participles MUST pass
+    for valid_sent in [
+        "Die dunklen Wände nehmen viel Licht auf.",
+        "Die Preise auf dem Markt sacken heute stark ab.",
+        "Der Schwamm saugt das Wasser schnell auf.",
+        "Man kann viel Licht aufnehmen.",
+        "Du solltest dir nichts vormachen.",
+        "Ich hoffe, dass die Preise nicht absinken.",
+        "Er wirkt nach dem Spiel völlig abgeschlagen.",
+        "Die dunklen Wände absorbieren viel Licht.",
+        "Die Preise sind stark abgesunken.",
+        "Wir sind durch den Stau in Zeitnot hineingeraten.",
+    ]:
+        assert has_unsplit_separable_verb_error(valid_sent) is False, f"False positive on: {valid_sent}"
+        assert _looks_like_conjugated_sentence(valid_sent) is True, f"Rejected valid sentence: {valid_sent}"
+
+    # 3. Schema v3 #15 absorbieren: broken unsplit swap rejected; fits_main_sentence=False requires own_example
+    expected = ["aufnehmen", "aufsaugen", "dämpfen"]
+    syns_v3 = normalize_synonym_meta_list(
+        [
+            {
+                "word": "aufnehmen",
+                "meaning_ar": "يمتص / يستوعب",
+                "when_short_ar": "امتصاص الضوء أو استيعاب المعلومات",
+                "pos": "verb",
+                "same_pos": True,
+                "match_pct": 80,
+                "register": "both",
+                "fits_main_sentence": True,
+                "swapped_example": "Die dunklen Wände nehmen viel Licht auf.",
+                "swapped_example_ar": "الجدران الداكنة تمتص الكثير من الضوء.",
+                "diff_ar": "أكثر عمومية من الفعل العلمي absorbieren.",
+            },
+            {
+                "word": "aufsaugen",
+                "meaning_ar": "يتشرب",
+                "when_short_ar": "امتصاص السوائل بواسطة مادة مسامية",
+                "pos": "verb",
+                "same_pos": True,
+                "match_pct": 65,
+                "register": "both",
+                "fits_main_sentence": False,
+                "swapped_example": None,
+                "swapped_example_ar": None,
+                "own_example": "Der Schwamm saugt das Wasser schnell auf.",
+                "own_example_ar": "الإسفنجة تمتص الماء بسرعة.",
+                "diff_ar": "يُستخدم للسوائل وليس للضوء.",
+            },
+            {
+                "word": "dämpfen",
+                "meaning_ar": "يخفف / يمتص",
+                "when_short_ar": "تقليل حدة الصوت أو الإضاءة",
+                "pos": "verb",
+                "same_pos": True,
+                "match_pct": 70,
+                "register": "both",
+                "fits_main_sentence": False,
+                "swapped_example": None,
+                "swapped_example_ar": None,
+                "own_example": "Dicke Vorhänge dämpfen den Lärm von der Straße.",
+                "own_example_ar": "الستائر السميكة تخفف ضجيج الشارع.",
+                "diff_ar": "يقلل الأثر ولا يعني الامتصاص الفيزيائي الكامل.",
+            },
+        ],
+        expected,
+        headword="absorbieren",
+        headword_pos="verb",
+        quick_example="Die dunklen Wände absorbieren viel Licht.",
+    )
+    assert syns_v3 is not None
+    assert syns_v3[0]["schema_version"] == 3
+    assert syns_v3[0]["fits_main_sentence"] is True
+    assert syns_v3[1]["fits_main_sentence"] is False
+    assert syns_v3[1]["own_example"] == "Der Schwamm saugt das Wasser schnell auf."
+    assert is_synonym_meta_valid(
+        syns_v3, expected, headword="absorbieren", headword_pos="verb", quick_example="Die dunklen Wände absorbieren viel Licht."
+    )
+
+    # AI claiming fits_main_sentence=True with unsplit "Die dunklen Wände aufsaugen viel Licht." MUST be downgraded cleanly!
+    broken_downgrade = normalize_synonym_meta_list(
+        [
+            {
+                "word": "aufnehmen",
+                "meaning_ar": "يمتص",
+                "when_short_ar": "امتصاص مادة أو ضوء",
+                "pos": "verb",
+                "same_pos": True,
+                "match_pct": 80,
+                "register": "both",
+                "fits_main_sentence": True,
+                "swapped_example": "Die dunklen Wände nehmen viel Licht auf.",
+                "swapped_example_ar": "الجدران الداكنة تمتص الكثير من الضوء.",
+                "diff_ar": "مرادف شائع.",
+            },
+            {
+                "word": "aufsaugen",
+                "meaning_ar": "يتشرب",
+                "when_short_ar": "امتصاص السوائل بإسفنجة",
+                "pos": "verb",
+                "same_pos": True,
+                "match_pct": 65,
+                "register": "both",
+                "fits_main_sentence": True,
+                "swapped_example": "Die dunklen Wände aufsaugen viel Licht.",
+                "swapped_example_ar": "الجدران تتشرب الضوء.",
+                "own_example": "Der Schwamm saugt das Wasser schnell auf.",
+                "own_example_ar": "الإسفنجة تمتص الماء بسرعة.",
+                "diff_ar": "للسوائل فقط.",
+            },
+        ],
+        ["aufnehmen", "aufsaugen"],
+        headword="absorbieren",
+        headword_pos="verb",
+        quick_example="Die dunklen Wände absorbieren viel Licht.",
+    )
+    assert broken_downgrade is not None
+    assert broken_downgrade[1]["fits_main_sentence"] is False
+    assert broken_downgrade[1]["swapped_example"] is None
+    assert broken_downgrade[1]["own_example"] == "Der Schwamm saugt das Wasser schnell auf."
+
+    # 4. Verify v43 UI tokens for 🔁 تركب هنا / ⚠️ لسياق تاني / ✨ حلّل الكارت / headword arrow / infinite scroll / trailing comma cleanup
+    index_path = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
+    content = index_path.read_text(encoding="utf-8")
+    for tok in (
+        "Vocab Tutor (v45)",
+        ">v45</span>",
+        ".syn-own-btn",
+        ".syn-bare-row",
+        "✨ حلّل الكارت",
+        "buildVocabCardHTML",
+        "cleanDisplayHeadword",
+        "normalizeSynKeyClient",
+        "🔁 تركب هنا",
+        "⚠️ لسياق تاني",
+        "⚠️ مثال لسياق مختلف:",
+        "extractStarterTargetParts",
+        "_SEPARABLE_PREFIX_LIST",
+    ):
+        assert tok in content, f"Missing v43 token: {tok}"
+
+    # Verify normalized key matching accepts trailing commas/punctuation and Schema v2 + v3 safely
+    v2_compat = [{
+        "schema_version": 2,
+        "word": "Steigerung,",
+        "meaning_ar": "زيادة",
+        "pos": "noun",
+        "same_pos": True,
+        "match_pct": 90,
+        "register": "work",
+        "register_label_ar": "عمل",
+        "fits_main_sentence": True,
+        "swapped_example": "Die Gewerkschaft fordert eine spürbare Steigerung der Löhne.",
+        "swapped_example_ar": "النقابة تطالب بزيادة ملموسة في الأجور.",
+        "diff_ar": "مرادف رسمي شائع.",
+    }]
+    assert is_synonym_meta_valid(
+        v2_compat,
+        ["Steigerung"],
+        headword="die Anhebung",
+        headword_pos="noun",
+        quick_example="Die Gewerkschaft fordert eine spürbare Anhebung der Löhne.",
+    )
+
+
+def test_mymemory_chunking_and_direct_translate_v45(client):
+    """Verifies Vocab Tutor (v45) MyMemory 500-byte chunking, warning rejection, and POST /api/translate/direct cache."""
+    import time
+    from unittest.mock import patch
+    from app.services.fast_media import split_text_utf8_chunks, _decode_and_validate_mymemory
+    from app.db import get_db
+
+    long_ar = (
+        "نحن ندرس اللغة الألمانية كل يوم لكي نتحسن في العمل والحياة اليومية "
+        "ونستطيع التحدث بثقة أمام الناس والمجتمع دون أي تردد أو خوف! "
+        "كما نحفظ المفردات الشائعة والمتلازمات اللفظية المهمة باستمرار، "
+        "وعندما نسمع تعبيرات جديدة في المحادثات اليومية نسجلها فوراً مع معانيها الدقيقة بالعربية."
+    )
+    assert len(long_ar.encode("utf-8")) > 500
+    chunks = split_text_utf8_chunks(long_ar, max_bytes=420)
+    assert len(chunks) >= 2
+    assert all(len(c.encode("utf-8")) <= 420 for c in chunks)
+
+    assert _decode_and_validate_mymemory({
+        "responseStatus": 200,
+        "responseData": {"translatedText": "MYMEMORY WARNING: QUERY LENGTH LIMIT EXCEEDED"},
+    }) == ""
+
+    ts = int(time.time() * 1000)
+    sample_ar = f"أريد التدرب الآن {ts}"
+
+    class _FakeResp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+        def json(self):
+            return self._payload
+
+    class _FakeClient:
+        async def get(self, url, params=None, timeout=4.0):
+            return _FakeResp(200, {"responseStatus": 200, "responseData": {"translatedText": f"Ich will jetzt üben {ts}"}})
+
+    try:
+        with patch("app.services.fast_media._get_http_client", return_value=_FakeClient()):
+            r1 = client.post("/api/translate/direct", json={"text": sample_ar, "source": "ar", "target": "de"})
+            assert r1.status_code == 200
+            assert r1.json()["cached"] is False
+            assert r1.json()["source"] == "mymemory"
+            assert "Ich will jetzt" in r1.json()["translated_text"]
+
+        r2 = client.post("/api/translate/direct", json={"text": sample_ar, "source": "ar", "target": "de"})
+        assert r2.status_code == 200
+        assert r2.json()["cached"] is True
+        assert r2.json()["source"] == "sqlite_cache"
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM translation_cache WHERE text_lower = ?", (f"ar>de:{sample_ar.lower()}",))
+
+
+
+
+

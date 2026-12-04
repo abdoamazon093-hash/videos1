@@ -24,6 +24,8 @@ if GEMINI_API_KEY and GEMINI_API_KEY not in GEMINI_API_KEYS:
     GEMINI_API_KEYS.insert(0, GEMINI_API_KEY)
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
+MYMEMORY_EMAIL = os.getenv("MYMEMORY_EMAIL", "").strip()
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8085"))

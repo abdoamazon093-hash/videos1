@@ -67,7 +67,10 @@ def test_coach_view(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "German Coach" in response.text
-    assert "(v48)" in response.text
+    assert "(v49)" in response.text
+    assert "mode-tab-de-ar" in response.text
+    assert "mode-tab-ar-de" in response.text
+    assert "btn-engine-whisper" in response.text
     assert "tab-btn-fast" in response.text
     assert "fast-words-bar" in response.text
     assert "DE Coach" in response.text
@@ -98,6 +101,9 @@ def test_tts_and_translate_proxy_routes_registered():
     paths = {getattr(r, "path", "") for r in portal_app.routes}
     assert "/api/tts" in paths
     assert "/api/translate{path:path}" in paths
+    assert "/api/translate/direct" in paths
+    assert "/api/stt{path:path}" in paths
+    assert "/api/config" in paths
     assert "/api/correct" in paths
     assert "/api/correct/details" in paths
     assert "/api/correct/fast-stream" in paths

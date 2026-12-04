@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from app.db import get_db
 from app.services.case_classifier import classify_case
 from app.services.example_generator import generate_ai_example
-from app.services.fast_media import get_or_create_tts_audio, quick_translate_de_to_ar
+from app.services.fast_media import get_or_create_tts_audio, quick_translate_de_to_ar, translate_text_fast
 
 router = APIRouter(prefix="/api", tags=["vocabulary"])
 logger = logging.getLogger(__name__)
@@ -1083,7 +1083,7 @@ class QuickTranslateRequest(BaseModel):
 @router.post("/translate/quick")
 @router.post("/vocab/quick-translate")
 async def api_quick_translate(payload: QuickTranslateRequest):
-    """Near-instant SQLite-cached German->Arabic quick translation (zero Gemini calls)."""
+    """Near-instant SQLite-cached bidirectional translation (zero Gemini calls)."""
     clean_text = (payload.text or "").strip()
     if not clean_text:
         raise HTTPException(status_code=400, detail="Text cannot be empty")
@@ -1092,6 +1092,19 @@ async def api_quick_translate(payload: QuickTranslateRequest):
         source_lang=payload.source or "de",
         target_lang=payload.target or "ar",
     )
+
+
+@router.post("/translate/direct")
+async def api_direct_translate(payload: QuickTranslateRequest):
+    """Zero-Gemini instant bidirectional translation (DE <-> AR) via MyMemory + SQLite cache."""
+    clean_text = (payload.text or "").strip()
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+    sl = (payload.source or "de").strip().lower()
+    tl = (payload.target or "ar").strip().lower()
+    if sl not in ("de", "ar") or tl not in ("de", "ar") or sl == tl:
+        raise HTTPException(status_code=400, detail="Invalid language pair")
+    return await translate_text_fast(clean_text, source_lang=sl, target_lang=tl)
 
 
 @router.get("/tts")

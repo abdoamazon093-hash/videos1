@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>German Coach 🇩🇪 (v48) | مُدرّب الألمانية الذكي</title>
+  <title>German Coach 🇩🇪 (v49) | مُدرّب الألمانية الذكي</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Lexend:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=53.0">
+  <link rel="stylesheet" href="/static/styles.css?v=54.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🇩🇪</text></svg>">
   <!-- JSZip for clean client-side Word (.docx) generation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -22,7 +22,7 @@
         <div class="brand-box">
           <span class="brand-icon">🇩🇪</span>
           <span class="brand-title-pill">DE Coach</span>
-          <span class="coach-ver-badge" id="coach-version-badge">v48</span>
+          <span class="coach-ver-badge" id="coach-version-badge">v49</span>
         </div>
 
         <!-- Slim Inline Controls -->
@@ -131,6 +131,19 @@
         <button type="button" class="btn-sample" data-text="Im Vergleich mit dem letzten Jahr ist der Umsatz gestiegen.">٤. صياغة متقدمة (C1)</button>
       </div>
 
+      <!-- Input Mode Tabs (Correction vs Zero-Gemini Direct Translation) -->
+      <div class="input-mode-tabs" role="tablist" aria-label="وضع الإدخال والترجمة">
+        <button type="button" id="mode-tab-correct" class="input-mode-tab active" data-mode="correct">
+          <span>⚡ تصحيح</span>
+        </button>
+        <button type="button" id="mode-tab-de-ar" class="input-mode-tab" data-mode="de-ar">
+          <span>🇩🇪 ← 🇪🇬 ترجمة ألماني لعربي (بدون تصحيح)</span>
+        </button>
+        <button type="button" id="mode-tab-ar-de" class="input-mode-tab" data-mode="ar-de">
+          <span>🇪🇬 ← 🇩🇪 ترجمة عربي لألماني (بدون تصحيح)</span>
+        </button>
+      </div>
+
       <!-- Main Input Textarea -->
       <div class="input-area-wrap">
         <textarea
@@ -155,6 +168,10 @@
           <button type="button" id="btn-mic-stop" class="btn-mic-stop" title="إيقاف المايك فوراً وإنهاء التسجيل">
             <span>⏹️ إيقاف المايك</span>
           </button>
+          <div id="mic-engine-toggle-wrap" class="mic-engine-toggle" title="اختيار محرك تفريغ الصوت (Groq Whisper أو المتصفح)">
+            <button type="button" id="btn-engine-whisper" class="mic-engine-btn" data-engine="whisper" title="Groq Whisper الدقيق للألماني والعربي">⚡ Whisper</button>
+            <button type="button" id="btn-engine-browser" class="mic-engine-btn active" data-engine="browser" title="التعرف الصوتي المباشر من المتصفح">🎙️ متصفح</button>
+          </div>
           <div style="display: inline-flex; align-items: center; gap: 6px;">
             <span id="mic-state-label" style="font-size: 0.8rem; color: var(--text-muted);">جاهز للاستماع</span>
             <div id="mic-volume-meter" class="mic-volume-meter" style="display: none;" title="مستوى التقاط الصوت المباشر">
@@ -198,6 +215,22 @@
         </div>
         <div class="modes-right">
           <span id="live-auto-status" class="live-auto-status">⚡ التصحيح التلقائي الفوري نشط</span>
+        </div>
+      </div>
+
+      <!-- Direct Instant Translation Result Card (Shown in Mode 2 & Mode 3 — ZERO Gemini) -->
+      <div id="direct-translate-card" class="direct-translate-card" style="display: none;">
+        <div class="direct-trans-header">
+          <span class="direct-trans-badge">🌐 ترجمة فورية — بدون تصحيح أو استهلاك Gemini</span>
+          <span id="direct-trans-meta" class="direct-trans-meta"></span>
+        </div>
+        <div id="direct-trans-source-hint" class="direct-trans-source-hint"></div>
+        <div id="direct-trans-result" class="direct-trans-result"></div>
+        <div class="direct-trans-actions">
+          <button type="button" class="btn-secondary btn-sm-direct" id="btn-direct-speak">🔊 استمع للألماني</button>
+          <button type="button" class="btn-secondary btn-sm-direct" id="btn-direct-copy">📋 نسخ</button>
+          <button type="button" class="btn-secondary btn-sm-direct" id="btn-direct-clip" style="color:#5B21B6; border-color:#DDD6FE;">📌 حفظ بالحافظة</button>
+          <button type="button" class="btn-direct-bridge" id="btn-direct-bridge" title="إرسال النص لمحرك التصحيح والصياغة">⚡ صحّح أو صِغها كألماني</button>
         </div>
       </div>
     </section>
@@ -475,6 +508,6 @@
   </div>
 
   <!-- Main Application Script -->
-  <script src="/static/app.js?v=53.0"></script>
+  <script src="/static/app.js?v=54.0"></script>
 </body>
 </html>

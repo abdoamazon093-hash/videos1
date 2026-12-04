@@ -286,9 +286,9 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v42")
-    de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v44"))
-    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v48")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v43")
+    de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v45"))
+    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v49")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
     en_coach_ver = await _fetch_upstream_version(EN_COACH_URL, portal_ver)
     return {
@@ -431,6 +431,21 @@ async def proxy_telegram_backup(request: Request):
 @app.get("/api/backup/download-raw")
 async def proxy_backup_download(request: Request):
     return await forward_request(VOCAB_URL, request)
+
+
+@app.api_route("/api/config", methods=["GET", "OPTIONS"])
+async def proxy_coach_config(request: Request):
+    return await forward_request(COACH_URL, request)
+
+
+@app.api_route("/api/stt{path:path}", methods=["GET", "POST", "OPTIONS"])
+async def proxy_coach_stt(path: str, request: Request):
+    return await forward_request(COACH_URL, request)
+
+
+@app.api_route("/api/translate/direct", methods=["POST", "OPTIONS"])
+async def proxy_translate_direct(request: Request):
+    return await forward_request(COACH_URL, request)
 
 
 @app.api_route("/api/translate{path:path}", methods=["GET", "POST", "OPTIONS"])

@@ -667,15 +667,24 @@ class TestGermanCoachBackend(unittest.TestCase):
 
         for token in [".gender-der", ".gender-das", ".gender-die", "#dbeafe", "#bbf7d0", "#14532d", "#4ade80", "#ffe4e6", "#1e293b", ".starter-ex-box", ".usage-pos-shift-inline", ".usage-street-box", ".usage-street-ex-row", ".usage-street-why-sit", ".usage-work-label", ".usage-scope-warn", ".bidi-de", ".syn-chip", ".syn-meaning-ar", ".syn-swap-btn", ".syn-other-ctx-pill", ".syn-pct-high", ".syn-reg-street", ".syn-diff-popover", "flex-direction: column", "overflow-wrap: anywhere", ".assistant-retry-btn"]:
             self.assertIn(token, css_text)
-        self.assertIn("(v48)", html_text)
-        self.assertIn("styles.css?v=53.0", html_text)
-        self.assertIn("app.js?v=53.0", html_text)
+        self.assertIn("(v49)", html_text)
+        self.assertIn("styles.css?v=54.0", html_text)
+        self.assertIn("app.js?v=54.0", html_text)
         self.assertIn("DE Coach", html_text)
         self.assertIn("toggle-coach-menu-btn", html_text)
         self.assertIn("coach-tools-drawer", html_text)
         self.assertIn("silence-delay-select", html_text)
         self.assertIn("tab-btn-fast", html_text)
         self.assertIn("fast-words-bar", html_text)
+        self.assertIn("mode-tab-correct", html_text)
+        self.assertIn("mode-tab-de-ar", html_text)
+        self.assertIn("mode-tab-ar-de", html_text)
+        self.assertIn("btn-engine-whisper", html_text)
+        self.assertIn("btn-engine-browser", html_text)
+        self.assertIn("direct-translate-card", html_text)
+        self.assertIn("btn-direct-bridge", html_text)
+        self.assertIn("submitDirectTranslation", js_text)
+        self.assertIn("transcribeBlobWithWhisper", js_text)
         self.assertIn("⚡ تصحيح سريع", html_text)
         self.assertIn("☰ أدوات وأقسام", html_text)
         self.assertNotIn("مُدرّب الألمانية السياقي المتطور", html_text)
@@ -690,7 +699,7 @@ class TestGermanCoachBackend(unittest.TestCase):
         self.assertIn("🔄 إعادة المحاولة", js_text)
         ver_res = TestClient(app).get("/api/version")
         self.assertEqual(ver_res.status_code, 200)
-        self.assertEqual(ver_res.json().get("version"), "v48")
+        self.assertEqual(ver_res.json().get("version"), "v49")
         self.assertIn("btn-enrich-clips", html_text)
         self.assertIn("enrichMissingClipsOnDemand", js_text)
         self.assertIn("renderClipSynonymsHTML", js_text)
@@ -1385,6 +1394,123 @@ class TestGermanCoachBackend(unittest.TestCase):
             ]
             self.assertTrue(events2[-1]["cached"])
             self.assertIn("Gemeistert", events2[-1]["correct"])
+
+    def test_mymemory_chunking_warning_rejection_direct_translate_and_whisper(self):
+        """Verifies >500-byte UTF-8 MyMemory chunking, warning guard, direct DE<->AR cache, /api/config, and Whisper STT."""
+        import json
+        import time
+        from unittest.mock import patch
+        from app.fast_media import split_text_utf8_chunks, _decode_and_validate_mymemory
+        from app.db import get_connection
+
+        # 1. Verify multi-byte Arabic paragraph (>500 UTF-8 bytes) splits cleanly <=420 bytes each
+        long_ar = (
+            "أريد أن أتدرب يومياً على المحادثة باللغة الألمانية في العمل ومع الزملاء، "
+            "لكي أتمكن من التعبير عن أفكاري بوضوح وثقة كاملة أثناء الاجتماعات والمقابلات المهمة! "
+            "كما أحتاج إلى تعلم المفردات والتعبيرات اليومية الشائعة بشكل منظم ومستمر، "
+            "وعندما أسمع جملاً جديدة في الأخبار أو البودكاست أحفظها مباشرة في الحافظة الذكية لمراجعتها دائماً."
+        )
+        self.assertGreater(len(long_ar.encode("utf-8")), 500)
+        chunks = split_text_utf8_chunks(long_ar, max_bytes=420)
+        self.assertGreaterEqual(len(chunks), 2)
+        for ch in chunks:
+            self.assertLessEqual(len(ch.encode("utf-8")), 420)
+
+        # 2. Verify MyMemory quota/warning messages and HTML entities are handled properly
+        self.assertEqual(
+            _decode_and_validate_mymemory({
+                "responseStatus": 429,
+                "responseData": {"translatedText": "MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS"},
+            }),
+            "",
+        )
+        self.assertEqual(
+            _decode_and_validate_mymemory({
+                "responseStatus": 200,
+                "responseData": {"translatedText": "It&#39;s &amp; clear"},
+            }),
+            "It's & clear",
+        )
+
+        # 3. Verify POST /api/translate/direct calls MyMemory without touching Gemini & caches permanently
+        ts = int(time.time() * 1000)
+        sample_ar = f"أريد التدرب على المحادثة {ts}"
+        called_emails = []
+
+        class _FakeResp:
+            def __init__(self, status_code, payload):
+                self.status_code = status_code
+                self._payload = payload
+            def json(self):
+                return self._payload
+
+        class _FakeClient:
+            async def get(self, url, params=None, timeout=4.0):
+                called_emails.append((url, (params or {}).get("de"), (params or {}).get("langpair")))
+                return _FakeResp(200, {"responseStatus": 200, "responseData": {"translatedText": f"Ich möchte Konversation üben {ts}"}})
+
+        client = TestClient(app)
+        try:
+            with patch("app.gemini_service._call_gemini_json", side_effect=AssertionError("Must not call Gemini")):
+                with patch("app.fast_media._get_http_client", return_value=_FakeClient()):
+                    with patch("app.config.MYMEMORY_EMAIL", "fifasteam5611@gmail.com"):
+                        r1 = client.post("/api/translate/direct", json={"text": sample_ar, "source": "ar", "target": "de"})
+                        self.assertEqual(r1.status_code, 200)
+                        d1 = r1.json()
+                        self.assertFalse(d1["cached"])
+                        self.assertEqual(d1["source"], "mymemory")
+                        self.assertIn("Ich möchte", d1["translated_text"])
+                        self.assertTrue(any(c[1] == "fifasteam5611@gmail.com" and c[2] == "ar|de" for c in called_emails))
+
+            # Repeat hit must come from SQLite cache (HTTP client never even called)
+            r2 = client.post("/api/translate/direct", json={"text": sample_ar, "source": "ar", "target": "de"})
+            self.assertEqual(r2.status_code, 200)
+            self.assertTrue(r2.json()["cached"])
+            self.assertEqual(r2.json()["source"], "sqlite_cache")
+
+            # Identical source == target returns 400
+            r_bad = client.post("/api/translate/direct", json={"text": "Hallo", "source": "de", "target": "de"})
+            self.assertEqual(r_bad.status_code, 400)
+        finally:
+            conn = get_connection()
+            with conn:
+                conn.execute("DELETE FROM translation_cache WHERE text_lower = ?", (f"ar>de:{sample_ar.lower()}",))
+            conn.close()
+
+        # 4. Verify /api/config exposes safe boolean without leaking secrets
+        cfg_res = client.get("/api/config")
+        self.assertEqual(cfg_res.status_code, 200)
+        cfg_json = cfg_res.json()
+        self.assertIn("groq_whisper_enabled", cfg_json)
+        self.assertNotIn("gsk_", json.dumps(cfg_json))
+
+        # 5. Verify POST /api/stt/whisper handles tiny/empty audio & valid audio cleanly
+        with patch("app.main.GROQ_API_KEY", "gsk_test_masked"), patch("app.config.GROQ_API_KEY", "gsk_test_masked"):
+            r_empty = client.post(
+                "/api/stt/whisper",
+                files={"file": ("tiny.webm", b"tiny", "audio/webm")},
+                data={"language": "de"},
+            )
+            self.assertEqual(r_empty.status_code, 200)
+            self.assertTrue(r_empty.json().get("empty"))
+
+            class _FakeWhisperClient:
+                async def post(self, url, headers=None, data=None, files=None, timeout=12.0):
+                    return _FakeResp(200, {
+                        "text": "Guten Tag mein Freund.",
+                        "segments": [{"no_speech_prob": 0.01}],
+                    })
+
+            with patch("app.fast_media._get_http_client", return_value=_FakeWhisperClient()):
+                r_ok = client.post(
+                    "/api/stt/whisper",
+                    files={"file": ("voice.webm", b"0" * 1024, "audio/webm")},
+                    data={"language": "de-DE"},
+                )
+                self.assertEqual(r_ok.status_code, 200)
+                w_data = r_ok.json()
+                self.assertEqual(w_data["text"], "Guten Tag mein Freund.")
+                self.assertEqual(w_data["engine"], "groq-whisper")
 
 
 if __name__ == "__main__":

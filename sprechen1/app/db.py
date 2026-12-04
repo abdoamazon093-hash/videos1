@@ -154,12 +154,21 @@ def backfill_grammatical_cases(conn: sqlite3.Connection) -> None:
         logger.warning(f"Could not backfill grammatical_case: {e}")
 
 
-def get_cached_translation(text: str) -> str:
-    """Returns permanently cached Arabic translation for a German word/phrase, or empty string."""
+def _translation_cache_key(clean_text: str, source_lang: str = "de", target_lang: str = "ar") -> str:
+    sl = (source_lang or "de").strip().lower()
+    tl = (target_lang or "ar").strip().lower()
+    base = clean_text.lower()
+    return base if (sl == "de" and tl == "ar") else f"{sl}>{tl}:{base}"
+
+
+def get_cached_translation(text: str, source_lang: str = "de", target_lang: str = "ar") -> str:
+    """Returns permanently cached translation for a word/phrase, or empty string."""
     clean = " ".join((text or "").split())
     if not clean:
         return ""
-    key = clean.lower()
+    sl = (source_lang or "de").strip().lower()
+    tl = (target_lang or "ar").strip().lower()
+    key = _translation_cache_key(clean, sl, tl)
     try:
         conn = get_connection()
         try:
@@ -168,14 +177,16 @@ def get_cached_translation(text: str) -> str:
                 (key,),
             ).fetchone()
             if row and row["arabic_translation"]:
-                return str(row["arabic_translation"]).strip()
-            # Also check vocabulary_words headword match
-            row_v = conn.execute(
-                "SELECT meaning FROM vocabulary_words WHERE lower(word) = ? AND meaning != '' LIMIT 1",
-                (key,),
-            ).fetchone()
-            if row_v and row_v["meaning"]:
-                return str(row_v["meaning"]).strip()
+                val = str(row["arabic_translation"]).strip()
+                if "MYMEMORY WARNING" not in val.upper():
+                    return val
+            if sl == "de" and tl == "ar":
+                row_v = conn.execute(
+                    "SELECT meaning FROM vocabulary_words WHERE lower(word) = ? AND meaning != '' LIMIT 1",
+                    (clean.lower(),),
+                ).fetchone()
+                if row_v and row_v["meaning"]:
+                    return str(row_v["meaning"]).strip()
             return ""
         finally:
             conn.close()
@@ -183,12 +194,18 @@ def get_cached_translation(text: str) -> str:
         return ""
 
 
-def save_cached_translation(text: str, arabic_translation: str) -> None:
-    """Persists a non-empty Arabic translation in SQLite translation_cache."""
+def save_cached_translation(
+    text: str,
+    translated_text: str,
+    source_lang: str = "de",
+    target_lang: str = "ar",
+) -> None:
+    """Persists a non-empty translation in SQLite translation_cache keyed by language pair."""
     clean = " ".join((text or "").split())
-    ar = " ".join((arabic_translation or "").split())
-    if not clean or not ar:
+    tr = " ".join((translated_text or "").split())
+    if not clean or not tr or "MYMEMORY WARNING" in tr.upper():
         return
+    key = _translation_cache_key(clean, source_lang, target_lang)
     try:
         with get_db() as conn:
             conn.execute(
@@ -200,7 +217,7 @@ def save_cached_translation(text: str, arabic_translation: str) -> None:
                     arabic_translation = excluded.arabic_translation,
                     created_at = CURRENT_TIMESTAMP
                 """,
-                (clean.lower(), clean, ar),
+                (key, clean, tr),
             )
     except Exception as e:
         logger.warning(f"Could not save translation_cache entry: {e}")
