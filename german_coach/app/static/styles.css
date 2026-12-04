@@ -97,7 +97,14 @@ body {
 }
 
 .in-portal .nav-main-row {
-  padding-inline-end: 88px;
+  padding-inline-end: 186px;
+}
+
+@media (max-width: 760px) {
+  .in-portal .nav-main-row {
+    padding-inline-end: 0;
+    padding-top: 30px;
+  }
 }
 
 .nav-main-row {

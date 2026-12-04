@@ -45,8 +45,10 @@ from app.db import (
 )
 from app.gemini_keys import (
     RATE_LIMIT_ARABIC_MSG,
+    SERVICE_UNAVAILABLE_ARABIC_MSG,
     GeminiRateLimitError,
     is_live_priority_active,
+    is_model_unavailable_error,
     is_rate_limit_error,
 )
 from app.gemini_service import (
@@ -207,7 +209,7 @@ async def get_version():
         val = vf.read_text(encoding="utf-8").strip()
         if val:
             return {"version": val}
-    return {"version": "v46"}
+    return {"version": "v47"}
 
 
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])
@@ -306,9 +308,16 @@ async def correct_endpoint(payload: CorrectionRequest):
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=RATE_LIMIT_ARABIC_MSG,
             )
+        if is_model_unavailable_error(gse):
+            logger.warning(f"Gemini unavailable during /api/correct: {gse}")
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=SERVICE_UNAVAILABLE_ARABIC_MSG,
+            )
+        logger.warning(f"Gemini error during /api/correct: {gse}")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"AI Correction Service Error: {str(gse)}",
+            detail=SERVICE_UNAVAILABLE_ARABIC_MSG,
         )
     except ValueError as ve:
         raise HTTPException(

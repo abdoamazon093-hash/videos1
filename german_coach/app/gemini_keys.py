@@ -1,4 +1,5 @@
 import os
+import random
 import threading
 import time
 from contextlib import contextmanager
@@ -6,10 +7,13 @@ from typing import Dict, Iterator, List, Optional, Tuple
 
 DEFAULT_COOLDOWN_SECONDS = 55.0
 PER_DAY_MODEL_COOLDOWN_SECONDS = 600.0
-MODEL_UNAVAILABLE_COOLDOWN_SECONDS = 90.0
+MODEL_UNAVAILABLE_COOLDOWN_SECONDS = 50.0
 RATE_LIMIT_ARABIC_MSG = (
     "⏳ وصلنا للحد المجاني المؤقت للطلبات (15 طلب/دقيقة). "
     "انتظر بضع ثوانٍ ثم اضغط إعادة المحاولة."
+)
+SERVICE_UNAVAILABLE_ARABIC_MSG = (
+    "⏳ يوجد ضغط مؤقت على خوادم الذكاء الاصطناعي حالياً. اضغط إعادة المحاولة."
 )
 
 _LOCK = threading.Lock()
@@ -197,12 +201,15 @@ def generate_with_key_rotation(
     *,
     contents: object,
     config: object,
+    config_builder=None,
     logger_obj=None,
     raise_on_rate_limit: bool = False,
 ) -> Tuple[Optional[str], Optional[Exception]]:
     """
     Rotates across configured Gemini API keys and candidate models, skipping any
-    key/model pair in cooldown and immediately cooling down + rotating on 429 errors.
+    key/model pair in cooldown and immediately cooling down + rotating on 429 & 503 errors.
+    If all models are simultaneously in cooldown, performs 1 brief jittered retry on
+    the least-recently-failed model so transient demand spikes never dead-end.
     """
     keys = parse_configured_keys(primary_key)
     if not keys:
@@ -221,7 +228,11 @@ def generate_with_key_rotation(
                 if now >= _KEY_COOLDOWN_UNTIL.get(k, 0.0)
                 and now >= _PAIR_COOLDOWN_UNTIL.get((k, earliest_model), 0.0)
             ]
-            allow_cooled_fallback = bool(pairs)
+            if pairs:
+                allow_cooled_fallback = True
+                time.sleep(0.8 + random.uniform(0.0, 0.4))
+                with _LOCK:
+                    _MODEL_COOLDOWN_UNTIL.pop(earliest_model, None)
         if not pairs:
             if raise_on_rate_limit:
                 raise GeminiRateLimitError()
@@ -229,6 +240,17 @@ def generate_with_key_rotation(
 
     last_err: Optional[Exception] = None
     saw_rate_limit = False
+
+    def _try_pair(api_key: str, model_name: str) -> Optional[str]:
+        client = client_factory(api_key)
+        eff_config = config_builder(model_name) if callable(config_builder) else config
+        resp = client.models.generate_content(
+            model=model_name,
+            contents=contents,
+            config=eff_config,
+        )
+        return getattr(resp, "text", None) if resp else None
+
     for api_key, model_name in pairs:
         now = time.monotonic()
         with _LOCK:
@@ -239,13 +261,7 @@ def generate_with_key_rotation(
             ):
                 continue
         try:
-            client = client_factory(api_key)
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=config,
-            )
-            text = getattr(resp, "text", None) if resp else None
+            text = _try_pair(api_key, model_name)
             if text:
                 return text, None
         except Exception as err:
@@ -269,6 +285,23 @@ def generate_with_key_rotation(
                         f"Gemini failed on key={mask_key(api_key)} model={model_name}: {err}"
                     )
             continue
+
+    # Final brief jittered recovery retry on least-recently-failed model when all failed with 503/504
+    if last_err and not saw_rate_limit and is_model_unavailable_error(last_err) and not allow_cooled_fallback:
+        now = time.monotonic()
+        retry_candidates = [m for m in models if any(now >= _KEY_COOLDOWN_UNTIL.get(k, 0.0) for k in keys)]
+        if retry_candidates:
+            best_model = min(retry_candidates, key=lambda m: _MODEL_COOLDOWN_UNTIL.get(m, 0.0))
+            best_key = next((k for k in keys if now >= _KEY_COOLDOWN_UNTIL.get(k, 0.0)), keys[0])
+            time.sleep(0.8 + random.uniform(0.0, 0.4))
+            try:
+                text = _try_pair(best_key, best_model)
+                if text:
+                    with _LOCK:
+                        _MODEL_COOLDOWN_UNTIL.pop(best_model, None)
+                    return text, None
+            except Exception as retry_err:
+                last_err = retry_err
 
     if saw_rate_limit:
         rl_err = GeminiRateLimitError()

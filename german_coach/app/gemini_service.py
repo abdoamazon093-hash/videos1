@@ -70,6 +70,14 @@ def compute_word_diff(original: str, corrected: str) -> List[Dict[str, str]]:
     return diff_tokens
 
 
+DEFAULT_CANDIDATE_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.6-flash",
+]
+
+
 def _call_gemini_json(
     client: Optional[genai.Client],
     prompt: str,
@@ -80,26 +88,34 @@ def _call_gemini_json(
     raise_on_rate_limit: bool = True,
 ) -> str:
     """
-    Executes a Gemini API call with fast key+model rotation, cooldown tracking on 429 & 503/504,
-    bounded per-attempt timeouts, and optional output token caps.
+    Executes a Gemini API call with fast key+model rotation across live-verified
+    Flash-Lite and standard Flash models (with thinking_budget=0 for non-Lite Flash),
+    cooldown tracking on 429 & 503/504, and bounded per-attempt timeouts.
     """
-    candidate_models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    candidate_models = list(DEFAULT_CANDIDATE_MODELS)
     if GEMINI_MODEL and GEMINI_MODEL not in candidate_models:
         candidate_models.insert(0, GEMINI_MODEL)
-    elif GEMINI_MODEL == "gemini-3.1-flash-lite":
-        candidate_models = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+    elif GEMINI_MODEL in candidate_models:
+        candidate_models.remove(GEMINI_MODEL)
+        candidate_models.insert(0, GEMINI_MODEL)
 
     seen = set()
     unique_models = [m for m in candidate_models if m and not (m in seen or seen.add(m))]
 
-    config_kwargs: Dict[str, Any] = {
-        "system_instruction": system_instruction,
-        "response_mime_type": "application/json",
-        "temperature": temperature,
-    }
-    if max_output_tokens is not None:
-        config_kwargs["max_output_tokens"] = int(max_output_tokens)
-    config = types.GenerateContentConfig(**config_kwargs)
+    def _build_config(model_name: str) -> types.GenerateContentConfig:
+        cfg_kwargs: Dict[str, Any] = {
+            "system_instruction": system_instruction,
+            "response_mime_type": "application/json",
+            "temperature": temperature,
+        }
+        if max_output_tokens is not None:
+            cfg_kwargs["max_output_tokens"] = int(max_output_tokens)
+        # Standard non-Lite Flash models spend thinking tokens unless explicitly zeroed
+        if "-lite" not in (model_name or "").lower():
+            cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        return types.GenerateContentConfig(**cfg_kwargs)
+
+    config = _build_config(unique_models[0])
 
     keys = parse_configured_keys(GEMINI_API_KEY)
     if keys:
@@ -109,6 +125,7 @@ def _call_gemini_json(
             lambda k: _get_client(api_key=k, timeout_ms=timeout_ms),
             contents=prompt,
             config=config,
+            config_builder=_build_config,
             logger_obj=logger,
             raise_on_rate_limit=raise_on_rate_limit,
         )
@@ -125,7 +142,7 @@ def _call_gemini_json(
                 response = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
-                    config=config,
+                    config=_build_config(model_name),
                 )
                 if response and response.text:
                     return response.text
@@ -147,8 +164,8 @@ def _call_gemini_json(
 
 CORRECTION_SYSTEM_PROMPT = """Du bist "German Coach" (B1-C2) für arabischsprachige Lernende. Prüfe 4 Ebenen strikt und antworte extrem kompakt:
 1. Stille ASR-Bereinigung: Reine STT-Artefakte wie fehlende Satzzeichen/Kommas oder zufällige Groß-/Kleinschreibung mitten im Satz (z.B. "Sitze" statt "sitze") still in direct_correction/native_version beheben, NIEMALS in "errors" aufnehmen.
-2. Logik & Arabisch-Interferenz (type:"logic_l1", arabic_trap:true): Wörtliche arabische Übersetzungen/Unlogisches entlarven (z.B. "auf meinem Laptop" -> "am Laptop", "hallo und Bruder" -> "Hey"). "wrong" präzise isolieren.
-3. Grammatik & Konjunktionsschutz (type:"grammar"): Kasus, Präpositionen, Endungen ("etwas anders" -> "etwas anderes"), "wenn"/"wann" (z.B. "sag mal wenn" -> "sag mal, wann du Zeit hast", also immer mit "wann") prüfen. Konnektoren wie "weil", "obwohl", "dass" NIEMALS löschen; korrekte Verbendstellung im Nebensatz schützen.
+2. Logik & Arabisch-Interferenz (ZWINGEND type:"logic_l1", arabic_trap:true — NIEMALS "grammar"): Wörtliche arabische Übersetzungen/Unlogisches entlarven (z.B. "auf meinem Laptop" -> "am Laptop", "hallo und Bruder" -> "Hey"). "wrong" präzise isolieren.
+3. Grammatik & Konjunktionsschutz (type:"grammar", arabic_trap:false): Kasus, Präpositionen, Endungen ("etwas anders" -> "etwas anderes"), "wenn"/"wann" (z.B. "sag mal wenn" -> "sag mal, wann du Zeit hast" — immer type:"grammar") prüfen. Konnektoren wie "weil", "obwohl", "dass" NIEMALS löschen; korrekte Verbendstellung im Nebensatz schützen.
 4. Stil/Wiederholung (type:"style"): Doppelte Phrasen (z.B. zweifaches "ein nettes Gespräch") in "native_version" glätten; abgebrochene Teilsätze ("sag mal wenn") natürlich vervollständigen.
 
 Versionen: "direct_correction" bleibt eng am Original (Konnektoren erhalten); "native_version" ist authentisches Deutsch passend zu Zielniveau & Tonalität (du/Sie). Jede echte Änderung muss in "errors" stehen.

@@ -21,6 +21,10 @@ def test_unified_portal_home(client):
     assert "/en/coach/" in response.text
     assert '<header id="master-header" class="hidden">' in response.text
     assert "☰ المنصة" in response.text
+    assert 'id="portal-quick-bar"' in response.text
+    assert 'id="quick-app-switch-btn"' in response.text
+    assert "🎙️ مدرب اللغة" in response.text
+    assert "📚 القاموس" in response.text
     assert "vocab-header-collapse" not in response.text
 
 def test_vocab_view(client):
@@ -53,13 +57,14 @@ def test_coach_static_assets(client):
     assert "sec4Filter" in res_js.text
     assert "setCoachMenuOpen" in res_js.text
     assert "fetchCorrectionDetailsAsync" in res_js.text
+    assert "MIC_IDLE_AUTOSTOP_MS = 10000" in res_js.text
 
 def test_coach_view(client):
     response = client.get("/coach/")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "German Coach" in response.text
-    assert "(v46)" in response.text
+    assert "(v47)" in response.text
     assert "DE Coach" in response.text
     assert "toggle-coach-menu-btn" in response.text
     assert "coach-tools-drawer" in response.text

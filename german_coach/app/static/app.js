@@ -188,16 +188,17 @@
   // Helpers: Toast Notification & HTML Escape
   // ============================================================================
   let toastTimer = null;
-  function showToast(message, duration = 3500, onUndo = null) {
+  function showToast(message, duration = 3500, onAction = null, actionLabel = 'تراجع ↺') {
     if (!toastBox) return;
     clearTimeout(toastTimer);
     toastMessage.textContent = message;
 
-    if (onUndo) {
+    if (onAction) {
+      toastUndoBtn.textContent = actionLabel || 'تراجع ↺';
       toastUndoBtn.style.display = 'inline-block';
       toastUndoBtn.onclick = () => {
-        onUndo();
         toastBox.classList.remove('show');
+        onAction();
       };
     } else {
       toastUndoBtn.style.display = 'none';
@@ -434,20 +435,29 @@
     if (micVolumeBar) micVolumeBar.style.width = '0%';
   }
 
-  // 30-Second Inactivity Auto-Stop Timer
+  // 10-Second Inactivity Auto-Stop Timer (flushes any unsubmitted speech cleanly)
+  const MIC_IDLE_AUTOSTOP_MS = 10000;
+
+  function flushPendingTranscriptAndAutoStopMic() {
+    if (!state.isRecording) return;
+    const pendingText = mainInput ? mainInput.value.trim() : '';
+    if (state.autoCorrectEnabled && pendingText.length >= 3 && pendingText !== state.lastSubmittedText) {
+      clearTimeout(state.silenceTimer);
+      submitCorrection(true, true);
+    }
+    stopRecording(true);
+    updateLiveStatus('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت');
+    showToast('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت', 4000);
+  }
+
   function resetMicSilenceTimer() {
     clearTimeout(state.micSilenceAutoStopTimer);
     if (!state.isRecording) return;
 
     state.lastSpeechTimestamp = Date.now();
     state.micSilenceAutoStopTimer = setTimeout(() => {
-      if (state.isRecording) {
-        console.info('Auto-stopping mic after 30 seconds of silence.');
-        stopRecording();
-        updateLiveStatus('⏹️ تم إيقاف المايك تلقائياً لتوفير الطاقة بعد 30 ثانية من الصمت.');
-        showToast('⏹️ تم إيقاف المايك تلقائياً بعد 30 ثانية من الصمت.', 4000);
-      }
-    }, 30000);
+      flushPendingTranscriptAndAutoStopMic();
+    }, MIC_IDLE_AUTOSTOP_MS);
   }
 
   function clearMicSilenceTimer() {
@@ -503,6 +513,11 @@
       rec.onaudiostart = () => {
         resetMicSilenceTimer();
         updateLiveStatus('🎙️ تم فتح قناة الصوت في المايك...');
+      };
+
+      rec.onsoundstart = () => {
+        if (state.isTtsSpeaking) return;
+        resetMicSilenceTimer();
       };
 
       rec.onspeechstart = () => {
@@ -577,10 +592,9 @@
       };
 
       rec.onend = () => {
-        // Stop if 30 seconds of silence elapsed
-        if (state.lastSpeechTimestamp > 0 && Date.now() - state.lastSpeechTimestamp >= 30000) {
-          stopRecording();
-          updateLiveStatus('⏹️ تم إيقاف المايك تلقائياً بعد 30 ثانية من الصمت.');
+        // Stop if 10 seconds of silence elapsed
+        if (state.lastSpeechTimestamp > 0 && Date.now() - state.lastSpeechTimestamp >= MIC_IDLE_AUTOSTOP_MS) {
+          flushPendingTranscriptAndAutoStopMic();
           return;
         }
 
@@ -650,6 +664,7 @@
     state.activeMicLang = langCode;
     state.isRecording = true;
 
+    resetMicSilenceTimer();
     startRecordingSession(langCode);
     startAudioLevelMonitor();
   }
@@ -850,8 +865,10 @@
       }
 
       if (!response.ok) {
-        const errJson = await response.json();
-        throw new Error(errJson.detail || 'حدث خطأ أثناء معالجة الجملة.');
+        const errJson = await response.json().catch(() => ({}));
+        const apiErr = new Error(errJson.detail || 'حدث خطأ أثناء معالجة الجملة.');
+        apiErr.status = response.status;
+        throw apiErr;
       }
 
       const result = await response.json();
@@ -1002,8 +1019,31 @@
 
     } catch (err) {
       if (err.name === 'AbortError' || requestId !== state.correctionRequestId) return; // Silently discarded
-      showToast(`❌ ${err.message}`, 4000);
-      updateLiveStatus('⚠️ تعذر التصحيح التلقائي');
+      const rawMsg = String((err && err.message) || '');
+      const status = err && err.status;
+      const isBusy = (
+        status === 429 ||
+        status === 502 ||
+        status === 503 ||
+        status === 504 ||
+        /503|504|UNAVAILABLE|429|RESOURCE_EXHAUSTED|AI Correction Service Error|Gemini API|All candidate|\{.*\}/i.test(rawMsg)
+      );
+      let cleanMsg = rawMsg;
+      if (status === 429 || /429|RESOURCE_EXHAUSTED/i.test(rawMsg)) {
+        cleanMsg = '⏳ وصلنا للحد المجاني المؤقت للطلبات. انتظر بضع ثوانٍ ثم اضغط إعادة المحاولة.';
+      } else if (isBusy || !cleanMsg) {
+        cleanMsg = '⏳ يوجد ضغط مؤقت على خوادم الذكاء الاصطناعي حالياً. اضغط إعادة المحاولة.';
+      }
+      showToast(
+        cleanMsg,
+        9000,
+        () => {
+          state.lastSubmittedText = '';
+          submitCorrection(false, isFromSpeech);
+        },
+        '🔄 إعادة المحاولة'
+      );
+      updateLiveStatus('⏳ ضغط مؤقت على الخادم — اضغط إعادة المحاولة');
     } finally {
       if (requestId === state.correctionRequestId) {
         btnSubmitCorrect.disabled = false;
@@ -3965,6 +4005,16 @@
     window.addEventListener('storage', (e) => {
       if (e.key === 'german_clips_updated') {
         loadClips();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      clearMicSilenceTimer();
+      if (state.isRecording) stopRecording(true);
+    });
+    window.addEventListener('message', (e) => {
+      if (e.origin === window.location.origin && e.data && e.data.type === 'portal-tab-hidden') {
+        clearMicSilenceTimer();
+        if (state.isRecording) stopRecording(true);
       }
     });
   });
