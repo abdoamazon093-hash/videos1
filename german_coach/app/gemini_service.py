@@ -2,16 +2,30 @@ import difflib
 import json
 import logging
 import re
-from typing import Any, Dict, List, Optional
+import time
+from typing import Any, Dict, Iterator, List, Optional
+import httpx
 from google import genai
 from google.genai import types
 from google.genai.errors import APIError
-from app.config import GEMINI_API_KEY, GEMINI_MODEL
+from app.config import (
+    FAST_LLM_API_KEY,
+    FAST_LLM_BASE_URL,
+    FAST_LLM_MODEL,
+    GEMINI_API_KEY,
+    GEMINI_MODEL,
+)
 from app.gemini_keys import (
     GeminiRateLimitError,
+    _LOCK as _KEY_LOCK,
+    _MODEL_COOLDOWN_UNTIL,
     generate_with_key_rotation,
+    get_available_key_model_pairs,
+    is_model_unavailable_error,
     is_rate_limit_error,
     live_request_guard,
+    mark_model_unavailable,
+    mark_rate_limited,
     parse_configured_keys,
 )
 from app.preposition_service import normalize_preposition_meta
@@ -368,6 +382,229 @@ def generate_correction_details(
         "radar_rules": radar_rules if isinstance(radar_rules, list) else [],
         "contextual_examples": contextual_examples if isinstance(contextual_examples, list) else [],
     }
+
+
+# ============================================================================
+# 1B. Ultra-Fast Streaming Correction ("⚡ تصحيح سريع")
+# ============================================================================
+
+FAST_CORRECTION_SYSTEM_PROMPT = """Du bist "German Coach" (B1-C2) für arabischsprachige Lernende.
+Korrigiere den Satz/die Frage ultra-knapp als reinen Text in GENAU diesen 3 Blöcken (kein JSON, kein Markdown):
+CORRECT: <bester natürlicher deutscher Satz passend zu Niveau & Tonalität (du/Sie); bei einer Wort-/Bedeutungsfrage direkt die klare deutsche Antwort>
+AR: <knappe arabische Übersetzung>
+WORDS: <2-5 wichtige Wörter/Verben aus Eingabe oder Korrektur als: Wort = المعنى بالعربي | ...>"""
+
+
+def parse_fast_stream_text(raw_text: str) -> Dict[str, Any]:
+    """Parses progressive or completed CORRECT: / AR: / WORDS: plain-text output."""
+    text = str(raw_text or "").replace("\r\n", "\n")
+    correct_val = ""
+    ar_val = ""
+    words_raw = ""
+    active_key = None
+
+    for line in text.split("\n"):
+        stripped = line.strip()
+        upper = stripped.upper()
+        if upper.startswith("CORRECT:"):
+            active_key = "correct"
+            correct_val = stripped[len("CORRECT:"):].strip()
+        elif upper.startswith("AR:"):
+            active_key = "ar"
+            ar_val = stripped[len("AR:"):].strip()
+        elif upper.startswith("WORDS:"):
+            active_key = "words"
+            words_raw = stripped[len("WORDS:"):].strip()
+        elif stripped and active_key == "correct":
+            correct_val = (correct_val + " " + stripped).strip()
+        elif stripped and active_key == "ar":
+            ar_val = (ar_val + " " + stripped).strip()
+        elif stripped and active_key == "words":
+            words_raw = (words_raw + " " + stripped).strip()
+
+    words_list: List[Dict[str, str]] = []
+    if words_raw:
+        for seg in re.split(r"\s*[|؛;]\s*|\s*,\s*(?=[^=]+=)", words_raw):
+            seg = seg.strip(" -•*")
+            if "=" in seg:
+                w_part, m_part = seg.split("=", 1)
+                w_clean = w_part.strip()
+                m_clean = m_part.strip()
+                if w_clean and m_clean:
+                    words_list.append({"word": w_clean, "ar": m_clean})
+
+    return {
+        "correct": correct_val,
+        "ar": ar_val,
+        "words": words_list,
+    }
+
+
+def _iter_openai_compat_fast_stream(user_prompt: str) -> Iterator[Dict[str, Any]]:
+    """Optional ultra-fast OpenAI-compatible SSE stream (e.g. Groq / Fireworks) when FAST_LLM_API_KEY is set."""
+    if not FAST_LLM_API_KEY:
+        return
+    url = f"{FAST_LLM_BASE_URL.rstrip('/')}/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {FAST_LLM_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": FAST_LLM_MODEL,
+        "messages": [
+            {"role": "system", "content": FAST_CORRECTION_SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
+        ],
+        "temperature": 0.1,
+        "max_tokens": 240,
+        "stream": True,
+    }
+    with httpx.Client(timeout=httpx.Timeout(10.0, connect=3.0)) as client:
+        with client.stream("POST", url, headers=headers, json=payload) as resp:
+            if resp.status_code != 200:
+                raise RuntimeError(f"FAST_LLM upstream HTTP {resp.status_code}")
+            for line in resp.iter_lines():
+                if not line:
+                    continue
+                s = line.strip()
+                if not s.startswith("data:"):
+                    continue
+                data_str = s[5:].strip()
+                if data_str == "[DONE]":
+                    break
+                obj = json.loads(data_str)
+                choices = obj.get("choices") or []
+                if choices:
+                    delta = (choices[0].get("delta") or {}).get("content") or ""
+                    if delta:
+                        yield {"delta": delta, "model": FAST_LLM_MODEL, "provider": "fast_llm"}
+
+
+def iter_fast_correction_chunks(
+    text: str,
+    level: str = "B2",
+    tone: str = "du",
+) -> Iterator[Dict[str, Any]]:
+    """
+    Streams ultra-compact plain-text correction chunks (CORRECT / AR / WORDS).
+    Uses optional FAST_LLM_API_KEY provider first (falling back seamlessly to Gemini),
+    or streams directly from the fastest healthy non-thinking Gemini Flash/Lite model.
+    """
+    clean_text = (text or "").strip()
+    if not clean_text:
+        raise ValueError("Text cannot be empty.")
+
+    target_level = (level or "B2").upper()
+    if target_level not in {"B1", "B2", "C1", "C2"}:
+        target_level = "B2"
+    target_tone = "Sie" if tone and tone.lower() == "sie" else "du"
+    user_prompt = f'Niveau: {target_level}, Tonalität: {target_tone}\nText: "{clean_text}"'
+
+    # 1. Optional Turbo OpenAI-compatible provider (if key configured)
+    if FAST_LLM_API_KEY:
+        emitted_fast = 0
+        try:
+            for item in _iter_openai_compat_fast_stream(user_prompt):
+                emitted_fast += 1
+                yield item
+            if emitted_fast > 0:
+                return
+        except Exception as fast_err:
+            logger.warning(f"FAST_LLM fast-stream failed; falling back to Gemini: {fast_err}")
+
+    # 2. Gemini non-thinking streaming across verified fallback chain
+    keys = parse_configured_keys(GEMINI_API_KEY)
+    if not keys:
+        raise GeminiKeyMissingError(
+            "GEMINI_API_KEY is not configured in .env. Please set a valid Gemini API key."
+        )
+
+    candidate_models = list(DEFAULT_CANDIDATE_MODELS)
+    if GEMINI_MODEL and GEMINI_MODEL not in candidate_models:
+        candidate_models.insert(0, GEMINI_MODEL)
+    elif GEMINI_MODEL in candidate_models:
+        candidate_models.remove(GEMINI_MODEL)
+        candidate_models.insert(0, GEMINI_MODEL)
+    seen = set()
+    unique_models = [m for m in candidate_models if m and not (m in seen or seen.add(m))]
+
+    pairs = get_available_key_model_pairs(keys, unique_models)
+    allow_cooled = False
+    if not pairs:
+        now = time.monotonic()
+        with _KEY_LOCK:
+            earliest_model = min(unique_models, key=lambda m: _MODEL_COOLDOWN_UNTIL.get(m, 0.0))
+            _MODEL_COOLDOWN_UNTIL.pop(earliest_model, None)
+        pairs = [(keys[0], earliest_model)]
+        allow_cooled = True
+
+    def _build_fast_cfg(model_name: str, strip_thinking: bool = False) -> types.GenerateContentConfig:
+        kw: Dict[str, Any] = {
+            "system_instruction": FAST_CORRECTION_SYSTEM_PROMPT,
+            "temperature": 0.1,
+            "max_output_tokens": 240,
+        }
+        if not strip_thinking and "-lite" not in (model_name or "").lower():
+            kw["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        return types.GenerateContentConfig(**kw)
+
+    last_err: Optional[Exception] = None
+    saw_rate_limit = False
+
+    with live_request_guard():
+        for api_key, model_name in pairs:
+            now = time.monotonic()
+            with _KEY_LOCK:
+                if not allow_cooled and now < _MODEL_COOLDOWN_UNTIL.get(model_name, 0.0):
+                    continue
+            emitted = 0
+            try:
+                client = _get_client(api_key=api_key, timeout_ms=10000)
+                try:
+                    stream = client.models.generate_content_stream(
+                        model=model_name,
+                        contents=user_prompt,
+                        config=_build_fast_cfg(model_name),
+                    )
+                    for ch in stream:
+                        delta = getattr(ch, "text", None) or ""
+                        if delta:
+                            emitted += 1
+                            yield {"delta": delta, "model": model_name, "provider": "gemini"}
+                except Exception as inner_err:
+                    err_up = str(inner_err or "").upper()
+                    if emitted == 0 and ("400" in err_up or "INVALID_ARGUMENT" in err_up) and "THINKING" in err_up:
+                        stream = client.models.generate_content_stream(
+                            model=model_name,
+                            contents=user_prompt,
+                            config=_build_fast_cfg(model_name, strip_thinking=True),
+                        )
+                        for ch in stream:
+                            delta = getattr(ch, "text", None) or ""
+                            if delta:
+                                emitted += 1
+                                yield {"delta": delta, "model": model_name, "provider": "gemini"}
+                    else:
+                        raise
+                if emitted > 0:
+                    return
+            except Exception as err:
+                last_err = err
+                if emitted > 0:
+                    return
+                if is_rate_limit_error(err):
+                    saw_rate_limit = True
+                    mark_rate_limited(api_key, model_name, err)
+                elif is_model_unavailable_error(err):
+                    mark_model_unavailable(model_name)
+                    logger.warning(f"Fast-stream model {model_name} unavailable ({type(err).__name__}); cooling 50s.")
+                else:
+                    logger.warning(f"Fast-stream failed on {model_name}: {err}")
+                continue
+
+    if saw_rate_limit:
+        raise GeminiRateLimitError()
+    raise GeminiServiceError(f"All fast-stream models failed. Last error: {last_err}")
 
 
 # ============================================================================

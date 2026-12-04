@@ -59,6 +59,7 @@ def test_coach_static_assets(client):
     assert "sec4Filter" in res_js.text
     assert "setCoachMenuOpen" in res_js.text
     assert "fetchCorrectionDetailsAsync" in res_js.text
+    assert "submitFastStreamCorrection" in res_js.text
     assert "MIC_IDLE_AUTOSTOP_MS = 10000" in res_js.text
 
 def test_coach_view(client):
@@ -66,7 +67,9 @@ def test_coach_view(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "German Coach" in response.text
-    assert "(v47)" in response.text
+    assert "(v48)" in response.text
+    assert "tab-btn-fast" in response.text
+    assert "fast-words-bar" in response.text
     assert "DE Coach" in response.text
     assert "toggle-coach-menu-btn" in response.text
     assert "coach-tools-drawer" in response.text
@@ -95,4 +98,7 @@ def test_tts_and_translate_proxy_routes_registered():
     paths = {getattr(r, "path", "") for r in portal_app.routes}
     assert "/api/tts" in paths
     assert "/api/translate{path:path}" in paths
+    assert "/api/correct" in paths
+    assert "/api/correct/details" in paths
+    assert "/api/correct/fast-stream" in paths
 

@@ -13,8 +13,12 @@
   const state = {
     level: 'B2',
     tone: localStorage.getItem('coach_tone') || 'du', // 'du' | 'Sie'
-    activeSec3Tab: 'direct', // 'direct' | 'native'
+    activeSec3Tab: ['fast', 'direct', 'native'].includes(localStorage.getItem('coach_sec3_tab'))
+      ? localStorage.getItem('coach_sec3_tab')
+      : 'fast', // 'fast' | 'direct' | 'native'
     sec4Filter: 'all', // 'all' | 'logic_l1' | 'grammar' | 'style'
+    fastResult: null,
+    fullLoadedKey: '',
     speechRate: 1.0,
     isRecording: false,
     activeMicLang: null, // 'de-DE' | 'ar-EG'
@@ -104,8 +108,10 @@
   const btnCopyOriginal = document.getElementById('btn-copy-original');
 
   // Section 3
+  const tabBtnFast = document.getElementById('tab-btn-fast');
   const tabBtnDirect = document.getElementById('tab-btn-direct');
   const tabBtnNative = document.getElementById('tab-btn-native');
+  const fastWordsBar = document.getElementById('fast-words-bar');
   const wordInspector = document.getElementById('word-inspector');
   const inspWordDe = document.getElementById('insp-word-de');
   const inspWordAr = document.getElementById('insp-word-ar');
@@ -771,13 +777,28 @@
     return state.sessionPassages.map((p) => p.original).join(' ');
   }
 
+  function getSentenceKey(text, level, tone) {
+    return `${(level || 'B2').toUpperCase()}:${(tone || 'du').toLowerCase()}:${String(text || '').trim()}`;
+  }
+
+  function applySec3TabsUI() {
+    if (tabBtnFast) tabBtnFast.classList.toggle('active', state.activeSec3Tab === 'fast');
+    if (tabBtnDirect) tabBtnDirect.classList.toggle('active', state.activeSec3Tab === 'direct');
+    if (tabBtnNative) tabBtnNative.classList.toggle('active', state.activeSec3Tab === 'native');
+  }
+
   function getFullCorrectedGerman() {
+    if (state.activeSec3Tab === 'fast' && state.fastResult && state.fastResult.correct) {
+      return state.fastResult.correct;
+    }
     const isNative = state.activeSec3Tab === 'native';
     if (state.sessionPassages.length === 0) {
-      if (!state.lastCorrection) return '';
-      return isNative
-        ? (state.lastCorrection.native_version || state.lastCorrection.corrected_text || '')
-        : (state.lastCorrection.direct_correction || state.lastCorrection.corrected_text || '');
+      if (state.lastCorrection) {
+        return isNative
+          ? (state.lastCorrection.native_version || state.lastCorrection.corrected_text || '')
+          : (state.lastCorrection.direct_correction || state.lastCorrection.corrected_text || '');
+      }
+      return (state.fastResult && state.fastResult.correct) || '';
     }
     return state.sessionPassages
       .map((p) => (isNative ? (p.native || p.corrected) : (p.direct || p.corrected)))
@@ -785,12 +806,17 @@
   }
 
   function getFullArabicTranslation() {
+    if (state.activeSec3Tab === 'fast' && state.fastResult && state.fastResult.ar) {
+      return state.fastResult.ar;
+    }
     const isNative = state.activeSec3Tab === 'native';
     if (state.sessionPassages.length === 0) {
-      if (!state.lastCorrection) return '';
-      return isNative
-        ? (state.lastCorrection.native_arabic_meaning || state.lastCorrection.arabic_meaning || '')
-        : (state.lastCorrection.direct_arabic_meaning || state.lastCorrection.arabic_meaning || '');
+      if (state.lastCorrection) {
+        return isNative
+          ? (state.lastCorrection.native_arabic_meaning || state.lastCorrection.arabic_meaning || '')
+          : (state.lastCorrection.direct_arabic_meaning || state.lastCorrection.arabic_meaning || '');
+      }
+      return (state.fastResult && state.fastResult.ar) || '';
     }
     return state.sessionPassages
       .map((p) => (isNative ? (p.nativeArabic || p.arabic) : (p.directArabic || p.arabic)))
@@ -798,10 +824,314 @@
       .join(' ');
   }
 
+  function renderFastWordsBar(words) {
+    if (!fastWordsBar) return;
+    if (state.activeSec3Tab !== 'fast' || !Array.isArray(words) || words.length === 0) {
+      fastWordsBar.style.display = 'none';
+      fastWordsBar.innerHTML = '';
+      return;
+    }
+    fastWordsBar.innerHTML = `<span class="fast-words-label">🔑 كلمات سريعة:</span>` + words.map((w) => `
+      <button type="button" class="fast-word-chip" data-fast-word="${escapeHtml(w.word)}" title="اضغط لسماع النطق وفحص الكلمة">
+        <span class="fast-word-de" dir="ltr">${escapeHtml(w.word)}</span>
+        <span style="color:#94A3B8;">=</span>
+        <span class="fast-word-ar">${escapeHtml(w.ar)}</span>
+      </button>
+    `).join('');
+    fastWordsBar.style.display = 'flex';
+    fastWordsBar.querySelectorAll('.fast-word-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const w = btn.getAttribute('data-fast-word') || '';
+        if (w) inspectWord(w);
+      });
+    });
+  }
+
+  function showCleanRetryToast(rawMsg, status, retryFn) {
+    const isRate = status === 429 || /429|RESOURCE_EXHAUSTED/i.test(rawMsg);
+    const isBusy = (
+      isRate ||
+      status === 502 ||
+      status === 503 ||
+      status === 504 ||
+      /503|504|UNAVAILABLE|AI Correction Service Error|Gemini API|All candidate|All fast-stream|\{.*\}/i.test(rawMsg)
+    );
+    let cleanMsg = rawMsg;
+    if (isRate) {
+      cleanMsg = '⏳ وصلنا للحد المجاني المؤقت للطلبات. انتظر بضع ثوانٍ ثم اضغط إعادة المحاولة.';
+    } else if (isBusy || !cleanMsg) {
+      cleanMsg = '⏳ يوجد ضغط مؤقت على خوادم الذكاء الاصطناعي حالياً. اضغط إعادة المحاولة.';
+    }
+    showToast(cleanMsg, 9000, retryFn, '🔄 إعادة المحاولة');
+    updateLiveStatus('⏳ ضغط مؤقت على الخادم — اضغط إعادة المحاولة');
+  }
+
   // ============================================================================
-  // Section 1 & 2 & 3: Sentence Correction & Analysis (/api/correct)
+  // Section 1 & 2 & 3: Sentence Correction (Fast Stream Tab vs Full On-Demand)
   // ============================================================================
-  async function submitCorrection(isAuto = false, isFromSpeech = false) {
+  async function submitFastStreamCorrection(textToSubmit, requestId, isFromSpeech, forceRefresh = false) {
+    state.fastResult = {
+      key: getSentenceKey(textToSubmit, state.level, state.tone),
+      original: textToSubmit,
+      correct: '',
+      ar: '',
+      words: [],
+      isStreaming: true,
+      ttftMs: null,
+      elapsedMs: null,
+      cached: false,
+    };
+    renderSection3();
+    renderFastWordsBar([]);
+
+    const response = await fetch('/api/correct/fast-stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: textToSubmit,
+        level: state.level,
+        tone: state.tone,
+        force_refresh: Boolean(forceRefresh),
+      }),
+      signal: state.currentAbortController ? state.currentAbortController.signal : undefined,
+    });
+
+    if (requestId !== state.correctionRequestId) return;
+    if (!response.ok || !response.body) {
+      const errJson = await response.json().catch(() => ({}));
+      const err = new Error(errJson.detail || 'تعذر التصحيح السريع حالياً.');
+      err.status = response.status;
+      throw err;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let gotDone = false;
+
+    const applyFastEvent = (ev) => {
+      if (requestId !== state.correctionRequestId || !ev) return;
+      if (ev.type === 'error') {
+        const err = new Error(ev.detail || 'تعذر التصحيح السريع حالياً.');
+        err.status = ev.status || 503;
+        throw err;
+      }
+      if (ev.type === 'chunk') {
+        if (ev.ttft_ms && latencyIndicator && !state.fastResult.ttftMs) {
+          state.fastResult.ttftMs = ev.ttft_ms;
+          latencyIndicator.textContent = `⚡ ${Math.round(ev.ttft_ms)} ms...`;
+        }
+        state.fastResult.correct = ev.correct || '';
+        state.fastResult.ar = ev.ar || '';
+        state.fastResult.words = Array.isArray(ev.words) ? ev.words : [];
+        state.fastResult.isStreaming = true;
+        renderSection3();
+      } else if (ev.type === 'done') {
+        gotDone = true;
+        state.fastResult.correct = ev.correct || state.fastResult.correct || textToSubmit;
+        state.fastResult.ar = ev.ar || state.fastResult.ar || '';
+        state.fastResult.words = Array.isArray(ev.words) ? ev.words : (state.fastResult.words || []);
+        state.fastResult.isStreaming = false;
+        state.fastResult.ttftMs = ev.ttft_ms || state.fastResult.ttftMs || ev.elapsed_ms || 0;
+        state.fastResult.elapsedMs = ev.elapsed_ms || 0;
+        state.fastResult.cached = Boolean(ev.cached);
+
+        if (latencyIndicator) {
+          if (ev.cached) {
+            latencyIndicator.textContent = `${ev.elapsed_ms || 0} ms`;
+          } else {
+            const ttftLabel = Math.round(state.fastResult.ttftMs || 0);
+            const totalSec = ((ev.elapsed_ms || 0) / 1000).toFixed(2);
+            latencyIndicator.textContent = `⚡ ${ttftLabel}ms / ${totalSec}s`;
+          }
+        }
+        if (cacheIndicatorBadge) {
+          cacheIndicatorBadge.style.display = 'inline-block';
+          cacheIndicatorBadge.textContent = ev.cached ? 'كاش سريع ⚡' : 'بث فوري ⚡';
+        }
+        renderSection3();
+        if (state.fastResult.correct && state.autoTtsEnabled) {
+          speakGerman(state.fastResult.correct);
+        }
+        updateLiveStatus(ev.cached ? '⚡ استجابة فورية (كاش سريع)' : '⚡ تم التصحيح السريع بالبث المباشر');
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const jsonPart = trimmed.slice(5).trim();
+        if (!jsonPart) continue;
+        let ev = null;
+        try { ev = JSON.parse(jsonPart); } catch (_) { continue; }
+        applyFastEvent(ev);
+      }
+    }
+    if (buffer.trim().startsWith('data:')) {
+      try {
+        applyFastEvent(JSON.parse(buffer.trim().slice(5).trim()));
+      } catch (_) {}
+    }
+    if (!gotDone && requestId === state.correctionRequestId && state.fastResult) {
+      state.fastResult.isStreaming = false;
+      renderSection3();
+    }
+  }
+
+  async function submitFullCorrection(textToSubmit, requestId, isFromSpeech) {
+    const reqKey = getSentenceKey(textToSubmit, state.level, state.tone);
+    const response = await fetch('/api/correct', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: textToSubmit,
+        level: state.level,
+        tone: state.tone,
+      }),
+      signal: state.currentAbortController ? state.currentAbortController.signal : undefined,
+    });
+
+    if (requestId !== state.correctionRequestId) return;
+
+    if (!response.ok) {
+      const errJson = await response.json().catch(() => ({}));
+      const apiErr = new Error(errJson.detail || 'حدث خطأ أثناء معالجة الجملة.');
+      apiErr.status = response.status;
+      throw apiErr;
+    }
+
+    const result = await response.json();
+    if (requestId !== state.correctionRequestId) return;
+
+    state.lastCorrection = result;
+    state.fullLoadedKey = reqKey;
+
+    latencyIndicator.textContent = `${result.elapsed_ms || 0} ms`;
+    if (result.cached) {
+      cacheIndicatorBadge.style.display = 'inline-block';
+      cacheIndicatorBadge.textContent = 'كاش SQLite ⚡';
+    } else {
+      cacheIndicatorBadge.style.display = 'inline-block';
+      cacheIndicatorBadge.textContent = 'توليد حي ✨';
+    }
+
+    const original = result.original_text || textToSubmit;
+    const errors = result.errors || result.replacements || [];
+    const replacements = result.replacements || result.errors || [];
+    const taggedErrors = errors.map((err, eIdx) => ({ ...err, errId: `err-0-${eIdx}` }));
+
+    let originalHtml = escapeHtml(original);
+    if (!result.is_correct && taggedErrors.length > 0) {
+      const spansToMark = [];
+      taggedErrors.forEach((err) => {
+        const wrong = (err.original || err.wrong || '').trim();
+        if (!wrong) return;
+        const cat = err.category || 'grammar';
+        const strikeClass = cat === 'logic_l1' ? 'strike-logic' : (cat === 'style' ? 'strike-style' : 'strike-grammar');
+
+        let pos = 0;
+        while (pos < original.length) {
+          const idx = original.toLowerCase().indexOf(wrong.toLowerCase(), pos);
+          if (idx === -1) break;
+          spansToMark.push({
+            start: idx,
+            end: idx + wrong.length,
+            wrongText: original.slice(idx, idx + wrong.length),
+            strikeClass,
+            errId: err.errId,
+            cat,
+          });
+          pos = idx + wrong.length;
+        }
+      });
+
+      spansToMark.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
+      const filteredSpans = [];
+      let lastEnd = 0;
+      spansToMark.forEach((s) => {
+        if (s.start >= lastEnd) {
+          filteredSpans.push(s);
+          lastEnd = s.end;
+        }
+      });
+
+      if (filteredSpans.length > 0) {
+        let cursor = 0;
+        let builtHtml = '';
+        filteredSpans.forEach((s) => {
+          if (s.start > cursor) builtHtml += escapeHtml(original.slice(cursor, s.start));
+          const catTitle = s.cat === 'logic_l1' ? 'منطق وفخ عربي' : (s.cat === 'style' ? 'أسلوب وتكرار' : 'قواعد ونحو');
+          builtHtml += `<span class="strike-wrong ${s.strikeClass}" title="${catTitle}">${escapeHtml(s.wrongText)}</span>`;
+          cursor = s.end;
+        });
+        if (cursor < original.length) builtHtml += escapeHtml(original.slice(cursor));
+        originalHtml = builtHtml;
+      }
+    }
+
+    const needsStage2Details = (
+      !result.is_correct &&
+      !result.details_loaded &&
+      !(Array.isArray(result.radar_rules) && result.radar_rules.length > 0)
+    );
+
+    state.sessionPassages = [{
+      original,
+      originalHtml,
+      direct: result.direct_correction || result.corrected_text || original,
+      native: result.native_version || result.corrected_text || original,
+      corrected: result.direct_correction || result.corrected_text || original,
+      directArabic: result.direct_arabic_meaning || result.arabic_meaning || '',
+      nativeArabic: result.native_arabic_meaning || result.arabic_meaning || '',
+      arabic: result.direct_arabic_meaning || result.arabic_meaning || '',
+      errors: taggedErrors,
+      replacements,
+      radarRules: result.radar_rules || [],
+      contextualExamples: result.contextual_examples || [],
+      detailsLoading: needsStage2Details,
+      summaryAr: result.summary_ar || '',
+      isCorrect: !!result.is_correct,
+    }];
+
+    state.sessionSentences = 1;
+    const realErrCount = taggedErrors.length;
+    if (result.is_correct || realErrCount === 0) {
+      state.sessionCorrect = 1;
+      state.sessionErrors = 0;
+    } else {
+      state.sessionErrors = realErrCount;
+      state.sessionCorrect = 0;
+    }
+    updateSessionStatsUI();
+
+    renderSection2();
+    renderSection3();
+    renderSection4();
+    renderSection5();
+
+    const textToSpeak = state.activeSec3Tab === 'native'
+      ? (result.native_version || result.corrected_text)
+      : (result.direct_correction || result.corrected_text);
+
+    if (textToSpeak && state.autoTtsEnabled) {
+      speakGerman(textToSpeak);
+    }
+
+    updateLiveStatus(result.cached ? '⚡ تم التصحيح الفوري (كاش)' : '✅ تم التصحيح والتحليل بنجاح');
+    showToast(result.cached ? '⚡ استجابة فورية من كاش SQLite' : '✅ تم التصحيح بنجاح', 1800);
+
+    if (needsStage2Details) {
+      fetchCorrectionDetailsAsync(requestId, result);
+    }
+  }
+
+  async function submitCorrection(isAuto = false, isFromSpeech = false, forceMode = null) {
     const fullText = mainInput.value.trim();
     if (!fullText) {
       if (!isAuto) showToast('يرجى كتابة أو نطق جملة أولاً.', 2000);
@@ -809,241 +1139,52 @@
     }
 
     let textToSubmit = fullText;
-
-    // Check if user has explicitly highlighted a specific substring in the input
-    if (!isFromSpeech) {
+    if (!isFromSpeech && !forceMode) {
       const selStart = mainInput.selectionStart;
       const selEnd = mainInput.selectionEnd;
       if (selStart !== undefined && selEnd !== undefined && selEnd > selStart) {
         const selected = mainInput.value.substring(selStart, selEnd).trim();
-        if (selected.length >= 2) {
-          textToSubmit = selected;
-        }
+        if (selected.length >= 2) textToSubmit = selected;
       }
     }
 
-    // Prevent redundant resubmissions if text hasn't changed
-    if (isAuto && textToSubmit === state.lastSubmittedText) {
+    if (isAuto && !forceMode && textToSubmit === state.lastSubmittedText) {
       return;
     }
 
-    // Cancel previous in-flight Stage 1 & Stage 2 requests and generate a new sequence ID
     if (state.currentAbortController) {
-      try {
-        state.currentAbortController.abort();
-      } catch {}
+      try { state.currentAbortController.abort(); } catch {}
     }
     if (state.detailsAbortController) {
-      try {
-        state.detailsAbortController.abort();
-      } catch {}
+      try { state.detailsAbortController.abort(); } catch {}
     }
     state.currentAbortController = new AbortController();
     const requestId = ++state.correctionRequestId;
-
     state.lastSubmittedText = textToSubmit;
+
+    const targetMode = forceMode || state.activeSec3Tab || 'fast';
+    const isFastMode = targetMode === 'fast';
 
     btnSubmitCorrect.disabled = true;
     spinnerCorrect.style.display = 'inline-block';
-    updateLiveStatus('⏳ جاري التحليل والتصحيح التلقائي...');
+    updateLiveStatus(isFastMode ? '⚡ جاري البث السريع للتصحيح...' : '⏳ جاري التحليل الشامل والتصحيح...');
 
     try {
-      const response = await fetch('/api/correct', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: textToSubmit,
-          level: state.level,
-          tone: state.tone,
-        }),
-        signal: state.currentAbortController.signal,
-      });
-
-      // Race condition check: Ignore if a newer request was dispatched
-      if (requestId !== state.correctionRequestId) {
-        return;
-      }
-
-      if (!response.ok) {
-        const errJson = await response.json().catch(() => ({}));
-        const apiErr = new Error(errJson.detail || 'حدث خطأ أثناء معالجة الجملة.');
-        apiErr.status = response.status;
-        throw apiErr;
-      }
-
-      const result = await response.json();
-
-      // Race condition check again after json parsing
-      if (requestId !== state.correctionRequestId) {
-        return;
-      }
-
-      state.lastCorrection = result;
-
-      // Update latency indicator
-      latencyIndicator.textContent = `${result.elapsed_ms || 0} ms`;
-      if (result.cached) {
-        cacheIndicatorBadge.style.display = 'inline-block';
-        cacheIndicatorBadge.textContent = 'كاش SQLite ⚡';
+      if (isFastMode) {
+        await submitFastStreamCorrection(textToSubmit, requestId, isFromSpeech);
       } else {
-        cacheIndicatorBadge.style.display = 'inline-block';
-        cacheIndicatorBadge.textContent = 'توليد حي ✨';
+        await submitFullCorrection(textToSubmit, requestId, isFromSpeech);
       }
-
-      // Format original text with 3-color highlights for mistakes
-      const original = result.original_text || textToSubmit;
-      const errors = result.errors || result.replacements || [];
-      const replacements = result.replacements || result.errors || [];
-
-      // Assign unique errId to each error in this passage
-      const taggedErrors = errors.map((err, eIdx) => ({
-        ...err,
-        errId: `err-0-${eIdx}`,
-      }));
-
-      // Render 3-color in-text spans
-      let originalHtml = escapeHtml(original);
-      if (!result.is_correct && taggedErrors.length > 0) {
-        const spansToMark = [];
-        taggedErrors.forEach((err) => {
-          const wrong = (err.original || err.wrong || '').trim();
-          if (!wrong) return;
-          const cat = err.category || 'grammar';
-          const strikeClass = cat === 'logic_l1' ? 'strike-logic' : (cat === 'style' ? 'strike-style' : 'strike-grammar');
-
-          let pos = 0;
-          while (pos < original.length) {
-            const idx = original.toLowerCase().indexOf(wrong.toLowerCase(), pos);
-            if (idx === -1) break;
-            spansToMark.push({
-              start: idx,
-              end: idx + wrong.length,
-              wrongText: original.slice(idx, idx + wrong.length),
-              strikeClass: strikeClass,
-              errId: err.errId,
-              cat: cat,
-            });
-            pos = idx + wrong.length;
-          }
-        });
-
-        // Sort spans by start index, filter out overlapping
-        spansToMark.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
-        const filteredSpans = [];
-        let lastEnd = 0;
-        spansToMark.forEach((s) => {
-          if (s.start >= lastEnd) {
-            filteredSpans.push(s);
-            lastEnd = s.end;
-          }
-        });
-
-        // Reconstruct originalHtml with colored strike spans
-        if (filteredSpans.length > 0) {
-          let cursor = 0;
-          let builtHtml = '';
-          filteredSpans.forEach((s) => {
-            if (s.start > cursor) {
-              builtHtml += escapeHtml(original.slice(cursor, s.start));
-            }
-            const catTitle = s.cat === 'logic_l1' ? 'منطق وفخ عربي' : (s.cat === 'style' ? 'أسلوب وتكرار' : 'قواعد ونحو');
-            builtHtml += `<span class="strike-wrong ${s.strikeClass}" title="${catTitle}">${escapeHtml(s.wrongText)}</span>`;
-            cursor = s.end;
-          });
-          if (cursor < original.length) {
-            builtHtml += escapeHtml(original.slice(cursor));
-          }
-          originalHtml = builtHtml;
-        }
-      }
-
-      const needsStage2Details = (
-        !result.is_correct &&
-        !result.details_loaded &&
-        !(Array.isArray(result.radar_rules) && result.radar_rules.length > 0)
-      );
-
-      // REPLACE (استبدال تام بدل الإضافة): Overwrite the current active passage
-      state.sessionPassages = [{
-        original: original,
-        originalHtml: originalHtml,
-        direct: result.direct_correction || result.corrected_text || original,
-        native: result.native_version || result.corrected_text || original,
-        corrected: result.direct_correction || result.corrected_text || original,
-        directArabic: result.direct_arabic_meaning || result.arabic_meaning || '',
-        nativeArabic: result.native_arabic_meaning || result.arabic_meaning || '',
-        arabic: result.direct_arabic_meaning || result.arabic_meaning || '',
-        errors: taggedErrors,
-        replacements: replacements,
-        radarRules: result.radar_rules || [],
-        contextualExamples: result.contextual_examples || [],
-        detailsLoading: needsStage2Details,
-        summaryAr: result.summary_ar || '',
-        isCorrect: !!result.is_correct,
-      }];
-
-      // Update session statistics strictly matching the active text
-      state.sessionSentences = 1;
-      const realErrCount = taggedErrors.length;
-      if (result.is_correct || realErrCount === 0) {
-        state.sessionCorrect = 1;
-        state.sessionErrors = 0;
-      } else {
-        state.sessionErrors = realErrCount;
-        state.sessionCorrect = 0;
-      }
-      updateSessionStatsUI();
-
-      // Render core sections immediately (Stage 1 Fast Core!)
-      renderSection2();
-      renderSection3();
-      renderSection4();
-      renderSection5();
-
-      // Auto TTS if enabled
-      const textToSpeak = state.activeSec3Tab === 'native'
-        ? (result.native_version || result.corrected_text)
-        : (result.direct_correction || result.corrected_text);
-
-      if (textToSpeak && state.autoTtsEnabled) {
-        speakGerman(textToSpeak);
-      }
-
-      updateLiveStatus(result.cached ? '⚡ تم التصحيح الفوري (كاش)' : '✅ تم التصحيح والتحليل بنجاح');
-      showToast(result.cached ? '⚡ استجابة فورية من كاش SQLite' : '✅ تم التصحيح السريع بنجاح', 1800);
-
-      // Stage 2: Non-Blocking Async Details (radar_rules + contextual_examples)
-      if (needsStage2Details) {
-        fetchCorrectionDetailsAsync(requestId, result);
-      }
-
     } catch (err) {
-      if (err.name === 'AbortError' || requestId !== state.correctionRequestId) return; // Silently discarded
-      const rawMsg = String((err && err.message) || '');
-      const status = err && err.status;
-      const isBusy = (
-        status === 429 ||
-        status === 502 ||
-        status === 503 ||
-        status === 504 ||
-        /503|504|UNAVAILABLE|429|RESOURCE_EXHAUSTED|AI Correction Service Error|Gemini API|All candidate|\{.*\}/i.test(rawMsg)
-      );
-      let cleanMsg = rawMsg;
-      if (status === 429 || /429|RESOURCE_EXHAUSTED/i.test(rawMsg)) {
-        cleanMsg = '⏳ وصلنا للحد المجاني المؤقت للطلبات. انتظر بضع ثوانٍ ثم اضغط إعادة المحاولة.';
-      } else if (isBusy || !cleanMsg) {
-        cleanMsg = '⏳ يوجد ضغط مؤقت على خوادم الذكاء الاصطناعي حالياً. اضغط إعادة المحاولة.';
+      if (err.name === 'AbortError' || requestId !== state.correctionRequestId) return;
+      if (isFastMode && state.fastResult) {
+        state.fastResult.isStreaming = false;
+        renderSection3();
       }
-      showToast(
-        cleanMsg,
-        9000,
-        () => {
-          state.lastSubmittedText = '';
-          submitCorrection(false, isFromSpeech);
-        },
-        '🔄 إعادة المحاولة'
-      );
-      updateLiveStatus('⏳ ضغط مؤقت على الخادم — اضغط إعادة المحاولة');
+      showCleanRetryToast(String((err && err.message) || ''), err && err.status, () => {
+        state.lastSubmittedText = '';
+        submitCorrection(false, isFromSpeech, targetMode);
+      });
     } finally {
       if (requestId === state.correctionRequestId) {
         btnSubmitCorrect.disabled = false;
@@ -1323,9 +1464,55 @@
     return html;
   }
 
-  // Render Section 3: Correct German Text (Unified Passage - قطعة متصلة with Clickable Words & Highlighter on Corrections)
+  // Render Section 3: Correct German Text (Fast Stream Default + Direct & Native)
   function renderSection3() {
     if (!correctedHeroBox) return;
+
+    if (state.activeSec3Tab === 'fast') {
+      const fast = state.fastResult;
+      if (!fast || (!fast.correct && !fast.ar && !fast.isStreaming)) {
+        correctedHeroBox.innerHTML = `
+          <span style="color: #64748B;">القطعة الألمانية المصححة ستظهر هنا بالبث الفوري (كل كلمة قابلة للضغط للنطق والمعنى)...</span>
+          <div id="sentence-arabic-meaning" class="sentence-translation-sub" style="display: none;"></div>
+        `;
+        renderFastWordsBar([]);
+        return;
+      }
+
+      if (fast.isStreaming) {
+        const liveGerman = fast.correct
+          ? escapeHtml(fast.correct)
+          : '<span style="color:#6EE7B7;">⚡ جاري التوليد...</span>';
+        correctedHeroBox.innerHTML = `<span>${liveGerman}</span><span class="fast-stream-cursor" aria-hidden="true"></span>`;
+      } else {
+        correctedHeroBox.innerHTML = renderTokenizedGermanWithGenders(fast.correct, { clickable: true });
+      }
+
+      if (fast.ar) {
+        const sub = document.createElement('div');
+        sub.id = 'sentence-arabic-meaning';
+        sub.className = 'sentence-translation-sub';
+        sub.textContent = fast.ar;
+        correctedHeroBox.appendChild(sub);
+      }
+
+      renderFastWordsBar(fast.words || []);
+
+      if (!fast.isStreaming) {
+        correctedHeroBox.querySelectorAll('.clickable-word').forEach((el) => {
+          el.addEventListener('click', () => {
+            const word = el.getAttribute('data-word');
+            inspectWord(word);
+            if (typeof showPopupForElement === 'function') {
+              showPopupForElement(el, word);
+            }
+          });
+        });
+      }
+      return;
+    }
+
+    renderFastWordsBar([]);
 
     if (state.sessionPassages.length === 0) {
       correctedHeroBox.innerHTML = `
@@ -3569,21 +3756,32 @@
       });
     }
 
-    // Section 3 Dual Solution Tabs
-    if (tabBtnDirect && tabBtnNative) {
-      tabBtnDirect.addEventListener('click', () => {
-        state.activeSec3Tab = 'direct';
-        tabBtnDirect.classList.add('active');
-        tabBtnNative.classList.remove('active');
+    // Section 3 Triple Solution Tabs (⚡ Fast Stream Default + On-Demand Direct & Native)
+    function switchSec3Tab(nextTab) {
+      const normalized = ['fast', 'direct', 'native'].includes(nextTab) ? nextTab : 'fast';
+      state.activeSec3Tab = normalized;
+      try { localStorage.setItem('coach_sec3_tab', normalized); } catch (_) {}
+      applySec3TabsUI();
+
+      const activeText = (mainInput && mainInput.value.trim()) || state.lastSubmittedText || '';
+      const targetKey = getSentenceKey(activeText, state.level, state.tone);
+
+      if ((normalized === 'direct' || normalized === 'native') && activeText.length >= 3 && state.fullLoadedKey !== targetKey) {
         renderSection3();
-      });
-      tabBtnNative.addEventListener('click', () => {
-        state.activeSec3Tab = 'native';
-        tabBtnNative.classList.add('active');
-        tabBtnDirect.classList.remove('active');
+        submitCorrection(false, false, normalized);
+        return;
+      }
+      if (normalized === 'fast' && activeText.length >= 3 && (!state.fastResult || state.fastResult.key !== targetKey)) {
         renderSection3();
-      });
+        submitCorrection(false, false, 'fast');
+        return;
+      }
+      renderSection3();
     }
+
+    if (tabBtnFast) tabBtnFast.addEventListener('click', () => switchSec3Tab('fast'));
+    if (tabBtnDirect) tabBtnDirect.addEventListener('click', () => switchSec3Tab('direct'));
+    if (tabBtnNative) tabBtnNative.addEventListener('click', () => switchSec3Tab('native'));
 
     // Section 4 Category Filter Chips
     if (sec4FilterChips && sec4FilterChips.length > 0) {
@@ -3629,6 +3827,8 @@
       state.lastSubmittedText = '';
       state.lastProcessedLength = 0;
       state.sessionPassages = [];
+      state.fastResult = null;
+      state.fullLoadedKey = '';
       clearTimeout(state.typingTimer);
       clearTimeout(state.silenceTimer);
       if (state.currentAbortController) {
@@ -3996,6 +4196,7 @@
     if (window.parent && window.parent !== window) {
       document.body.classList.add('in-portal');
     }
+    applySec3TabsUI();
     setupEventListeners();
     setupSelectionPopup();
     checkServerHealth();

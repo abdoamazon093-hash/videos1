@@ -1,5 +1,7 @@
 import asyncio
+import json
 import logging
+import threading
 import time
 from contextlib import asynccontextmanager
 
@@ -8,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException, Path, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -61,7 +63,9 @@ from app.gemini_service import (
     explain_word,
     generate_correction_details,
     is_usage_meta_valid_v6,
+    iter_fast_correction_chunks,
     normalize_usage_meta,
+    parse_fast_stream_text,
 )
 from app.preposition_service import (
     analyze_prepositions_batch,
@@ -209,7 +213,7 @@ async def get_version():
         val = vf.read_text(encoding="utf-8").strip()
         if val:
             return {"version": val}
-    return {"version": "v47"}
+    return {"version": "v48"}
 
 
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])
@@ -329,6 +333,147 @@ async def correct_endpoint(payload: CorrectionRequest):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Unexpected server error: {str(e)}",
         )
+
+
+@app.post("/api/correct/fast-stream", tags=["Correction"])
+async def correct_fast_stream_endpoint(payload: CorrectionRequest):
+    """
+    Ultra-fast SSE streaming correction for the '⚡ تصحيح سريع' tab.
+    Streams CORRECT / AR / WORDS chunks live (< 1s TTFT) with SQLite fast-cache support.
+    """
+    clean_text = payload.text.strip()
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="Text cannot be empty.")
+
+    target_level = payload.level.upper()
+    target_tone = "Sie" if payload.tone.lower() == "sie" else "du"
+    fast_cache_key = normalize_cache_key(f"FAST_V1:{clean_text}", target_level, target_tone)
+
+    def _sse(obj: Dict[str, Any]) -> str:
+        return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n"
+
+    async def event_generator():
+        t_start = time.perf_counter()
+
+        if not payload.force_refresh:
+            cached = get_cached_correction(fast_cache_key)
+            if cached and cached.get("correct"):
+                elapsed_ms = round((time.perf_counter() - t_start) * 1000, 2)
+                yield _sse({
+                    "type": "done",
+                    "cached": True,
+                    "ttft_ms": elapsed_ms,
+                    "elapsed_ms": elapsed_ms,
+                    "correct": cached.get("correct", ""),
+                    "ar": cached.get("ar", ""),
+                    "words": cached.get("words") or [],
+                    "model": cached.get("model", "sqlite_cache"),
+                })
+                return
+
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue = asyncio.Queue()
+        sentinel = object()
+
+        def _worker():
+            try:
+                for ch in iter_fast_correction_chunks(
+                    text=clean_text,
+                    level=target_level,
+                    tone=target_tone,
+                ):
+                    loop.call_soon_threadsafe(queue.put_nowait, ("chunk", ch))
+            except Exception as exc:
+                loop.call_soon_threadsafe(queue.put_nowait, ("err", exc))
+            finally:
+                loop.call_soon_threadsafe(queue.put_nowait, ("end", sentinel))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+        chunks_buf: List[str] = []
+        ttft_ms: Optional[float] = None
+        used_model = ""
+        used_provider = ""
+
+        yield _sse({"type": "start", "cached": False})
+
+        while True:
+            kind, payload_item = await queue.get()
+            if kind == "chunk":
+                delta = payload_item.get("delta") or ""
+                if not delta:
+                    continue
+                if ttft_ms is None:
+                    ttft_ms = round((time.perf_counter() - t_start) * 1000, 1)
+                used_model = payload_item.get("model") or used_model
+                used_provider = payload_item.get("provider") or used_provider
+                chunks_buf.append(delta)
+                full_so_far = "".join(chunks_buf)
+                parsed_partial = parse_fast_stream_text(full_so_far)
+                yield _sse({
+                    "type": "chunk",
+                    "delta": delta,
+                    "ttft_ms": ttft_ms,
+                    "elapsed_ms": round((time.perf_counter() - t_start) * 1000, 1),
+                    "correct": parsed_partial.get("correct", ""),
+                    "ar": parsed_partial.get("ar", ""),
+                    "words": parsed_partial.get("words") or [],
+                })
+            elif kind == "err":
+                exc = payload_item
+                if isinstance(exc, GeminiRateLimitError) or is_rate_limit_error(exc):
+                    yield _sse({"type": "error", "status": 429, "detail": RATE_LIMIT_ARABIC_MSG})
+                elif isinstance(exc, GeminiKeyMissingError):
+                    yield _sse({"type": "error", "status": 503, "detail": SERVICE_UNAVAILABLE_ARABIC_MSG})
+                else:
+                    logger.warning(f"Fast-stream error: {exc}")
+                    yield _sse({"type": "error", "status": 503, "detail": SERVICE_UNAVAILABLE_ARABIC_MSG})
+                return
+            elif kind == "end":
+                break
+
+        raw_final = "".join(chunks_buf).strip()
+        if not raw_final:
+            yield _sse({"type": "error", "status": 503, "detail": SERVICE_UNAVAILABLE_ARABIC_MSG})
+            return
+
+        parsed_final = parse_fast_stream_text(raw_final)
+        correct_out = parsed_final.get("correct") or raw_final
+        ar_out = parsed_final.get("ar") or ""
+        words_out = parsed_final.get("words") or []
+        total_ms = round((time.perf_counter() - t_start) * 1000, 1)
+        if ttft_ms is None:
+            ttft_ms = total_ms
+
+        cache_payload = {
+            "correct": correct_out,
+            "ar": ar_out,
+            "words": words_out,
+            "model": used_model,
+            "provider": used_provider,
+            "raw_text": raw_final,
+        }
+        set_cached_correction(fast_cache_key, target_level, cache_payload)
+
+        yield _sse({
+            "type": "done",
+            "cached": False,
+            "ttft_ms": ttft_ms,
+            "elapsed_ms": total_ms,
+            "correct": correct_out,
+            "ar": ar_out,
+            "words": words_out,
+            "model": used_model,
+        })
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.post("/api/correct/details", status_code=status.HTTP_200_OK, tags=["Correction"])

@@ -384,6 +384,1008 @@ class TestGermanCoachBackend(unittest.TestCase):
         hist_data = res_hist.json()
         self.assertIn("items", hist_data)
 
+    def test_clips_is_special_upgrade_no_downgrade_and_toggle(self):
+        """Verifies is_special creation, upgrade without duplicate, non-downgrade, and PATCH toggle."""
+        client = TestClient(app)
+        clear_clips()
+
+        # 1. Save as normal clip
+        r1 = client.post("/api/clips", json={"text": "unweigerlich", "arabic_meaning": "حتماً", "is_special": False})
+        self.assertEqual(r1.status_code, 200)
+        d1 = r1.json()
+        self.assertFalse(d1["is_special"])
+        clip_id = d1["id"]
+
+        # 2. Upgrade same word via is_special=True (no duplicate)
+        r2 = client.post("/api/clips", json={"text": "unweigerlich", "arabic_meaning": "حتماً", "is_special": True})
+        self.assertEqual(r2.status_code, 200)
+        d2 = r2.json()
+        self.assertEqual(d2["id"], clip_id)
+        self.assertTrue(d2["is_special"])
+        self.assertTrue(d2["upgraded_to_special"])
+
+        # 3. Normal save over special clip must NOT downgrade
+        r3 = client.post("/api/clips", json={"text": "unweigerlich", "arabic_meaning": "حتماً", "is_special": False})
+        self.assertEqual(r3.status_code, 200)
+        d3 = r3.json()
+        self.assertTrue(d3["is_special"])
+        self.assertTrue(d3["already_existed"])
+        self.assertTrue(d3["was_special"])
+
+        # Confirm total count is 1 (no duplicate)
+        all_clips = client.get("/api/clips").json()
+        self.assertEqual(all_clips["total"], 1)
+        self.assertEqual(all_clips["special_total"], 1)
+
+        # 4. Toggle special off via PATCH /api/clips/{id}/special
+        r4 = client.patch(f"/api/clips/{clip_id}/special", json={"is_special": False})
+        self.assertEqual(r4.status_code, 200)
+        self.assertFalse(r4.json()["is_special"])
+
+        # 5. Toggle special back on
+        r5 = client.patch(f"/api/clips/{clip_id}/special", json={"is_special": True})
+        self.assertEqual(r5.status_code, 200)
+        self.assertTrue(r5.json()["is_special"])
+
+    def test_clips_usage_meta_persistence_and_batch_enrich(self):
+        """Verifies usage_meta persistence on clips and POST /api/clips/enrich-usage backfill."""
+        from unittest.mock import patch
+        client = TestClient(app)
+        clear_clips()
+
+        meta = {
+            "frequency": "rare",
+            "context": "literary",
+            "spoken_note": "تعبير أدبي رسمي بمعنى حتماً أو لا محالة",
+            "headword_pos": "phrase",
+            "quick_example": "Das führt unweigerlich zu Problemen.",
+            "quick_example_ar": "هذا يؤدي حتماً إلى مشاكل.",
+            "street_mode": "street_preferred",
+            "street_alternative": "auf jeden Fall",
+            "street_alt_pos": "phrase",
+            "street_alt_meaning_ar": "بكل تأكيد",
+            "street_alt_grammar": "بدون حرف جر ثابت",
+            "street_alt_preposition": None,
+            "street_usage_pct": 85,
+            "work_vs_street": {
+                "work_use_ar": "في المقالات والكتب والنصوص الرسمية.",
+                "street_use_ar": "في الكلام اليومي مع الأصحاب للتأكيد.",
+            },
+            "meaning_scope_warning_ar": None,
+            "street_example": "Das führt auf jeden Fall zu Problemen.",
+            "street_example_ar": "هذا يؤدي بالتأكيد إلى مشاكل.",
+        }
+        r1 = client.post("/api/clips", json={
+            "text": "unweigerlich",
+            "arabic_meaning": "لا محالة",
+            "usage_meta": meta,
+        })
+        self.assertEqual(r1.status_code, 200)
+        d1 = r1.json()
+        self.assertEqual(d1["usage_meta"]["frequency"], "rare")
+        self.assertEqual(d1["usage_meta"]["usage_schema_version"], 7)
+        self.assertEqual(d1["usage_meta"]["street_alternative"], "auf jeden Fall")
+        self.assertEqual(d1["usage_meta"]["quick_example"], "Das führt unweigerlich zu Problemen.")
+
+        # Save a clip directly in DB without usage_meta to test backfill
+        from app.db import save_clip
+        save_clip("Kühlschrank", arabic_meaning="ثلاجة")
+
+        mocked_map = {
+            "Kühlschrank": {
+                "usage_schema_version": 7,
+                "frequency": "daily",
+                "context": "street",
+                "spoken_note": "كلمة يومية أساسية لأجهزة المطبخ والبيت",
+                "headword_pos": "noun",
+                "quick_example": "Die Milch ist im Kühlschrank.",
+                "quick_example_ar": "اللبن في الثلاجة.",
+                "street_mode": "original_is_natural",
+                "street_alternative": None,
+                "street_alt_pos": None,
+                "street_alt_meaning_ar": None,
+                "street_alt_grammar": None,
+                "street_alt_preposition": None,
+                "street_usage_pct": None,
+                "work_vs_street": None,
+                "meaning_scope_warning_ar": None,
+                "pos_shift_note_ar": None,
+                "street_example": None,
+                "street_example_ar": None,
+            }
+        }
+        with patch("app.main.analyze_usage_batch", return_value=mocked_map):
+            r_enrich = client.post("/api/clips/enrich-usage", json={"limit": 20})
+        self.assertEqual(r_enrich.status_code, 200)
+        self.assertGreaterEqual(r_enrich.json()["enriched_count"], 1)
+
+        # Failed AI batch ({}) must leave existing valid clip data untouched
+        with patch("app.main.analyze_usage_batch", return_value={}):
+            r_fail = client.post("/api/clips/enrich-usage")
+            self.assertEqual(r_fail.status_code, 200)
+
+        all_clips = client.get("/api/clips").json()["items"]
+        kuhl = next(c for c in all_clips if c["text"] == "Kühlschrank")
+        self.assertEqual(kuhl["usage_meta"]["frequency"], "daily")
+        self.assertEqual(kuhl["usage_meta"]["context"], "street")
+        self.assertEqual(kuhl["usage_meta"]["usage_schema_version"], 7)
+        self.assertEqual(kuhl["usage_meta"]["street_mode"], "original_is_natural")
+        self.assertEqual(kuhl["usage_meta"]["quick_example"], "Die Milch ist im Kühlschrank.")
+
+        from app.gemini_service import (
+            is_clean_same_sentence_swap,
+            is_usage_meta_valid_v6,
+            normalize_usage_meta,
+            sanitize_street_alternative,
+        )
+        from app.preposition_service import _clean_tip
+        self.assertIsNone(sanitize_street_alternative("abجات erledigen", "abarbeiten"))
+        self.assertIsNone(sanitize_street_alternative("abdichten", "ab/dichten"))
+        self.assertIsNone(sanitize_street_alternative("mir steht ... zu", "Anspruch haben auf + AKK", "phrase", "verb"))
+        self.assertIsNone(sanitize_street_alternative("sieht gut aus", "ansprechend", "adjective", "verb"))
+        self.assertEqual(sanitize_street_alternative("es kurz machen", "ab/kürzen", "verb", "verb"), "es kurz machen")
+        self.assertEqual(sanitize_street_alternative("lange", "ausgiebig", "adjective", "adjective"), "lange")
+        self.assertIn("Anspruch haben", _clean_tip("التعبيرspruch haben", [{"preposition": "auf", "case_short": "+A"}]))
+        self.assertIsNone(normalize_usage_meta({
+            "frequency": "medium", "context": "work",
+            "spoken_note": "مفردة شائعة في الحياة اليومية.",
+            "quick_example": "Der Vertrag ist abgeschlossen.",
+            "quick_example_ar": "العقد مكتمل.",
+            "street_mode": "original_is_natural",
+        }, text="abgeschlossen"))
+
+        # Same-sentence drop-in swap validation (#76 ausgiebig, #77 aus/helfen +, #78 der Auslauf)
+        self.assertTrue(is_clean_same_sentence_swap(
+            "Wir haben das Thema ausgiebig diskutiert.",
+            "Wir haben das Thema lange diskutiert.",
+            headword="ausgiebig",
+            alt_word="lange",
+        ))
+        self.assertFalse(is_clean_same_sentence_swap(
+            "Wir haben das Thema ausgiebig diskutiert.",
+            "Wir haben lange darüber gesprochen.",
+            headword="ausgiebig",
+            alt_word="lange",
+        ))
+        self.assertTrue(is_clean_same_sentence_swap(
+            "Kannst du mir heute im Büro kurz aushelfen?",
+            "Kannst du mir heute im Büro kurz helfen?",
+            headword="aus/helfen +",
+            alt_word="helfen",
+        ))
+        self.assertFalse(is_clean_same_sentence_swap(
+            "Kannst du mir heute im Büro kurz aushelfen?",
+            "Kannst du mir kurz helfen?",
+            headword="aus/helfen +",
+            alt_word="helfen",
+        ))
+
+        norm_pref = normalize_usage_meta({
+            "frequency": "medium",
+            "context": "work",
+            "spoken_note": "تُستخدم للحديث عن عمل أو نقاش بشكل مفصل.",
+            "headword_pos": "adjective",
+            "quick_example": "Wir haben das Thema ausgiebig diskutiert.",
+            "quick_example_ar": "ناقشنا الموضوع باستفاضة.",
+            "street_mode": "street_preferred",
+            "street_alternative": "lange",
+            "street_alt_pos": "adjective",
+            "street_alt_meaning_ar": "طويلاً / لفترة طويلة",
+            "street_alt_grammar": "ظرف يصف الفعل بدون حرف جر (+D) dative",
+            "street_alt_preposition": None,
+            "street_usage_pct": 85,
+            "work_vs_street": {
+                "work_use_ar": "في الاجتماعات الرسمية والتقارير.",
+                "street_use_ar": "في الكلام اليومي مع الأصدقاء.",
+            },
+            "meaning_scope_warning_ar": "تنبيه: تنبيه المعنى: للمدة أو التفصيل.",
+            "street_example": "Wir haben das Thema lange diskutiert.",
+            "street_example_ar": "ناقشنا الموضوع لفترة طويلة.",
+        }, text="ausgiebig")
+        self.assertIsNotNone(norm_pref)
+        self.assertEqual(norm_pref["usage_schema_version"], 7)
+        self.assertEqual(norm_pref["street_mode"], "street_preferred")
+        self.assertEqual(norm_pref["street_alternative"], "lange")
+        self.assertEqual(norm_pref["street_alt_pos"], "adjective")
+        self.assertIsNone(norm_pref["pos_shift_note_ar"])
+        self.assertEqual(norm_pref["street_usage_pct"], 85)
+        self.assertNotIn("dative", (norm_pref["street_alt_grammar"] or "").lower())
+        self.assertIn("(+D)", norm_pref["street_alt_grammar"] or "")
+        self.assertFalse((norm_pref["meaning_scope_warning_ar"] or "").startswith("تنبيه"))
+        self.assertTrue(is_usage_meta_valid_v6(norm_pref, "ausgiebig"))
+
+        # Same-POS both_fine (<70%) preserves #78 der Auslauf -> die Bewegung drop-in swap
+        norm_both = normalize_usage_meta({
+            "frequency": "medium",
+            "context": "street",
+            "spoken_note": "حرية الحركة أو خروج الحيوانات/الأطفال للعب.",
+            "headword_pos": "noun",
+            "quick_example": "Der Hund braucht täglich viel Auslauf.",
+            "quick_example_ar": "الكلب يحتاج يومياً لحركة كثيرة بالخارج.",
+            "street_mode": "street_preferred",
+            "street_alternative": "die Bewegung",
+            "street_alt_pos": "noun",
+            "street_alt_meaning_ar": "الحركة / التريض",
+            "street_alt_grammar": "اسم مؤنث مفرد",
+            "street_alt_preposition": None,
+            "street_usage_pct": 60,
+            "work_vs_street": {
+                "work_use_ar": "في وصفات تربية الحيوانات والتقارير البيطرية.",
+                "street_use_ar": "في الكلام اليومي عن المشي والحركة.",
+            },
+            "street_example": "Der Hund braucht täglich viel Bewegung.",
+            "street_example_ar": "الكلب يحتاج يومياً لحركة كثيرة.",
+        }, text="der Auslauf")
+        self.assertIsNotNone(norm_both)
+        self.assertEqual(norm_both["street_mode"], "both_fine")
+        self.assertEqual(norm_both["street_alt_pos"], "noun")
+        self.assertIsNone(norm_both["pos_shift_note_ar"])
+
+        # Cross-POS switch (noun -> verb) MUST be rejected/downgraded cleanly to original_is_natural
+        cross_pos = normalize_usage_meta({
+            "frequency": "daily",
+            "context": "work",
+            "spoken_note": "اسم رسمي لإلغاء التسجيل.",
+            "headword_pos": "noun",
+            "quick_example": "Die Abmeldung dauert zwei Tage.",
+            "quick_example_ar": "إلغاء التسجيل يستغرق يومين.",
+            "street_mode": "street_preferred",
+            "street_alternative": "sich abmelden",
+            "street_alt_pos": "verb",
+            "street_alt_meaning_ar": "يلغي تسجيله",
+            "street_usage_pct": 85,
+            "work_vs_street": {
+                "work_use_ar": "في الاستمارات.",
+                "street_use_ar": "في الكلام اليومي.",
+            },
+            "street_example": "Ich melde mich ab.",
+            "street_example_ar": "ألغي تسجيلي.",
+        }, text="die Abmeldung")
+        self.assertIsNotNone(cross_pos)
+        self.assertEqual(cross_pos["street_mode"], "original_is_natural")
+        self.assertIsNone(cross_pos["street_alternative"])
+
+        # Ban literal '/' inside German example sentences & fake formal street labels ('differieren')
+        self.assertIsNone(sanitize_street_alternative("differieren", "ab/weichen", "verb", "verb"))
+        self.assertIsNone(normalize_usage_meta({
+            "frequency": "daily",
+            "context": "work",
+            "spoken_note": "بمعنى ينحرف عن المعيار.",
+            "headword_pos": "verb",
+            "quick_example": "Die Ergebnisse ab/weichen stark von der Norm.",
+            "quick_example_ar": "النتائج تختلف بقوة عن المعيار.",
+            "street_mode": "original_is_natural",
+        }, text="ab/weichen"))
+
+    def test_gender_highlighter_palette_and_legend_v25(self):
+        """Ensures updated 3-color gender highlighter CSS, anti-clipping toolbar wrap, clean 429 retry UI, synonym swap & Arabic meaning UI, and v41 exist."""
+        from pathlib import Path
+        static_dir = Path(__file__).resolve().parent.parent / "app" / "static"
+        css_text = (static_dir / "styles.css").read_text(encoding="utf-8")
+        html_text = (static_dir / "index.html").read_text(encoding="utf-8")
+        js_text = (static_dir / "app.js").read_text(encoding="utf-8")
+
+        for token in [".gender-der", ".gender-das", ".gender-die", "#dbeafe", "#bbf7d0", "#14532d", "#4ade80", "#ffe4e6", "#1e293b", ".starter-ex-box", ".usage-pos-shift-inline", ".usage-street-box", ".usage-street-ex-row", ".usage-street-why-sit", ".usage-work-label", ".usage-scope-warn", ".bidi-de", ".syn-chip", ".syn-meaning-ar", ".syn-swap-btn", ".syn-other-ctx-pill", ".syn-pct-high", ".syn-reg-street", ".syn-diff-popover", "flex-direction: column", "overflow-wrap: anywhere", ".assistant-retry-btn"]:
+            self.assertIn(token, css_text)
+        self.assertIn("(v48)", html_text)
+        self.assertIn("styles.css?v=53.0", html_text)
+        self.assertIn("app.js?v=53.0", html_text)
+        self.assertIn("DE Coach", html_text)
+        self.assertIn("toggle-coach-menu-btn", html_text)
+        self.assertIn("coach-tools-drawer", html_text)
+        self.assertIn("silence-delay-select", html_text)
+        self.assertIn("tab-btn-fast", html_text)
+        self.assertIn("fast-words-bar", html_text)
+        self.assertIn("⚡ تصحيح سريع", html_text)
+        self.assertIn("☰ أدوات وأقسام", html_text)
+        self.assertNotIn("مُدرّب الألمانية السياقي المتطور", html_text)
+        self.assertIn("setCoachMenuOpen", js_text)
+        self.assertIn("fetchCorrectionDetailsAsync", js_text)
+        self.assertIn("submitFastStreamCorrection", js_text)
+        self.assertIn("switchSec3Tab", js_text)
+        self.assertIn("MIC_IDLE_AUTOSTOP_MS = 10000", js_text)
+        self.assertIn("flushPendingTranscriptAndAutoStopMic", js_text)
+        self.assertIn("rec.onsoundstart", js_text)
+        self.assertIn("تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت", js_text)
+        self.assertIn("🔄 إعادة المحاولة", js_text)
+        ver_res = TestClient(app).get("/api/version")
+        self.assertEqual(ver_res.status_code, 200)
+        self.assertEqual(ver_res.json().get("version"), "v48")
+        self.assertIn("btn-enrich-clips", html_text)
+        self.assertIn("enrichMissingClipsOnDemand", js_text)
+        self.assertIn("renderClipSynonymsHTML", js_text)
+        self.assertIn("/api/clips/enrich-synonyms", js_text)
+        self.assertIn("🔁 تركب هنا", js_text)
+        self.assertIn("⚠️ لسياق آخر", js_text)
+        self.assertIn("RATE_LIMIT_CLEAN_AR", js_text)
+        self.assertIn("🔄 إعادة المحاولة", js_text)
+        self.assertIn("insp-usage-slot", html_text)
+        self.assertIn("gender-legend-bar", html_text)
+        self.assertIn("detectGermanNounGender", js_text)
+        self.assertIn("renderUsageMetaHTML", js_text)
+        self.assertIn("renderStarterExampleHTML", js_text)
+        self.assertIn("formatMixedArabicHTML", js_text)
+        self.assertIn("isUsageMetaV6Complete", js_text)
+        self.assertIn("🗣️ في الشارع أكتر", js_text)
+        self.assertIn("⚖️ الاتنين شغالين", js_text)
+        self.assertIn("💼 العمل:", js_text)
+        self.assertIn("🗣️ الشارع:", js_text)
+        self.assertIn("usage-street-box", js_text)
+        self.assertIn("cleanSpokenStreetAlt", js_text)
+        self.assertIn("renderPrepositionMetaHTML", js_text)
+        self.assertIn("renderDeepExplainBodyHTML", js_text)
+        self.assertIn("deep-ask-form", js_text)
+        self.assertIn("if (mode === 'direct_only' || !hasPrep) return '';", js_text)
+        self.assertIn("⚠️ يحتاج حرف جر ثابت", js_text)
+        self.assertIn("🔗 حرف جر شائع", js_text)
+        self.assertNotIn("✅ تُستخدم مباشرة بدون حرف جر", js_text)
+        self.assertNotIn("✓ تُستخدم مباشرة بدون حرف جر", js_text)
+        for cls in [".prep-guide-box", ".prep-mode-direct", ".prep-mode-hybrid", ".prep-mode-required", ".btn-explain-deeper", "#f7f1eb", "#f5f0ff", "#6d28d9", "#fff2e6", "#c2410c", "#1e293b"]:
+            self.assertIn(cls, css_text)
+        hybrid_idx = css_text.index(".prep-mode-hybrid")
+        hybrid_slice = css_text[hybrid_idx:hybrid_idx + 450]
+        self.assertNotIn("#FFF7ED", hybrid_slice)
+        self.assertNotIn("#EA580C", hybrid_slice)
+
+    def test_clips_by_text_special_slash_dedup_and_toggle(self):
+        """Verifies slash-normalized deduplication (ab/brennen == abbrennen) and /api/clips/by-text/special."""
+        client = TestClient(app)
+        clear_clips()
+
+        r1 = client.post("/api/clips", json={"text": "ab/brennen", "arabic_meaning": "يحترق بالكامل", "is_special": False})
+        self.assertEqual(r1.status_code, 200)
+        self.assertFalse(r1.json()["is_special"])
+
+        # Saving abbrennen with is_special=True must upgrade existing entry without duplicating
+        r2 = client.post("/api/clips", json={"text": "abbrennen", "arabic_meaning": "يحترق بالكامل", "is_special": True})
+        self.assertEqual(r2.status_code, 200)
+        self.assertTrue(r2.json()["is_special"])
+        self.assertEqual(r2.json()["id"], r1.json()["id"])
+
+        all_clips = client.get("/api/clips").json()
+        self.assertEqual(all_clips["total"], 1)
+
+        # Toggle OFF by text (using slashless form)
+        r3 = client.patch("/api/clips/by-text/special", json={"text": "abbrennen", "is_special": False})
+        self.assertEqual(r3.status_code, 200)
+        self.assertTrue(r3.json()["found"])
+        self.assertFalse(r3.json()["clip"]["is_special"])
+
+        # Toggle ON by text
+        r4 = client.patch("/api/clips/by-text/special", json={"text": "ab/brennen", "is_special": True})
+        self.assertEqual(r4.status_code, 200)
+        self.assertTrue(r4.json()["clip"]["is_special"])
+
+    def test_clips_preposition_meta_and_enrich_no_false_positive(self):
+        """Verifies strict preposition_meta on clips and /api/clips/enrich-prepositions."""
+        from app.db import save_clip
+        client = TestClient(app)
+        clear_clips()
+
+        save_clip("sich freuen", arabic_meaning="يفرح")
+        save_clip("abschließen", arabic_meaning="يُنهي / يختم")
+        save_clip("abarbeiten", arabic_meaning="ينجز عملاً متراكماً")
+        c_aus = save_clip("aus/setzen", arabic_meaning="يوقف مؤقتاً / ينتقد")
+        save_clip("sich aus/setzen", arabic_meaning="يعرّض نفسه لخطر")
+
+        r_enrich = client.post("/api/clips/enrich-prepositions")
+        self.assertEqual(r_enrich.status_code, 200)
+        items = r_enrich.json()["items"]
+
+        freuen = next(c for c in items if c["text"] == "sich freuen")
+        self.assertEqual(freuen["preposition_meta"]["schema_version"], 3)
+        self.assertEqual(freuen["preposition_meta"]["usage_mode"], "required_prep")
+        self.assertTrue(freuen["preposition_meta"]["has_preposition"])
+        preps = {x["preposition"]: x["case_short"] for x in freuen["preposition_meta"]["items"]}
+        self.assertEqual(preps.get("auf"), "+A")
+        self.assertEqual(preps.get("über"), "+A")
+        self.assertTrue(freuen["preposition_meta"]["pattern_tip_ar"].startswith("💡"))
+
+        aussetzen = next(c for c in items if c["text"] == "aus/setzen")
+        self.assertEqual(aussetzen["preposition_meta"]["schema_version"], 3)
+        self.assertEqual(aussetzen["preposition_meta"]["usage_mode"], "direct_plus_common_prep")
+        self.assertIn("Die Bank setzt die Zahlung", aussetzen["preposition_meta"]["direct_example"])
+        self.assertTrue(aussetzen["preposition_meta"]["direct_example_ar"])
+        aus_preps = [x["preposition"] for x in aussetzen["preposition_meta"]["items"]]
+        self.assertNotIn("ohne", aus_preps)
+        self.assertEqual(aus_preps, ["an"])
+        self.assertEqual(aussetzen["preposition_meta"]["items"][0]["formula"], "etwas an (+D) auszusetzen haben")
+        self.assertTrue(aussetzen["preposition_meta"]["items"][0]["mini_example_ar"])
+
+        sich_aus = next(c for c in items if c["text"] == "sich aus/setzen")
+        self.assertEqual(sich_aus["preposition_meta"]["schema_version"], 3)
+        self.assertTrue(sich_aus["preposition_meta"]["is_reflexive"])
+        self.assertEqual(sich_aus["preposition_meta"]["usage_mode"], "direct_only")
+        self.assertNotIn("حرف جر انعكاسي", sich_aus["preposition_meta"]["direct_note_ar"])
+        self.assertNotIn("etwas / jemanden sich", sich_aus["preposition_meta"]["direct_pattern"])
+
+        absch = next(c for c in items if c["text"] == "abschließen")
+        self.assertEqual(absch["preposition_meta"]["schema_version"], 3)
+        self.assertEqual(absch["preposition_meta"]["usage_mode"], "direct_plus_common_prep")
+        self.assertTrue(absch["preposition_meta"]["direct_pattern"])
+        self.assertEqual(absch["preposition_meta"]["items"][0]["preposition"], "mit")
+        self.assertEqual(absch["preposition_meta"]["items"][0]["strength"], "common")
+
+        abarbeiten = next(c for c in items if c["text"] == "abarbeiten")
+        self.assertIsNotNone(abarbeiten["preposition_meta"])
+        self.assertEqual(abarbeiten["preposition_meta"]["schema_version"], 3)
+        self.assertEqual(abarbeiten["preposition_meta"]["usage_mode"], "direct_only")
+        self.assertTrue(abarbeiten["preposition_meta"]["direct_pattern"])
+        self.assertTrue(abarbeiten["preposition_meta"]["direct_note_ar"])
+        self.assertFalse(abarbeiten["preposition_meta"]["has_preposition"])
+        self.assertEqual(abarbeiten["preposition_meta"]["items"], [])
+
+        # Test permanent Explain Deeper endpoint + caching
+        from unittest.mock import patch
+        mocked_deep = {
+            "summary_ar": "ملخص تجريبي",
+            "meanings": [{"title_ar": "إيقاف مؤقت", "pattern": "etwas (+A) aussetzen", "example_de": "Die Bank setzt die Zahlung aus.", "example_ar": "البنك يوقف الدفع."}],
+            "reflexive_note_ar": None,
+            "common_mistake_ar": "تجنب إضافة ohne",
+        }
+        with patch("app.main.generate_deep_explain", return_value=mocked_deep):
+            d1 = client.post(f"/api/clips/{c_aus['id']}/explain-deeper")
+        self.assertEqual(d1.status_code, 200)
+        self.assertFalse(d1.json()["cached"])
+        # Test ZERO lazy fallback when Gemini key missing / fails
+        from app.preposition_service import analyze_prepositions_batch, normalize_preposition_meta
+        self.assertIsNone(normalize_preposition_meta({}, word="unknownclipxyz", arabic="مجهول"))
+        with patch("app.preposition_service.GEMINI_API_KEY", ""):
+            empty_res = analyze_prepositions_batch(["unknownclipxyz"])
+            self.assertNotIn("unknownclipxyz", empty_res)
+
+        d2 = client.post(f"/api/clips/{c_aus['id']}/explain-deeper")
+        self.assertEqual(d2.status_code, 200)
+        self.assertTrue(d2.json()["cached"])
+        self.assertEqual(d2.json()["deep_explain"]["summary_ar"], "ملخص تجريبي")
+
+    def test_rare_word_street_alt_and_clip_synonym_meta_v37(self):
+        """Verifies Schema v7 rare anti-stuffing + Synonym Schema v2 (meaning_ar, POS lock, same-sentence swap) & persistence."""
+        from unittest.mock import patch
+        from app.db import save_clip
+        from app.gemini_service import is_usage_meta_valid_v6, normalize_usage_meta
+        from app.synonym_service import is_synonym_meta_valid, normalize_synonym_meta_list
+
+        # Anti-stuffing: rare word with NO same-POS drop-in cleanly allows original_is_natural
+        rare_clean = normalize_usage_meta({
+            "frequency": "rare",
+            "context": "technical",
+            "spoken_note": "مصطلح طبي أو كيميائي للزيوت الطيارة.",
+            "headword_pos": "adjective",
+            "quick_example": "Ätherische Öle werden oft inhaliert.",
+            "quick_example_ar": "الزيوت العطرية تُستنشق كثيراً.",
+            "street_mode": "original_is_natural",
+            "street_alternative": None,
+        }, text="ätherisch")
+        self.assertIsNotNone(rare_clean)
+        self.assertEqual(rare_clean["usage_schema_version"], 7)
+        self.assertEqual(rare_clean["street_mode"], "original_is_natural")
+        self.assertTrue(is_usage_meta_valid_v6(rare_clean, word="ätherisch"))
+
+        expected = ["ausführlich", "reichlich", "gründlich"]
+        norm_syn = normalize_synonym_meta_list(
+            [
+                {
+                    "word": "ausführlich",
+                    "meaning_ar": "بالتفصيل",
+                    "pos": "adjective",
+                    "same_pos": True,
+                    "match_pct": 85,
+                    "register": "work",
+                    "fits_main_sentence": True,
+                    "swapped_example": "Wir haben das Thema ausführlich diskutiert.",
+                    "swapped_example_ar": "ناقشنا الموضوع بالتفصيل.",
+                    "diff_ar": "تركز على شرح كل النقاط بالتفصيل في التقارير والاجتماعات.",
+                },
+                {
+                    "word": "reichlich",
+                    "meaning_ar": "بوفرة / بكثرة",
+                    "pos": "adjective",
+                    "same_pos": True,
+                    "match_pct": 55,
+                    "register": "both",
+                    "fits_main_sentence": True,  # Lies: rewritten unrelated sentence must be rejected to False!
+                    "swapped_example": "Es gibt reichlich Wasser.",
+                    "swapped_example_ar": "يوجد ماء بوفرة.",
+                    "diff_ar": "تُستخدم للكميات كالوقت والطعام وليس للنقاش.",
+                },
+                {
+                    "word": "gründlich",
+                    "meaning_ar": "بعمق وإتقان",
+                    "pos": "adjective",
+                    "same_pos": True,
+                    "match_pct": 80,
+                    "register": "both",
+                    "fits_main_sentence": True,
+                    "swapped_example": "Wir haben das Thema gründlich diskutiert.",
+                    "swapped_example_ar": "ناقشنا الموضوع بعمق.",
+                    "diff_ar": "تعني فحص ومناقشة الموضوع بدقة شديدة.",
+                },
+            ],
+            expected,
+            headword="ausgiebig",
+            headword_pos="adjective",
+            quick_example="Wir haben das Thema ausgiebig diskutiert.",
+        )
+        self.assertIsNotNone(norm_syn)
+        self.assertEqual(norm_syn[0]["schema_version"], 3)
+        self.assertEqual(norm_syn[0]["meaning_ar"], "بالتفصيل")
+        self.assertTrue(norm_syn[0]["fits_main_sentence"])
+        # Bad rewrite for reichlich MUST be forced to fits_main_sentence=False & swapped_example=None
+        self.assertFalse(norm_syn[1]["fits_main_sentence"])
+        self.assertIsNone(norm_syn[1]["swapped_example"])
+        self.assertTrue(norm_syn[2]["fits_main_sentence"])
+        self.assertTrue(is_synonym_meta_valid(
+            norm_syn, expected, headword="ausgiebig", headword_pos="adjective", quick_example="Wir haben das Thema ausgiebig diskutiert."
+        ))
+
+        client = TestClient(app)
+        clear_clips()
+        c = save_clip(
+            "ausgiebig",
+            arabic_meaning="بإسهاب / بوفرة",
+            synonyms=expected,
+            usage_meta={
+                "usage_schema_version": 7,
+                "frequency": "medium",
+                "context": "work",
+                "spoken_note": "بشكل مفصل ومطوّل.",
+                "headword_pos": "adjective",
+                "quick_example": "Wir haben das Thema ausgiebig diskutiert.",
+                "quick_example_ar": "ناقشنا الموضوع باستفاضة.",
+                "street_mode": "original_is_natural",
+            },
+        )
+        with patch("app.main.analyze_synonyms_batch", return_value={c["id"]: norm_syn}):
+            res = client.post("/api/clips/enrich-synonyms")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["enriched_count"], 1)
+        items = client.get("/api/clips").json()["items"]
+        self.assertEqual(items[0]["synonym_meta"][0]["meaning_ar"], "بالتفصيل")
+        self.assertTrue(items[0]["synonym_meta"][0]["fits_main_sentence"])
+        self.assertFalse(items[0]["synonym_meta"][1]["fits_main_sentence"])
+
+    def test_ask_429_clean_arabic_message_and_key_rotation_cooldown_v38(self):
+        """Verifies /api/ask returns HTTP 429 with clean Arabic message (no raw JSON dump) and key rotation cooldown skips 429 keys."""
+        import os
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from app.gemini_keys import (
+            GeminiRateLimitError,
+            RATE_LIMIT_ARABIC_MSG,
+            clear_cooldowns,
+            generate_with_key_rotation,
+        )
+
+        clear_cooldowns()
+        try:
+            client = TestClient(app)
+            # 1. /api/ask on 429 returns clean Arabic message (NO raw JSON dump or traceback)
+            with patch("app.main.ask_assistant", side_effect=GeminiRateLimitError()):
+                resp = client.post("/api/ask", json={"question": "ما الفرق بين wenn و als؟", "current_sentence": ""})
+            self.assertEqual(resp.status_code, 429)
+            detail = resp.json()["detail"]
+            self.assertIn("15 طلب/دقيقة", detail)
+            self.assertNotIn("RESOURCE_EXHAUSTED", detail)
+            self.assertNotIn("{", detail)
+
+            # 2. Multi-key rotation + cooldown skips exhausted key immediately
+            seen_calls = []
+
+            def fake_factory(api_key):
+                class _Models:
+                    def generate_content(self, model, contents, config):
+                        seen_calls.append((api_key, model))
+                        if api_key == "bad_key":
+                            raise Exception("429 RESOURCE_EXHAUSTED")
+                        return SimpleNamespace(text='{"answer_ar": "ok"}')
+
+                return SimpleNamespace(models=_Models())
+
+            with patch.dict(os.environ, {"GEMINI_API_KEYS": "bad_key,good_key", "GEMINI_API_KEY": "bad_key"}, clear=False):
+                out, _ = generate_with_key_rotation(
+                    "bad_key",
+                    ["gemini-3.1-flash-lite"],
+                    fake_factory,
+                    contents="hi",
+                    config=None,
+                )
+                self.assertEqual(out, '{"answer_ar": "ok"}')
+                self.assertEqual(seen_calls, [("bad_key", "gemini-3.1-flash-lite"), ("good_key", "gemini-3.1-flash-lite")])
+
+                seen_calls.clear()
+                out2, _ = generate_with_key_rotation(
+                    "bad_key",
+                    ["gemini-3.1-flash-lite"],
+                    fake_factory,
+                    contents="hi2",
+                    config=None,
+                )
+                self.assertEqual(out2, '{"answer_ar": "ok"}')
+                self.assertEqual(seen_calls, [("good_key", "gemini-3.1-flash-lite")])
+        finally:
+            clear_cooldowns()
+
+    def test_v42_grammar_guards_quick_translate_and_tts(self):
+        """Verifies duplicate-word & V2 guards, headword_usage_pct, when_short_ar, /api/translate/quick & /api/tts."""
+        import uuid
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from app.db import get_connection
+        from app.fast_media import TTS_CACHE_DIR, get_tts_cache_key
+        from app.gemini_service import (
+            _looks_like_conjugated_sentence,
+            is_clean_same_sentence_swap,
+            is_usage_meta_valid_v6,
+            normalize_usage_meta,
+        )
+        from app.synonym_service import is_synonym_meta_valid, normalize_synonym_meta_list
+
+        self.assertFalse(_looks_like_conjugated_sentence("Im heutigen Spiel ist alles ist drin für uns."))
+        self.assertTrue(_looks_like_conjugated_sentence("Im heutigen Spiel ist alles drin für uns."))
+        self.assertFalse(is_clean_same_sentence_swap(
+            "Im heutigen Spiel ist alles drin für uns.",
+            "Im heutigen Spiel jede Chance besteht für uns.",
+            headword="alles ist drin",
+            alt_word="jede Chance besteht",
+        ))
+
+        um = normalize_usage_meta({
+            "frequency": "daily",
+            "context": "street",
+            "headword_usage_pct": 92,
+            "spoken_note": "تعبير يومي شائع جداً للفرص المفتوحة.",
+            "headword_pos": "phrase",
+            "quick_example": "Im heutigen Spiel ist alles drin für uns.",
+            "quick_example_ar": "في مباراة اليوم كل شيء وارد لنا.",
+            "street_mode": "original_is_natural",
+            "street_alternative": None,
+        }, text="alles ist drin")
+        self.assertIsNotNone(um)
+        self.assertEqual(um["headword_usage_pct"], 92)
+        self.assertTrue(is_usage_meta_valid_v6(um, word="alles ist drin"))
+
+        syns = normalize_synonym_meta_list(
+            [{
+                "word": "vermuten",
+                "meaning_ar": "يفترض",
+                "when_short_ar": "توقع منطقي مبني على دليل",
+                "pos": "verb",
+                "same_pos": True,
+                "match_pct": 85,
+                "register": "both",
+                "fits_main_sentence": True,
+                "swapped_example": "Ich vermute, dass er bald kommt.",
+                "swapped_example_ar": "أفترض أنه سيأتي قريباً.",
+                "diff_ar": "مبني على استنتاج منطقي أكثر من الإحساس.",
+            }],
+            ["vermuten"],
+            headword="ahnen",
+            headword_pos="verb",
+            quick_example="Ich ahne, dass er bald kommt.",
+        )
+        self.assertIsNotNone(syns)
+        self.assertEqual(syns[0]["when_short_ar"], "توقع منطقي مبني على دليل")
+        self.assertTrue(is_synonym_meta_valid(
+            syns, ["vermuten"], headword="ahnen", headword_pos="verb", quick_example="Ich ahne, dass er bald kommt."
+        ))
+
+        term = f"CoachQuick_{uuid.uuid4().hex[:6]}"
+        digest = get_tts_cache_key(term, lang="de", voice="default", rate="1.0")
+        tts_file = TTS_CACHE_DIR / f"{digest}.mp3"
+        client = TestClient(app)
+        try:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = [[["اختبار سريع", term, None, None, 10]], None, "de"]
+            mock_client = MagicMock()
+            mock_client.get = AsyncMock(return_value=mock_resp)
+            with patch("app.fast_media._get_http_client", return_value=mock_client):
+                r1 = client.post("/api/translate/quick", json={"text": term})
+            self.assertEqual(r1.status_code, 200)
+            self.assertEqual(r1.json()["arabic_meaning"], "اختبار سريع")
+            self.assertFalse(r1.json()["cached"])
+
+            r2 = client.post("/api/translate/quick", json={"text": term})
+            self.assertEqual(r2.status_code, 200)
+            self.assertTrue(r2.json()["cached"])
+
+            fake_mp3 = b"ID3\x03\x00\x00\x00\x00\x00\x00" + (b"\xff\xfb\x90\x00" * 40)
+            mock_tts_resp = MagicMock()
+            mock_tts_resp.status_code = 200
+            mock_tts_resp.content = fake_mp3
+            mock_tts_client = MagicMock()
+            mock_tts_client.get = AsyncMock(return_value=mock_tts_resp)
+            with patch("app.fast_media._get_http_client", return_value=mock_tts_client):
+                t1 = client.get("/api/tts", params={"text": term, "lang": "de"})
+            self.assertEqual(t1.status_code, 200)
+            self.assertEqual(t1.headers.get("x-tts-cache"), "MISS")
+            self.assertIn("immutable", t1.headers.get("cache-control", ""))
+
+            t2 = client.get("/api/tts", params={"text": term, "lang": "de"})
+            self.assertEqual(t2.status_code, 200)
+            self.assertEqual(t2.headers.get("x-tts-cache"), "HIT")
+        finally:
+            conn = get_connection()
+            try:
+                with conn:
+                    conn.execute("DELETE FROM translation_cache WHERE text_lower = ?", (term.lower(),))
+            finally:
+                conn.close()
+            if tts_file.exists():
+                tts_file.unlink()
+
+    def test_v43_separable_verb_validator_and_own_example(self):
+        """Verifies deterministic separable-verb validator & Schema v3 own_example in German Coach."""
+        from pathlib import Path
+        from app.gemini_service import _looks_like_conjugated_sentence, has_unsplit_separable_verb_error
+        from app.synonym_service import SYNONYM_SCHEMA_VERSION, is_synonym_meta_valid, normalize_synonym_meta_list
+
+        self.assertEqual(SYNONYM_SCHEMA_VERSION, 3)
+        self.assertTrue(has_unsplit_separable_verb_error("Die dunklen Wände aufnehmen viel Licht."))
+        self.assertFalse(_looks_like_conjugated_sentence("Die dunklen Wände aufnehmen viel Licht."))
+        self.assertFalse(has_unsplit_separable_verb_error("Die dunklen Wände nehmen viel Licht auf."))
+        self.assertTrue(_looks_like_conjugated_sentence("Die dunklen Wände nehmen viel Licht auf."))
+
+        syns = normalize_synonym_meta_list(
+            [
+                {
+                    "word": "aufnehmen",
+                    "meaning_ar": "يمتص",
+                    "when_short_ar": "امتصاص الضوء أو المعلومات",
+                    "pos": "verb",
+                    "same_pos": True,
+                    "match_pct": 80,
+                    "register": "both",
+                    "fits_main_sentence": True,
+                    "swapped_example": "Die dunklen Wände nehmen viel Licht auf.",
+                    "swapped_example_ar": "الجدران الداكنة تمتص الكثير من الضوء.",
+                    "diff_ar": "شائع وأكثر عمومية.",
+                },
+                {
+                    "word": "aufsaugen",
+                    "meaning_ar": "يتشرب",
+                    "when_short_ar": "امتصاص السوائل كالإسفنجة",
+                    "pos": "verb",
+                    "same_pos": True,
+                    "match_pct": 65,
+                    "register": "both",
+                    "fits_main_sentence": False,
+                    "swapped_example": None,
+                    "swapped_example_ar": None,
+                    "own_example": "Der Schwamm saugt das Wasser schnell auf.",
+                    "own_example_ar": "الإسفنجة تمتص الماء بسرعة.",
+                    "diff_ar": "يستخدم للسوائل فقط.",
+                },
+            ],
+            ["aufnehmen", "aufsaugen"],
+            headword="absorbieren",
+            headword_pos="verb",
+            quick_example="Die dunklen Wände absorbieren viel Licht.",
+        )
+        self.assertIsNotNone(syns)
+        self.assertEqual(syns[0]["schema_version"], 3)
+        self.assertFalse(syns[1]["fits_main_sentence"])
+        self.assertEqual(syns[1]["own_example"], "Der Schwamm saugt das Wasser schnell auf.")
+        self.assertTrue(is_synonym_meta_valid(
+            syns, ["aufnehmen", "aufsaugen"], headword="absorbieren", headword_pos="verb", quick_example="Die dunklen Wände absorbieren viel Licht."
+        ))
+
+        static_dir = Path(__file__).resolve().parent.parent / "app" / "static"
+        self.assertIn("⚠️ لسياق تاني", (static_dir / "app.js").read_text(encoding="utf-8"))
+        self.assertIn("🔁 تركب هنا", (static_dir / "app.js").read_text(encoding="utf-8"))
+        self.assertIn(".syn-own-btn", (static_dir / "styles.css").read_text(encoding="utf-8"))
+
+    def test_503_model_cooldown_skips_unhealthy_model_immediately(self):
+        """Verifies 503 UNAVAILABLE puts the failing model on cooldown, falls back to standard Flash, and recovers via jittered retry when all are cooled."""
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from app.gemini_keys import (
+            SERVICE_UNAVAILABLE_ARABIC_MSG,
+            clear_cooldowns,
+            generate_with_key_rotation,
+            get_available_key_model_pairs,
+            mark_model_unavailable,
+        )
+        from app.gemini_service import DEFAULT_CANDIDATE_MODELS, GeminiServiceError
+
+        self.assertEqual(
+            DEFAULT_CANDIDATE_MODELS,
+            ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash"],
+        )
+
+        clear_cooldowns()
+        calls = []
+
+        class FakeClient:
+            def __init__(self, key):
+                self.key = key
+                self.models = self
+
+            def generate_content(self, model, contents, config):
+                calls.append((self.key, model))
+                if model in ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite"):
+                    raise RuntimeError("503 UNAVAILABLE. This model is currently experiencing high demand.")
+                return SimpleNamespace(text='{"ok": true}')
+
+        try:
+            with patch.dict(os.environ, {"GEMINI_API_KEYS": "keyA_12345678,keyB_12345678", "GEMINI_API_KEY": ""}), \
+                 patch("app.gemini_keys.time.sleep", return_value=None):
+                txt1, err1 = generate_with_key_rotation(
+                    "keyA_12345678",
+                    ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"],
+                    lambda k: FakeClient(k),
+                    contents="test",
+                    config=None,
+                )
+                self.assertEqual(txt1, '{"ok": true}')
+                self.assertIsNone(err1)
+                # Both lite models hit 503 on keyA -> keyB skipped on lite -> fell back cleanly to standard gemini-3.5-flash!
+                self.assertEqual(
+                    calls,
+                    [
+                        ("keyA_12345678", "gemini-3.5-flash-lite"),
+                        ("keyA_12345678", "gemini-3.1-flash-lite"),
+                        ("keyA_12345678", "gemini-3.5-flash"),
+                    ],
+                )
+                avail = get_available_key_model_pairs(
+                    ["keyA_12345678", "keyB_12345678"],
+                    ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"],
+                )
+                self.assertTrue(all(m == "gemini-3.5-flash" for _, m in avail))
+
+                # Even if ALL candidate models are simultaneously in cooldown, jittered retry recovers cleanly!
+                mark_model_unavailable("gemini-3.5-flash", cooldown_seconds=45.0)
+                calls.clear()
+                txt2, err2 = generate_with_key_rotation(
+                    "keyA_12345678",
+                    ["gemini-3.5-flash-lite", "gemini-3.5-flash"],
+                    lambda k: FakeClient(k),
+                    contents="test2",
+                    config=None,
+                )
+                self.assertEqual(txt2, '{"ok": true}')
+                self.assertIsNone(err2)
+                self.assertTrue(len(calls) >= 1)
+
+            # Verify /api/correct maps 503 GeminiServiceError cleanly to Arabic message (ZERO raw JSON!)
+            client = TestClient(app)
+            with patch(
+                "app.main.correct_sentence",
+                side_effect=GeminiServiceError("All candidate Gemini models failed. Last error: 503 UNAVAILABLE"),
+            ):
+                err_res = client.post("/api/correct", json={"text": "Unique_503_Error_Probe_Sentence", "level": "B2", "tone": "du", "force_refresh": True})
+                self.assertEqual(err_res.status_code, 503)
+                detail = err_res.json().get("detail", "")
+                self.assertEqual(detail, SERVICE_UNAVAILABLE_ARABIC_MSG)
+                self.assertNotIn("503 UNAVAILABLE", detail)
+                self.assertNotIn("Gemini API error", detail)
+        finally:
+            clear_cooldowns()
+
+    def test_two_stage_correction_and_async_details_cache_merge(self):
+        """Verifies Stage 1 /api/correct returns fast core correction & Stage 2 /api/correct/details merges radar_rules + examples into cache."""
+        import json
+        import time
+        from unittest.mock import patch
+        client = TestClient(app)
+        sample = f"Ich spreche mit mein Chef {int(time.time())}."
+
+        stage1_json = json.dumps({
+            "is_correct": False,
+            "direct_correction": "Ich spreche mit meinem Chef.",
+            "native_version": "Ich unterhalte mich gerade mit meinem Chef.",
+            "direct_arabic_meaning": "أتحدث مع مديري.",
+            "native_arabic_meaning": "أتحدث حالياً مع مديري.",
+            "summary_ar": "تصحيح حالة الداتيف بعد mit.",
+            "errors": [
+                {
+                    "wrong": "mit mein Chef",
+                    "correct": "mit meinem Chef",
+                    "type": "grammar",
+                    "arabic_trap": False,
+                    "rule_tag": "حرف الجر mit + Dativ",
+                    "reason_ar": "بعد mit نستخدم Dativ لذلك mein تصبح meinem.",
+                }
+            ],
+        })
+        stage2_json = json.dumps({
+            "radar_rules": [
+                {
+                    "segment": "mit meinem Chef",
+                    "level": "B2",
+                    "rule_name": "Präposition mit + Dativ",
+                    "explanation": "يأتي الاسم المذكر بعد mit مجروراً بـ meinem.",
+                    "example_de": "Ich gehe mit meinem Bruder.",
+                    "example_ar": "أذهب مع أخي.",
+                }
+            ],
+            "contextual_examples": ["Ich habe mit meinem Chef telefoniert."],
+        })
+
+        with patch("app.gemini_service._call_gemini_json", side_effect=[stage1_json, stage2_json]):
+            r1 = client.post("/api/correct", json={"text": sample, "level": "B2", "tone": "du"})
+            self.assertEqual(r1.status_code, 200)
+            d1 = r1.json()
+            self.assertFalse(d1["is_correct"])
+            self.assertTrue(d1["details_pending"])
+            self.assertFalse(d1["details_loaded"])
+            self.assertEqual(d1["direct_correction"], "Ich spreche mit meinem Chef.")
+            self.assertEqual(d1["errors"][0]["wrong"], "mit mein Chef")
+            self.assertEqual(d1["errors"][0]["original"], "mit mein Chef")
+            self.assertEqual(d1["errors"][0]["correction"], "mit meinem Chef")
+
+            r2 = client.post("/api/correct/details", json={
+                "original_text": sample,
+                "direct_correction": d1["direct_correction"],
+                "level": "B2",
+                "tone": "du",
+                "correction_id": d1["id"],
+            })
+            self.assertEqual(r2.status_code, 200)
+            d2 = r2.json()
+            self.assertEqual(len(d2["radar_rules"]), 1)
+            self.assertEqual(d2["radar_rules"][0]["rule_name"], "Präposition mit + Dativ")
+            self.assertEqual(d2["contextual_examples"], ["Ich habe mit meinem Chef telefoniert."])
+
+        # Subsequent repeat /api/correct returns cached combined Stage 1 + Stage 2 with zero Gemini calls
+        with patch("app.gemini_service._call_gemini_json", side_effect=AssertionError("Cache should satisfy!")):
+            r3 = client.post("/api/correct", json={"text": sample, "level": "B2", "tone": "du"})
+            self.assertEqual(r3.status_code, 200)
+            d3 = r3.json()
+            self.assertTrue(d3["cached"])
+            self.assertTrue(d3["details_loaded"])
+            self.assertEqual(len(d3["radar_rules"]), 1)
+
+
+    def test_fast_stream_sse_and_cache(self):
+        """Verifies /api/correct/fast-stream streams SSE chunks, parses CORRECT/AR/WORDS, and caches hits."""
+        import json
+        import time
+        from unittest.mock import patch
+        from app.gemini_service import parse_fast_stream_text
+
+        parsed = parse_fast_stream_text(
+            'CORRECT: Ich habe mit meinem Chef gesprochen.\nAR: تحدثت مع مديري.\nWORDS: der Chef = المدير | sprechen = يتحدث'
+        )
+        self.assertEqual(parsed["correct"], "Ich habe mit meinem Chef gesprochen.")
+        self.assertEqual(parsed["ar"], "تحدثت مع مديري.")
+        self.assertEqual(len(parsed["words"]), 2)
+        self.assertEqual(parsed["words"][0]["word"], "der Chef")
+
+        sample = f"die meistert was bedeutet gemeistert {int(time.time())}"
+        fake_chunks = [
+            {"delta": "CORRECT: Gemeistert bedeutet erfolgreich bewältigt.\n", "model": "gemini-3.5-flash-lite", "provider": "gemini"},
+            {"delta": "AR: تعني أتقن أو تغلّب على بنجاح.\nWORDS: meistern = يتقن | gemeistert = مُتقَن / متغلَّب عليه", "model": "gemini-3.5-flash-lite", "provider": "gemini"},
+        ]
+
+        client = TestClient(app)
+        with patch("app.main.iter_fast_correction_chunks", return_value=iter(fake_chunks)):
+            res = client.post("/api/correct/fast-stream", json={"text": sample, "level": "B2", "tone": "du"})
+            self.assertEqual(res.status_code, 200)
+            self.assertIn("text/event-stream", res.headers["content-type"])
+            events = [
+                json.loads(ln[5:].strip())
+                for ln in res.text.splitlines()
+                if ln.strip().startswith("data:")
+            ]
+            done_ev = next(e for e in events if e.get("type") == "done")
+            self.assertFalse(done_ev["cached"])
+            self.assertIn("Gemeistert", done_ev["correct"])
+            self.assertGreaterEqual(len(done_ev["words"]), 2)
+
+        # Repeat request hits SQLite fast cache with zero LLM stream calls
+        with patch("app.main.iter_fast_correction_chunks", side_effect=AssertionError("Should use fast cache")):
+            res2 = client.post("/api/correct/fast-stream", json={"text": sample, "level": "B2", "tone": "du"})
+            self.assertEqual(res2.status_code, 200)
+            events2 = [
+                json.loads(ln[5:].strip())
+                for ln in res2.text.splitlines()
+                if ln.strip().startswith("data:")
+            ]
+            self.assertTrue(events2[-1]["cached"])
+            self.assertIn("Gemeistert", events2[-1]["correct"])
+
 
 if __name__ == "__main__":
     unittest.main()

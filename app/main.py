@@ -11,7 +11,7 @@ import httpx
 from fastapi import FastAPI, Request, Response, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
@@ -115,6 +115,10 @@ async def enforce_no_cache_headers(request: Request, call_next):
     if request.url.path.startswith("/api/tts") or request.url.path.startswith("/en/api/tts"):
         if "cache-control" not in response.headers:
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+    if request.url.path.startswith("/api/correct/fast-stream"):
+        response.headers["Cache-Control"] = "no-cache, no-transform"
+        response.headers["X-Accel-Buffering"] = "no"
         return response
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     response.headers["Pragma"] = "no-cache"
@@ -282,9 +286,9 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v41")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v42")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v44"))
-    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v47")
+    de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v48")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
     en_coach_ver = await _fetch_upstream_version(EN_COACH_URL, portal_ver)
     return {
@@ -324,6 +328,57 @@ async def proxy_export(path: str, request: Request):
 @app.api_route("/api/vocab{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
 async def proxy_vocab(path: str, request: Request):
     return await forward_request(VOCAB_URL, request)
+
+
+@app.api_route("/api/correct/fast-stream", methods=["POST", "OPTIONS"])
+async def proxy_correct_fast_stream(request: Request):
+    if request.method == "OPTIONS":
+        return await forward_request(COACH_URL, request)
+
+    url = f"{COACH_URL}{request.url.path}"
+    if request.url.query:
+        url += f"?{request.url.query}"
+    headers = dict(request.headers)
+    headers.pop("host", None)
+    headers.pop("content-length", None)
+    headers.pop("accept-encoding", None)
+    body = await request.body()
+
+    client = httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=5.0))
+    stream_cm = client.stream(method=request.method, url=url, headers=headers, content=body)
+    try:
+        resp = await stream_cm.__aenter__()
+    except Exception as e:
+        await client.aclose()
+        logger.error(f"Error streaming {request.method} {url}: {e}")
+        return JSONResponse(
+            {"error": "Upstream service unreachable", "details": str(e), "target": COACH_URL},
+            status_code=status.HTTP_502_BAD_GATEWAY,
+        )
+
+    async def iter_upstream():
+        try:
+            async for chunk in resp.aiter_raw():
+                if chunk:
+                    yield chunk
+        finally:
+            await stream_cm.__aexit__(None, None, None)
+            await client.aclose()
+
+    return StreamingResponse(
+        iter_upstream(),
+        status_code=resp.status_code,
+        media_type=resp.headers.get("content-type", "text/event-stream"),
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.api_route("/api/correct/details", methods=["POST", "OPTIONS"])
+async def proxy_correct_details(request: Request):
+    return await forward_request(COACH_URL, request)
 
 
 @app.api_route("/api/correct", methods=["POST", "OPTIONS"])

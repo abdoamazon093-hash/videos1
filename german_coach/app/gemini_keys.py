@@ -86,6 +86,9 @@ def is_model_unavailable_error(err_or_text: object) -> bool:
             "DEADLINE_EXCEEDED",
             "TIMED OUT",
             "TIMEOUT",
+            "READTIMEOUT",
+            "CONNECTTIMEOUT",
+            "CONNECTERROR",
             "404",
             "NOT_FOUND",
         )
@@ -244,12 +247,29 @@ def generate_with_key_rotation(
     def _try_pair(api_key: str, model_name: str) -> Optional[str]:
         client = client_factory(api_key)
         eff_config = config_builder(model_name) if callable(config_builder) else config
-        resp = client.models.generate_content(
-            model=model_name,
-            contents=contents,
-            config=eff_config,
-        )
-        return getattr(resp, "text", None) if resp else None
+        try:
+            resp = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=eff_config,
+            )
+            return getattr(resp, "text", None) if resp else None
+        except Exception as cfg_err:
+            err_upper = str(cfg_err or "").upper()
+            if (
+                ("400" in err_upper or "INVALID_ARGUMENT" in err_upper)
+                and "THINKING" in err_upper
+                and eff_config is not None
+                and getattr(eff_config, "thinking_config", None) is not None
+            ):
+                cloned = eff_config.model_copy(update={"thinking_config": None})
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=cloned,
+                )
+                return getattr(resp, "text", None) if resp else None
+            raise
 
     for api_key, model_name in pairs:
         now = time.monotonic()
