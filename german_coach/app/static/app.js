@@ -27,6 +27,8 @@
     lastDirectTranslation: null,
     speechResultOffset: 0,
     turnSubmittedForCurrentBuffer: false,
+    pendingVoiceCue: null,
+    voiceCueAudioCtx: null,
     sec4Filter: 'all', // 'all' | 'logic_l1' | 'grammar' | 'style'
     fastResult: null,
     fullLoadedKey: '',
@@ -498,13 +500,53 @@
     'auf arabisch',
     'zu arabisch',
     'wechsel zu arabisch',
+    'arabi',
+    'arabie',
+    'araby',
+    'arabiya',
+    'arab',
+    'عربي',
   ]);
 
   const LANG_SWITCH_AR_TO_DE = new Set([
     'الماني',
+    'المانيه',
     'حول الماني',
     'بالالماني',
+    'deutsch',
   ]);
+
+  function playVoiceCue(type = 'reset') {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!state.voiceCueAudioCtx || state.voiceCueAudioCtx.state === 'closed') {
+        state.voiceCueAudioCtx = new AudioCtx();
+      }
+      const ctx = state.voiceCueAudioCtx;
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        try { ctx.resume(); } catch {}
+      }
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime || 0;
+      // Soft distinct pitches: 'de' higher than 'ar'; 'reset' warm gentle chime
+      const freq = type === 'de' ? 840 : (type === 'ar' ? 620 : 540);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      if (type === 'reset') {
+        osc.frequency.setValueAtTime(660, now + 0.04);
+      }
+      gain.gain.setValueAtTime(0.06, now);
+      if (typeof gain.gain.exponentialRampToValueAtTime === 'function') {
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      }
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.085);
+    } catch (_) {}
+  }
 
   function matchLanguageSwitchCommand(rawText, activeMicLang) {
     const norm = normalizeVoiceCommandText(rawText);
@@ -585,6 +627,7 @@
     if (!targetLang || (targetLang !== 'de-DE' && targetLang !== 'ar-EG')) return;
     clearTimeout(state.silenceTimer);
     clearDirectTranslationTimers();
+    clearTimeout(state.micRestartTimer);
     state.activeMicLang = targetLang;
     state.isRecording = true;
 
@@ -597,7 +640,7 @@
       }
       if (btnMicAr) btnMicAr.classList.add('active-recording');
       if (btnMicDe) btnMicDe.classList.remove('active-recording');
-      showToast('🇪🇬 تم التحويل للمايك العربي', 2000);
+      state.pendingVoiceCue = { type: 'ar', toast: '🇪🇬 المايك العربي جاهز' };
     } else {
       if (state.inputMode === 'ar-de') {
         if (mainInput) mainInput.value = '';
@@ -607,7 +650,7 @@
       }
       if (btnMicDe) btnMicDe.classList.add('active-recording');
       if (btnMicAr) btnMicAr.classList.remove('active-recording');
-      showToast('🇩🇪 تم التحويل للمايك الألماني', 2000);
+      state.pendingVoiceCue = { type: 'de', toast: '🇩🇪 المايك الألماني جاهز' };
     }
 
     resetMicSilenceTimer();
@@ -697,6 +740,12 @@
           btnMicAr.classList.add('active-recording');
           btnMicDe.classList.remove('active-recording');
         }
+        if (state.pendingVoiceCue && state.pendingVoiceCue.type === (langCode === 'ar-EG' ? 'ar' : 'de')) {
+          const cue = state.pendingVoiceCue;
+          state.pendingVoiceCue = null;
+          playVoiceCue(cue.type);
+          showToast(cue.toast, 2000);
+        }
         updateLiveStatus('🎙️ المايك متصل ويستمع الآن...');
       };
 
@@ -747,6 +796,7 @@
           state.speechResultOffset = event.results.length;
           const activeLang = state.activeMicLang || langCode || 'de-DE';
           resetConversationWorkspace({ toastMessage: '🧹 تم تصفير المحادثة', toastDuration: 1800 });
+          playVoiceCue('reset');
           if (state.isRecording) {
             resetMicSilenceTimer();
             startRecordingSession(activeLang);
@@ -866,6 +916,7 @@
 
   function startRecordingSession(langCode) {
     if (!langCode) return;
+    clearTimeout(state.micRestartTimer);
     state.speechResultOffset = 0;
     // Clean up previous instance cleanly
     if (state.recognition) {
