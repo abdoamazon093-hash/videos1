@@ -20,7 +20,10 @@
       ? localStorage.getItem('coach_input_mode')
       : 'correct', // 'correct' | 'de-ar' | 'ar-de'
     micEngine: 'browser',
+    directTransTimer: null,
     directTransAbortController: null,
+    directTransInFlightKey: '',
+    lastTranslatedKey: '',
     lastDirectTranslation: null,
     sec4Filter: 'all', // 'all' | 'logic_l1' | 'grammar' | 'style'
     fastResult: null,
@@ -445,13 +448,53 @@
 
   // 10-Second Inactivity Auto-Stop Timer (flushes any unsubmitted speech cleanly)
   const MIC_IDLE_AUTOSTOP_MS = 10000;
+  const DIRECT_TRANS_FINAL_COALESCE_MS = 150;
+  const DIRECT_TRANS_PAUSE_DEBOUNCE_MS = 500;
+
+  function normalizeDirectMode(mode) {
+    if (mode === 'de_to_ar' || mode === 'de-ar') return 'de-ar';
+    if (mode === 'ar_to_de' || mode === 'ar-de') return 'ar-de';
+    return 'correct';
+  }
+
+  function isDirectTranslationMode() {
+    return state.inputMode === 'de-ar' || state.inputMode === 'ar-de';
+  }
+
+  function buildDirectTranslationKey(mode, rawText) {
+    const normMode = normalizeDirectMode(mode);
+    const normalizedText = String(rawText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    return `${normMode}::${normalizedText}`;
+  }
+
+  function clearDirectTranslationTimers() {
+    clearTimeout(state.directTransTimer);
+    state.directTransTimer = null;
+  }
+
+  function flushPendingDirectTranslationIfAny() {
+    if (!isDirectTranslationMode()) return false;
+    const pendingText = mainInput ? mainInput.value.trim() : '';
+    if (pendingText.length < 2) return false;
+    const key = buildDirectTranslationKey(state.inputMode, pendingText);
+    if (key === state.lastTranslatedKey || key === state.directTransInFlightKey) return false;
+    clearDirectTranslationTimers();
+    clearTimeout(state.typingTimer);
+    clearTimeout(state.silenceTimer);
+    submitDirectTranslation(true);
+    return true;
+  }
 
   function flushPendingTranscriptAndAutoStopMic() {
     if (!state.isRecording) return;
-    const pendingText = mainInput ? mainInput.value.trim() : '';
-    if ((state.autoCorrectEnabled || state.inputMode !== 'correct') && pendingText.length >= 2 && pendingText !== state.lastSubmittedText) {
-      clearTimeout(state.silenceTimer);
-      handleActiveInputSubmit(true, true);
+    if (isDirectTranslationMode()) {
+      flushPendingDirectTranslationIfAny();
+    } else {
+      const pendingText = mainInput ? mainInput.value.trim() : '';
+      if (state.autoCorrectEnabled && pendingText.length >= 2 && pendingText !== state.lastSubmittedText) {
+        clearTimeout(state.silenceTimer);
+        handleActiveInputSubmit(true, true);
+      }
     }
     stopRecording(true);
     showToast('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت', 2500);
@@ -528,6 +571,7 @@
       rec.onspeechstart = () => {
         resetMicSilenceTimer();
         clearTimeout(state.silenceTimer); // User resumed speaking: cancel pending auto-correction
+        clearDirectTranslationTimers();
         updateLiveStatus('🗣️ تم التقاط صوت كلام...');
       };
 
@@ -548,8 +592,10 @@
           }
         }
 
+        const hasFinalChunk = Boolean(finalChunk.trim());
+
         // Accumulate finalized speech segments
-        if (finalChunk.trim()) {
+        if (hasFinalChunk) {
           state.accumulatedSpeech = (state.accumulatedSpeech ? state.accumulatedSpeech + ' ' : '') + finalChunk.trim();
         }
 
@@ -562,6 +608,25 @@
           updateLiveStatus('⚡ جاهز للتصحيح التلقائي');
         }
 
+        // Zero-Gemini Hands-Free Instant Auto-Translation in direct translation modes
+        if (isDirectTranslationMode()) {
+          clearDirectTranslationTimers();
+          clearTimeout(state.silenceTimer);
+          const textToSubmit = mainInput.value.trim();
+          if (textToSubmit.length >= 2) {
+            const candidateKey = buildDirectTranslationKey(state.inputMode, textToSubmit);
+            if (candidateKey !== state.lastTranslatedKey && candidateKey !== state.directTransInFlightKey) {
+              const delayMs = hasFinalChunk ? DIRECT_TRANS_FINAL_COALESCE_MS : DIRECT_TRANS_PAUSE_DEBOUNCE_MS;
+              state.directTransTimer = setTimeout(() => {
+                if (!state.isTtsSpeaking && isDirectTranslationMode()) {
+                  submitDirectTranslation(true);
+                }
+              }, delayMs);
+            }
+          }
+          return;
+        }
+
         if (!state.autoCorrectEnabled && state.inputMode === 'correct') return;
 
         // Reset silence timer on any speech event (cancels premature mid-sentence submissions)
@@ -569,9 +634,8 @@
 
         // Debounce: Wait for configured silence delay before sending
         const textToSubmit = mainInput.value.trim();
-        const minLen = state.inputMode === 'correct' ? 3 : 2;
-        if (textToSubmit.length >= minLen && textToSubmit !== state.lastSubmittedText) {
-          const delayMs = state.inputMode === 'correct' ? (state.silenceDelayMs || 1200) : 650;
+        if (textToSubmit.length >= 3 && textToSubmit !== state.lastSubmittedText) {
+          const delayMs = state.silenceDelayMs || 1200;
           state.silenceTimer = setTimeout(() => {
             if (!state.isTtsSpeaking) {
               handleActiveInputSubmit(true, true);
@@ -596,6 +660,9 @@
       };
 
       rec.onend = () => {
+        // Immediately translate any trailing spoken text in direct translation modes
+        flushPendingDirectTranslationIfAny();
+
         // Stop if 10 seconds of silence elapsed
         if (state.lastSpeechTimestamp > 0 && Date.now() - state.lastSpeechTimestamp >= MIC_IDLE_AUTOSTOP_MS) {
           flushPendingTranscriptAndAutoStopMic();
@@ -667,6 +734,13 @@
       stopRecording(true);
     }
 
+    // Auto-align translation direction if the user taps 🇩🇪/🇪🇬 mic while inside a direct translation tab
+    if (state.inputMode === 'ar-de' && langCode === 'de-DE') {
+      setInputMode('de-ar', { autoTranslateExisting: false });
+    } else if (state.inputMode === 'de-ar' && langCode === 'ar-EG') {
+      setInputMode('ar-de', { autoTranslateExisting: false });
+    }
+
     // Locked permanently to Browser Web Speech API
     enforceBrowserMicLock();
     state.accumulatedSpeech = mainInput.value.trim();
@@ -680,10 +754,12 @@
   }
 
   function stopRecording(keepSpeaking = false) {
+    flushPendingDirectTranslationIfAny();
     state.isRecording = false;
     state.activeMicLang = null;
     clearMicSilenceTimer();
     clearTimeout(state.silenceTimer);
+    clearDirectTranslationTimers();
     clearTimeout(state.micRestartTimer);
     if (!keepSpeaking) {
       stopSpeaking();
@@ -1167,20 +1243,42 @@
   }
 
   async function submitDirectTranslation(isAuto = false) {
+    if (!isDirectTranslationMode()) return;
+
     const cleanText = mainInput ? mainInput.value.trim() : '';
     if (!cleanText) {
+      state.lastTranslatedKey = '';
+      if (state.directTransAbortController) {
+        try { state.directTransAbortController.abort(); } catch {}
+        state.directTransAbortController = null;
+        state.directTransInFlightKey = '';
+      }
       if (!isAuto) showToast('يرجى كتابة أو نطق نص للترجمة أولاً.', 2000);
+      return;
+    }
+
+    const requestKey = buildDirectTranslationKey(state.inputMode, cleanText);
+    if (requestKey === state.lastTranslatedKey && state.lastDirectTranslation && state.lastDirectTranslation.translatedText) {
+      return;
+    }
+    if (requestKey === state.directTransInFlightKey) {
       return;
     }
 
     const sourceLang = state.inputMode === 'ar-de' ? 'ar' : 'de';
     const targetLang = sourceLang === 'ar' ? 'de' : 'ar';
-    const localKey = `${sourceLang}|${targetLang}|${cleanText.toLowerCase()}`;
+    const localKey = `${sourceLang}|${targetLang}|${cleanText.replace(/\s+/g, ' ').trim().toLowerCase()}`;
     state.lastSubmittedText = cleanText;
 
     // Layer 1: Browser localStorage instant cache
     const localHit = getDirectTransLocalCache(localKey);
     if (localHit) {
+      if (state.directTransAbortController) {
+        try { state.directTransAbortController.abort(); } catch {}
+        state.directTransAbortController = null;
+        state.directTransInFlightKey = '';
+      }
+      state.lastTranslatedKey = requestKey;
       state.lastDirectTranslation = {
         sourceText: cleanText,
         translatedText: localHit,
@@ -1200,8 +1298,9 @@
     }
     const ctrl = new AbortController();
     state.directTransAbortController = ctrl;
+    state.directTransInFlightKey = requestKey;
 
-    if (btnSubmitCorrect) btnSubmitCorrect.disabled = true;
+    if (!isAuto && btnSubmitCorrect) btnSubmitCorrect.disabled = true;
     if (spinnerCorrect) spinnerCorrect.style.display = 'inline-block';
     updateLiveStatus('🌐 جاري الترجمة الفورية (بدون Gemini)...');
 
@@ -1214,9 +1313,12 @@
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (ctrl.signal.aborted || !isDirectTranslationMode()) return;
+
       const translated = String(data.translated_text || data.arabic_meaning || '').trim();
       if (translated) {
         saveDirectTransLocalCache(localKey, translated);
+        state.lastTranslatedKey = requestKey;
       }
       state.lastDirectTranslation = {
         sourceText: cleanText,
@@ -1234,34 +1336,55 @@
       console.warn('Direct translation error:', err);
       showToast('⚠️ تعذرت الترجمة الفورية حالياً.', 2200);
     } finally {
-      if (btnSubmitCorrect) btnSubmitCorrect.disabled = false;
-      if (spinnerCorrect) spinnerCorrect.style.display = 'none';
-      if (state.directTransAbortController === ctrl) state.directTransAbortController = null;
+      if (state.directTransAbortController === ctrl) {
+        if (btnSubmitCorrect) btnSubmitCorrect.disabled = false;
+        if (spinnerCorrect) spinnerCorrect.style.display = 'none';
+        state.directTransAbortController = null;
+        state.directTransInFlightKey = '';
+      }
     }
   }
 
-  function setInputMode(nextMode) {
-    const normalized = ['correct', 'de-ar', 'ar-de'].includes(nextMode) ? nextMode : 'correct';
+  function setInputMode(nextMode, options = {}) {
+    const normalized = normalizeDirectMode(nextMode);
+    const prevMode = state.inputMode;
     state.inputMode = normalized;
     state.lastSubmittedText = '';
+    state.lastTranslatedKey = '';
+    clearDirectTranslationTimers();
+    clearTimeout(state.typingTimer);
+    clearTimeout(state.silenceTimer);
+    if (state.directTransAbortController && prevMode !== normalized) {
+      try { state.directTransAbortController.abort(); } catch {}
+      state.directTransAbortController = null;
+      state.directTransInFlightKey = '';
+    }
+    if (prevMode !== normalized) {
+      state.lastDirectTranslation = null;
+    }
     try { localStorage.setItem('coach_input_mode', normalized); } catch (_) {}
     applyInputModeUI();
     const cur = mainInput ? mainInput.value.trim() : '';
-    if (normalized !== 'correct' && cur.length >= 2) {
+    if (options.autoTranslateExisting !== false && normalized !== 'correct' && cur.length >= 2) {
       submitDirectTranslation(true);
     }
   }
 
   function handleActiveInputSubmit(isAuto = false, isFromSpeech = false) {
-    if (state.inputMode === 'de-ar' || state.inputMode === 'ar-de') {
+    if (isDirectTranslationMode()) {
       clearTimeout(state.typingTimer);
       clearTimeout(state.silenceTimer);
+      clearDirectTranslationTimers();
       return submitDirectTranslation(isAuto);
     }
     return submitCorrection(isAuto, isFromSpeech);
   }
 
   async function submitCorrection(isAuto = false, isFromSpeech = false, forceMode = null) {
+    if (!forceMode && isDirectTranslationMode()) {
+      clearDirectTranslationTimers();
+      return submitDirectTranslation(isAuto);
+    }
     const fullText = mainInput.value.trim();
     if (!fullText) {
       if (!isAuto) showToast('يرجى كتابة أو نطق جملة أولاً.', 2000);
@@ -3990,6 +4113,15 @@
       state.fullLoadedKey = '';
       clearTimeout(state.typingTimer);
       clearTimeout(state.silenceTimer);
+      clearDirectTranslationTimers();
+      if (state.directTransAbortController) {
+        try {
+          state.directTransAbortController.abort();
+        } catch {}
+        state.directTransAbortController = null;
+        state.directTransInFlightKey = '';
+      }
+      state.lastTranslatedKey = '';
       if (state.currentAbortController) {
         try {
           state.currentAbortController.abort();
@@ -4025,16 +4157,38 @@
     // Real-time Auto-Submit while typing (Routes strictly by active input mode)
     mainInput.addEventListener('input', () => {
       state.accumulatedSpeech = mainInput.value.trim();
-      const isDirectMode = state.inputMode === 'de-ar' || state.inputMode === 'ar-de';
+      const isDirectMode = isDirectTranslationMode();
       if (!isDirectMode && !state.autoCorrectEnabled) return;
 
       clearTimeout(state.typingTimer);
+      clearDirectTranslationTimers();
       const text = mainInput.value.trim();
-      const minLen = isDirectMode ? 2 : 3;
-      if (text.length < minLen) return;
 
+      if (isDirectMode) {
+        if (text.length < 2) {
+          if (!text) {
+            state.lastTranslatedKey = '';
+            state.lastDirectTranslation = null;
+            if (state.directTransAbortController) {
+              try { state.directTransAbortController.abort(); } catch {}
+              state.directTransAbortController = null;
+              state.directTransInFlightKey = '';
+            }
+            applyInputModeUI();
+          }
+          return;
+        }
+        state.directTransTimer = setTimeout(() => {
+          if (isDirectTranslationMode()) {
+            submitDirectTranslation(true);
+          }
+        }, DIRECT_TRANS_PAUSE_DEBOUNCE_MS);
+        return;
+      }
+
+      if (text.length < 3) return;
       const isSentenceEnd = /[.!?؟\n]$/.test(text);
-      const delay = isDirectMode ? 450 : (isSentenceEnd ? 800 : 1200);
+      const delay = isSentenceEnd ? 800 : 1200;
 
       state.typingTimer = setTimeout(() => {
         if (text !== state.lastSubmittedText) {
@@ -4048,6 +4202,7 @@
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         clearTimeout(state.typingTimer);
+        clearDirectTranslationTimers();
         handleActiveInputSubmit(false, false);
       }
     });

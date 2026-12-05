@@ -61,13 +61,17 @@ def test_coach_static_assets(client):
     assert "fetchCorrectionDetailsAsync" in res_js.text
     assert "submitFastStreamCorrection" in res_js.text
     assert "MIC_IDLE_AUTOSTOP_MS = 10000" in res_js.text
+    assert "DIRECT_TRANS_FINAL_COALESCE_MS = 150" in res_js.text
+    assert "DIRECT_TRANS_PAUSE_DEBOUNCE_MS = 500" in res_js.text
+    assert "buildDirectTranslationKey" in res_js.text
+    assert "flushPendingDirectTranslationIfAny" in res_js.text
 
 def test_coach_view(client):
     response = client.get("/coach/")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "German Coach" in response.text
-    assert "(v51)" in response.text
+    assert "(v52)" in response.text
     fav = client.get("/favicon.ico")
     assert fav.status_code == 200
     assert "svg" in fav.headers.get("content-type", "")
