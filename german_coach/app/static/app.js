@@ -25,6 +25,8 @@
     directTransInFlightKey: '',
     lastTranslatedKey: '',
     lastDirectTranslation: null,
+    speechResultOffset: 0,
+    turnSubmittedForCurrentBuffer: false,
     sec4Filter: 'all', // 'all' | 'logic_l1' | 'grammar' | 'style'
     fastResult: null,
     fullLoadedKey: '',
@@ -472,6 +474,146 @@
     state.directTransTimer = null;
   }
 
+  function normalizeVoiceCommandText(raw) {
+    return String(raw || '')
+      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+      .replace(/[\u064B-\u065F\u0670]/g, '')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function matchesResetVoiceCommand(rawText) {
+    const norm = normalizeVoiceCommandText(rawText);
+    if (!norm) return false;
+    return /(?:^|\s)(?:1\s*2\s*3|eins\s+zwei\s+drei|واحد\s+(?:اثنين|اتنين)\s+(?:ثلاثه|ثلاث|تلاته))$/.test(norm);
+  }
+
+  const LANG_SWITCH_DE_TO_AR = new Set([
+    'arabisch',
+    'auf arabisch',
+    'zu arabisch',
+    'wechsel zu arabisch',
+  ]);
+
+  const LANG_SWITCH_AR_TO_DE = new Set([
+    'الماني',
+    'حول الماني',
+    'بالالماني',
+  ]);
+
+  function matchLanguageSwitchCommand(rawText, activeMicLang) {
+    const norm = normalizeVoiceCommandText(rawText);
+    if (!norm) return null;
+    const words = norm.split(' ').filter(Boolean);
+    if (words.length < 1 || words.length > 3) return null;
+    const joined = words.join(' ');
+    if (activeMicLang === 'de-DE' && LANG_SWITCH_DE_TO_AR.has(joined)) {
+      return 'ar-EG';
+    }
+    if (activeMicLang === 'ar-EG' && LANG_SWITCH_AR_TO_DE.has(joined)) {
+      return 'de-DE';
+    }
+    return null;
+  }
+
+  function detectDominantTextScript(rawText) {
+    const s = String(rawText || '');
+    const arMatches = s.match(/[\u0600-\u06FF]/g) || [];
+    const deMatches = s.match(/[A-Za-zÄÖÜäöüß]/g) || [];
+    if (arMatches.length === 0 && deMatches.length === 0) return null;
+    if (arMatches.length > deMatches.length && (arMatches.length >= 2 || deMatches.length === 0)) return 'ar';
+    if (deMatches.length > arMatches.length && (deMatches.length >= 2 || arMatches.length === 0)) return 'de';
+    return null;
+  }
+
+  function resetConversationWorkspace(options = {}) {
+    if (mainInput) mainInput.value = '';
+    state.accumulatedSpeech = '';
+    state.lastSubmittedText = '';
+    state.lastProcessedLength = 0;
+    state.turnSubmittedForCurrentBuffer = false;
+    state.sessionPassages = [];
+    state.fastResult = null;
+    state.fullLoadedKey = '';
+    clearTimeout(state.typingTimer);
+    clearTimeout(state.silenceTimer);
+    clearDirectTranslationTimers();
+    if (state.directTransAbortController) {
+      try { state.directTransAbortController.abort(); } catch {}
+      state.directTransAbortController = null;
+      state.directTransInFlightKey = '';
+    }
+    state.lastTranslatedKey = '';
+    if (state.currentAbortController) {
+      try { state.currentAbortController.abort(); } catch {}
+      state.currentAbortController = null;
+    }
+    if (state.detailsAbortController) {
+      try { state.detailsAbortController.abort(); } catch {}
+      state.detailsAbortController = null;
+    }
+    state.correctionRequestId++;
+
+    renderSection2();
+    renderSection3();
+    renderSection4();
+    renderSection5();
+
+    if (wordInspector) wordInspector.classList.remove('show');
+    state.lastCorrection = null;
+
+    state.sessionSentences = 0;
+    state.sessionErrors = 0;
+    state.sessionCorrect = 0;
+    state.lastDirectTranslation = null;
+    if (directTransMeta) directTransMeta.textContent = '';
+    if (directTransResult) directTransResult.textContent = '';
+    updateLatencyBadge('');
+    applyInputModeUI();
+
+    if (options.toastMessage) {
+      showToast(options.toastMessage, options.toastDuration || 1800);
+    }
+  }
+
+  function switchActiveMicLanguage(targetLang) {
+    if (!targetLang || (targetLang !== 'de-DE' && targetLang !== 'ar-EG')) return;
+    clearTimeout(state.silenceTimer);
+    clearDirectTranslationTimers();
+    state.activeMicLang = targetLang;
+    state.isRecording = true;
+
+    if (targetLang === 'ar-EG') {
+      if (state.inputMode === 'de-ar') {
+        if (mainInput) mainInput.value = '';
+        state.accumulatedSpeech = '';
+        state.turnSubmittedForCurrentBuffer = false;
+        setInputMode('ar-de', { autoTranslateExisting: false });
+      }
+      if (btnMicAr) btnMicAr.classList.add('active-recording');
+      if (btnMicDe) btnMicDe.classList.remove('active-recording');
+      showToast('🇪🇬 تم التحويل للمايك العربي', 2000);
+    } else {
+      if (state.inputMode === 'ar-de') {
+        if (mainInput) mainInput.value = '';
+        state.accumulatedSpeech = '';
+        state.turnSubmittedForCurrentBuffer = false;
+        setInputMode('de-ar', { autoTranslateExisting: false });
+      }
+      if (btnMicDe) btnMicDe.classList.add('active-recording');
+      if (btnMicAr) btnMicAr.classList.remove('active-recording');
+      showToast('🇩🇪 تم التحويل للمايك الألماني', 2000);
+    }
+
+    resetMicSilenceTimer();
+    startRecordingSession(targetLang);
+  }
+
   function flushPendingDirectTranslationIfAny() {
     if (!isDirectTranslationMode()) return false;
     const pendingText = mainInput ? mainInput.value.trim() : '';
@@ -579,17 +721,48 @@
         if (state.isTtsSpeaking) return;
         resetMicSilenceTimer();
 
+        const startIdx = Math.max(event.resultIndex || 0, state.speechResultOffset || 0);
         let finalChunk = '';
         let interimChunk = '';
 
-        for (let i = event.resultIndex; i < event.results.length; i++) {
+        for (let i = startIdx; i < event.results.length; i++) {
           const item = event.results[i];
-          const text = item[0].transcript;
+          const text = String(item[0].transcript || '');
           if (item.isFinal) {
-            finalChunk += text;
+            finalChunk += (finalChunk && text && !/\s$/.test(finalChunk) && !/^\s/.test(text) ? ' ' : '') + text;
           } else {
-            interimChunk += text;
+            interimChunk += (interimChunk && text && !/\s$/.test(interimChunk) && !/^\s/.test(text) ? ' ' : '') + text;
           }
+        }
+
+        if (!finalChunk.trim() && !interimChunk.trim()) {
+          return;
+        }
+
+        const latestDelta = (finalChunk + ' ' + interimChunk).trim();
+        const combinedBeforeCheck = ((state.accumulatedSpeech ? state.accumulatedSpeech + ' ' : '') + latestDelta).trim();
+
+        // Voice Command 1: Instant Clean Conversation Reset ("1 2 3" / "eins zwei drei" / "واحد اتنين تلاتة")
+        if (matchesResetVoiceCommand(latestDelta) || matchesResetVoiceCommand(combinedBeforeCheck)) {
+          state.speechResultOffset = event.results.length;
+          const activeLang = state.activeMicLang || langCode || 'de-DE';
+          resetConversationWorkspace({ toastMessage: '🧹 تم تصفير المحادثة', toastDuration: 1800 });
+          if (state.isRecording) {
+            resetMicSilenceTimer();
+            startRecordingSession(activeLang);
+          }
+          return;
+        }
+
+        // Voice Command 2: Safe Short-Utterance Mic Language Switch (<= 3 words, no mid-sentence false triggers)
+        const switchCandidate = (!state.accumulatedSpeech || state.turnSubmittedForCurrentBuffer)
+          ? latestDelta
+          : combinedBeforeCheck;
+        const nextMicLang = matchLanguageSwitchCommand(switchCandidate, state.activeMicLang || langCode);
+        if (nextMicLang) {
+          state.speechResultOffset = event.results.length;
+          switchActiveMicLanguage(nextMicLang);
+          return;
         }
 
         const hasFinalChunk = Boolean(finalChunk.trim());
@@ -598,6 +771,7 @@
         if (hasFinalChunk) {
           state.accumulatedSpeech = (state.accumulatedSpeech ? state.accumulatedSpeech + ' ' : '') + finalChunk.trim();
         }
+        state.turnSubmittedForCurrentBuffer = false;
 
         const currentDisplay = (state.accumulatedSpeech ? state.accumulatedSpeech + ' ' : '') + interimChunk;
         mainInput.value = currentDisplay.trim();
@@ -692,6 +866,7 @@
 
   function startRecordingSession(langCode) {
     if (!langCode) return;
+    state.speechResultOffset = 0;
     // Clean up previous instance cleanly
     if (state.recognition) {
       try {
@@ -1257,8 +1432,21 @@
       return;
     }
 
+    // Automatic script detection for typed/pasted text inside direct translation modes (Zero AI)
+    const detectedScript = detectDominantTextScript(cleanText);
+    if (detectedScript === 'ar' && state.inputMode === 'de-ar') {
+      state.inputMode = 'ar-de';
+      try { localStorage.setItem('coach_input_mode', 'ar-de'); } catch (_) {}
+      applyInputModeUI();
+    } else if (detectedScript === 'de' && state.inputMode === 'ar-de') {
+      state.inputMode = 'de-ar';
+      try { localStorage.setItem('coach_input_mode', 'de-ar'); } catch (_) {}
+      applyInputModeUI();
+    }
+
     const requestKey = buildDirectTranslationKey(state.inputMode, cleanText);
     if (requestKey === state.lastTranslatedKey && state.lastDirectTranslation && state.lastDirectTranslation.translatedText) {
+      state.turnSubmittedForCurrentBuffer = true;
       return;
     }
     if (requestKey === state.directTransInFlightKey) {
@@ -1269,6 +1457,7 @@
     const targetLang = sourceLang === 'ar' ? 'de' : 'ar';
     const localKey = `${sourceLang}|${targetLang}|${cleanText.replace(/\s+/g, ' ').trim().toLowerCase()}`;
     state.lastSubmittedText = cleanText;
+    state.turnSubmittedForCurrentBuffer = true;
 
     // Layer 1: Browser localStorage instant cache
     const localHit = getDirectTransLocalCache(localKey);
@@ -1414,6 +1603,7 @@
     state.currentAbortController = new AbortController();
     const requestId = ++state.correctionRequestId;
     state.lastSubmittedText = textToSubmit;
+    state.turnSubmittedForCurrentBuffer = true;
 
     const targetMode = forceMode || state.activeSec3Tab || 'fast';
     const isFastMode = targetMode === 'fast';
@@ -4104,51 +4294,7 @@
 
     // Input actions
     btnClearInput.addEventListener('click', () => {
-      mainInput.value = '';
-      state.accumulatedSpeech = '';
-      state.lastSubmittedText = '';
-      state.lastProcessedLength = 0;
-      state.sessionPassages = [];
-      state.fastResult = null;
-      state.fullLoadedKey = '';
-      clearTimeout(state.typingTimer);
-      clearTimeout(state.silenceTimer);
-      clearDirectTranslationTimers();
-      if (state.directTransAbortController) {
-        try {
-          state.directTransAbortController.abort();
-        } catch {}
-        state.directTransAbortController = null;
-        state.directTransInFlightKey = '';
-      }
-      state.lastTranslatedKey = '';
-      if (state.currentAbortController) {
-        try {
-          state.currentAbortController.abort();
-        } catch {}
-        state.currentAbortController = null;
-      }
-      state.correctionRequestId++; // Invalidate any pending or in-flight request
-
-      // Reset Section 2, 3, 4, 5 displays cleanly
-      renderSection2();
-      renderSection3();
-      renderSection4();
-      renderSection5();
-
-      if (wordInspector) wordInspector.classList.remove('show');
-      state.lastCorrection = null;
-
-      state.sessionSentences = 0;
-      state.sessionErrors = 0;
-      state.sessionCorrect = 0;
-      state.lastDirectTranslation = null;
-      if (directTransMeta) directTransMeta.textContent = '';
-      if (directTransResult) directTransResult.textContent = '';
-      updateLatencyBadge('');
-      applyInputModeUI();
-
-      showToast('🗑️ تم تفريغ النص بنجاح', 1800);
+      resetConversationWorkspace({ toastMessage: '🗑️ تم تفريغ النص بنجاح', toastDuration: 1800 });
     });
     btnCopyInput.addEventListener('click', () => copyToClipboard(mainInput.value, 'تم نسخ النص الكامل 📋'));
     if (btnSaveAsTurn) btnSaveAsTurn.addEventListener('click', saveCurrentTurn);
@@ -4157,6 +4303,7 @@
     // Real-time Auto-Submit while typing (Routes strictly by active input mode)
     mainInput.addEventListener('input', () => {
       state.accumulatedSpeech = mainInput.value.trim();
+      state.turnSubmittedForCurrentBuffer = false;
       const isDirectMode = isDirectTranslationMode();
       if (!isDirectMode && !state.autoCorrectEnabled) return;
 
@@ -4177,6 +4324,18 @@
             applyInputModeUI();
           }
           return;
+        }
+        const detectedScript = detectDominantTextScript(text);
+        if (detectedScript === 'ar' && state.inputMode === 'de-ar') {
+          state.inputMode = 'ar-de';
+          state.lastTranslatedKey = '';
+          try { localStorage.setItem('coach_input_mode', 'ar-de'); } catch (_) {}
+          applyInputModeUI();
+        } else if (detectedScript === 'de' && state.inputMode === 'ar-de') {
+          state.inputMode = 'de-ar';
+          state.lastTranslatedKey = '';
+          try { localStorage.setItem('coach_input_mode', 'de-ar'); } catch (_) {}
+          applyInputModeUI();
         }
         state.directTransTimer = setTimeout(() => {
           if (isDirectTranslationMode()) {
