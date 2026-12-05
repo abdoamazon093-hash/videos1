@@ -69,6 +69,10 @@ def test_coach_static_assets(client):
     assert "matchLanguageSwitchCommand" in res_js.text
     assert "detectDominantTextScript" in res_js.text
     assert "playVoiceCue" in res_js.text
+    assert "updateMicHeardPreview" in res_js.text
+    assert "micSessionId" in res_js.text
+    assert "TAIL_DE_TO_AR_RE" in res_js.text
+    assert "TAIL_AR_TO_DE_RE" in res_js.text
     assert "speechResultOffset" in res_js.text
 
 def test_coach_view(client):
@@ -76,7 +80,8 @@ def test_coach_view(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "German Coach" in response.text
-    assert "(v54)" in response.text
+    assert "(v55)" in response.text
+    assert "mic-heard-pill" in response.text
     fav = client.get("/favicon.ico")
     assert fav.status_code == 200
     assert "svg" in fav.headers.get("content-type", "")

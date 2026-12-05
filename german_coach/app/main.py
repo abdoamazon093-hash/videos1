@@ -218,7 +218,7 @@ async def get_version():
         val = vf.read_text(encoding="utf-8").strip()
         if val:
             return {"version": val}
-    return {"version": "v54"}
+    return {"version": "v55"}
 
 
 @app.get("/api/config", tags=["System"])

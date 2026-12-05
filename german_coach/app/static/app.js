@@ -29,6 +29,9 @@
     turnSubmittedForCurrentBuffer: false,
     pendingVoiceCue: null,
     voiceCueAudioCtx: null,
+    micSessionId: 0,
+    micSessionDelayTimer: null,
+    lastVoiceCmdTimestamp: 0,
     sec4Filter: 'all', // 'all' | 'logic_l1' | 'grammar' | 'style'
     fastResult: null,
     fullLoadedKey: '',
@@ -98,6 +101,7 @@
   const btnMicStop = document.getElementById('btn-mic-stop');
   const micVolumeMeter = document.getElementById('mic-volume-meter');
   const micVolumeBar = document.getElementById('mic-volume-bar');
+  const micHeardPill = document.getElementById('mic-heard-pill');
   const btnClearInput = document.getElementById('btn-clear-input');
   const btnCopyInput = document.getElementById('btn-copy-input');
   const btnSaveAsTurn = document.getElementById('btn-save-as-turn');
@@ -481,7 +485,8 @@
       .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
       .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
       .replace(/[\u064B-\u065F\u0670]/g, '')
-      .replace(/[أإآ]/g, 'ا')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
       .replace(/ة/g, 'ه')
       .toLowerCase()
       .replace(/[^\p{L}\p{N}\s]/gu, ' ')
@@ -495,26 +500,30 @@
     return /(?:^|\s)(?:1\s*2\s*3|eins\s+zwei\s+drei|واحد\s+(?:اثنين|اتنين)\s+(?:ثلاثه|ثلاث|تلاته))$/.test(norm);
   }
 
-  const LANG_SWITCH_DE_TO_AR = new Set([
+  const LANG_SWITCH_DE_TO_AR_STANDALONE = new Set([
     'arabisch',
-    'auf arabisch',
-    'zu arabisch',
-    'wechsel zu arabisch',
+    'wechsel',
+    'wechseln',
     'arabi',
     'arabie',
     'araby',
-    'arabiya',
+    'araber',
     'arab',
+    'arabiya',
     'عربي',
   ]);
 
-  const LANG_SWITCH_AR_TO_DE = new Set([
+  const LANG_SWITCH_AR_TO_DE_STANDALONE = new Set([
     'الماني',
     'المانيه',
-    'حول الماني',
-    'بالالماني',
+    'دويتش',
+    'جيرمن',
     'deutsch',
   ]);
+
+  // Tail-safe patterns work even immediately after a long sentence
+  const TAIL_DE_TO_AR_RE = /(?:^|\s)(?:[2٢\u06F2][\s,،.-]*[2٢\u06F2][\s,،.-]*[2٢\u06F2]|zwei\s+zwei\s+zwei|(?:auf|zu|wechsel(?:\s+zu)?|bitte)\s+arabisch)[.!?,،؟\s]*$/iu;
+  const TAIL_AR_TO_DE_RE = /(?:^|\s)(?:[3٣\u06F3][\s,،.-]*[3٣\u06F3][\s,،.-]*[3٣\u06F3]|(?:تلات[ةه]|ثلاث[ةه])\s+(?:تلات[ةه]|ثلاث[ةه])\s+(?:تلات[ةه]|ثلاث[ةه])|(?:حول|افتح|مايك)\s+[أإآٱا]?لمان[يى]|بال[أإآٱا]?لمان[يى])[.!?,،؟\s]*$/iu;
 
   function playVoiceCue(type = 'reset') {
     try {
@@ -548,17 +557,49 @@
     } catch (_) {}
   }
 
-  function matchLanguageSwitchCommand(rawText, activeMicLang) {
-    const norm = normalizeVoiceCommandText(rawText);
-    if (!norm) return null;
-    const words = norm.split(' ').filter(Boolean);
-    if (words.length < 1 || words.length > 3) return null;
-    const joined = words.join(' ');
-    if (activeMicLang === 'de-DE' && LANG_SWITCH_DE_TO_AR.has(joined)) {
-      return 'ar-EG';
+  function updateMicHeardPreview(langCode, rawSnippet = '') {
+    if (!micHeardPill) return;
+    if (!state.isRecording) {
+      micHeardPill.style.display = 'none';
+      micHeardPill.textContent = '';
+      return;
     }
-    if (activeMicLang === 'ar-EG' && LANG_SWITCH_AR_TO_DE.has(joined)) {
-      return 'de-DE';
+    const prefix = langCode === 'ar-EG' ? '🎙️ AR' : '🎙️ DE';
+    const clean = String(rawSnippet || '').replace(/\s+/g, ' ').trim();
+    micHeardPill.textContent = clean ? `${prefix} · سمع: "${clean.slice(0, 48)}"` : `${prefix} · يستمع...`;
+    micHeardPill.style.display = 'inline-flex';
+  }
+
+  function matchLanguageSwitchCommand(latestSegmentRaw, deltaText, combinedBeforeCheck, isFreshTurn, activeMicLang) {
+    // 1) Tail-safe command matching anywhere (standalone or trailing after a sentence)
+    const tailPool = [latestSegmentRaw, deltaText, combinedBeforeCheck].filter(Boolean);
+    for (const candidate of tailPool) {
+      const noTashkeel = String(candidate).replace(/[\u064B-\u065F\u0670]/g, '');
+      if (activeMicLang === 'de-DE' && TAIL_DE_TO_AR_RE.test(noTashkeel)) {
+        return { targetLang: 'ar-EG', tailRegex: TAIL_DE_TO_AR_RE };
+      }
+      if (activeMicLang === 'ar-EG' && TAIL_AR_TO_DE_RE.test(noTashkeel)) {
+        return { targetLang: 'de-DE', tailRegex: TAIL_AR_TO_DE_RE };
+      }
+    }
+
+    // 2) Short standalone / fresh segment matching (<= 3 words)
+    const standalonePool = isFreshTurn
+      ? [latestSegmentRaw, deltaText]
+      : [combinedBeforeCheck];
+
+    for (const candidate of standalonePool) {
+      const norm = normalizeVoiceCommandText(candidate);
+      if (!norm) continue;
+      const words = norm.split(' ').filter(Boolean);
+      if (words.length < 1 || words.length > 3) continue;
+      const joined = words.join(' ');
+      if (activeMicLang === 'de-DE' && LANG_SWITCH_DE_TO_AR_STANDALONE.has(joined)) {
+        return { targetLang: 'ar-EG', tailRegex: null };
+      }
+      if (activeMicLang === 'ar-EG' && LANG_SWITCH_AR_TO_DE_STANDALONE.has(joined)) {
+        return { targetLang: 'de-DE', tailRegex: null };
+      }
     }
     return null;
   }
@@ -623,11 +664,22 @@
     }
   }
 
-  function switchActiveMicLanguage(targetLang) {
+  function triggerCleanVoiceReset(activeLangOverride = null) {
+    const activeLang = activeLangOverride || state.activeMicLang || 'de-DE';
+    resetConversationWorkspace({ toastMessage: '🧹 تم تصفير المحادثة', toastDuration: 1800 });
+    playVoiceCue('reset');
+    if (state.isRecording) {
+      resetMicSilenceTimer();
+      startRecordingSession(activeLang, { delayMs: 180 });
+    }
+  }
+
+  function switchActiveMicLanguage(targetLang, options = {}) {
     if (!targetLang || (targetLang !== 'de-DE' && targetLang !== 'ar-EG')) return;
     clearTimeout(state.silenceTimer);
     clearDirectTranslationTimers();
     clearTimeout(state.micRestartTimer);
+    clearTimeout(state.micSessionDelayTimer);
     state.activeMicLang = targetLang;
     state.isRecording = true;
 
@@ -637,6 +689,9 @@
         state.accumulatedSpeech = '';
         state.turnSubmittedForCurrentBuffer = false;
         setInputMode('ar-de', { autoTranslateExisting: false });
+      } else if (typeof options.cleanedPrefix === 'string') {
+        if (mainInput) mainInput.value = options.cleanedPrefix;
+        state.accumulatedSpeech = options.cleanedPrefix;
       }
       if (btnMicAr) btnMicAr.classList.add('active-recording');
       if (btnMicDe) btnMicDe.classList.remove('active-recording');
@@ -647,14 +702,18 @@
         state.accumulatedSpeech = '';
         state.turnSubmittedForCurrentBuffer = false;
         setInputMode('de-ar', { autoTranslateExisting: false });
+      } else if (typeof options.cleanedPrefix === 'string') {
+        if (mainInput) mainInput.value = options.cleanedPrefix;
+        state.accumulatedSpeech = options.cleanedPrefix;
       }
       if (btnMicDe) btnMicDe.classList.add('active-recording');
       if (btnMicAr) btnMicAr.classList.remove('active-recording');
       state.pendingVoiceCue = { type: 'de', toast: '🇩🇪 المايك الألماني جاهز' };
     }
 
+    updateMicHeardPreview(targetLang, '');
     resetMicSilenceTimer();
-    startRecordingSession(targetLang);
+    startRecordingSession(targetLang, { delayMs: 180 });
   }
 
   function flushPendingDirectTranslationIfAny() {
@@ -700,8 +759,8 @@
     state.micSilenceAutoStopTimer = null;
   }
 
-  // Create a clean, isolated SpeechRecognition session
-  function createSpeechRecognition(langCode) {
+  // Create a clean, isolated SpeechRecognition session guarded by micSessionId
+  function createSpeechRecognition(langCode, sessionToken) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 
@@ -729,6 +788,7 @@
       rec.lang = langCode;
 
       rec.onstart = () => {
+        if (sessionToken !== state.micSessionId) return;
         state.isRecording = true;
         state.activeMicLang = langCode;
         resetMicSilenceTimer();
@@ -740,6 +800,7 @@
           btnMicAr.classList.add('active-recording');
           btnMicDe.classList.remove('active-recording');
         }
+        updateMicHeardPreview(langCode, '');
         if (state.pendingVoiceCue && state.pendingVoiceCue.type === (langCode === 'ar-EG' ? 'ar' : 'de')) {
           const cue = state.pendingVoiceCue;
           state.pendingVoiceCue = null;
@@ -750,16 +811,19 @@
       };
 
       rec.onaudiostart = () => {
+        if (sessionToken !== state.micSessionId) return;
         resetMicSilenceTimer();
         updateLiveStatus('🎙️ تم فتح قناة الصوت في المايك...');
       };
 
       rec.onsoundstart = () => {
+        if (sessionToken !== state.micSessionId) return;
         if (state.isTtsSpeaking) return;
         resetMicSilenceTimer();
       };
 
       rec.onspeechstart = () => {
+        if (sessionToken !== state.micSessionId) return;
         resetMicSilenceTimer();
         clearTimeout(state.silenceTimer); // User resumed speaking: cancel pending auto-correction
         clearDirectTranslationTimers();
@@ -767,14 +831,16 @@
       };
 
       rec.onresult = (event) => {
+        if (sessionToken !== state.micSessionId) return;
         if (state.isTtsSpeaking) return;
         resetMicSilenceTimer();
 
+        const resultsLen = event.results ? event.results.length : 0;
         const startIdx = Math.max(event.resultIndex || 0, state.speechResultOffset || 0);
         let finalChunk = '';
         let interimChunk = '';
 
-        for (let i = startIdx; i < event.results.length; i++) {
+        for (let i = startIdx; i < resultsLen; i++) {
           const item = event.results[i];
           const text = String(item[0].transcript || '');
           if (item.isFinal) {
@@ -788,30 +854,40 @@
           return;
         }
 
+        const latestSegmentRaw = resultsLen > startIdx
+          ? String((event.results[resultsLen - 1] && event.results[resultsLen - 1][0] && event.results[resultsLen - 1][0].transcript) || '').trim()
+          : '';
         const latestDelta = (finalChunk + ' ' + interimChunk).trim();
         const combinedBeforeCheck = ((state.accumulatedSpeech ? state.accumulatedSpeech + ' ' : '') + latestDelta).trim();
 
+        updateMicHeardPreview(state.activeMicLang || langCode, latestSegmentRaw || latestDelta);
+
+        const nowMs = Date.now();
+        const canFireVoiceCmd = (nowMs - (state.lastVoiceCmdTimestamp || 0)) >= 900;
+
         // Voice Command 1: Instant Clean Conversation Reset ("1 2 3" / "eins zwei drei" / "واحد اتنين تلاتة")
-        if (matchesResetVoiceCommand(latestDelta) || matchesResetVoiceCommand(combinedBeforeCheck)) {
-          state.speechResultOffset = event.results.length;
-          const activeLang = state.activeMicLang || langCode || 'de-DE';
-          resetConversationWorkspace({ toastMessage: '🧹 تم تصفير المحادثة', toastDuration: 1800 });
-          playVoiceCue('reset');
-          if (state.isRecording) {
-            resetMicSilenceTimer();
-            startRecordingSession(activeLang);
-          }
+        if (
+          canFireVoiceCmd
+          && (matchesResetVoiceCommand(latestSegmentRaw) || matchesResetVoiceCommand(latestDelta) || matchesResetVoiceCommand(combinedBeforeCheck))
+        ) {
+          state.lastVoiceCmdTimestamp = nowMs;
+          state.speechResultOffset = resultsLen;
+          triggerCleanVoiceReset(state.activeMicLang || langCode || 'de-DE');
           return;
         }
 
-        // Voice Command 2: Safe Short-Utterance Mic Language Switch (<= 3 words, no mid-sentence false triggers)
-        const switchCandidate = (!state.accumulatedSpeech || state.turnSubmittedForCurrentBuffer)
-          ? latestDelta
-          : combinedBeforeCheck;
-        const nextMicLang = matchLanguageSwitchCommand(switchCandidate, state.activeMicLang || langCode);
-        if (nextMicLang) {
-          state.speechResultOffset = event.results.length;
-          switchActiveMicLanguage(nextMicLang);
+        // Voice Command 2: Tail-safe + standalone short-utterance Mic Language Switch (de-DE <-> ar-EG)
+        const isFreshTurn = !state.accumulatedSpeech || state.turnSubmittedForCurrentBuffer;
+        const switchMatch = canFireVoiceCmd
+          ? matchLanguageSwitchCommand(latestSegmentRaw, latestDelta, combinedBeforeCheck, isFreshTurn, state.activeMicLang || langCode)
+          : null;
+        if (switchMatch) {
+          state.lastVoiceCmdTimestamp = nowMs;
+          state.speechResultOffset = resultsLen;
+          const cleanedPrefix = switchMatch.tailRegex
+            ? combinedBeforeCheck.replace(/[\u064B-\u065F\u0670]/g, '').replace(switchMatch.tailRegex, '').trim()
+            : null;
+          switchActiveMicLanguage(switchMatch.targetLang, { cleanedPrefix });
           return;
         }
 
@@ -869,6 +945,7 @@
       };
 
       rec.onerror = (e) => {
+        if (sessionToken !== state.micSessionId) return;
         console.warn('Speech recognition error:', e.error);
         if (e.error === 'not-allowed') {
           showToast('❌ تم حظر الميكروفون! اضغط على علامة القفل بجوار الرابط في المتصفح واسمح بالمايك.', 4500);
@@ -884,6 +961,8 @@
       };
 
       rec.onend = () => {
+        if (sessionToken !== state.micSessionId) return;
+
         // Immediately translate any trailing spoken text in direct translation modes
         flushPendingDirectTranslationIfAny();
 
@@ -897,8 +976,8 @@
         if (state.isRecording && state.continuousMicEnabled && !state.isTtsSpeaking) {
           clearTimeout(state.micRestartTimer);
           state.micRestartTimer = setTimeout(() => {
-            if (state.isRecording && !state.isTtsSpeaking) {
-              startRecordingSession(state.activeMicLang);
+            if (sessionToken === state.micSessionId && state.isRecording && !state.isTtsSpeaking) {
+              startRecordingSession(state.activeMicLang, { delayMs: 0 });
             }
           }, 200);
         } else if (!state.isRecording) {
@@ -914,35 +993,50 @@
     }
   }
 
-  function startRecordingSession(langCode) {
+  function startRecordingSession(langCode, options = {}) {
     if (!langCode) return;
     clearTimeout(state.micRestartTimer);
+    clearTimeout(state.micSessionDelayTimer);
     state.speechResultOffset = 0;
-    // Clean up previous instance cleanly
-    if (state.recognition) {
+
+    const sessionToken = ++state.micSessionId;
+    const oldRec = state.recognition;
+    state.recognition = null;
+    if (oldRec) {
       try {
-        state.recognition.onstart = null;
-        state.recognition.onend = null;
-        state.recognition.onerror = null;
-        state.recognition.onresult = null;
-        state.recognition.abort();
+        oldRec.onstart = null;
+        oldRec.onend = null;
+        oldRec.onerror = null;
+        oldRec.onresult = null;
+        oldRec.onaudiostart = null;
+        oldRec.onsoundstart = null;
+        oldRec.onspeechstart = null;
+        oldRec.abort();
       } catch {}
-      state.recognition = null;
     }
 
-    const rec = createSpeechRecognition(langCode);
-    if (!rec) return;
+    const launchFresh = () => {
+      if (sessionToken !== state.micSessionId || !state.isRecording) return;
+      const rec = createSpeechRecognition(langCode, sessionToken);
+      if (!rec) return;
+      state.recognition = rec;
+      try {
+        rec.start();
+      } catch (e) {
+        console.warn('Recognition start error:', e);
+        setTimeout(() => {
+          if (sessionToken === state.micSessionId && state.isRecording && state.recognition === rec) {
+            try { rec.start(); } catch {}
+          }
+        }, 250);
+      }
+    };
 
-    state.recognition = rec;
-    try {
-      rec.start();
-    } catch (e) {
-      console.warn('Recognition start error:', e);
-      setTimeout(() => {
-        if (state.isRecording && state.recognition) {
-          try { state.recognition.start(); } catch {}
-        }
-      }, 300);
+    const delayMs = options.delayMs !== undefined ? options.delayMs : (oldRec ? 180 : 0);
+    if (delayMs > 0) {
+      state.micSessionDelayTimer = setTimeout(launchFresh, delayMs);
+    } else {
+      launchFresh();
     }
   }
 
@@ -956,6 +1050,7 @@
     }
 
     // Switching languages while already recording
+    const hadActiveRec = Boolean(state.recognition);
     if (state.isRecording && state.activeMicLang !== langCode) {
       stopRecording(true);
     }
@@ -975,7 +1070,7 @@
     state.isRecording = true;
 
     resetMicSilenceTimer();
-    startRecordingSession(langCode);
+    startRecordingSession(langCode, { delayMs: hadActiveRec ? 180 : 0 });
     startAudioLevelMonitor();
   }
 
@@ -983,10 +1078,13 @@
     flushPendingDirectTranslationIfAny();
     state.isRecording = false;
     state.activeMicLang = null;
+    state.micSessionId++;
     clearMicSilenceTimer();
     clearTimeout(state.silenceTimer);
     clearDirectTranslationTimers();
     clearTimeout(state.micRestartTimer);
+    clearTimeout(state.micSessionDelayTimer);
+    state.micSessionDelayTimer = null;
     if (!keepSpeaking) {
       stopSpeaking();
     }
@@ -996,7 +1094,10 @@
 
     if (state.recognition) {
       try {
+        state.recognition.onstart = null;
         state.recognition.onend = null;
+        state.recognition.onerror = null;
+        state.recognition.onresult = null;
         state.recognition.stop();
       } catch {}
       state.recognition = null;
@@ -1008,6 +1109,10 @@
     if (btnMicAr) btnMicAr.classList.remove('active-recording');
     if (btnMicStop) btnMicStop.classList.remove('recording-active');
     if (micVolumeMeter) micVolumeMeter.style.display = 'none';
+    if (micHeardPill) {
+      micHeardPill.style.display = 'none';
+      micHeardPill.textContent = '';
+    }
   }
 
   // No-op UI compatibility helper after Section 1 stats strip removal
@@ -4685,6 +4790,30 @@
       if (e.key === 'Escape') {
         setCoachMenuOpen(false);
         helpModal.classList.remove('open');
+        return;
+      }
+      // Keyboard shortcuts (work regardless of OS keyboard layout or textarea focus via e.code)
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.code === 'KeyS') {
+          e.preventDefault();
+          const targetLang = state.isRecording
+            ? (state.activeMicLang === 'de-DE' ? 'ar-EG' : 'de-DE')
+            : (state.inputMode === 'ar-de' ? 'ar-EG' : 'de-DE');
+          if (state.isRecording) {
+            switchActiveMicLanguage(targetLang);
+          } else {
+            state.pendingVoiceCue = {
+              type: targetLang === 'ar-EG' ? 'ar' : 'de',
+              toast: targetLang === 'ar-EG' ? '🇪🇬 المايك العربي جاهز' : '🇩🇪 المايك الألماني جاهز',
+            };
+            startRecording(targetLang);
+          }
+          return;
+        }
+        if (e.code === 'KeyX') {
+          e.preventDefault();
+          triggerCleanVoiceReset(state.activeMicLang || 'de-DE');
+        }
       }
     });
 
