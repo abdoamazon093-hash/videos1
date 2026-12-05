@@ -387,7 +387,7 @@
 
       <button id="tab-btn-coach" class="nav-tab-btn tab-coach" title="مدرب المحادثة والنطق الصوتي الذكي (Alt+2)">
         <span id="tab-label-coach">🎙️ مدرب المحادثة والنطق</span>
-        <span class="tab-badge" id="badge-coach">v50</span>
+        <span class="tab-badge" id="badge-coach">v51</span>
       </button>
     </nav>
 
@@ -498,9 +498,9 @@
 
       let versionData = {
         vocab_tutor_version: 'v46',
-        german_coach_version: 'v50',
-        english_vocab_version: 'v44',
-        english_coach_version: 'v44',
+        german_coach_version: 'v51',
+        english_vocab_version: 'v45',
+        english_coach_version: 'v45',
       };
 
       let currentLang = localStorage.getItem('active_platform_lang') || 'de';
@@ -539,7 +539,7 @@
           tabLabelVocab.textContent = '📚 بنك المفردات التفاعلي';
           tabLabelCoach.textContent = '🎙️ مدرب المحادثة والنطق';
           badgeVocab.textContent = versionData.vocab_tutor_version || 'v46';
-          badgeCoach.textContent = versionData.german_coach_version || 'v50';
+          badgeCoach.textContent = versionData.german_coach_version || 'v51';
         }
         if (miniTabVocab && miniTabCoach) {
           miniTabVocab.classList.toggle('active', currentTab === 'vocab');

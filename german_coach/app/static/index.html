@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>German Coach 🇩🇪 (v50) | مُدرّب الألمانية الذكي</title>
+  <title>German Coach 🇩🇪 (v51) | مُدرّب الألمانية الذكي</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Lexend:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=55.0">
+  <link rel="stylesheet" href="/static/styles.css?v=56.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🇩🇪</text></svg>">
   <!-- JSZip for clean client-side Word (.docx) generation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -22,7 +22,7 @@
         <div class="brand-box">
           <span class="brand-icon">🇩🇪</span>
           <span class="brand-title-pill">DE Coach</span>
-          <span class="coach-ver-badge" id="coach-version-badge">v50</span>
+          <span class="coach-ver-badge" id="coach-version-badge">v51</span>
         </div>
 
         <!-- Slim Inline Controls -->
@@ -44,6 +44,8 @@
               <option value="Sie">رسمي (Sie)</option>
             </select>
           </div>
+
+          <span id="latency-indicator" class="latency-badge" style="display: none;" title="زمن الاستجابة">- ms</span>
 
           <a href="#sec-6" class="btn-header primary" id="btn-clips-counter" title="الانتقال للحافظة الذكية">
             <span>📌 الحافظة</span>
@@ -78,6 +80,21 @@
           </button>
         </div>
 
+        <div class="coach-drawer-checks">
+          <label class="drawer-check-item" title="تصحيح تلقائي عند التوقف عن الكلام أو الكتابة">
+            <input type="checkbox" id="chk-auto-correct" checked>
+            <span>تصحيح تلقائي</span>
+          </label>
+          <label class="drawer-check-item" title="استماع مستمر بالمايك (Hands-Free)">
+            <input type="checkbox" id="chk-continuous-mic" checked>
+            <span>استماع مستمر</span>
+          </label>
+          <label class="drawer-check-item" title="قراءة الجملة المصححة صوتياً تلقائياً">
+            <input type="checkbox" id="chk-auto-tts">
+            <span>قراءة تلقائية</span>
+          </label>
+        </div>
+
         <nav class="nav-sections-bar" aria-label="التنقل بين الأقسام">
           <a href="#sec-1" class="nav-pill">١. الإدخال</a>
           <a href="#sec-2" class="nav-pill">٢. قبل التصحيح</a>
@@ -89,21 +106,8 @@
       </div>
     </header>
 
-    <!-- Real Server Status Bar -->
-    <div class="status-bar">
-      <div class="status-left">
-        <span class="status-indicator-dot" id="status-dot"></span>
-        <span id="status-text">متصل بقاعدة SQLite على السيرفر</span>
-      </div>
-      <div class="status-right">
-        <span>مؤشر السرعة:</span>
-        <span id="latency-indicator" class="latency-badge">- ms</span>
-        <span id="cache-indicator-badge" class="latency-badge" style="background: #ECFDF5; color: #047857; display: none;">كاش SQLite ⚡</span>
-      </div>
-    </div>
-
     <!-- Speech Recognition Notice Banner (if insecure context) -->
-    <div id="mic-notice" class="notice-banner" style="display:none; background:#FEF3C7; border:1px solid #F59E0B; padding:10px 14px; border-radius:8px; margin-bottom:16px;">
+    <div id="mic-notice" class="notice-banner" style="display:none; background:#FEF3C7; border:1px solid #F59E0B; padding:10px 14px; border-radius:8px; margin-bottom:12px;">
       <span id="mic-notice-text" style="color:#92400E; font-weight:600; font-size:0.92rem;">
         ⚠️ التعرف الصوتي المباشر عبر المايك يتطلب اتصالاً مشفراً (HTTPS) في متصفح Chrome/Edge/Safari.
         <a id="btn-goto-https" href="https://deutsch.srv2162066.hstgr.cloud/" target="_top" style="display:inline-block; background:#2563EB; color:#FFFFFF; padding:4px 14px; border-radius:6px; font-weight:700; text-decoration:none; margin-right:8px; border:1px solid #1D4ED8;">🎙️ اضغط هنا لتشغيل المايك فوراً عبر الرابط الآمن</a>
@@ -112,7 +116,7 @@
     </div>
 
     <!-- ====================================================================
-         SECTION 1: Voice & Text Input (#FFFFFF)
+         SECTION 1: Voice & Text Input (#FFFFFF) — Decluttered 2-Row Layout
          ==================================================================== -->
     <section id="sec-1" class="section-card sec-1">
       <div class="section-header">
@@ -122,25 +126,16 @@
         </div>
       </div>
 
-      <!-- Quick Examples Bar -->
-      <div class="examples-quick-bar">
-        <span class="quick-label">أمثلة سريعة للتجربة:</span>
-        <button type="button" class="btn-sample" data-text="Ich gehe heute إلى الجامعة weil ich habe eine Prüfung.">١. خلط عربي + جملة فرعية (B2)</button>
-        <button type="button" class="btn-sample" data-text="Obwohl es regnet, aber er geht spazieren.">٢. رابط Obwohl خاطئ (B1)</button>
-        <button type="button" class="btn-sample" data-text="Ich freue mich auf deinem Besuch nächste Woche.">٣. حرف جر وحالة إعرابية (B2)</button>
-        <button type="button" class="btn-sample" data-text="Im Vergleich mit dem letzten Jahr ist der Umsatz gestiegen.">٤. صياغة متقدمة (C1)</button>
-      </div>
-
       <!-- Input Mode Tabs (Correction vs Zero-Gemini Direct Translation) -->
       <div class="input-mode-tabs" role="tablist" aria-label="وضع الإدخال والترجمة">
         <button type="button" id="mode-tab-correct" class="input-mode-tab active" data-mode="correct">
           <span>⚡ تصحيح</span>
         </button>
         <button type="button" id="mode-tab-de-ar" class="input-mode-tab" data-mode="de-ar">
-          <span>🇩🇪 ← 🇪🇬 ترجمة ألماني لعربي (بدون تصحيح)</span>
+          <span>🇩🇪 ← 🇪🇬 ترجمة ألماني لعربي</span>
         </button>
         <button type="button" id="mode-tab-ar-de" class="input-mode-tab" data-mode="ar-de">
-          <span>🇪🇬 ← 🇩🇪 ترجمة عربي لألماني (بدون تصحيح)</span>
+          <span>🇪🇬 ← 🇩🇪 ترجمة عربي لألماني</span>
         </button>
       </div>
 
@@ -155,93 +150,56 @@
         ></textarea>
       </div>
 
-      <!-- Input Controls Row -->
-      <div class="input-controls-row">
-        <!-- Dual Microphone Controls -->
+      <!-- Row 1: Primary Input & Action Controls -->
+      <div class="input-primary-row">
         <div class="mics-group">
-          <button type="button" id="btn-mic-de" class="btn-mic" title="تحدث بالألماني (de-DE)">
+          <button type="button" id="btn-mic-de" class="btn-mic" title="تحدث بالألماني (Browser Web Speech de-DE)">
             <span>🇩🇪 مايك ألماني</span>
           </button>
-          <button type="button" id="btn-mic-ar" class="btn-mic" title="تحدث بالعربي (ar-EG)">
+          <button type="button" id="btn-mic-ar" class="btn-mic" title="تحدث بالعربي (Browser Web Speech ar-EG)">
             <span>🇪🇬 مايك عربي</span>
           </button>
-          <button type="button" id="btn-mic-stop" class="btn-mic-stop" title="إيقاف المايك فوراً وإنهاء التسجيل">
-            <span>⏹️ إيقاف المايك</span>
-          </button>
-          <div id="mic-engine-toggle-wrap" class="mic-engine-toggle" title="اختيار محرك تفريغ الصوت (Groq Whisper أو المتصفح)">
-            <button type="button" id="btn-engine-whisper" class="mic-engine-btn" data-engine="whisper" title="Groq Whisper الدقيق للألماني والعربي">⚡ Whisper</button>
-            <button type="button" id="btn-engine-browser" class="mic-engine-btn active" data-engine="browser" title="التعرف الصوتي المباشر من المتصفح">🎙️ متصفح</button>
+          <div id="mic-volume-meter" class="mic-volume-meter" style="display: none;" title="مستوى التقاط الصوت">
+            <div id="mic-volume-bar" class="mic-volume-bar"></div>
           </div>
-          <div style="display: inline-flex; align-items: center; gap: 6px;">
-            <span id="mic-state-label" style="font-size: 0.8rem; color: var(--text-muted);">جاهز للاستماع</span>
-            <div id="mic-volume-meter" class="mic-volume-meter" style="display: none;" title="مستوى التقاط الصوت المباشر">
-              <div id="mic-volume-bar" class="mic-volume-bar"></div>
-            </div>
-          </div>
-          <button type="button" id="btn-diag-mic" class="btn-diag-mic" title="فحص المايك وتشخيص الصلاحيات والتقاط الصوت">🔍 فحص المايك</button>
         </div>
 
-        <!-- Action Buttons -->
         <div class="actions-group">
-          <button type="button" class="btn-secondary btn-clear-text" id="btn-clear-input" title="تفريغ ومسح النص بالكامل للبدء من جديد">
+          <button type="button" class="btn-secondary btn-clear-text" id="btn-clear-input" title="تفريغ ومسح النص بالكامل">
             <span>🗑️ تفريغ النص</span>
           </button>
-          <button type="button" class="btn-secondary" id="btn-copy-input" title="نسخ النص">نسخ 📋</button>
+          <button type="button" class="btn-secondary" id="btn-copy-input" title="نسخ النص">
+            <span>📋 نسخ</span>
+          </button>
           <button type="button" class="btn-action-primary" id="btn-submit-correct">
             <span id="spinner-correct" style="display: none;">⏳</span>
-            <span>صحح طلقة ⚡</span>
+            <span>⚡ صحّح</span>
           </button>
         </div>
       </div>
 
-      <!-- Live Automation & Mode Bar -->
-      <div class="live-modes-bar">
-        <div class="modes-left">
-          <button type="button" id="btn-toggle-auto-correct" class="btn-mode-chip active" title="تشغيل أو إيقاف التصحيح التلقائي الفوري أثناء الكلام والكتابة">
-            <span class="mode-indicator">●</span>
-            <span id="label-auto-correct">⚡ تصحيح تلقائي فوري: مفعّل</span>
-          </button>
-          <button type="button" id="btn-toggle-continuous-mic" class="btn-mode-chip active" title="استماع مستمر عبر المايك بدون انقطاع للتحدث بجمل متتالية">
-            <span class="mode-indicator">●</span>
-            <span id="label-continuous-mic">🎙️ استماع مستمر (Hands-Free): مفعّل</span>
-          </button>
-          <button type="button" id="btn-toggle-auto-tts" class="btn-mode-chip" title="تشغيل أو إيقاف قراءة الكلام تلقائياً">
-            <span class="mode-indicator">●</span>
-            <span id="label-auto-tts">🔇 قراءة الكلام تلقائياً: متوقف</span>
-          </button>
-          <button type="button" id="btn-stop-speech" class="btn-mode-chip btn-stop-voice" title="إيقاف قراءة الكلام فوراً">
-            <span>⏹️ إيقاف الصوت</span>
-          </button>
-        </div>
-        <div class="modes-right">
-          <span id="live-auto-status" class="live-auto-status">⚡ التصحيح التلقائي الفوري نشط</span>
-        </div>
+      <!-- Row 2: Separated Lower Stop Controls Row -->
+      <div class="input-stop-row">
+        <button type="button" id="btn-mic-stop" class="btn-mic-stop" title="إيقاف المايك فوراً وإنهاء التسجيل">
+          <span>⏹️ إيقاف المايك</span>
+        </button>
+        <button type="button" id="btn-stop-speech" class="btn-stop-voice" title="إيقاف قراءة الكلام فوراً">
+          <span>🔇 إيقاف الصوت</span>
+        </button>
       </div>
 
-      <!-- Direct Instant Translation Result Card (Shown in Mode 2 & Mode 3 — ZERO Gemini) -->
+      <!-- Crisp Direct Instant Translation Result Card (Shown in Mode 2 & Mode 3 — ZERO Gemini) -->
       <div id="direct-translate-card" class="direct-translate-card" style="display: none;">
-        <div class="direct-trans-header">
-          <span class="direct-trans-badge">🌐 ترجمة فورية — بدون تصحيح أو استهلاك Gemini</span>
-          <span id="direct-trans-meta" class="direct-trans-meta"></span>
-        </div>
-        <div id="direct-trans-source-hint" class="direct-trans-source-hint"></div>
         <div id="direct-trans-result" class="direct-trans-result"></div>
         <div class="direct-trans-actions">
           <button type="button" class="btn-secondary btn-sm-direct" id="btn-direct-speak">🔊 استمع للألماني</button>
           <button type="button" class="btn-secondary btn-sm-direct" id="btn-direct-copy">📋 نسخ</button>
           <button type="button" class="btn-secondary btn-sm-direct" id="btn-direct-clip" style="color:#5B21B6; border-color:#DDD6FE;">📌 حفظ بالحافظة</button>
+          <span id="direct-trans-meta" class="direct-trans-meta"></span>
           <button type="button" class="btn-direct-bridge" id="btn-direct-bridge" title="إرسال النص لمحرك التصحيح والصياغة">⚡ صحّح أو صِغها كألماني</button>
         </div>
       </div>
     </section>
-
-    <!-- Live Session Statistics Bar -->
-    <div id="session-stats-bar" class="session-stats-bar">
-      <div class="stat-pill"><span class="stat-icon">📊</span><span>القطعة الحالية:</span></div>
-      <div class="stat-pill"><span class="stat-num" id="stat-total-sentences">0</span><span>جملة مضافة</span></div>
-      <div class="stat-pill error-stat"><span class="stat-num" id="stat-total-errors">0</span><span>أخطاء مرصودة</span></div>
-      <div class="stat-pill success-stat"><span class="stat-num" id="stat-correct-sentences">0</span><span>سليمة تماماً</span></div>
-    </div>
 
     <!-- ====================================================================
          SECTION 2: Text Before Correction (Red Box #FFF1F2)
@@ -508,6 +466,6 @@
   </div>
 
   <!-- Main Application Script -->
-  <script src="/static/app.js?v=55.0"></script>
+  <script src="/static/app.js?v=56.0"></script>
 </body>
 </html>

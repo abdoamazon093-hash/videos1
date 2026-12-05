@@ -19,12 +19,7 @@
     inputMode: ['correct', 'de-ar', 'ar-de'].includes(localStorage.getItem('coach_input_mode'))
       ? localStorage.getItem('coach_input_mode')
       : 'correct', // 'correct' | 'de-ar' | 'ar-de'
-    micEngine: localStorage.getItem('coach_mic_engine') === 'browser' ? 'browser' : 'whisper',
-    groqWhisperEnabled: false,
-    whisperRecorder: null,
-    whisperChunks: [],
-    whisperHasSpeech: false,
-    whisperPauseFlushTimer: null,
+    micEngine: 'browser',
     directTransAbortController: null,
     lastDirectTranslation: null,
     sec4Filter: 'all', // 'all' | 'logic_l1' | 'grammar' | 'style'
@@ -74,10 +69,7 @@
   // ============================================================================
   const levelSelect = document.getElementById('level-select');
   const toneSelect = document.getElementById('tone-select');
-  const statusDot = document.getElementById('status-dot');
-  const statusText = document.getElementById('status-text');
   const latencyIndicator = document.getElementById('latency-indicator');
-  const cacheIndicatorBadge = document.getElementById('cache-indicator-badge');
   const clipsCountBadge = document.getElementById('clips-count-badge');
   const micNotice = document.getElementById('mic-notice');
   const micNoticeClose = document.getElementById('mic-notice-close');
@@ -86,11 +78,8 @@
   const modeTabCorrect = document.getElementById('mode-tab-correct');
   const modeTabDeAr = document.getElementById('mode-tab-de-ar');
   const modeTabArDe = document.getElementById('mode-tab-ar-de');
-  const btnEngineWhisper = document.getElementById('btn-engine-whisper');
-  const btnEngineBrowser = document.getElementById('btn-engine-browser');
   const directTranslateCard = document.getElementById('direct-translate-card');
   const directTransMeta = document.getElementById('direct-trans-meta');
-  const directTransSourceHint = document.getElementById('direct-trans-source-hint');
   const directTransResult = document.getElementById('direct-trans-result');
   const btnDirectSpeak = document.getElementById('btn-direct-speak');
   const btnDirectCopy = document.getElementById('btn-direct-copy');
@@ -100,8 +89,6 @@
   const btnMicDe = document.getElementById('btn-mic-de');
   const btnMicAr = document.getElementById('btn-mic-ar');
   const btnMicStop = document.getElementById('btn-mic-stop');
-  const micStateLabel = document.getElementById('mic-state-label');
-  const btnDiagMic = document.getElementById('btn-diag-mic');
   const micVolumeMeter = document.getElementById('mic-volume-meter');
   const micVolumeBar = document.getElementById('mic-volume-bar');
   const btnClearInput = document.getElementById('btn-clear-input');
@@ -109,21 +96,12 @@
   const btnSaveAsTurn = document.getElementById('btn-save-as-turn');
   const btnSubmitCorrect = document.getElementById('btn-submit-correct');
   const spinnerCorrect = document.getElementById('spinner-correct');
-
-  // Section 1 Live Automation Elements
-  const btnToggleAutoCorrect = document.getElementById('btn-toggle-auto-correct');
-  const btnToggleContinuousMic = document.getElementById('btn-toggle-continuous-mic');
-  const btnToggleAutoTts = document.getElementById('btn-toggle-auto-tts');
   const btnStopSpeech = document.getElementById('btn-stop-speech');
-  const labelAutoCorrect = document.getElementById('label-auto-correct');
-  const labelContinuousMic = document.getElementById('label-continuous-mic');
-  const labelAutoTts = document.getElementById('label-auto-tts');
-  const liveAutoStatus = document.getElementById('live-auto-status');
 
-  // Live Session Statistics Bar
-  const statTotalSentences = document.getElementById('stat-total-sentences');
-  const statTotalErrors = document.getElementById('stat-total-errors');
-  const statCorrectSentences = document.getElementById('stat-correct-sentences');
+  // Drawer Checkbox Controls (hidden inside ☰ menu)
+  const chkAutoCorrect = document.getElementById('chk-auto-correct');
+  const chkContinuousMic = document.getElementById('chk-continuous-mic');
+  const chkAutoTts = document.getElementById('chk-auto-tts');
 
   // Section 2
   const originalDiffBox = document.getElementById('original-diff-box');
@@ -262,65 +240,26 @@
   // ============================================================================
   // Server Health & Status
   // ============================================================================
+  function updateLatencyBadge(text) {
+    if (!latencyIndicator) return;
+    if (!text) {
+      latencyIndicator.textContent = '';
+      latencyIndicator.style.display = 'none';
+    } else {
+      latencyIndicator.textContent = text;
+      latencyIndicator.style.display = 'inline-block';
+    }
+  }
+
   async function checkServerHealth() {
     try {
-      const res = await fetch('/api/health');
-      if (res.ok) {
-        statusDot.style.background = '#10B981';
-        statusText.textContent = 'متصل بـ SQLite على السيرفر';
-      } else {
-        throw new Error('Server degraded');
-      }
-    } catch {
-      statusDot.style.background = '#EF4444';
-      statusText.textContent = 'غير متصل بالسيرفر';
-    }
+      await fetch('/api/health');
+    } catch {}
   }
 
-  function applyMicEngineUI() {
-    const canWhisper = Boolean(state.groqWhisperEnabled && typeof MediaRecorder !== 'undefined');
-    if (btnEngineWhisper) {
-      btnEngineWhisper.disabled = !canWhisper;
-      btnEngineWhisper.title = canWhisper
-        ? 'Groq Whisper الدقيق للألماني والعربي'
-        : 'Whisper غير متاح في هذا المتصفح/الخادم';
-    }
-    const effective = (state.micEngine === 'whisper' && canWhisper) ? 'whisper' : 'browser';
-    if (btnEngineWhisper) btnEngineWhisper.classList.toggle('active', effective === 'whisper');
-    if (btnEngineBrowser) btnEngineBrowser.classList.toggle('active', effective === 'browser');
-  }
-
-  function setMicEngine(engine, persist = true) {
-    const canWhisper = Boolean(state.groqWhisperEnabled && typeof MediaRecorder !== 'undefined');
-    const chosen = (engine === 'whisper' && canWhisper) ? 'whisper' : 'browser';
-    state.micEngine = chosen;
-    if (persist) {
-      try { localStorage.setItem('coach_mic_engine', chosen); } catch (_) {}
-    }
-    applyMicEngineUI();
-  }
-
-  async function loadSafeConfig() {
-    try {
-      const res = await fetch('/api/config');
-      if (res.ok) {
-        const cfg = await res.json();
-        state.groqWhisperEnabled = !!cfg.groq_whisper_enabled;
-        const savedEngine = localStorage.getItem('coach_mic_engine');
-        if (state.groqWhisperEnabled && typeof MediaRecorder !== 'undefined' && savedEngine !== 'browser') {
-          state.micEngine = 'whisper';
-        } else {
-          state.micEngine = 'browser';
-        }
-      } else {
-        state.groqWhisperEnabled = false;
-        state.micEngine = 'browser';
-      }
-    } catch {
-      state.groqWhisperEnabled = false;
-      state.micEngine = 'browser';
-    }
-    applyMicEngineUI();
+  function enforceBrowserMicLock() {
+    state.micEngine = 'browser';
+    try { localStorage.removeItem('coach_mic_engine'); } catch (_) {}
   }
 
   // ============================================================================
@@ -441,19 +380,16 @@
   }
 
   // ============================================================================
-  // Web Speech API & Live Audio Input Engine (Resilient & Self-Healing)
+  // Browser Web Speech API Engine (Permanently Locked, 10s Auto-Stop)
   // ============================================================================
-  function updateLiveStatus(text) {
-    if (liveAutoStatus) {
-      liveAutoStatus.textContent = text;
-    }
+  function updateLiveStatus(_text) {
+    // Intentionally silent in decluttered Section 1 UI; transient notifications use auto-fading showToast().
   }
 
-  // Live Audio Level Visualizer via Web Audio API + Whisper VAD
-  async function startAudioLevelMonitor(existingStream = null) {
+  async function startAudioLevelMonitor() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
     try {
-      const stream = existingStream || await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       state.audioStream = stream;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -480,31 +416,7 @@
         const percent = Math.min(100, Math.round((avg / 128) * 100));
         if (micVolumeBar) {
           micVolumeBar.style.width = `${percent}%`;
-          if (percent > 12) {
-            micVolumeBar.style.background = '#10B981'; // Green: active voice detected
-          } else {
-            micVolumeBar.style.background = '#F59E0B'; // Amber: silence / quiet
-          }
-        }
-        if (state.micEngine === 'whisper' && state.whisperRecorder) {
-          if (percent > 12) {
-            state.whisperHasSpeech = true;
-            resetMicSilenceTimer();
-            clearTimeout(state.whisperPauseFlushTimer);
-            state.whisperPauseFlushTimer = null;
-          } else if (
-            state.whisperHasSpeech &&
-            !state.whisperPauseFlushTimer &&
-            (state.autoCorrectEnabled || state.inputMode !== 'correct')
-          ) {
-            const delayMs = Math.max(state.silenceDelayMs || 1200, 1200);
-            state.whisperPauseFlushTimer = setTimeout(() => {
-              state.whisperPauseFlushTimer = null;
-              if (state.isRecording && state.micEngine === 'whisper') {
-                flushWhisperSegment(true);
-              }
-            }, delayMs);
-          }
+          micVolumeBar.style.background = percent > 12 ? '#10B981' : '#F59E0B';
         }
         state.audioAnimFrame = requestAnimationFrame(checkVolume);
       }
@@ -515,8 +427,6 @@
   }
 
   function stopAudioLevelMonitor() {
-    clearTimeout(state.whisperPauseFlushTimer);
-    state.whisperPauseFlushTimer = null;
     if (state.audioAnimFrame) {
       cancelAnimationFrame(state.audioAnimFrame);
       state.audioAnimFrame = null;
@@ -538,20 +448,13 @@
 
   function flushPendingTranscriptAndAutoStopMic() {
     if (!state.isRecording) return;
-    if (state.micEngine === 'whisper') {
-      stopRecording(true);
-      updateLiveStatus('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت');
-      showToast('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت', 4000);
-      return;
-    }
     const pendingText = mainInput ? mainInput.value.trim() : '';
     if ((state.autoCorrectEnabled || state.inputMode !== 'correct') && pendingText.length >= 2 && pendingText !== state.lastSubmittedText) {
       clearTimeout(state.silenceTimer);
       handleActiveInputSubmit(true, true);
     }
     stopRecording(true);
-    updateLiveStatus('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت');
-    showToast('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت', 4000);
+    showToast('🎙️ تم إيقاف المايك تلقائياً بعد 10 ثوانٍ من الصمت', 2500);
   }
 
   function resetMicSilenceTimer() {
@@ -605,11 +508,9 @@
         if (langCode === 'de-DE') {
           btnMicDe.classList.add('active-recording');
           btnMicAr.classList.remove('active-recording');
-          micStateLabel.textContent = '🇩🇪 المايك نشط بالألماني (تحدث الآن)...';
         } else {
           btnMicAr.classList.add('active-recording');
           btnMicDe.classList.remove('active-recording');
-          micStateLabel.textContent = '🇪🇬 المايك نشط بالعربي (تحدث الآن)...';
         }
         updateLiveStatus('🎙️ المايك متصل ويستمع الآن...');
       };
@@ -683,14 +584,11 @@
         console.warn('Speech recognition error:', e.error);
         if (e.error === 'not-allowed') {
           showToast('❌ تم حظر الميكروفون! اضغط على علامة القفل بجوار الرابط في المتصفح واسمح بالمايك.', 4500);
-          micStateLabel.textContent = '❌ إذن المايك محظور بالمتصفح';
           stopRecording();
         } else if (e.error === 'network') {
           showToast('⚠️ انقطع اتصال خدمة التعرف الصوتي (Google Speech Network). جاري إعادة الربط...', 3500);
-          updateLiveStatus('⚠️ خطأ شبكة في سيرفر الصوت، جاري إعادة المحاولة...');
         } else if (e.error === 'audio-capture') {
           showToast('❌ لم يتم العثور على ميكروفون، أو المايك مشغول في تطبيق آخر.', 4000);
-          micStateLabel.textContent = '❌ تعذر الوصول لعتاد المايك';
           stopRecording();
         } else if (e.error === 'no-speech') {
           // Normal pause in natural speech
@@ -755,155 +653,6 @@
     }
   }
 
-  function pickWhisperMimeType() {
-    if (typeof MediaRecorder === 'undefined') return '';
-    const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'];
-    for (const mime of candidates) {
-      if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(mime)) {
-        return mime;
-      }
-    }
-    return '';
-  }
-
-  async function transcribeBlobWithWhisper(blob, langCode) {
-    if (!blob || blob.size < 400) return '';
-    const fd = new FormData();
-    const ext = blob.type && blob.type.includes('ogg') ? 'ogg' : 'webm';
-    fd.append('file', blob, `speech.${ext}`);
-    fd.append('language', langCode && langCode.startsWith('ar') ? 'ar' : 'de');
-    const res = await fetch('/api/stt/whisper', { method: 'POST', body: fd });
-    if (!res.ok) {
-      const err = new Error(`Whisper HTTP ${res.status}`);
-      err.status = res.status;
-      throw err;
-    }
-    const data = await res.json();
-    if (latencyIndicator && data.latency_ms !== undefined) {
-      latencyIndicator.textContent = `${data.latency_ms} ms (Whisper)`;
-    }
-    return String(data.text || '').trim();
-  }
-
-  function startWhisperRecorderInstance(stream, langCode) {
-    const mime = pickWhisperMimeType();
-    const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-    state.whisperChunks = [];
-    state.whisperHasSpeech = false;
-    state.whisperRecorder = recorder;
-
-    recorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) {
-        state.whisperChunks.push(ev.data);
-      }
-    };
-
-    recorder.onstop = async () => {
-      const chunks = state.whisperChunks.slice();
-      const hadSpeech = state.whisperHasSpeech;
-      state.whisperChunks = [];
-      state.whisperHasSpeech = false;
-
-      const mimeUsed = (recorder.mimeType || mime || 'audio/webm').split(';')[0];
-      const blob = new Blob(chunks, { type: mimeUsed });
-
-      if (state.isRecording && state.micEngine === 'whisper' && state.audioStream && state.continuousMicEnabled) {
-        try {
-          startWhisperRecorderInstance(state.audioStream, state.activeMicLang || langCode);
-        } catch (err) {
-          console.warn('Whisper segment restart error:', err);
-        }
-      }
-
-      if (blob.size < 450 || (!hadSpeech && blob.size < 2500)) {
-        return;
-      }
-
-      try {
-        updateLiveStatus('⚡ جاري تفريغ الصوت عبر Groq Whisper...');
-        const transcript = await transcribeBlobWithWhisper(blob, langCode);
-        if (transcript) {
-          const prev = mainInput.value.trim();
-          const joined = prev ? `${prev} ${transcript}` : transcript;
-          mainInput.value = joined;
-          state.accumulatedSpeech = joined;
-          updateLiveStatus('✅ تم التفريغ عبر Whisper');
-          handleActiveInputSubmit(false, true);
-        }
-      } catch (err) {
-        console.warn('Groq Whisper STT failed, falling back to browser Web Speech:', err);
-        showToast('⚠️ تعذر التفريغ عبر Whisper — تم التحويل تلقائياً لمايك المتصفح', 3500);
-        setMicEngine('browser');
-        const resumeLang = state.activeMicLang || langCode;
-        if (state.isRecording && resumeLang) {
-          stopAudioLevelMonitor();
-          startRecordingSession(resumeLang);
-          startAudioLevelMonitor();
-        }
-      }
-    };
-
-    recorder.start(250);
-  }
-
-  function flushWhisperSegment(continueListening = true) {
-    clearTimeout(state.whisperPauseFlushTimer);
-    state.whisperPauseFlushTimer = null;
-    if (!continueListening) {
-      state.isRecording = false;
-    }
-    if (state.whisperRecorder && state.whisperRecorder.state !== 'inactive') {
-      try {
-        state.whisperRecorder.stop();
-      } catch (e) {
-        console.warn('Whisper stop error:', e);
-      }
-    }
-  }
-
-  async function startWhisperRecording(langCode) {
-    const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined' || !isSecure) {
-      setMicEngine('browser', false);
-      startRecordingSession(langCode);
-      startAudioLevelMonitor();
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!state.isRecording || state.activeMicLang !== langCode) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      if (btnMicStop) btnMicStop.classList.add('recording-active');
-      if (langCode === 'de-DE') {
-        btnMicDe.classList.add('active-recording');
-        btnMicAr.classList.remove('active-recording');
-        micStateLabel.textContent = '⚡🇩🇪 Whisper نشط بالألماني...';
-      } else {
-        btnMicAr.classList.add('active-recording');
-        btnMicDe.classList.remove('active-recording');
-        micStateLabel.textContent = '⚡🇪🇬 Whisper نشط بالعربي...';
-      }
-      updateLiveStatus('⚡🎙️ مايك Whisper متصل ويستمع...');
-      await startAudioLevelMonitor(stream);
-      startWhisperRecorderInstance(stream, langCode);
-      resetMicSilenceTimer();
-    } catch (err) {
-      console.warn('Whisper mic error:', err);
-      if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
-        showToast('❌ تم حظر الميكروفون! اسمح بالمايك من إعدادات المتصفح.', 4000);
-        stopRecording();
-        return;
-      }
-      showToast('⚠️ تعذر تشغيل Whisper، جاري التحويل لمايك المتصفح', 3000);
-      setMicEngine('browser', false);
-      startRecordingSession(langCode);
-      startAudioLevelMonitor();
-    }
-  }
-
   function startRecording(langCode) {
     stopSpeaking(); // Immediately stop any voice reading when starting recording
 
@@ -918,38 +667,27 @@
       stopRecording(true);
     }
 
-    // Keep existing text in textarea so speech appends continuously
+    // Locked permanently to Browser Web Speech API
+    enforceBrowserMicLock();
     state.accumulatedSpeech = mainInput.value.trim();
     state.lastProcessedLength = state.accumulatedSpeech.length;
     state.activeMicLang = langCode;
     state.isRecording = true;
 
     resetMicSilenceTimer();
-    if (state.micEngine === 'whisper' && state.groqWhisperEnabled) {
-      startWhisperRecording(langCode);
-    } else {
-      startRecordingSession(langCode);
-      startAudioLevelMonitor();
-    }
+    startRecordingSession(langCode);
+    startAudioLevelMonitor();
   }
 
   function stopRecording(keepSpeaking = false) {
-    const wasWhisper = state.micEngine === 'whisper' && state.whisperRecorder;
     state.isRecording = false;
     state.activeMicLang = null;
     clearMicSilenceTimer();
     clearTimeout(state.silenceTimer);
     clearTimeout(state.micRestartTimer);
-    clearTimeout(state.whisperPauseFlushTimer);
-    state.whisperPauseFlushTimer = null;
     if (!keepSpeaking) {
       stopSpeaking();
     }
-
-    if (wasWhisper && state.whisperRecorder && state.whisperRecorder.state !== 'inactive') {
-      try { state.whisperRecorder.stop(); } catch {}
-    }
-    state.whisperRecorder = null;
 
     stopRecordingUI();
     stopAudioLevelMonitor();
@@ -964,79 +702,14 @@
   }
 
   function stopRecordingUI() {
-    btnMicDe.classList.remove('active-recording');
-    btnMicAr.classList.remove('active-recording');
+    if (btnMicDe) btnMicDe.classList.remove('active-recording');
+    if (btnMicAr) btnMicAr.classList.remove('active-recording');
     if (btnMicStop) btnMicStop.classList.remove('recording-active');
-    micStateLabel.textContent = 'جاهز للاستماع';
-    updateLiveStatus(state.inputMode === 'correct' ? '⚡ التصحيح التلقائي الفوري نشط' : '🌐 وضع الترجمة الفورية نشط (بدون تصحيح)');
     if (micVolumeMeter) micVolumeMeter.style.display = 'none';
   }
 
-  // Automated 4-Point Mic Diagnostic Tool
-  async function runMicDiagnostic() {
-    showToast('🔍 جاري فحص الميكروفون وصلاحيات المتصفح... ⏳', 2500);
-
-    const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-    const hasSpeech = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
-
-    let micAccessGranted = false;
-    let micPeakVolume = 0;
-    let micErrorMsg = '';
-
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        micAccessGranted = true;
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) {
-          const ctx = new AudioCtx();
-          const source = ctx.createMediaStreamSource(stream);
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 64;
-          source.connect(analyser);
-          const dataArray = new Uint8Array(analyser.frequencyBinCount);
-
-          // Sample volume for 1.5 seconds
-          const t0 = Date.now();
-          while (Date.now() - t0 < 1500) {
-            analyser.getByteFrequencyData(dataArray);
-            for (let v of dataArray) {
-              if (v > micPeakVolume) micPeakVolume = v;
-            }
-            await new Promise((r) => setTimeout(r, 80));
-          }
-          ctx.close().catch(() => {});
-        }
-        stream.getTracks().forEach((t) => t.stop());
-      } catch (err) {
-        micAccessGranted = false;
-        micErrorMsg = err.name || err.message;
-      }
-    }
-
-    const volumePercent = Math.min(100, Math.round((micPeakVolume / 128) * 100));
-
-    let report = `نتيجة فحص المايك 🎙️:\n\n`;
-    report += `١. اتصال HTTPS آمن: ${isSecure ? '✅ سليم' : '❌ غير مؤمن'}\n`;
-    report += `٢. دعم التعرف الصوتي بالمتصفح: ${hasSpeech ? '✅ مدعوم (Web Speech API)' : '❌ غير مدعوم (يرجى استخدام Google Chrome أو Edge)'}\n`;
-    report += `٣. إذن وصول المايك: ${micAccessGranted ? '✅ مسموح به' : `❌ مرفوض أو محظور (${micErrorMsg})`}\n`;
-    report += `٤. التقاط ترددات الصوت: ${micAccessGranted ? (volumePercent > 5 ? `✅ تم رصد صوت بنسبة (${volumePercent}%)` : `⚠️ لم يتم رصد أي صوت (${volumePercent}%). تأكد من عدم كتم المايك في نظامك`) : '—'}\n\n`;
-
-    if (isSecure && hasSpeech && micAccessGranted) {
-      report += `الخلاصة: المايك سليم تماماً وجاهز للاستخدام!`;
-    } else if (!micAccessGranted) {
-      report += `الحل: اضغط على أيقونة القفل أو الإعدادات بجوار رابط الموقع أعلى المتصفح، وغير الميكروفون إلى "السماح" (Allow).`;
-    }
-
-    alert(report);
-  }
-
-  // Live Session Statistics Helper
-  function updateSessionStatsUI() {
-    if (statTotalSentences) statTotalSentences.textContent = state.sessionSentences;
-    if (statTotalErrors) statTotalErrors.textContent = state.sessionErrors;
-    if (statCorrectSentences) statCorrectSentences.textContent = state.sessionCorrect;
-  }
+  // No-op UI compatibility helper after Section 1 stats strip removal
+  function updateSessionStatsUI() {}
 
   // Helpers to get full passage text across sentences
   function getFullOriginalText() {
@@ -1184,9 +857,9 @@
         throw err;
       }
       if (ev.type === 'chunk') {
-        if (ev.ttft_ms && latencyIndicator && !state.fastResult.ttftMs) {
+        if (ev.ttft_ms && !state.fastResult.ttftMs) {
           state.fastResult.ttftMs = ev.ttft_ms;
-          latencyIndicator.textContent = `⚡ ${Math.round(ev.ttft_ms)} ms...`;
+          updateLatencyBadge(`⚡ ${Math.round(ev.ttft_ms)} ms...`);
         }
         state.fastResult.correct = ev.correct || '';
         state.fastResult.ar = ev.ar || '';
@@ -1203,24 +876,17 @@
         state.fastResult.elapsedMs = ev.elapsed_ms || 0;
         state.fastResult.cached = Boolean(ev.cached);
 
-        if (latencyIndicator) {
-          if (ev.cached) {
-            latencyIndicator.textContent = `${ev.elapsed_ms || 0} ms`;
-          } else {
-            const ttftLabel = Math.round(state.fastResult.ttftMs || 0);
-            const totalSec = ((ev.elapsed_ms || 0) / 1000).toFixed(2);
-            latencyIndicator.textContent = `⚡ ${ttftLabel}ms / ${totalSec}s`;
-          }
-        }
-        if (cacheIndicatorBadge) {
-          cacheIndicatorBadge.style.display = 'inline-block';
-          cacheIndicatorBadge.textContent = ev.cached ? 'كاش سريع ⚡' : 'بث فوري ⚡';
+        if (ev.cached) {
+          updateLatencyBadge(`${ev.elapsed_ms || 0} ms`);
+        } else {
+          const ttftLabel = Math.round(state.fastResult.ttftMs || 0);
+          const totalSec = ((ev.elapsed_ms || 0) / 1000).toFixed(2);
+          updateLatencyBadge(`⚡ ${ttftLabel}ms / ${totalSec}s`);
         }
         renderSection3();
         if (state.fastResult.correct && state.autoTtsEnabled) {
           speakGerman(state.fastResult.correct);
         }
-        updateLiveStatus(ev.cached ? '⚡ استجابة فورية (كاش سريع)' : '⚡ تم التصحيح السريع بالبث المباشر');
       }
     };
 
@@ -1279,14 +945,7 @@
     state.lastCorrection = result;
     state.fullLoadedKey = reqKey;
 
-    latencyIndicator.textContent = `${result.elapsed_ms || 0} ms`;
-    if (result.cached) {
-      cacheIndicatorBadge.style.display = 'inline-block';
-      cacheIndicatorBadge.textContent = 'كاش SQLite ⚡';
-    } else {
-      cacheIndicatorBadge.style.display = 'inline-block';
-      cacheIndicatorBadge.textContent = 'توليد حي ✨';
-    }
+    updateLatencyBadge(`${result.elapsed_ms || 0} ms`);
 
     const original = result.original_text || textToSubmit;
     const errors = result.errors || result.replacements || [];
@@ -1446,11 +1105,11 @@
       if (m === 'ar-de') {
         mainInput.dir = 'rtl';
         mainInput.classList.remove('ltr-text');
-        mainInput.placeholder = 'اكتب أو انطق بالعربي للترجمة الفورية للألمانية (بدون تصحيح أو استهلاك Gemini)...';
+        mainInput.placeholder = 'اكتب أو انطق بالعربي للترجمة للألمانية...';
       } else if (m === 'de-ar') {
         mainInput.dir = 'ltr';
         mainInput.classList.add('ltr-text');
-        mainInput.placeholder = 'اكتب أو انطق بالألماني للترجمة الفورية للعربية (بدون تصحيح أو استهلاك Gemini)...';
+        mainInput.placeholder = 'اكتب أو انطق بالألماني للترجمة للعربية...';
       } else {
         mainInput.dir = 'ltr';
         mainInput.classList.add('ltr-text');
@@ -1461,7 +1120,7 @@
     if (btnSubmitCorrect) {
       const spanEl = btnSubmitCorrect.querySelector('span:last-child');
       if (spanEl) {
-        spanEl.textContent = m === 'de-ar' ? 'ترجم لعربي 🌐' : (m === 'ar-de' ? 'ترجم لألماني 🌐' : 'صحح طلقة ⚡');
+        spanEl.textContent = m === 'de-ar' ? '🌐 ترجم لعربي' : (m === 'ar-de' ? '🌐 ترجم لألماني' : '⚡ صحّح');
       }
     }
 
@@ -1472,30 +1131,21 @@
         directTranslateCard.style.display = 'block';
         if (!state.lastDirectTranslation && directTransResult) {
           directTransResult.textContent = m === 'ar-de'
-            ? 'الترجمة الألمانية الفورية ستظهر هنا خلال أقل من نصف ثانية...'
-            : 'الترجمة العربية الفورية ستظهر هنا خلال أقل من نصف ثانية...';
+            ? 'الترجمة الألمانية ستظهر هنا...'
+            : 'الترجمة العربية ستظهر هنا...';
           directTransResult.dir = m === 'ar-de' ? 'ltr' : 'rtl';
         }
       }
     }
-
-    updateLiveStatus(m === 'correct' ? '⚡ التصحيح التلقائي الفوري نشط' : '🌐 وضع الترجمة الفورية نشط (بدون تصحيح)');
   }
 
   function renderDirectTranslationCard(payload) {
     if (!directTranslateCard || !directTransResult) return;
     directTranslateCard.style.display = 'block';
-    const { sourceText, translatedText, sourceLang, targetLang, elapsedMs, sourceProvider, cached } = payload;
-
-    if (directTransSourceHint) {
-      directTransSourceHint.textContent = sourceLang === 'ar'
-        ? `🇪🇬 النص العربي: ${sourceText}`
-        : `🇩🇪 النص الألماني: ${sourceText}`;
-    }
+    const { translatedText, targetLang, elapsedMs, sourceProvider, cached } = payload;
 
     if (directTransMeta) {
-      const tag = cached ? '⚡ كاش 0ms' : `🌐 ${sourceProvider || 'mymemory'} · ${elapsedMs ?? 0}ms`;
-      directTransMeta.textContent = tag;
+      directTransMeta.textContent = cached ? '⚡ 0ms' : `${sourceProvider || 'mymemory'} · ${elapsedMs ?? 0}ms`;
     }
 
     if (!translatedText) {
@@ -1541,7 +1191,7 @@
         cached: true,
       };
       renderDirectTranslationCard(state.lastDirectTranslation);
-      if (latencyIndicator) latencyIndicator.textContent = '0 ms (محلي ⚡)';
+      updateLatencyBadge('0 ms');
       return;
     }
 
@@ -1578,10 +1228,7 @@
         cached: !!data.cached,
       };
       renderDirectTranslationCard(state.lastDirectTranslation);
-      if (latencyIndicator) {
-        latencyIndicator.textContent = `${data.elapsed_ms ?? 0} ms${data.cached ? ' (كاش ⚡)' : ''}`;
-      }
-      updateLiveStatus('✅ تمت الترجمة الفورية بدون استهلاك Gemini');
+      updateLatencyBadge(`${data.elapsed_ms ?? 0} ms`);
     } catch (err) {
       if (err && err.name === 'AbortError') return;
       console.warn('Direct translation error:', err);
@@ -4270,42 +3917,10 @@
       });
     }
 
-    // Quick samples
-    document.querySelectorAll('.btn-sample').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (state.inputMode === 'ar-de') {
-          state.inputMode = 'correct';
-          try { localStorage.setItem('coach_input_mode', 'correct'); } catch (_) {}
-          applyInputModeUI();
-        }
-        mainInput.value = btn.getAttribute('data-text');
-        state.accumulatedSpeech = mainInput.value.trim();
-        handleActiveInputSubmit(false, false);
-      });
-    });
-
     // Input Mode Switcher (Correction vs Direct Translation Modes)
     if (modeTabCorrect) modeTabCorrect.addEventListener('click', () => setInputMode('correct'));
     if (modeTabDeAr) modeTabDeAr.addEventListener('click', () => setInputMode('de-ar'));
     if (modeTabArDe) modeTabArDe.addEventListener('click', () => setInputMode('ar-de'));
-
-    // Mic Engine Toggle (Groq Whisper vs Browser Web Speech)
-    if (btnEngineWhisper) {
-      btnEngineWhisper.addEventListener('click', () => {
-        if (!state.groqWhisperEnabled) {
-          showToast('⚠️ Whisper غير مفعّل على السيرفر — نستخدم مايك المتصفح', 2500);
-          return;
-        }
-        setMicEngine('whisper');
-        showToast('⚡ تم تفعيل Groq Whisper للتفريغ الصوتي الدقيق', 1800);
-      });
-    }
-    if (btnEngineBrowser) {
-      btnEngineBrowser.addEventListener('click', () => {
-        setMicEngine('browser');
-        showToast('🎙️ تم التبديل لمايك المتصفح المباشر', 1800);
-      });
-    }
 
     // Direct Translation Card Actions (Audio, Copy, Pin Clip, Smart AI Bridge)
     if (btnDirectSpeak) {
@@ -4357,14 +3972,12 @@
       btnMicStop.addEventListener('click', () => {
         if (state.isRecording) {
           stopRecording();
-          updateLiveStatus('⏹️ تم إيقاف المايك بنجاح.');
           showToast('⏹️ تم إيقاف المايك بنجاح.', 2000);
         } else {
-          showToast('ℹ️ المايك متوقف بالفعل.', 1500);
+          showToast('ℹ️ المايك متوقف بالفعل.', 1800);
         }
       });
     }
-    if (btnDiagMic) btnDiagMic.addEventListener('click', runMicDiagnostic);
 
     // Input actions
     btnClearInput.addEventListener('click', () => {
@@ -4394,19 +4007,16 @@
       if (wordInspector) wordInspector.classList.remove('show');
       state.lastCorrection = null;
 
-      // Reset Session Statistics
       state.sessionSentences = 0;
       state.sessionErrors = 0;
       state.sessionCorrect = 0;
-      updateSessionStatsUI();
       state.lastDirectTranslation = null;
-      if (directTransSourceHint) directTransSourceHint.textContent = '';
       if (directTransMeta) directTransMeta.textContent = '';
       if (directTransResult) directTransResult.textContent = '';
+      updateLatencyBadge('');
       applyInputModeUI();
 
-      updateLiveStatus('⚡ تم تفريغ النص والشاشات بنجاح، جاهز للبدء من جديد');
-      showToast('🗑️ تم تفريغ النص والشاشات بنجاح', 1800);
+      showToast('🗑️ تم تفريغ النص بنجاح', 1800);
     });
     btnCopyInput.addEventListener('click', () => copyToClipboard(mainInput.value, 'تم نسخ النص الكامل 📋'));
     if (btnSaveAsTurn) btnSaveAsTurn.addEventListener('click', saveCurrentTurn);
@@ -4421,15 +4031,10 @@
       clearTimeout(state.typingTimer);
       const text = mainInput.value.trim();
       const minLen = isDirectMode ? 2 : 3;
-      if (text.length < minLen) {
-        updateLiveStatus(isDirectMode ? '🌐 اكتب للترجمة الفورية...' : '⚡ اكتب أو تحدث...');
-        return;
-      }
+      if (text.length < minLen) return;
 
       const isSentenceEnd = /[.!?؟\n]$/.test(text);
       const delay = isDirectMode ? 450 : (isSentenceEnd ? 800 : 1200);
-
-      updateLiveStatus(isDirectMode ? '🌐 جاري الترجمة الفورية...' : '⚡ جاري المتابعة التلقائية...');
 
       state.typingTimer = setTimeout(() => {
         if (text !== state.lastSubmittedText) {
@@ -4447,48 +4052,34 @@
       }
     });
 
-    // Live Automation Toggle Listeners
-    if (btnToggleAutoCorrect) {
-      btnToggleAutoCorrect.addEventListener('click', () => {
-        state.autoCorrectEnabled = !state.autoCorrectEnabled;
-        btnToggleAutoCorrect.classList.toggle('active', state.autoCorrectEnabled);
-        if (labelAutoCorrect) {
-          labelAutoCorrect.textContent = state.autoCorrectEnabled ? '⚡ تصحيح تلقائي فوري: مفعّل' : '⚡ تصحيح تلقائي: معطّل';
-        }
-        updateLiveStatus(state.autoCorrectEnabled ? '⚡ التصحيح التلقائي الفوري نشط' : '⏸️ التصحيح التلقائي متوقف');
-        showToast(state.autoCorrectEnabled ? 'تم تفعيل التصحيح التلقائي الفوري' : 'تم تعطيل التصحيح التلقائي', 1800);
+    // Drawer Checkbox Listeners (silent defaults kept cleanly inside ☰ drawer)
+    if (chkAutoCorrect) {
+      chkAutoCorrect.checked = state.autoCorrectEnabled;
+      chkAutoCorrect.addEventListener('change', () => {
+        state.autoCorrectEnabled = !!chkAutoCorrect.checked;
+        showToast(state.autoCorrectEnabled ? 'تم تفعيل التصحيح التلقائي' : 'تم إيقاف التصحيح التلقائي', 1800);
       });
     }
-
-    if (btnToggleContinuousMic) {
-      btnToggleContinuousMic.addEventListener('click', () => {
-        state.continuousMicEnabled = !state.continuousMicEnabled;
-        btnToggleContinuousMic.classList.toggle('active', state.continuousMicEnabled);
-        if (labelContinuousMic) {
-          labelContinuousMic.textContent = state.continuousMicEnabled ? '🎙️ استماع مستمر (Hands-Free): مفعّل' : '🎙️ استماع مستمر: معطّل';
-        }
-        showToast(state.continuousMicEnabled ? 'تم تفعيل الاستماع المستمر (Hands-Free)' : 'تم تعطيل الاستماع المستمر', 1800);
+    if (chkContinuousMic) {
+      chkContinuousMic.checked = state.continuousMicEnabled;
+      chkContinuousMic.addEventListener('change', () => {
+        state.continuousMicEnabled = !!chkContinuousMic.checked;
+        showToast(state.continuousMicEnabled ? 'تم تفعيل الاستماع المستمر' : 'تم إيقاف الاستماع المستمر', 1800);
       });
     }
-
-    if (btnToggleAutoTts) {
-      btnToggleAutoTts.addEventListener('click', () => {
-        state.autoTtsEnabled = !state.autoTtsEnabled;
-        btnToggleAutoTts.classList.toggle('active', state.autoTtsEnabled);
-        if (labelAutoTts) {
-          labelAutoTts.textContent = state.autoTtsEnabled ? '🔊 قراءة الكلام تلقائياً: مفعّل' : '🔇 قراءة الكلام تلقائياً: متوقف';
-        }
-        if (!state.autoTtsEnabled) {
-          stopSpeaking();
-        }
-        showToast(state.autoTtsEnabled ? 'تم تفعيل قراءة الكلام تلقائياً' : 'تم إيقاف قراءة الكلام تلقائياً 🔇', 1800);
+    if (chkAutoTts) {
+      chkAutoTts.checked = state.autoTtsEnabled;
+      chkAutoTts.addEventListener('change', () => {
+        state.autoTtsEnabled = !!chkAutoTts.checked;
+        if (!state.autoTtsEnabled) stopSpeaking();
+        showToast(state.autoTtsEnabled ? 'تم تفعيل القراءة التلقائية' : 'تم إيقاف القراءة التلقائية 🔇', 1800);
       });
     }
 
     if (btnStopSpeech) {
       btnStopSpeech.addEventListener('click', () => {
         stopSpeaking();
-        showToast('تم إيقاف قراءة الكلام فوراً ⏹️', 1500);
+        showToast('🔇 تم إيقاف قراءة الكلام.', 1500);
       });
     }
 
@@ -4748,13 +4339,12 @@
     if (window.parent && window.parent !== window) {
       document.body.classList.add('in-portal');
     }
+    enforceBrowserMicLock();
     applyInputModeUI();
     applySec3TabsUI();
-    applyMicEngineUI();
     setupEventListeners();
     setupSelectionPopup();
     checkServerHealth();
-    loadSafeConfig();
     loadTurns();
     loadClips();
     loadRadarStats();

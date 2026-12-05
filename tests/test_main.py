@@ -67,13 +67,18 @@ def test_coach_view(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "German Coach" in response.text
-    assert "(v50)" in response.text
+    assert "(v51)" in response.text
     fav = client.get("/favicon.ico")
     assert fav.status_code == 200
     assert "svg" in fav.headers.get("content-type", "")
     assert "mode-tab-de-ar" in response.text
     assert "mode-tab-ar-de" in response.text
-    assert "btn-engine-whisper" in response.text
+    assert "input-primary-row" in response.text
+    assert "input-stop-row" in response.text
+    assert "chk-auto-correct" in response.text
+    assert "btn-stop-speech" in response.text
+    for removed in ("btn-engine-whisper", "btn-engine-browser", "examples-quick-bar", "session-stats-bar", "live-modes-bar"):
+        assert removed not in response.text
     assert "tab-btn-fast" in response.text
     assert "fast-words-bar" in response.text
     assert "DE Coach" in response.text
