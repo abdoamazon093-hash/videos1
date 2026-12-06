@@ -230,7 +230,10 @@ def normalize_synonym_meta_list(
         if not fits and not diff_ar:
             diff_ar = f"{meaning_ar} (مناسب لسياق مختلف عن الجملة الرئيسية)"
         elif pct < 95 and (not diff_ar or len(diff_ar.split()) < 2):
-            return None
+            if fits and when_short_ar and len(when_short_ar.split()) >= 2 and not diff_ar:
+                diff_ar = when_short_ar
+            else:
+                return None
 
         normalized.append({
             "schema_version": SYNONYM_SCHEMA_VERSION,

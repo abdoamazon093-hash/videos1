@@ -12,7 +12,8 @@ from app.config import UPLOADS_DIR
 from app.db import get_db
 from app.services.extractor import extract_vocabulary_from_file
 from app.services.gemini_enricher import enrich_vocabulary_batch
-from app.services.case_classifier import classify_case
+from app.services.case_classifier import classify_case, split_synonyms_and_case
+from app.services.doc_enricher import schedule_document_enrichment
 
 router = APIRouter(prefix="/api/upload", tags=["upload"])
 logger = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ async def upload_document(
     if ext not in [".docx", ".pdf", ".txt", ".tsv", ".csv"]:
         raise HTTPException(
             status_code=400,
-            detail="Unsupported format. Only .docx, .pdf, and .txt files are supported."
+            detail="Unsupported format. Only .docx, .pdf, .txt, .tsv, and .csv files are supported."
         )
 
     file_bytes = await file.read()
@@ -81,7 +82,13 @@ async def upload_document(
 
         for it in enriched_items:
             is_v = bool(it.get("is_verb", False))
-            c_case = it.get("grammatical_case") or classify_case(it.get("synonym", ""), it.get("word", ""), is_v)
+            clean_syn, clean_syn_list, c_case = split_synonyms_and_case(
+                raw_synonym=it.get("synonym", ""),
+                raw_syn_list=it.get("synonym_list", []),
+                word=it.get("word", ""),
+                is_verb=is_v,
+                explicit_case=it.get("grammatical_case", ""),
+            )
             w_cur = conn.execute("""
                 INSERT INTO vocabulary_words 
                 (document_id, page_number, word, spoken_word, youglish_query, arabic, synonym, synonym_list_json, is_verb, perfekt, praeteritum, grammatical_case)
@@ -93,8 +100,8 @@ async def upload_document(
                 it.get("spoken_word", ""),
                 it.get("youglish_query", ""),
                 it.get("arabic", ""),
-                it.get("synonym", ""),
-                json.dumps(it.get("synonym_list", []), ensure_ascii=False),
+                clean_syn,
+                json.dumps(clean_syn_list, ensure_ascii=False),
                 is_v,
                 it.get("perfekt", ""),
                 it.get("praeteritum", ""),
@@ -108,12 +115,16 @@ async def upload_document(
                     VALUES (?, ?, ?, ?, ?)
                 """, (word_db_id, ex.get("tag", "مثال"), ex.get("de", ""), ex.get("ar", ""), idx))
 
+    # Automatically trigger non-blocking 3-stage enrichment (usage + prep + synonyms)
+    enrichment_started = schedule_document_enrichment(doc_id)
+
     return {
         "status": "success",
         "document_id": doc_id,
         "title": doc_title,
         "total_words": len(enriched_items),
-        "message": f"Successfully extracted and enriched {len(enriched_items)} words."
+        "enrichment_started": enrichment_started,
+        "message": f"Successfully extracted {len(enriched_items)} words; full enrichment running in background."
     }
 
 

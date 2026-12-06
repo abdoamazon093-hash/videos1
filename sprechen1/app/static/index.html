@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v46)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v47)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -1725,7 +1725,7 @@
           <a href="#/" class="flex items-center gap-1 text-white hover:text-sky-300 transition shrink-0 cursor-pointer" title="مكتبة الملفات">
             <span class="text-sm leading-none">📚</span>
             <span class="hidden sm:inline text-xs font-black tracking-tight">Vocab Tutor</span>
-            <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.2 rounded-full">v46</span>
+            <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.2 rounded-full">v47</span>
           </a>
 
           <!-- Study Inline Controls (Single 38px Bar) -->
@@ -2080,6 +2080,12 @@
   <div id="view-study" class="hidden flex-1 flex flex-col">
     <!-- Main Content Area -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-4 py-2">
+      <!-- Slim Auto-Hiding Enrichment Progress Strip (visible ONLY while running) -->
+      <div id="doc-enrich-progress-strip" class="hidden max-w-[780px] mx-auto mb-2 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-bold flex items-center justify-between gap-2 no-print">
+        <span id="doc-enrich-progress-text">⏳ جاري تنظيم وتحليل الملف وإضافة النسب والمرادفات...</span>
+        <span id="doc-enrich-progress-pct" class="px-2 py-0.5 rounded-md bg-sky-600 text-white text-[11px] font-extrabold">0%</span>
+      </div>
+
       <!-- Cards View (Default Vertical Single-Column) -->
       <div id="cards-container" class="max-w-[780px] mx-auto grid grid-cols-1 gap-2"></div>
 
@@ -3177,8 +3183,63 @@
           syncVocabItemsWithClips();
           updateProgressUI();
           renderList({ reset: true });
+          pollDocumentEnrichmentStatus(docId);
         } catch (e) {
           console.error('Error loading document words:', e);
+        }
+      }
+
+      let enrichPollTimer = null;
+      let enrichPollWasRunning = false;
+      function hideEnrichmentProgressStrip() {
+        const strip = document.getElementById('doc-enrich-progress-strip');
+        if (strip) strip.classList.add('hidden');
+      }
+
+      async function pollDocumentEnrichmentStatus(docId) {
+        clearTimeout(enrichPollTimer);
+        enrichPollTimer = null;
+        if (!docId || String(docId) !== String(currentDocumentId)) {
+          hideEnrichmentProgressStrip();
+          return;
+        }
+        try {
+          const res = await fetch(`/api/documents/${docId}/enrichment-status`);
+          if (!res.ok) {
+            hideEnrichmentProgressStrip();
+            return;
+          }
+          const st = await res.json();
+          if (String(st.doc_id) !== String(currentDocumentId)) {
+            hideEnrichmentProgressStrip();
+            return;
+          }
+          const strip = document.getElementById('doc-enrich-progress-strip');
+          const txtEl = document.getElementById('doc-enrich-progress-text');
+          const pctEl = document.getElementById('doc-enrich-progress-pct');
+          const doneAvg = Math.min(st.total || 0, Math.round(((st.usage_done || 0) + (st.prep_done || 0) + (st.synonym_done || 0)) / 3));
+
+          if (st.state === 'running' && (st.pct || 0) < 100) {
+            enrichPollWasRunning = true;
+            if (txtEl) txtEl.textContent = `⏳ جاري تنظيم وتحليل الملف وإضافة النسب والمرادفات: ${doneAvg} / ${st.total}`;
+            if (pctEl) pctEl.textContent = `${st.pct || 0}%`;
+            if (strip) strip.classList.remove('hidden');
+            enrichPollTimer = setTimeout(() => pollDocumentEnrichmentStatus(docId), 5000);
+          } else {
+            hideEnrichmentProgressStrip();
+            if (enrichPollWasRunning) {
+              enrichPollWasRunning = false;
+              const reloadRes = await fetch(`/api/documents/${docId}/words`);
+              if (reloadRes.ok && String(docId) === String(currentDocumentId)) {
+                const fresh = await reloadRes.json();
+                vocabItems = fresh.words || [];
+                applySortingAndNumbering();
+                renderList({ reset: true });
+              }
+            }
+          }
+        } catch (_) {
+          hideEnrichmentProgressStrip();
         }
       }
 
@@ -4370,12 +4431,17 @@
         `;
       }
 
+      function isBareGrammarCaseToken(str) {
+        return /^(?:\(\s*\+?\s*(?:AKK|DAT|GEN|D|A|G)\s*\)|\+\s*(?:AKKUSATIV|DATIV|GENITIV|AKK|DAT|GEN|D|A|G)\.?)(?:\s*[,/]?\s*(?:\(\s*\+?\s*(?:AKK|DAT|GEN|D|A|G)\s*\)|\+\s*(?:AKKUSATIV|DATIV|GENITIV|AKK|DAT|GEN|D|A|G)\.?))*$/i.test(String(str || '').trim());
+      }
+
       function renderUnifiedSubstitutesHTML(item) {
         const um = item.usage_meta;
-        const altClean = um && um.street_alternative && um.street_mode !== 'original_is_natural'
+        const altCleanRaw = um && um.street_alternative && um.street_mode !== 'original_is_natural'
           ? String(um.street_alternative).trim()
           : '';
-        const synList = item.synonymList || [];
+        const altClean = isBareGrammarCaseToken(altCleanRaw) ? '' : altCleanRaw;
+        const synList = (item.synonymList || []).filter(s => !isBareGrammarCaseToken(s));
         if (!altClean && synList.length === 0) return '';
 
         const metaMapObj = buildSynMetaMap(item.synonym_meta);
@@ -4395,20 +4461,28 @@
           if (warnTxt) noteParts.push(`⚠️ ${warnTxt}`);
           if (um.street_alt_grammar && !String(um.street_alt_grammar).includes('مباشر')) noteParts.push(`📌 ${um.street_alt_grammar}`);
           if (matchedSyn && matchedSyn.diff_ar) noteParts.push(matchedSyn.diff_ar);
-          const pct = typeof um.street_usage_pct === 'number' ? um.street_usage_pct : (matchedSyn && matchedSyn.match_pct) || 85;
-          const reg = (matchedSyn && matchedSyn.register)
-            ? matchedSyn.register
-            : (um.street_mode === 'both_fine' ? 'both' : 'street');
-          const fits = Boolean(um.street_example && String(um.street_example).trim());
+          const synPct = matchedSyn && typeof matchedSyn.match_pct === 'number' ? matchedSyn.match_pct : -1;
+          const streetPct = typeof um.street_usage_pct === 'number' && um.street_usage_pct > 0 ? um.street_usage_pct : -1;
+          const pct = (matchedSyn && matchedSyn.fits_main_sentence === true && synPct > 0)
+            ? Math.max(synPct, streetPct)
+            : (synPct > 0 || streetPct > 0 ? Math.max(synPct, streetPct) : 85);
+          const reg = 'street';
+          const synHasSwap = Boolean(matchedSyn && matchedSyn.fits_main_sentence === true && matchedSyn.swapped_example && String(matchedSyn.swapped_example).trim());
+          const altHasSwap = Boolean(um.street_example && String(um.street_example).trim());
+          const fits = synHasSwap || altHasSwap;
+          const swappedDe = synHasSwap ? String(matchedSyn.swapped_example).trim() : (altHasSwap ? String(um.street_example).trim() : '');
+          const swappedAr = synHasSwap ? String(matchedSyn.swapped_example_ar || '').trim() : (altHasSwap ? String(um.street_example_ar || '').trim() : '');
           rows.push({
             word: altClean,
-            meaning_ar: um.street_alt_meaning_ar || (matchedSyn && matchedSyn.meaning_ar) || '',
+            meaning_ar: (matchedSyn && matchedSyn.meaning_ar) || um.street_alt_meaning_ar || '',
             whenAr: String((matchedSyn && matchedSyn.when_short_ar) || (wvs && wvs.street_use_ar) || '').trim(),
             pct,
             register: reg,
             fits,
-            swappedDe: fits ? String(um.street_example).trim() : '',
-            swappedAr: fits ? String(um.street_example_ar || '').trim() : '',
+            swappedDe,
+            swappedAr,
+            ownDe: String((matchedSyn && matchedSyn.own_example) || '').trim(),
+            ownAr: String((matchedSyn && matchedSyn.own_example_ar) || '').trim(),
             noteAr: noteParts.join(' | '),
             isStreetAlt: true,
           });
@@ -4416,7 +4490,7 @@
 
         synList.forEach(s => {
           const synText = String(s || '').trim();
-          if (!synText) return;
+          if (!synText || isBareGrammarCaseToken(synText)) return;
           const low = synText.toLowerCase();
           const normKey = normalizeSynKeyClient(synText);
           if (seen.has(low) || (normKey && seen.has(normKey))) return;
@@ -4548,7 +4622,7 @@
       }
 
       function renderSynonymTableHTML(item) {
-        const list = item.synonymList || [];
+        const list = (item.synonymList || []).filter(s => !isBareGrammarCaseToken(s));
         if (list.length === 0) return '';
         return renderSynonymChipsListHTML(list, item.synonym_meta, { wordId: item.id, slotKey: `tbl-${item.id}` });
       }

@@ -6,8 +6,9 @@ from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from app.config import COACH_URL
 from app.db import get_db
-from app.services.case_classifier import classify_case
+from app.services.case_classifier import classify_case, split_synonyms_and_case
 from app.services.example_generator import generate_ai_example
 from app.services.fast_media import get_or_create_tts_audio, quick_translate_de_to_ar, translate_text_fast
 
@@ -132,9 +133,15 @@ def get_document_words(
         all_items = []
         for r in words_rows:
             wid = r["id"]
-            syn_list = json.loads(r["synonym_list_json"] or "[]")
             is_v = bool(r["is_verb"])
-            c_case = r["grammatical_case"] if ("grammatical_case" in r.keys() and r["grammatical_case"] and r["grammatical_case"] != "none") else classify_case(r["synonym"], r["word"], is_v)
+            raw_syn_list = json.loads(r["synonym_list_json"] or "[]")
+            clean_syn_str, syn_list, c_case = split_synonyms_and_case(
+                raw_synonym=r["synonym"],
+                raw_syn_list=raw_syn_list,
+                word=r["word"],
+                is_verb=is_v,
+                explicit_case=r["grammatical_case"] if "grammatical_case" in r.keys() else "",
+            )
             raw_usage = r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""
             usage_meta = None
             if raw_usage:
@@ -189,7 +196,7 @@ def get_document_words(
                 "spokenWord": r["spoken_word"],
                 "youglishQuery": r["youglish_query"],
                 "arabic": r["arabic"],
-                "synonym": r["synonym"],
+                "synonym": clean_syn_str,
                 "synonymList": syn_list,
                 "synonym_meta": synonym_meta,
                 "grammatical_case": c_case,
@@ -563,7 +570,7 @@ async def api_word_lookup(payload: WordLookupRequest):
         import httpx
         with live_request_guard():
             async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.post("http://localhost:8000/api/word", json={"word": clean_word})
+                resp = await client.post(f"{COACH_URL.rstrip('/')}/api/word", json={"word": clean_word})
                 if resp.status_code == 200:
                     return resp.json()
                 if resp.status_code == 429:
@@ -892,7 +899,7 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
         try:
             import httpx
             async with httpx.AsyncClient(timeout=2.5) as client:
-                res = await client.post("http://localhost:8000/api/word", json={"word": clean_text})
+                res = await client.post(f"{COACH_URL.rstrip('/')}/api/word", json={"word": clean_text})
                 if res.status_code == 200:
                     data = res.json()
                     if not clean_arabic:

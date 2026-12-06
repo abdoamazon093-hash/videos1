@@ -6,6 +6,8 @@ from typing import List, Dict, Any, Optional
 import docx
 from pypdf import PdfReader
 
+from app.services.case_classifier import classify_case, is_case_marker_only, split_synonyms_and_case
+
 logger = logging.getLogger(__name__)
 
 
@@ -344,7 +346,8 @@ def parse_lines_to_vocab(lines_with_page: List[tuple[str, int]]) -> List[Dict[st
                 'word': verb,
                 'arabic': '',
                 'page': page_num,
-                'synonym': case,
+                'synonym': '',
+                'grammatical_case': classify_case(case, verb, True),
                 'is_verb': True,
                 'perfekt': '',
                 'praeteritum': '',
@@ -372,7 +375,8 @@ def parse_lines_to_vocab(lines_with_page: List[tuple[str, int]]) -> List[Dict[st
             ar = (m_tag.group(3) or '').strip()
             item = {
                 'word': raw_w,
-                'synonym': prep_c,
+                'synonym': '',
+                'grammatical_case': classify_case(prep_c, raw_w, False),
                 'arabic': ar,
                 'page': page_num,
                 'is_verb': False,
@@ -540,11 +544,14 @@ def extract_vocabulary_from_file(file_bytes: bytes, filename: str) -> List[Dict[
         for line in lines:
             parts = [clean_text(p) for p in line.split("|" if "|" in line else "\t")]
             if len(parts) >= 2:
+                raw_syn = parts[2] if len(parts) > 2 else ""
+                clean_syn, _, c_case = split_synonyms_and_case(raw_synonym=raw_syn, word=parts[0], is_verb=False)
                 items.append({
                     "word": parts[0],
                     "arabic": parts[1],
                     "page": 1,
-                    "synonym": parts[2] if len(parts) > 2 else ""
+                    "synonym": clean_syn,
+                    "grammatical_case": c_case,
                 })
         return items
     else:

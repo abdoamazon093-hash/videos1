@@ -1,5 +1,57 @@
 import re
-from typing import Optional
+from typing import List, Optional, Sequence, Tuple
+
+_CASE_MARKER_PART_RE = re.compile(
+    r'^(?:\(\s*\+?\s*(?:AKK|DAT|GEN|D|A|G)\s*\)|\+\s*(?:AKKUSATIV|DATIV|GENITIV|AKK|DAT|GEN|D|A|G)\.?)$',
+    re.IGNORECASE,
+)
+
+
+def is_case_marker_only(text: str) -> bool:
+    """Returns True when text is solely grammatical case tags (+A, +D, +D+A, +G, (+D)+A)."""
+    raw = (text or "").strip()
+    if not raw:
+        return False
+    normalized = re.sub(r'(\))\s*(\+)', r'\1 \2', raw)
+    normalized = re.sub(r'([A-Za-z])\s*(\()', r'\1 \2', normalized)
+    normalized = re.sub(r'(?<=[A-Za-z\)])\s*\+', ' +', normalized)
+    parts = [p.strip() for p in re.split(r'[\s,/]+', normalized) if p.strip()]
+    return bool(parts) and all(_CASE_MARKER_PART_RE.match(p) for p in parts)
+
+
+def split_synonyms_and_case(
+    raw_synonym: str = "",
+    raw_syn_list: Optional[Sequence[str]] = None,
+    word: str = "",
+    is_verb: bool = False,
+    explicit_case: str = "",
+) -> Tuple[str, List[str], str]:
+    """Extracts grammatical_case and strips bare case-marker tags from synonyms."""
+    c_case = explicit_case if explicit_case in {"akk", "dat", "both"} else classify_case(raw_synonym, word, is_verb)
+    candidates: List[str] = []
+    if raw_syn_list is not None:
+        candidates = [str(x).strip() for x in raw_syn_list if str(x).strip()]
+    elif raw_synonym:
+        candidates = [p.strip() for p in re.split(r'[,/]', raw_synonym) if p.strip()]
+
+    cleaned_list: List[str] = []
+    seen = set()
+    for cand in candidates:
+        if is_case_marker_only(cand):
+            if c_case == "none":
+                inferred = classify_case(cand, word, is_verb)
+                if inferred != "none":
+                    c_case = inferred
+            continue
+        low = cand.lower()
+        if low not in seen:
+            seen.add(low)
+            cleaned_list.append(cand)
+
+    cleaned_syn = "" if is_case_marker_only(raw_synonym) else ", ".join(cleaned_list) if raw_syn_list is not None else ", ".join(cleaned_list)
+    if not raw_synonym and cleaned_list:
+        cleaned_syn = ", ".join(cleaned_list)
+    return cleaned_syn, cleaned_list, c_case
 
 # German Dativ verbs stems (verbs whose object is Dativ)
 DATIV_VERB_STEMS = {

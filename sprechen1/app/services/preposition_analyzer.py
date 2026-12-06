@@ -970,6 +970,21 @@ def normalize_preposition_meta(raw: Any, word: str = "", arabic: str = "") -> Op
 
     has_complete_direct = bool(dp and dn and de and dea)
 
+    if not normalized_items and not has_complete_direct and isinstance(raw_items, list):
+        # Rescue Dativ/Genitiv verbs or prepositional expressions when Gemini places
+        # the headword's own case governance (e.g. 'unterliegen (+D)', 'anhand (+G)') inside items[0]
+        for entry in raw_items:
+            if not isinstance(entry, dict):
+                continue
+            cand_dp = _clean_opt(entry.get("formula") or entry.get("preposition"))
+            cand_dn = _clean_opt(entry.get("when_ar"))
+            cand_de = _clean_opt(entry.get("mini_example"))
+            cand_dea = _clean_opt(entry.get("mini_example_ar"))
+            if cand_dp and cand_dn and cand_de and _looks_like_conjugated_sentence(cand_de) and cand_dea:
+                dp, dn, de, dea = cand_dp, cand_dn, cand_de, cand_dea
+                has_complete_direct = True
+                break
+
     if not normalized_items:
         if not has_complete_direct:
             return None

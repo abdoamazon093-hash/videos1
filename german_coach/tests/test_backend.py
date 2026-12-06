@@ -667,9 +667,9 @@ class TestGermanCoachBackend(unittest.TestCase):
 
         for token in [".gender-der", ".gender-das", ".gender-die", "#dbeafe", "#bbf7d0", "#14532d", "#4ade80", "#ffe4e6", "#1e293b", ".starter-ex-box", ".usage-pos-shift-inline", ".usage-street-box", ".usage-street-ex-row", ".usage-street-why-sit", ".usage-work-label", ".usage-scope-warn", ".bidi-de", ".syn-chip", ".syn-meaning-ar", ".syn-swap-btn", ".syn-other-ctx-pill", ".syn-pct-high", ".syn-reg-street", ".syn-diff-popover", "flex-direction: column", "overflow-wrap: anywhere", ".assistant-retry-btn"]:
             self.assertIn(token, css_text)
-        self.assertIn("(v55)", html_text)
-        self.assertIn("styles.css?v=60.0", html_text)
-        self.assertIn("app.js?v=60.0", html_text)
+        self.assertIn("(v56)", html_text)
+        self.assertIn("styles.css?v=61.0", html_text)
+        self.assertIn("app.js?v=61.0", html_text)
         self.assertIn("DE Coach", html_text)
         self.assertIn("toggle-coach-menu-btn", html_text)
         self.assertIn("coach-tools-drawer", html_text)
@@ -741,7 +741,7 @@ class TestGermanCoachBackend(unittest.TestCase):
         self.assertIn("🔄 إعادة المحاولة", js_text)
         ver_res = TestClient(app).get("/api/version")
         self.assertEqual(ver_res.status_code, 200)
-        self.assertEqual(ver_res.json().get("version"), "v55")
+        self.assertEqual(ver_res.json().get("version"), "v56")
         self.assertIn("btn-enrich-clips", html_text)
         self.assertIn("enrichMissingClipsOnDemand", js_text)
         self.assertIn("renderClipSynonymsHTML", js_text)
@@ -1442,7 +1442,7 @@ class TestGermanCoachBackend(unittest.TestCase):
         import json
         import time
         from unittest.mock import patch
-        from app.fast_media import split_text_utf8_chunks, _decode_and_validate_mymemory
+        from app.fast_media import split_text_utf8_chunks, _decode_and_validate_mymemory, _is_suspicious_short_translation
         from app.db import get_connection
 
         # 1. Verify multi-byte Arabic paragraph (>500 UTF-8 bytes) splits cleanly <=420 bytes each
@@ -1474,7 +1474,10 @@ class TestGermanCoachBackend(unittest.TestCase):
             "It's & clear",
         )
 
-        # 3. Verify POST /api/translate/direct calls MyMemory without touching Gemini & caches permanently
+        # 3. Verify Layer 2 (Google gtx primary), Layer 4 (MyMemory fallback), and short-word bloated TM rejection
+        self.assertTrue(_is_suspicious_short_translation("Vorwarnung", "فقط نصيحه اذا لم يكن هناك زواج"))
+        self.assertFalse(_is_suspicious_short_translation("Vorwarnung", "تحذير مسبق"))
+
         ts = int(time.time() * 1000)
         sample_ar = f"أريد التدرب على المحادثة {ts}"
         called_emails = []
@@ -1486,16 +1489,43 @@ class TestGermanCoachBackend(unittest.TestCase):
             def json(self):
                 return self._payload
 
+        class _FakeGtxClient:
+            async def get(self, url, params=None, timeout=4.0):
+                if "translate.googleapis.com" in url:
+                    return _FakeResp(200, [[["إنذار مسبق", "Vorwarnung"]]])
+                raise AssertionError(f"Unexpected fallback call when gtx succeeded: {url}")
+
         class _FakeClient:
             async def get(self, url, params=None, timeout=4.0):
-                called_emails.append((url, (params or {}).get("de"), (params or {}).get("langpair")))
-                return _FakeResp(200, {"responseStatus": 200, "responseData": {"translatedText": f"Ich möchte Konversation üben {ts}"}})
+                if "api.mymemory.translated.net" in url:
+                    called_emails.append((url, (params or {}).get("de"), (params or {}).get("langpair")))
+                    if params and params.get("q") == f"Vorwarnung_{ts}":
+                        return _FakeResp(200, {"responseStatus": 200, "responseData": {"translatedText": "فقط نصيحه اذا لم يكن هناك زواج"}})
+                    return _FakeResp(200, {"responseStatus": 200, "responseData": {"translatedText": f"Ich möchte Konversation üben {ts}"}})
+                return _FakeResp(503, {})
 
         client = TestClient(app)
+        sample_de = f"Vorwarnung_{ts}"
         try:
             with patch("app.gemini_service._call_gemini_json", side_effect=AssertionError("Must not call Gemini")):
+                with patch("app.fast_media._get_http_client", return_value=_FakeGtxClient()):
+                    rg = client.post("/api/translate/direct", json={"text": sample_de, "source": "de", "target": "ar"})
+                    self.assertEqual(rg.status_code, 200)
+                    self.assertEqual(rg.json()["source"], "google_translate")
+                    self.assertEqual(rg.json()["translated_text"], "إنذار مسبق")
+
+                conn = get_connection()
+                with conn:
+                    conn.execute("DELETE FROM translation_cache WHERE text_lower = ?", (sample_de.lower(),))
+                conn.close()
+
                 with patch("app.fast_media._get_http_client", return_value=_FakeClient()):
                     with patch("app.config.MYMEMORY_EMAIL", "fifasteam5611@gmail.com"):
+                        r_bad_tm = client.post("/api/translate/direct", json={"text": sample_de, "source": "de", "target": "ar"})
+                        self.assertEqual(r_bad_tm.status_code, 200)
+                        self.assertEqual(r_bad_tm.json()["translated_text"], "")
+                        self.assertEqual(r_bad_tm.json()["source"], "unavailable")
+
                         r1 = client.post("/api/translate/direct", json={"text": sample_ar, "source": "ar", "target": "de"})
                         self.assertEqual(r1.status_code, 200)
                         d1 = r1.json()

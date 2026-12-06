@@ -46,6 +46,16 @@ def get_document(document_id: int):
         return dict(row)
 
 
+@router.get("/{document_id}/enrichment-status")
+def get_document_enrichment_progress(document_id: int):
+    from app.services.doc_enricher import get_document_enrichment_status
+    with get_db() as conn:
+        row = conn.execute("SELECT id FROM documents WHERE id = ?", (document_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Document not found")
+    return get_document_enrichment_status(document_id)
+
+
 @router.delete("/{document_id}")
 def delete_document(document_id: int):
     with get_db() as conn:

@@ -1,4 +1,7 @@
 import io
+import os
+os.environ["DB_PATH"] = "/tmp/test_vocab_tutor_isolated.db"
+os.environ["COACH_URL"] = "http://127.0.0.1:9"
 import pytest
 from fastapi.testclient import TestClient
 import docx
@@ -21,6 +24,10 @@ from app.telegram_backup import create_safe_sqlite_backup
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_db():
+    for suffix in ("", "-wal", "-shm"):
+        p = f"/tmp/test_vocab_tutor_isolated.db{suffix}"
+        if os.path.exists(p):
+            os.remove(p)
     init_db()
     seed_werkstatt_b2()
 
@@ -373,10 +380,12 @@ def test_pdf_case_pattern_extraction():
     items = parse_lines_to_vocab(sample_lines)
     assert len(items) == 3
     assert items[0]["word"] == "abnehmen"
-    assert items[0]["synonym"] == "+D+A"
+    assert items[0]["synonym"] == ""
+    assert items[0]["grammatical_case"] == "both"
     assert items[0]["examples"][0]["de"] == "Ich nehme dir den Koffer ab."
     assert items[2]["word"] == "anschauen"
-    assert items[2]["synonym"] == "(+D)+A"
+    assert items[2]["synonym"] == ""
+    assert items[2]["grammatical_case"] == "both"
 
 
 def test_page_relative_word_numbering(client):
@@ -1065,8 +1074,8 @@ def test_vocab_gender_highlighter_and_v23_assets(client):
     content = index_path.read_text(encoding="utf-8")
 
     for token in [
-        "Vocab Tutor (v46)",
-        ">v46</span>",
+        "Vocab Tutor (v47)",
+        ">v47</span>",
         "const INFINITE_BATCH_SIZE = 20;",
         "vocab-scroll-sentinel",
         "vocab-scroll-footer",
@@ -1763,13 +1772,10 @@ def test_quick_translate_tts_cache_and_ui_v40(client):
     tts_file = TTS_CACHE_DIR / f"{digest}.mp3"
 
     try:
-        # 1. /api/translate/quick Tier 2 (MyMemory) -> SQLite Tier 1 cache hit (no second HTTP call)
+        # 1. /api/translate/quick Layer 2 (Google gtx primary) -> SQLite Layer 1 cache hit (no second HTTP call)
         mock_resp = MagicMock()
         mock_resp.status_code = 200
-        mock_resp.json.return_value = {
-            "responseStatus": 200,
-            "responseData": {"translatedText": "تجربة عشوائية"},
-        }
+        mock_resp.json.return_value = [[["تجربة عشوائية", term]]]
         mock_client = MagicMock()
         mock_client.get = AsyncMock(return_value=mock_resp)
 
@@ -1778,6 +1784,7 @@ def test_quick_translate_tts_cache_and_ui_v40(client):
         assert r1.status_code == 200
         d1 = r1.json()
         assert d1["arabic_meaning"] == "تجربة عشوائية"
+        assert d1["source"] == "google_translate"
         assert d1["cached"] is False
         assert mock_client.get.await_count == 1
 
@@ -1816,7 +1823,7 @@ def test_quick_translate_tts_cache_and_ui_v40(client):
         html_res = client.get("/")
         assert html_res.status_code == 200
         html = html_res.text
-        assert "Vocab Tutor (v46)" in html
+        assert "Vocab Tutor (v47)" in html
         assert 'dir="ltr" title="Akkusativ (+A)"' in html
         assert "alt-syn-when" in html
         assert "headword_usage_pct" in html
@@ -1981,8 +1988,11 @@ def test_separable_verb_validator_and_own_example_v41(client):
     index_path = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
     content = index_path.read_text(encoding="utf-8")
     for tok in (
-        "Vocab Tutor (v46)",
-        ">v46</span>",
+        "Vocab Tutor (v47)",
+        ">v47</span>",
+        "doc-enrich-progress-strip",
+        "pollDocumentEnrichmentStatus",
+        "isBareGrammarCaseToken",
         ".syn-own-btn",
         ".syn-bare-row",
         "✨ حلّل الكارت",
@@ -2022,10 +2032,10 @@ def test_separable_verb_validator_and_own_example_v41(client):
 
 
 def test_mymemory_chunking_and_direct_translate_v45(client):
-    """Verifies Vocab Tutor (v45) MyMemory 500-byte chunking, warning rejection, and POST /api/translate/direct cache."""
+    """Verifies Google gtx primary, MyMemory fallback with 500-byte chunking, bloated single-word TM rejection, and cache."""
     import time
     from unittest.mock import patch
-    from app.services.fast_media import split_text_utf8_chunks, _decode_and_validate_mymemory
+    from app.services.fast_media import split_text_utf8_chunks, _decode_and_validate_mymemory, _is_suspicious_short_translation
     from app.db import get_db
 
     long_ar = (
@@ -2044,8 +2054,12 @@ def test_mymemory_chunking_and_direct_translate_v45(client):
         "responseData": {"translatedText": "MYMEMORY WARNING: QUERY LENGTH LIMIT EXCEEDED"},
     }) == ""
 
+    assert _is_suspicious_short_translation("Vorwarnung", "فقط نصيحه اذا لم يكن هناك زواج") is True
+    assert _is_suspicious_short_translation("Vorwarnung", "تحذير مسبق") is False
+
     ts = int(time.time() * 1000)
     sample_ar = f"أريد التدرب الآن {ts}"
+    sample_de = f"Vorwarnung_{ts}"
 
     class _FakeResp:
         def __init__(self, status_code, payload):
@@ -2054,12 +2068,45 @@ def test_mymemory_chunking_and_direct_translate_v45(client):
         def json(self):
             return self._payload
 
-    class _FakeClient:
+    class _FakeGtxPrimaryClient:
+        def __init__(self):
+            self.urls = []
         async def get(self, url, params=None, timeout=4.0):
-            return _FakeResp(200, {"responseStatus": 200, "responseData": {"translatedText": f"Ich will jetzt üben {ts}"}})
+            self.urls.append(url)
+            if "translate.googleapis.com" in url:
+                return _FakeResp(200, [[["إنذار مسبق", sample_de]]])
+            raise AssertionError(f"Should not hit fallback when gtx succeeded: {url}")
+
+    class _FakeMyMemoryFallbackClient:
+        async def get(self, url, params=None, timeout=4.0):
+            if "api.mymemory.translated.net" in url:
+                if params and params.get("q") == sample_de:
+                    # Simulate bloated TM garbage for single German word
+                    return _FakeResp(200, {"responseStatus": 200, "responseData": {"translatedText": "فقط نصيحه اذا لم يكن هناك زواج"}})
+                return _FakeResp(200, {"responseStatus": 200, "responseData": {"translatedText": f"Ich will jetzt üben {ts}"}})
+            return _FakeResp(503, {})
 
     try:
-        with patch("app.services.fast_media._get_http_client", return_value=_FakeClient()):
+        # 1. Verify Google gtx runs FIRST (Layer 2) for single words
+        gtx_client = _FakeGtxPrimaryClient()
+        with patch("app.services.fast_media._get_http_client", return_value=gtx_client):
+            rg = client.post("/api/translate/quick", json={"text": sample_de, "source": "de", "target": "ar"})
+            assert rg.status_code == 200
+            assert rg.json()["source"] == "google_translate"
+            assert rg.json()["arabic_meaning"] == "إنذار مسبق"
+            assert any("translate.googleapis.com" in u for u in gtx_client.urls)
+
+        # Clean sample_de and verify bloated MyMemory garbage is REJECTED & never cached!
+        with get_db() as conn:
+            conn.execute("DELETE FROM translation_cache WHERE text_lower = ?", (sample_de.lower(),))
+
+        with patch("app.services.fast_media._get_http_client", return_value=_FakeMyMemoryFallbackClient()):
+            r_rej = client.post("/api/translate/quick", json={"text": sample_de, "source": "de", "target": "ar"})
+            assert r_rej.status_code == 200
+            assert r_rej.json()["arabic_meaning"] == ""
+            assert r_rej.json()["source"] == "unavailable"
+
+            # Normal multi-word MyMemory fallback still succeeds & caches
             r1 = client.post("/api/translate/direct", json={"text": sample_ar, "source": "ar", "target": "de"})
             assert r1.status_code == 200
             assert r1.json()["cached"] is False
@@ -2072,7 +2119,171 @@ def test_mymemory_chunking_and_direct_translate_v45(client):
         assert r2.json()["source"] == "sqlite_cache"
     finally:
         with get_db() as conn:
-            conn.execute("DELETE FROM translation_cache WHERE text_lower = ?", (f"ar>de:{sample_ar.lower()}",))
+            conn.execute("DELETE FROM translation_cache WHERE text_lower IN (?, ?)", (sample_de.lower(), f"ar>de:{sample_ar.lower()}"))
+
+
+def test_upload_auto_enrichment_case_strip_and_oftmals_merge_v47(client):
+    """Verifies POST /api/upload triggers background full enrichment, strips case tags from synonyms, and ranks oftmals oft at 95%."""
+    import json
+    from unittest.mock import patch
+    from app.services.doc_enricher import run_full_document_enrichment_sync, get_document_enrichment_status
+
+    doc = docx.Document()
+    tbl = doc.add_table(rows=1, cols=3)
+    tbl.rows[0].cells[0].text = "Deutsch"
+    tbl.rows[0].cells[1].text = "Arabisch"
+    tbl.rows[0].cells[2].text = "Synonym"
+    row = tbl.add_row().cells
+    row[0].text = "beachten"
+    row[1].text = "يراعي"
+    row[2].text = "+A"
+    bio = io.BytesIO()
+    doc.save(bio)
+    bio.seek(0)
+
+    mock_enrich_items = [{
+        "page": 1,
+        "word": "beachten",
+        "spoken_word": "beachten",
+        "youglish_query": "beachten",
+        "arabic": "يراعي",
+        "synonym": "+A, beruecksichtigen",
+        "synonym_list": ["+A", "beruecksichtigen"],
+        "is_verb": True,
+        "perfekt": "hat beachtet",
+        "praeteritum": "beachtete",
+        "examples": [{"tag": "مثال", "de": "Man muss die Regeln beachten.", "ar": "يجب مراعاة القواعد."}],
+    }]
+
+    called_docs = []
+    with patch("app.routers.upload.enrich_vocabulary_batch", return_value=mock_enrich_items):
+        with patch("app.routers.upload.schedule_document_enrichment", side_effect=lambda did: (called_docs.append(did) or True)):
+            up = client.post(
+                "/api/upload",
+                data={"title": "Upload Auto Enrich Test"},
+                files={"file": ("auto_enrich.docx", bio.getvalue(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+            )
+    assert up.status_code == 200
+    body = up.json()
+    assert body["enrichment_started"] is True
+    did = body["document_id"]
+    assert did in called_docs
+
+    try:
+        # Bare +A must be stripped from synonymList & converted to akk
+        w_res = client.get(f"/api/documents/{did}/words")
+        assert w_res.status_code == 200
+        w_item = w_res.json()["words"][0]
+        assert "+A" not in w_item["synonymList"]
+        assert "beruecksichtigen" in w_item["synonymList"]
+        assert w_item["grammatical_case"] == "akk"
+        wid = w_item["id"]
+
+        # Verify mocked full 3-stage enrichment + /enrichment-status endpoint
+        with patch("app.services.doc_enricher.enrich_usage_batch_ai", return_value={
+            wid: {
+                "usage_schema_version": 7, "frequency": "daily", "context": "work",
+                "headword_usage_pct": 85, "spoken_note": "مهمة في العمل",
+                "quick_example": "Man muss die Regeln beachten.", "quick_example_ar": "يجب مراعاة القواعد.",
+                "headword_pos": "verb", "street_mode": "original_is_natural",
+            }
+        }), patch("app.services.doc_enricher.enrich_preposition_batch_ai", return_value={
+            wid: {
+                "schema_version": 3, "pos": "verb", "is_reflexive": False, "usage_mode": "direct_only",
+                "direct_pattern": "etwas (+A) beachten", "direct_note_ar": "فعل متعدٍ مباشر",
+                "direct_example": "Beachten Sie das Schild.", "direct_example_ar": "انتبه إلى اللوحة.",
+                "has_preposition": False, "items": [], "pattern_tip_ar": None,
+            }
+        }), patch("app.services.doc_enricher.enrich_synonym_batch_ai", return_value={
+            wid: [{
+                "schema_version": 3, "word": "beruecksichtigen", "meaning_ar": "يأخذ بالاعتبار",
+                "when_short_ar": "مراعاة ظروف معينة", "pos": "verb", "same_pos": True,
+                "match_pct": 90, "register": "work", "register_label_ar": "عمل",
+                "fits_main_sentence": True,
+                "swapped_example": "Man muss die Regeln beruecksichtigen.",
+                "swapped_example_ar": "يجب مراعاة القواعد.",
+                "own_example": None, "own_example_ar": None, "diff_ar": "مرادف رسمي دقيق",
+            }]
+        }):
+            run_full_document_enrichment_sync(did, batch_size=10, delay_seconds=0)
+
+        st_res = client.get(f"/api/documents/{did}/enrichment-status")
+        assert st_res.status_code == 200
+        st_data = st_res.json()
+        assert st_data["total"] == 1
+        assert st_data["usage_done"] == 1
+        assert st_data["prep_done"] == 1
+        assert st_data["synonym_done"] == 1
+        assert st_data["pct"] == 100
+        assert st_data["state"] == "done"
+    finally:
+        client.delete(f"/api/documents/{did}")
+
+    # Verify UI merge fix for oftmals (oft 95% ranked above vielfach 85%) via Node VM
+    import subprocess
+    from pathlib import Path
+    html_path = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
+    js_check = r"""
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const html = fs.readFileSync(process.argv[1], 'utf8');
+const i1 = html.indexOf('      function normalizeSynKeyClient(raw)');
+const i2 = html.indexOf('      function renderSynonymTableHTML(item)', i1);
+const ctx = {
+  activeSwappedSynByWord: new Map(),
+  escapeHTML: s => String(s || ''),
+  formatMixedArabicHTML: s => String(s || ''),
+  stripLeadingWarningPrefix: s => String(s || ''),
+  cleanSpokenStreetAlt: s => String(s || ''),
+};
+vm.runInNewContext(html.slice(i1, i2) + '\nthis.renderUnifiedSubstitutesHTML = renderUnifiedSubstitutesHTML;\nthis.isBareGrammarCaseToken = isBareGrammarCaseToken;', ctx);
+const outHtml = ctx.renderUnifiedSubstitutesHTML({
+  id: 470, word: 'oftmals',
+  synonymList: ['häufig', 'oft', 'vielfach', 'meistens'],
+  usage_meta: {
+    street_mode: 'both_fine', street_alternative: 'oft', street_usage_pct: 60,
+    street_example: 'Das passiert oft ohne eine klare Vorwarnung.', street_example_ar: 'ar',
+  },
+  synonym_meta: [
+    { schema_version: 3, word: 'häufig', meaning_ar: 'غالباً', when_short_ar: 'تكرار', pos: 'adjective', same_pos: true, match_pct: 95, register: 'both', fits_main_sentence: true, swapped_example: 'Das passiert häufig ohne eine klare Vorwarnung.', swapped_example_ar: 'ar' },
+    { schema_version: 3, word: 'oft', meaning_ar: 'مرّات عديدة', when_short_ar: 'في أوقات متفرقة', pos: 'adjective', same_pos: true, match_pct: 95, register: 'both', fits_main_sentence: true, swapped_example: 'Das passiert oft ohne eine klare Vorwarnung.', swapped_example_ar: 'ar', diff_ar: 'أكثر اختصاراً' },
+    { schema_version: 3, word: 'vielfach', meaning_ar: 'في حالات عديدة', when_short_ar: 'أمثلة كثيرة', pos: 'adjective', same_pos: true, match_pct: 85, register: 'work', fits_main_sentence: true, swapped_example: 'Das passiert vielfach ohne eine klare Vorwarnung.', swapped_example_ar: 'ar', diff_ar: 'رسمي' },
+  ],
+});
+assert(outHtml.indexOf('data-syn-swap-word="oft"') < outHtml.indexOf('data-syn-swap-word="vielfach"'));
+assert(outHtml.includes('95%') && !outHtml.includes('60%'));
+assert(outHtml.includes('🗣️ شارع'));
+assert.strictEqual(ctx.renderUnifiedSubstitutesHTML({ id: 99, synonymList: ['+D+A', '+A'], usage_meta: null, synonym_meta: [] }), '');
+"""
+    res_node = subprocess.run(["node", "-e", js_check, str(html_path)], capture_output=True, text=True, check=False)
+    assert res_node.returncode == 0, res_node.stderr
+
+
+def test_normalize_preposition_meta_dativ_genitiv_rescue():
+    from app.services.preposition_analyzer import normalize_preposition_meta, is_preposition_meta_valid_v3
+
+    raw_unterliegen = {
+        "pos": "verb",
+        "is_reflexive": False,
+        "usage_mode": "required_prep",
+        "items": [
+            {
+                "preposition": "unterliegen",
+                "case": "Dativ",
+                "case_short": "+D",
+                "strength": "required",
+                "formula": "unterliegen (+D)",
+                "when_ar": "تستخدم عندما يخضع شيء ما لقانون أو رقابة",
+                "mini_example": "Alle Waren unterliegen der strengen Kontrolle.",
+                "mini_example_ar": "تخضع جميع البضائع للرقابة الصارمة.",
+            }
+        ],
+    }
+    normed = normalize_preposition_meta(raw_unterliegen, "unterliegen +", "يخضع لـ")
+    assert normed is not None and is_preposition_meta_valid_v3(normed)
+    assert normed["usage_mode"] == "direct_only"
+    assert normed["direct_pattern"] == "unterliegen (+D)"
+
+
 
 
 

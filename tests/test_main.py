@@ -34,6 +34,9 @@ def test_vocab_view(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "Vocab Tutor" in response.text
+    assert "Vocab Tutor (v47)" in response.text
+    assert "doc-enrich-progress-strip" in response.text
+    assert "isBareGrammarCaseToken" in response.text
 
 def test_coach_static_assets(client):
     res_css = client.get("/static/styles.css")
@@ -80,7 +83,7 @@ def test_coach_view(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "German Coach" in response.text
-    assert "(v55)" in response.text
+    assert "(v56)" in response.text
     assert "mic-heard-pill" in response.text
     fav = client.get("/favicon.ico")
     assert fav.status_code == 200
