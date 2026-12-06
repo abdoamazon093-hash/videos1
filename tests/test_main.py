@@ -34,7 +34,7 @@ def test_vocab_view(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "Vocab Tutor" in response.text
-    assert "Vocab Tutor (v47)" in response.text
+    assert "Vocab Tutor (v48)" in response.text
     assert "doc-enrich-progress-strip" in response.text
     assert "isBareGrammarCaseToken" in response.text
 
@@ -83,7 +83,7 @@ def test_coach_view(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "German Coach" in response.text
-    assert "(v56)" in response.text
+    assert "(v57)" in response.text
     assert "mic-heard-pill" in response.text
     fav = client.get("/favicon.ico")
     assert fav.status_code == 200
@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 4
-    assert "v51" in html
+    assert "v52" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,5 +197,5 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v51"
+    assert client.get("/api/version").json()["current_tag"] == "v52"
 

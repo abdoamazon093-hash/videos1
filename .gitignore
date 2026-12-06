@@ -41,6 +41,7 @@ htmlcov/
 
 # Logs & System Files
 *.log
+*.zip
 logs/
 .DS_Store
 .idea/

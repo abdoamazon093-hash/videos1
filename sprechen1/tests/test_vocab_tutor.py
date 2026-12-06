@@ -1074,8 +1074,8 @@ def test_vocab_gender_highlighter_and_v23_assets(client):
     content = index_path.read_text(encoding="utf-8")
 
     for token in [
-        "Vocab Tutor (v47)",
-        ">v47</span>",
+        "Vocab Tutor (v48)",
+        ">v48</span>",
         "const INFINITE_BATCH_SIZE = 20;",
         "vocab-scroll-sentinel",
         "vocab-scroll-footer",
@@ -1823,7 +1823,7 @@ def test_quick_translate_tts_cache_and_ui_v40(client):
         html_res = client.get("/")
         assert html_res.status_code == 200
         html = html_res.text
-        assert "Vocab Tutor (v47)" in html
+        assert "Vocab Tutor (v48)" in html
         assert 'dir="ltr" title="Akkusativ (+A)"' in html
         assert "alt-syn-when" in html
         assert "headword_usage_pct" in html
@@ -1988,8 +1988,8 @@ def test_separable_verb_validator_and_own_example_v41(client):
     index_path = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
     content = index_path.read_text(encoding="utf-8")
     for tok in (
-        "Vocab Tutor (v47)",
-        ">v47</span>",
+        "Vocab Tutor (v48)",
+        ">v48</span>",
         "doc-enrich-progress-strip",
         "pollDocumentEnrichmentStatus",
         "isBareGrammarCaseToken",

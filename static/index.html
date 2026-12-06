@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v51)</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v52)</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
   <script>
     // Automatic Secure Context Redirection for Web Speech API & Microphone Access
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-      window.location.replace('https://deutsch.srv2162066.hstgr.cloud' + window.location.pathname + window.location.search + window.location.hash);
+      // Windows local mode: no VPS domain auto-redirect
     }
   </script>
   <style>
@@ -377,7 +377,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v51</span>
+        <span class="tab-badge" id="portal-version-badge">v52</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -511,9 +511,9 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v51',
-        vocab_tutor_version: 'v47',
-        german_coach_version: 'v56',
+        current_tag: 'v52',
+        vocab_tutor_version: 'v48',
+        german_coach_version: 'v57',
         english_vocab_version: 'v50',
         english_coach_version: 'v50',
       };
@@ -553,11 +553,11 @@
           brandTitleText.textContent = 'المنصة الألمانية الشاملة';
           tabLabelVocab.textContent = '📚 بنك المفردات التفاعلي';
           tabLabelCoach.textContent = '🎙️ مدرب المحادثة والنطق';
-          badgeVocab.textContent = versionData.vocab_tutor_version || 'v47';
-          badgeCoach.textContent = versionData.german_coach_version || 'v56';
+          badgeVocab.textContent = versionData.vocab_tutor_version || 'v48';
+          badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v51';
+          portalVersionBadge.textContent = versionData.current_tag || 'v52';
         }
         if (miniTabVocab && miniTabCoach) {
           miniTabVocab.classList.toggle('active', currentTab === 'vocab');

@@ -667,7 +667,7 @@ class TestGermanCoachBackend(unittest.TestCase):
 
         for token in [".gender-der", ".gender-das", ".gender-die", "#dbeafe", "#bbf7d0", "#14532d", "#4ade80", "#ffe4e6", "#1e293b", ".starter-ex-box", ".usage-pos-shift-inline", ".usage-street-box", ".usage-street-ex-row", ".usage-street-why-sit", ".usage-work-label", ".usage-scope-warn", ".bidi-de", ".syn-chip", ".syn-meaning-ar", ".syn-swap-btn", ".syn-other-ctx-pill", ".syn-pct-high", ".syn-reg-street", ".syn-diff-popover", "flex-direction: column", "overflow-wrap: anywhere", ".assistant-retry-btn"]:
             self.assertIn(token, css_text)
-        self.assertIn("(v56)", html_text)
+        self.assertIn("(v57)", html_text)
         self.assertIn("styles.css?v=61.0", html_text)
         self.assertIn("app.js?v=61.0", html_text)
         self.assertIn("DE Coach", html_text)
@@ -741,7 +741,7 @@ class TestGermanCoachBackend(unittest.TestCase):
         self.assertIn("🔄 إعادة المحاولة", js_text)
         ver_res = TestClient(app).get("/api/version")
         self.assertEqual(ver_res.status_code, 200)
-        self.assertEqual(ver_res.json().get("version"), "v56")
+        self.assertEqual(ver_res.json().get("version"), "v57")
         self.assertIn("btn-enrich-clips", html_text)
         self.assertIn("enrichMissingClipsOnDemand", js_text)
         self.assertIn("renderClipSynonymsHTML", js_text)
