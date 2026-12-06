@@ -133,3 +133,69 @@ def test_tts_and_translate_proxy_routes_registered():
     assert "/api/correct/details" in paths
     assert "/api/correct/fast-stream" in paths
 
+
+def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
+    import struct
+
+    # 1. Manifest
+    res_manifest = client.get("/manifest.webmanifest")
+    assert res_manifest.status_code == 200
+    assert "application/manifest+json" in res_manifest.headers.get("content-type", "")
+    manifest = res_manifest.json()
+    assert manifest["id"] == "/"
+    assert manifest["short_name"] == "DE Coach"
+    assert manifest["display"] == "standalone"
+    assert manifest["start_url"] == "/"
+    assert manifest["scope"] == "/"
+    assert manifest["background_color"] == "#0f172a"
+    assert manifest["theme_color"] == "#0f172a"
+    icon_purposes = {(ic["src"], ic["sizes"], ic["purpose"]) for ic in manifest["icons"]}
+    assert ("/static/icons/icon-192.png", "192x192", "any") in icon_purposes
+    assert ("/static/icons/icon-512.png", "512x512", "any") in icon_purposes
+    assert ("/static/icons/icon-maskable-512.png", "512x512", "maskable") in icon_purposes
+
+    # 2. Stream-safe Service Worker
+    res_sw = client.get("/sw.js")
+    assert res_sw.status_code == 200
+    assert "javascript" in res_sw.headers.get("content-type", "")
+    assert "no-cache" in res_sw.headers.get("cache-control", "")
+    assert res_sw.headers.get("service-worker-allowed") == "/"
+    sw_text = res_sw.text
+    assert "self.skipWaiting()" in sw_text
+    assert "self.clients.claim()" in sw_text
+    for required_bypass in ("p.startsWith('/api/')", "p.startsWith('/vocab/')", "p.startsWith('/coach/')", "text/event-stream", "req.method !== 'GET'"):
+        assert required_bypass in sw_text
+
+    # 3. PNG Icons & exact dimensions from PNG IHDR
+    expected_icons = {
+        "/static/icons/icon-192.png": (192, 192),
+        "/static/icons/icon-512.png": (512, 512),
+        "/static/icons/icon-maskable-512.png": (512, 512),
+        "/static/icons/apple-touch-icon.png": (180, 180),
+    }
+    for url, (exp_w, exp_h) in expected_icons.items():
+        res_ic = client.get(url)
+        assert res_ic.status_code == 200
+        assert res_ic.headers.get("content-type") == "image/png"
+        data = res_ic.content
+        assert data[:8] == b"\x89PNG\r\n\x1a\n"
+        w, h = struct.unpack(">II", data[16:24])
+        assert (w, h) == (exp_w, exp_h)
+
+    # 4. Portal HTML PWA meta, iframe mic allow attribute & collapsed mini-bar cleanliness
+    html = client.get("/").text
+    assert '<link rel="manifest" href="/manifest.webmanifest">' in html
+    assert '<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">' in html
+    assert "navigator.serviceWorker.register('/sw.js'" in html
+    assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
+    assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 4
+    assert "v51" in html
+
+    mini_start = html.index('<div id="collapsed-mini-bar"')
+    mini_end = html.index('</div>', mini_start)
+    mini_block = html[mini_start:mini_end]
+    assert "btn-pwa-install" not in mini_block
+    assert "btn-pwa-install" in html[:mini_start]
+
+    assert client.get("/api/version").json()["current_tag"] == "v51"
+

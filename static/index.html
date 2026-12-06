@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v51)</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="DE Coach">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -370,6 +377,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
+        <span class="tab-badge" id="portal-version-badge">v51</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -397,6 +405,10 @@
         <span class="health-dot"></span>
         <span>متصل وجاهز</span>
       </div>
+
+      <button id="btn-pwa-install" type="button" class="btn-action" style="display:none;" title="تثبيت المنصة كتطبيق مستقل">
+        📲 <span>تثبيت التطبيق</span>
+      </button>
 
       <button id="btn-reload" class="btn-action" title="إعادة تحميل التطبيق المفتوح حالياً">
         🔄 <span>تحديث</span>
@@ -432,7 +444,7 @@
       id="frame-vocab"
       class="app-frame active"
       data-src="/vocab/"
-      allow="microphone *; camera *; clipboard-read *; clipboard-write *; display-capture *"
+      allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Vocab Tutor Platform"
     ></iframe>
 
@@ -441,7 +453,7 @@
       id="frame-coach"
       class="app-frame"
       data-src="/coach/"
-      allow="microphone *; camera *; clipboard-read *; clipboard-write *; display-capture *"
+      allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Speaking Coach"
     ></iframe>
 
@@ -450,7 +462,7 @@
       id="frame-en-vocab"
       class="app-frame"
       data-src="/en/vocab/"
-      allow="microphone *; camera *; clipboard-read *; clipboard-write *; display-capture *"
+      allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Vocab Tutor Platform"
     ></iframe>
 
@@ -459,7 +471,7 @@
       id="frame-en-coach"
       class="app-frame"
       data-src="/en/coach/"
-      allow="microphone *; camera *; clipboard-read *; clipboard-write *; display-capture *"
+      allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Speaking Coach"
     ></iframe>
   </main>
@@ -484,6 +496,8 @@
       const frameEnVocab = document.getElementById('frame-en-vocab');
       const frameEnCoach = document.getElementById('frame-en-coach');
       const btnReload = document.getElementById('btn-reload');
+      const btnPwaInstall = document.getElementById('btn-pwa-install');
+      const portalVersionBadge = document.getElementById('portal-version-badge');
       const btnExternal = document.getElementById('btn-external');
       const btnFullscreen = document.getElementById('btn-fullscreen');
       const miniTabVocab = document.getElementById('mini-tab-vocab');
@@ -497,6 +511,7 @@
       } catch (_) {}
 
       let versionData = {
+        current_tag: 'v51',
         vocab_tutor_version: 'v47',
         german_coach_version: 'v56',
         english_vocab_version: 'v50',
@@ -540,6 +555,9 @@
           tabLabelCoach.textContent = '🎙️ مدرب المحادثة والنطق';
           badgeVocab.textContent = versionData.vocab_tutor_version || 'v47';
           badgeCoach.textContent = versionData.german_coach_version || 'v56';
+        }
+        if (portalVersionBadge) {
+          portalVersionBadge.textContent = versionData.current_tag || 'v51';
         }
         if (miniTabVocab && miniTabCoach) {
           miniTabVocab.classList.toggle('active', currentTab === 'vocab');
@@ -668,6 +686,41 @@
       if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
         const warnEl = document.getElementById('http-insecure-warning');
         if (warnEl) warnEl.style.display = 'block';
+      }
+
+      // PWA Install Prompt (collapsed-menu button only) & stream-safe Service Worker
+      let deferredInstallPrompt = null;
+      const isStandaloneMode = () =>
+        window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+      if (btnPwaInstall) {
+        if (isStandaloneMode()) {
+          btnPwaInstall.style.display = 'none';
+        }
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          if (!isStandaloneMode()) {
+            btnPwaInstall.style.display = 'inline-flex';
+          }
+        });
+        btnPwaInstall.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          try { await deferredInstallPrompt.userChoice; } catch (_) {}
+          deferredInstallPrompt = null;
+          btnPwaInstall.style.display = 'none';
+        });
+        window.addEventListener('appinstalled', () => {
+          deferredInstallPrompt = null;
+          btnPwaInstall.style.display = 'none';
+        });
+      }
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+        });
       }
 
       renderActiveView();

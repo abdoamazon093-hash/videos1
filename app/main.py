@@ -174,15 +174,21 @@ async def forward_request(target_base: str, request: Request, custom_path: Optio
         )
 
 
-def _no_cache_file(file_path: Path, media_type: Optional[str] = None, not_found_msg: str = "Not found"):
+def _no_cache_file(
+    file_path: Path,
+    media_type: Optional[str] = None,
+    not_found_msg: str = "Not found",
+    extra_headers: Optional[Dict[str, str]] = None,
+):
     if file_path.exists():
-        kwargs: Dict[str, Any] = {
-            "headers": {
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-                "Pragma": "no-cache",
-                "Expires": "0",
-            }
+        headers = {
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
         }
+        if extra_headers:
+            headers.update(extra_headers)
+        kwargs: Dict[str, Any] = {"headers": headers}
         if media_type:
             kwargs["media_type"] = media_type
         return FileResponse(file_path, **kwargs)
@@ -203,6 +209,25 @@ def serve_favicon():
         content=svg,
         media_type="image/svg+xml",
         headers={"Cache-Control": "public, max-age=604800"},
+    )
+
+
+@app.api_route("/manifest.webmanifest", methods=["GET", "HEAD"], include_in_schema=False)
+def serve_manifest():
+    return _no_cache_file(
+        STATIC_DIR / "manifest.webmanifest",
+        media_type="application/manifest+json",
+        not_found_msg="manifest.webmanifest not found.",
+    )
+
+
+@app.api_route("/sw.js", methods=["GET", "HEAD"], include_in_schema=False)
+def serve_service_worker():
+    return _no_cache_file(
+        STATIC_DIR / "sw.js",
+        media_type="application/javascript; charset=utf-8",
+        not_found_msg="sw.js not found.",
+        extra_headers={"Service-Worker-Allowed": "/"},
     )
 
 
@@ -299,7 +324,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v50")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v51")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(Path("/root/sprechen1"), "v47"))
     de_coach_ver = _read_version_from_dir(Path("/root/german-coach"), "v56")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
