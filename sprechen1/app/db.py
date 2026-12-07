@@ -127,6 +127,38 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS group_review_dialogues (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                doc_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+                group_index INTEGER NOT NULL,
+                start_pos INTEGER NOT NULL,
+                end_pos INTEGER NOT NULL,
+                word_ids_json TEXT NOT NULL,
+                recycled_word_ids_json TEXT DEFAULT '[]',
+                dialogue_json TEXT NOT NULL,
+                provider TEXT DEFAULT '',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(doc_id, group_index)
+            )
+            """
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_group_review_doc ON group_review_dialogues(doc_id, group_index)")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS word_review_sentences (
+                word_id INTEGER PRIMARY KEY REFERENCES vocabulary_words(id) ON DELETE CASCADE,
+                doc_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+                sentence_de TEXT NOT NULL,
+                sentence_ar TEXT NOT NULL,
+                recycled_words_json TEXT DEFAULT '[]',
+                provider TEXT DEFAULT '',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_word_review_doc ON word_review_sentences(doc_id)")
 
         # Backfill grammatical_case for any existing vocabulary rows
         backfill_grammatical_cases(conn)

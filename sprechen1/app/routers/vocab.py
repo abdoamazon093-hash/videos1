@@ -11,6 +11,12 @@ from app.db import get_db
 from app.services.case_classifier import classify_case, split_synonyms_and_case
 from app.services.example_generator import generate_ai_example
 from app.services.fast_media import get_or_create_tts_audio, quick_translate_de_to_ar, translate_text_fast
+from app.services.review_generator import (
+    get_cached_group_reviews,
+    get_cached_word_review_sentences,
+    get_or_create_group_review,
+    get_or_create_word_review_sentence,
+)
 
 router = APIRouter(prefix="/api", tags=["vocabulary"])
 logger = logging.getLogger(__name__)
@@ -41,6 +47,11 @@ class SyncSpecialFromClipRequest(BaseModel):
 class BulkProgressSync(BaseModel):
     learned_ids: List[int] = []
     review_ids: List[int] = []
+
+
+class GroupReviewGenerateRequest(BaseModel):
+    word_ids: Optional[List[int]] = None
+    sort: Optional[str] = "alpha"
 
 
 def german_sort_key(text: str):
@@ -1122,7 +1133,7 @@ async def api_tts_audio(
     voice: str = Query(default="default"),
     rate: str = Query(default="1.0"),
 ):
-    """Serves disk-cached MP3 pronunciation with immutable browser cache headers."""
+    """Serves disk-cached MP3 pronunciation (DE or AR, ZERO Gemini) with immutable browser cache headers."""
     try:
         res = await get_or_create_tts_audio(text, lang=lang, voice=voice, rate=rate)
         return FileResponse(
@@ -1131,6 +1142,7 @@ async def api_tts_audio(
             headers={
                 "Cache-Control": "public, max-age=31536000, immutable",
                 "X-TTS-Cache": "HIT" if res.get("cached") else "MISS",
+                "X-TTS-Lang": res.get("lang", "de"),
             },
         )
     except ValueError as ve:
@@ -1138,6 +1150,70 @@ async def api_tts_audio(
     except Exception as e:
         logger.warning(f"TTS fetch failed for {text!r}: {e}")
         raise HTTPException(status_code=503, detail="TTS service temporarily unavailable")
+
+
+@router.get("/documents/{document_id}/group-reviews")
+def list_cached_group_reviews(document_id: int):
+    """Returns permanently cached 10-word review dialogues for a document (0ms, zero API calls)."""
+    with get_db() as conn:
+        doc = conn.execute("SELECT id FROM documents WHERE id = ?", (document_id,)).fetchone()
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found")
+    return {"doc_id": document_id, "items": get_cached_group_reviews(document_id)}
+
+
+@router.post("/documents/{document_id}/group-reviews/{group_index}")
+def create_or_get_group_review_endpoint(
+    document_id: int,
+    group_index: int,
+    force_refresh: bool = Query(default=False),
+    payload: Optional[GroupReviewGenerateRequest] = None,
+):
+    """Returns cached 10-word review dialogue or generates one via Groq-first (Gemini fallback)."""
+    with get_db() as conn:
+        doc = conn.execute("SELECT id FROM documents WHERE id = ?", (document_id,)).fetchone()
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found")
+    try:
+        word_ids = payload.word_ids if payload else None
+        sort_mode = (payload.sort if payload and payload.sort else "alpha")
+        return get_or_create_group_review(
+            doc_id=document_id,
+            group_index=group_index,
+            force_refresh=force_refresh,
+            word_ids=word_ids,
+            sort=sort_mode,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        logger.warning(f"Group review generation failed for doc={document_id}, group={group_index}: {e}")
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@router.get("/documents/{document_id}/review-sentences")
+def list_cached_review_sentences(document_id: int):
+    """Returns permanently cached per-card review sentences for a document (0ms, zero API calls)."""
+    with get_db() as conn:
+        doc = conn.execute("SELECT id FROM documents WHERE id = ?", (document_id,)).fetchone()
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found")
+    return {"doc_id": document_id, "items": get_cached_word_review_sentences(document_id)}
+
+
+@router.post("/words/{word_id}/review-sentence")
+def create_or_get_word_review_sentence_endpoint(
+    word_id: int,
+    force_refresh: bool = Query(default=False),
+):
+    """Returns cached per-card difficult-word review sentence or generates via Groq-first."""
+    try:
+        return get_or_create_word_review_sentence(word_id=word_id, force_refresh=force_refresh)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Word not found")
+    except Exception as e:
+        logger.warning(f"Word review sentence generation failed for word_id={word_id}: {e}")
+        raise HTTPException(status_code=503, detail=str(e))
 
 
 

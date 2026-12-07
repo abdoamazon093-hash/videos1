@@ -50,6 +50,32 @@ def _clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "").strip())
 
 
+def clean_arabic_tts_text(text: str) -> str:
+    """Normalizes Arabic meaning text so TTS reads 1-2 concise meanings naturally."""
+    raw = _clean_text(text)
+    if not raw:
+        return ""
+    # Remove parenthetical or bracketed explanatory notes first
+    no_parens = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", raw)
+    no_parens = _clean_text(no_parens)
+    candidate = no_parens or raw
+    # Split slash/pipe/semicolon-delimited glosses and keep first 1-2 concise meanings
+    parts = [p.strip(" -–—:،؛/") for p in re.split(r"\s*[/|؛;]\s*", candidate) if p.strip(" -–—:،؛/")]
+    if not parts:
+        return candidate
+    concise = "، ".join(parts[:2])
+    return _clean_text(concise) or candidate
+
+
+def normalize_tts_lang(lang: str) -> str:
+    raw = (lang or "de").strip().lower()
+    if raw.startswith("ar"):
+        return "ar"
+    if raw.startswith("de"):
+        return "de"
+    raise ValueError("Unsupported TTS language; expected 'de' or 'ar'")
+
+
 def _chunk_tts_text(text: str, max_len: int = 180) -> List[str]:
     clean = _clean_text(text)
     if not clean:
@@ -367,19 +393,23 @@ async def get_or_create_tts_audio(
     text: str, lang: str = "de", voice: str = "default", rate: str = "1.0"
 ) -> Dict[str, Any]:
     """
-    Returns path to disk-cached audio/mpeg file for German text,
-    fetching non-blocking MP3 bytes on first miss and caching permanently in tts_cache/.
+    Returns path to disk-cached audio/mpeg file for German ('de') or Arabic ('ar') text,
+    fetching non-blocking MP3 bytes via free Google Translate TTS on first miss and
+    caching permanently in tts_cache/ (ZERO Gemini API calls).
     """
-    clean = _clean_text(text)
+    norm_lang = normalize_tts_lang(lang)
+    clean = clean_arabic_tts_text(text) if norm_lang == "ar" else _clean_text(text)
+    if not clean:
+        clean = _clean_text(text)
     if not clean:
         raise ValueError("Text is required for TTS")
 
     TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    digest = get_tts_cache_key(clean, lang=lang, voice=voice, rate=rate)
+    digest = get_tts_cache_key(clean, lang=norm_lang, voice=voice, rate=rate)
     target_path = TTS_CACHE_DIR / f"{digest}.mp3"
 
     if target_path.exists() and target_path.stat().st_size > 128:
-        return {"path": target_path, "cached": True, "digest": digest}
+        return {"path": target_path, "cached": True, "digest": digest, "lang": norm_lang}
 
     chunks = _chunk_tts_text(clean, max_len=180)
     client = _get_http_client()
@@ -391,7 +421,7 @@ async def get_or_create_tts_audio(
             params={
                 "ie": "UTF-8",
                 "client": "tw-ob",
-                "tl": (lang or "de").strip().lower(),
+                "tl": norm_lang,
                 "q": chunk,
             },
             timeout=4.5,
@@ -407,4 +437,4 @@ async def get_or_create_tts_audio(
     tmp_path = TTS_CACHE_DIR / f".{digest}.{os.getpid()}.tmp"
     tmp_path.write_bytes(audio_bytes)
     tmp_path.replace(target_path)
-    return {"path": target_path, "cached": False, "digest": digest}
+    return {"path": target_path, "cached": False, "digest": digest, "lang": norm_lang}

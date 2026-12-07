@@ -1712,6 +1712,115 @@
       height: 39px;
       flex-shrink: 0;
     }
+
+    /* Feature 1: Auto-Review Player Dock & Active Card Highlight */
+    .vocab-card.card-autoreview-active {
+      border-color: #0284c7 !important;
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.35), 0 12px 26px rgba(14, 165, 233, 0.16) !important;
+      background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 42%) !important;
+    }
+    .autoreview-speaking-pulse {
+      outline: 2px solid #0ea5e9;
+      outline-offset: 2px;
+      border-radius: 8px;
+      background-color: rgba(14, 165, 233, 0.12) !important;
+      transition: background-color 0.18s ease, outline-color 0.18s ease;
+    }
+    .autoreview-card-countdown {
+      margin-top: 6px;
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .autoreview-progress-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .autoreview-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      width: 100%;
+      transition: width 0.1s linear;
+    }
+    #auto-review-dock {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 65;
+      width: min(96vw, 820px);
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(12px);
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 16px;
+      box-shadow: 0 18px 40px rgba(2, 6, 23, 0.45);
+      padding: 8px 12px;
+    }
+    .ar-ctrl-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .ar-ctrl-btn:hover { background: #334155; }
+    .ar-ctrl-btn.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .ar-ctrl-btn.primary:hover { background: #0369a1; }
+    .ar-select {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Feature 2 & 3: Smart 10-Word Dialogue & Per-Card Review Sentence */
+    .group-review-wrapper {
+      grid-column: 1 / -1;
+    }
+    .hl-current-word {
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 0 3px;
+      border-radius: 4px;
+      font-weight: 800;
+    }
+    .hl-recycled-word {
+      background: #fef3c7;
+      color: #92400e;
+      padding: 0 3px;
+      border-radius: 4px;
+      font-weight: 800;
+    }
+    .word-review-sent-box {
+      margin-top: 6px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -1751,6 +1860,16 @@
               <span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 text-[11px] pointer-events-none">🔍</span>
               <button id="clear-search-btn" type="button" title="مسح البحث" class="hidden absolute left-1 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white text-[10px] bg-slate-700 px-1 rounded">✕</button>
             </div>
+
+            <button
+              id="auto-review-toggle-btn"
+              type="button"
+              class="h-7 px-2.5 text-[11px] font-extrabold rounded-md border border-sky-400/60 bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
+              title="تشغيل أو إخفاء مشغّل المراجعة التلقائية بالصوت (بدون استهلاك Gemini)"
+            >
+              <span>▶️</span>
+              <span>مراجعة تلقائية</span>
+            </button>
           </div>
 
           <!-- Library Inline Controls -->
@@ -2311,6 +2430,70 @@
     </div>
   </div>
 
+  <!-- Feature 1: Floating Compact Auto-Review Player Dock (Collapsed by Default, 0 Gemini) -->
+  <div id="auto-review-dock" class="hidden no-print" role="region" aria-label="مشغّل المراجعة التلقائية">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <button id="ar-play-pause-btn" type="button" class="ar-ctrl-btn primary" title="تشغيل / إيقاف مؤقت (Space)">▶️ تشغيل</button>
+        <button id="ar-prev-btn" type="button" class="ar-ctrl-btn" title="الكلمة السابقة">⏮</button>
+        <button id="ar-next-btn" type="button" class="ar-ctrl-btn" title="الكلمة التالية">⏭</button>
+        <button id="ar-stop-btn" type="button" class="ar-ctrl-btn" title="إيقاف وإغلاق (Esc)">⏹</button>
+      </div>
+
+      <div class="flex items-center gap-2 text-[11px] font-bold">
+        <span id="ar-progress-pill" class="bg-slate-800 border border-slate-700 text-sky-300 px-2 py-0.5 rounded-md">0 / 0</span>
+        <span id="ar-timer-pill" class="bg-slate-800 border border-slate-700 text-emerald-300 px-2 py-0.5 rounded-md">مفتوح</span>
+        <span id="ar-status-text" class="text-slate-300 truncate max-w-[180px]">جاهز للمراجعة</span>
+        <button id="ar-close-dock-btn" type="button" class="text-slate-400 hover:text-white text-xs px-1 cursor-pointer" title="إخفاء المشغّل">✕</button>
+      </div>
+    </div>
+
+    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+      <select id="ar-voice-mode" class="ar-select" aria-label="وضع الصوت">
+        <option value="de">🇩🇪 ألماني فقط</option>
+        <option value="de_ar">🇩🇪+🇪🇬 ألماني + عربي</option>
+      </select>
+      <select id="ar-scope" class="ar-select" aria-label="نطاق القراءة">
+        <option value="word">كلمة فقط</option>
+        <option value="word_example">كلمة + مثال</option>
+      </select>
+      <select id="ar-repeat" class="ar-select" aria-label="تكرار الألماني">
+        <option value="1">تكرار: 1x</option>
+        <option value="2">تكرار: 2x</option>
+      </select>
+      <select id="ar-speed" class="ar-select" aria-label="سرعة النطق">
+        <option value="0.8">سرعة 0.8x</option>
+        <option value="0.9">سرعة 0.9x</option>
+        <option value="1.0" selected>سرعة 1.0x</option>
+        <option value="1.15">سرعة 1.15x</option>
+        <option value="1.25">سرعة 1.25x</option>
+      </select>
+      <select id="ar-pause" class="ar-select" aria-label="ثواني التكرار">
+        <option value="1">صمت 1s</option>
+        <option value="2">صمت 2s</option>
+        <option value="3" selected>صمت 3s</option>
+        <option value="4">صمت 4s</option>
+        <option value="5">صمت 5s</option>
+      </select>
+      <select id="ar-timer" class="ar-select" aria-label="مؤقت الجلسة">
+        <option value="0">المؤقت: مفتوح</option>
+        <option value="5">5 د</option>
+        <option value="10">10 د</option>
+        <option value="15">15 د</option>
+      </select>
+    </div>
+
+    <div id="ar-dock-countdown-wrap" class="hidden mt-1.5">
+      <div class="flex items-center justify-between text-[10px] font-bold text-sky-300 mb-0.5">
+        <span id="ar-dock-countdown-label">🎤 دورك كرّر الكلمة...</span>
+        <span id="ar-dock-countdown-sec">3.0s</span>
+      </div>
+      <div class="autoreview-progress-track">
+        <div id="ar-dock-countdown-fill" class="autoreview-progress-fill"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Universal App Toast -->
   <div id="app-toast" class="fixed bottom-6 right-1/2 translate-x-1/2 z-[100010] hidden items-center gap-2 bg-slate-950/95 text-white px-4 py-2.5 rounded-full shadow-2xl border border-slate-700 text-xs font-bold transition-all no-print">
     <span id="app-toast-message"></span>
@@ -2334,6 +2517,14 @@
       let customExamples = {};
       let openExampleIds = new Set();
       let showAllExamples = false;
+
+      // Feature 2 & 3 State (Strictly SQLite-backed, on-demand only)
+      let groupReviewCache = {};
+      let openGroupReviewIndices = new Set();
+      let loadingGroupReviewIndices = new Set();
+      let wordReviewSentenceCache = {};
+      let openWordReviewIds = new Set();
+      let loadingWordReviewIds = new Set();
 
       // AI Examples State & Persistent Cache
       const AI_EX_CACHE_KEY = 'vocab_ai_examples_v2';
@@ -3182,7 +3373,15 @@
 
           syncVocabItemsWithClips();
           updateProgressUI();
+          if (typeof stopAutoReview === 'function') stopAutoReview(false);
+          groupReviewCache = {};
+          openGroupReviewIndices.clear();
+          loadingGroupReviewIndices.clear();
+          wordReviewSentenceCache = {};
+          openWordReviewIds.clear();
+          loadingWordReviewIds.clear();
           renderList({ reset: true });
+          loadCachedReviewsForDocument(docId);
           pollDocumentEnrichmentStatus(docId);
         } catch (e) {
           console.error('Error loading document words:', e);
@@ -4841,6 +5040,266 @@
 
       const HEADWORD_ARROW_HTML = '<span class="headword-arrow" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>';
 
+      function escapeRegexLiteral(s) {
+        return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function highlightTokensSafeHTML(text, tokenEntries) {
+        const raw = String(text || '');
+        if (!raw) return '';
+        const cleanEntries = (tokenEntries || [])
+          .filter(e => e && e.term && e.term.trim().length >= 2)
+          .sort((a, b) => b.term.length - a.term.length);
+        if (cleanEntries.length === 0) return escapeHTML(raw);
+
+        const pattern = cleanEntries.map(e => escapeRegexLiteral(e.term.trim())).join('|');
+        const re = new RegExp(`(?<![A-Za-zÄÖÜäöüß])(${pattern})(?![A-Za-zÄÖÜäöüß])`, 'gi');
+        let out = '';
+        let lastIdx = 0;
+        let m;
+        while ((m = re.exec(raw)) !== null) {
+          if (m.index > lastIdx) out += escapeHTML(raw.slice(lastIdx, m.index));
+          const matchedLower = m[0].toLowerCase();
+          const entry = cleanEntries.find(e => e.term.trim().toLowerCase() === matchedLower);
+          const cls = entry && entry.cls ? entry.cls : 'hl-current-word';
+          out += `<span class="${cls}">${escapeHTML(m[0])}</span>`;
+          lastIdx = m.index + m[0].length;
+        }
+        if (lastIdx < raw.length) out += escapeHTML(raw.slice(lastIdx));
+        return out;
+      }
+
+      function getWordPrimaryExampleText(item) {
+        if (!item) return '';
+        const meta = item.usage_meta;
+        let exDe = meta && typeof meta.quick_example === 'string' ? meta.quick_example.trim() : '';
+        if (!exDe && Array.isArray(item.examples) && item.examples.length > 0) {
+          const valid = item.examples.find(ex => ex && ex.de && String(ex.de).trim());
+          if (valid) exDe = String(valid.de).trim();
+        }
+        return exDe ? cleanSpokenStreetAlt(exDe) : '';
+      }
+
+      async function loadCachedReviewsForDocument(docId) {
+        if (!docId) return;
+        try {
+          const [grRes, rsRes] = await Promise.all([
+            fetch(`/api/documents/${docId}/group-reviews`),
+            fetch(`/api/documents/${docId}/review-sentences`)
+          ]);
+          if (String(docId) !== String(currentDocumentId)) return;
+          if (grRes.ok) {
+            const grData = await grRes.json();
+            (grData.items || []).forEach(it => {
+              groupReviewCache[it.group_index] = it;
+              const slot = document.querySelector(`[data-group-review-wrapper="${it.group_index}"]`);
+              if (slot) {
+                const startNum = it.start_pos || (it.group_index * 10 + 1);
+                const endNum = it.end_pos || (startNum + 9);
+                slot.outerHTML = buildGroupReviewStripHTML(it.group_index, startNum, endNum);
+              }
+            });
+          }
+          if (rsRes.ok) {
+            const rsData = await rsRes.json();
+            const map = rsData.items || {};
+            Object.keys(map).forEach(widStr => {
+              const wid = parseInt(widStr, 10);
+              wordReviewSentenceCache[wid] = map[widStr];
+              const btn = document.querySelector(`[data-toggle-review-sentence="${wid}"] span`);
+              if (btn) btn.textContent = '🔁 جملة مراجعة ✓';
+            });
+          }
+        } catch (_) {}
+      }
+
+      function renderGroupReviewPanelHTML(groupIdx, startNum, endNum) {
+        if (!openGroupReviewIndices.has(groupIdx)) return '';
+        const isLoading = loadingGroupReviewIndices.has(groupIdx);
+        const data = groupReviewCache[groupIdx];
+        if (isLoading) {
+          return `
+            <div class="mt-2 p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-bold flex items-center gap-2">
+              <span class="inline-block animate-spin">⏳</span>
+              <span>جاري صياغة حوار مراجعة ذكي للكلمات ${startNum}–${endNum} مع كلمات صعبة سابقة...</span>
+            </div>
+          `;
+        }
+        if (!data || data.error) {
+          return `
+            <div class="mt-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center justify-between gap-2">
+              <span>⚠️ ${escapeHTML((data && data.error) || 'تعذر تحميل الحوار حالياً.')}</span>
+              <button type="button" data-refresh-group-review="${groupIdx}" data-start-num="${startNum}" data-end-num="${endNum}" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-extrabold cursor-pointer">🔄 إعادة المحاولة</button>
+            </div>
+          `;
+        }
+        const tokenEntries = [];
+        (data.used_words || []).forEach(uw => {
+          const cls = uw.kind === 'recycled' ? 'hl-recycled-word' : 'hl-current-word';
+          (uw.forms_in_text || [uw.headword]).forEach(f => {
+            if (f) tokenEntries.push({ term: f, cls });
+          });
+        });
+        const linesHTML = (data.lines || []).map(ln => `
+          <div class="p-2 rounded-lg bg-white border border-slate-200 space-y-1">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2 flex-1 min-w-0" dir="ltr">
+                <span class="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-800 text-white">${escapeHTML(ln.speaker || 'A')}</span>
+                <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed flex-1">${highlightTokensSafeHTML(ln.de, tokenEntries)}</p>
+              </div>
+              <button type="button" data-speak-alt="${escapeHTML(ln.de)}" class="shrink-0 text-xs px-2 py-0.5 rounded-md bg-sky-50 hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-200 font-bold cursor-pointer" title="نطق الجملة">🔊</button>
+            </div>
+            ${ln.ar ? `<p class="text-xs font-semibold text-slate-700 border-t border-slate-100 pt-1">${escapeHTML(ln.ar)}</p>` : ''}
+          </div>
+        `).join('');
+
+        return `
+          <div class="mt-2 p-3 rounded-xl bg-gradient-to-br from-sky-50 via-white to-amber-50/40 border border-sky-200 shadow-xs space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-black text-sky-950">💬 ${escapeHTML(data.title_ar || `مراجعة ذكية (${startNum}–${endNum})`)}</span>
+                ${data.provider ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">${escapeHTML(data.provider)}</span>` : ''}
+              </div>
+              <button type="button" data-refresh-group-review="${groupIdx}" data-start-num="${startNum}" data-end-num="${endNum}" class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-white hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-300 transition cursor-pointer">🔄 حوار جديد</button>
+            </div>
+            <div class="space-y-1.5">${linesHTML}</div>
+            <div class="flex items-center gap-2 flex-wrap text-[10px] text-slate-600 pt-1">
+              <span class="hl-current-word">كلمات المجموعة (${startNum}–${endNum})</span>
+              <span class="hl-recycled-word">كلمات صعبة سابقة للمراجعة</span>
+            </div>
+          </div>
+        `;
+      }
+
+      function buildGroupReviewStripHTML(groupIdx, startNum, endNum) {
+        const cached = Boolean(groupReviewCache && groupReviewCache[groupIdx] && !groupReviewCache[groupIdx].error);
+        const isOpen = openGroupReviewIndices.has(groupIdx);
+        return `
+          <div data-group-review-wrapper="${groupIdx}" class="group-review-wrapper my-1 no-print">
+            <button
+              type="button"
+              data-toggle-group-review="${groupIdx}"
+              data-start-num="${startNum}"
+              data-end-num="${endNum}"
+              class="w-full py-1.5 px-3 rounded-xl border border-sky-300/80 bg-gradient-to-r from-sky-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 text-sky-950 text-xs font-extrabold flex items-center justify-between gap-2 transition cursor-pointer shadow-xs"
+            >
+              <span>💬 مراجعة ذكية (كلمات ${startNum}–${endNum}) — حوار قصير يجمع الكلمات + مراجعة الصعب</span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                ${cached ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">✓ جاهز</span>' : ''}
+                <span class="text-[11px]">${isOpen ? '🔼 إخفاء' : '🔽 عرض'}</span>
+              </span>
+            </button>
+            <div data-group-review-panel="${groupIdx}">${renderGroupReviewPanelHTML(groupIdx, startNum, endNum)}</div>
+          </div>
+        `;
+      }
+
+      async function fetchGroupReview(groupIdx, startNum, endNum, forceRefresh = false) {
+        if (!currentDocumentId) return;
+        const sliceStart = groupIdx * 10;
+        const sliceWordIds = currentFilteredItems.slice(sliceStart, sliceStart + 10).map(it => it.id);
+        openGroupReviewIndices.add(groupIdx);
+        loadingGroupReviewIndices.add(groupIdx);
+        const wrapper = document.querySelector(`[data-group-review-wrapper="${groupIdx}"]`);
+        if (wrapper) wrapper.outerHTML = buildGroupReviewStripHTML(groupIdx, startNum, endNum);
+
+        try {
+          const url = `/api/documents/${currentDocumentId}/group-reviews/${groupIdx}${forceRefresh ? '?force_refresh=true' : ''}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ word_ids: sliceWordIds, sort: currentSort })
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            groupReviewCache[groupIdx] = { error: err.detail || 'تعذر توليد الحوار.' };
+          } else {
+            groupReviewCache[groupIdx] = await res.json();
+          }
+        } catch (err) {
+          groupReviewCache[groupIdx] = { error: (err && err.message) || 'تعذر الاتصال بالخادم.' };
+        } finally {
+          loadingGroupReviewIndices.delete(groupIdx);
+          const w2 = document.querySelector(`[data-group-review-wrapper="${groupIdx}"]`);
+          if (w2) w2.outerHTML = buildGroupReviewStripHTML(groupIdx, startNum, endNum);
+        }
+      }
+
+      function renderWordReviewSentenceBoxHTML(item) {
+        if (!item) return '';
+        const wid = item.id;
+        if (!openWordReviewIds.has(wid)) return '';
+        if (loadingWordReviewIds.has(wid)) {
+          return `
+            <div class="word-review-sent-box text-xs font-bold text-sky-900 flex items-center gap-2">
+              <span class="inline-block animate-spin">⏳</span>
+              <span>جاري صياغة جملة مراجعة قصيرة تربط الكلمة بكلمة صعبة سابقة...</span>
+            </div>
+          `;
+        }
+        const data = wordReviewSentenceCache[wid];
+        if (!data || data.error) {
+          return `
+            <div class="word-review-sent-box bg-rose-50 border-rose-200 text-xs font-bold text-rose-800 flex items-center justify-between gap-2">
+              <span>⚠️ ${escapeHTML((data && data.error) || 'تعذر توليد جملة المراجعة.')}</span>
+              <button type="button" data-refresh-review-sentence="${wid}" class="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-extrabold cursor-pointer">🔄 إعادة</button>
+            </div>
+          `;
+        }
+        const tokenEntries = [{ term: cleanDisplayHeadword(item.word), cls: 'hl-current-word' }];
+        (data.recycled_words || []).forEach(rw => {
+          if (rw.form_in_sentence) tokenEntries.push({ term: rw.form_in_sentence, cls: 'hl-recycled-word' });
+          if (rw.headword) tokenEntries.push({ term: cleanDisplayHeadword(rw.headword), cls: 'hl-recycled-word' });
+        });
+        const badges = (data.recycled_words || []).map(rw =>
+          `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300" title="${escapeHTML(rw.arabic || '')}">🔁 ${escapeHTML(rw.headword || rw.form_in_sentence || '')}</span>`
+        ).join(' ');
+
+        return `
+          <div class="word-review-sent-box space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed flex-1" dir="ltr">
+                ${highlightTokensSafeHTML(data.sentence_de, tokenEntries)}
+              </p>
+              <div class="flex items-center gap-1 shrink-0 no-print">
+                <button type="button" data-speak-alt="${escapeHTML(data.sentence_de)}" class="text-xs px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-200 font-bold cursor-pointer" title="نطق الجملة">🔊</button>
+                <button type="button" data-refresh-review-sentence="${wid}" class="text-xs px-1.5 py-0.5 rounded bg-white hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold cursor-pointer" title="توليد جملة مراجعة أخرى">🔄</button>
+              </div>
+            </div>
+            ${data.sentence_ar ? `<p class="text-xs font-semibold text-slate-700 border-t border-slate-200 pt-1">${escapeHTML(data.sentence_ar)}</p>` : ''}
+            ${badges ? `<div class="flex items-center gap-1 flex-wrap pt-0.5">${badges}</div>` : ''}
+          </div>
+        `;
+      }
+
+      async function fetchWordReviewSentence(wid, forceRefresh = false) {
+        const item = vocabItems.find(x => x.id === wid);
+        if (!item) return;
+        openWordReviewIds.add(wid);
+        loadingWordReviewIds.add(wid);
+        const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
+        if (slot) slot.innerHTML = renderWordReviewSentenceBoxHTML(item);
+
+        try {
+          const url = `/api/words/${wid}/review-sentence${forceRefresh ? '?force_refresh=true' : ''}`;
+          const res = await fetch(url, { method: 'POST' });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            wordReviewSentenceCache[wid] = { error: err.detail || 'تعذر توليد الجملة.' };
+          } else {
+            wordReviewSentenceCache[wid] = await res.json();
+            const btnSpan = document.querySelector(`[data-toggle-review-sentence="${wid}"] span`);
+            if (btnSpan) btnSpan.textContent = '🔁 جملة مراجعة ✓';
+          }
+        } catch (err) {
+          wordReviewSentenceCache[wid] = { error: (err && err.message) || 'تعذر الاتصال بالخادم.' };
+        } finally {
+          loadingWordReviewIds.delete(wid);
+          const s2 = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
+          if (s2) s2.innerHTML = renderWordReviewSentenceBoxHTML(item);
+        }
+      }
+
       function buildGroupBannerHTML(cCase, isTable) {
         let bannerTitle = '';
         let bannerDesc = '';
@@ -4879,6 +5338,7 @@
         const isLearned = learnedSet.has(item.id);
         const isSpecial = Boolean(item.is_special);
         const cardStyleClass = isSpecial ? 'card-special' : (isLearned ? 'card-learned' : 'card-default');
+        const hasCachedReviewSent = Boolean(wordReviewSentenceCache && wordReviewSentenceCache[item.id]);
         const compactCaseTag = cCase === 'akk'
           ? '<span class="meta-chip" dir="ltr" title="Akkusativ (+A)">+A</span>'
           : (cCase === 'dat'
@@ -4898,6 +5358,7 @@
               </div>
 
               <div class="flex items-center gap-1 no-print">
+                <button type="button" data-autoreview-from="${item.id}" class="meta-util-btn" title="ابدأ المراجعة التلقائية من هنا">▶️</button>
                 <button type="button" data-popup-type="images" data-word-id="${item.id}" class="meta-util-btn" title="صور الكلمة">🖼️ صور</button>
                 <button type="button" data-popup-type="youglish" data-word-id="${item.id}" class="meta-util-btn" title="نطق بالفيديو على YouGlish">🎬 YouGlish</button>
                 <button
@@ -4945,8 +5406,8 @@
               ${renderExampleBoxHTML(item)}
             </div>
 
-            <!-- Bottom Slim Action -->
-            <div class="pt-1 border-t border-slate-100 flex items-center justify-between text-[11px] no-print">
+            <!-- Bottom Slim Actions -->
+            <div class="pt-1 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap text-[11px] no-print">
               <button
                 type="button"
                 data-toggle-example-id="${item.id}"
@@ -4954,7 +5415,16 @@
               >
                 <span>${(showAllExamples || openExampleIds.has(item.id)) ? '🔼 إخفاء الأمثلة الإضافية' : 'إظهار أمثلة إضافية (A1–C1)'}</span>
               </button>
+              <button
+                type="button"
+                data-toggle-review-sentence="${item.id}"
+                class="py-0.5 px-2 rounded-md border border-slate-200 bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-800 font-bold flex items-center gap-1 transition cursor-pointer"
+                title="توليد أو عرض جملة مراجعة قصيرة تجمع الكلمة مع كلمة صعبة سابقة"
+              >
+                <span>🔁 جملة مراجعة${hasCachedReviewSent ? ' ✓' : ''}</span>
+              </button>
             </div>
+            <div data-review-sentence-slot="${item.id}">${renderWordReviewSentenceBoxHTML(item)}</div>
           </article>
         `;
       }
@@ -5096,6 +5566,11 @@
             pieces.push(buildGroupBannerHTML(cCase, isTable));
           }
           pieces.push(isTable ? buildVocabTableRowHTML(item, itemNum) : buildVocabCardHTML(item, itemNum, cCase));
+          if (!isTable && itemNum % 10 === 0) {
+            const groupIdx = Math.floor((itemNum - 1) / 10);
+            const startNum = groupIdx * 10 + 1;
+            pieces.push(buildGroupReviewStripHTML(groupIdx, startNum, itemNum));
+          }
         });
 
         if (isTable) {
@@ -5142,6 +5617,11 @@
         const shouldReset = Boolean(options && options.reset);
         const prevLoaded = renderedItemsCount;
         currentFilteredItems = getFilteredItems();
+        if (shouldReset && typeof arState !== 'undefined') {
+          arState.index = 0;
+          if (arState.playing) stopAutoReview(false);
+          else if (typeof updateAutoReviewDockUI === 'function') updateAutoReviewDockUI();
+        }
 
         if (currentFilteredItems.length === 0) {
           renderedItemsCount = 0;
@@ -5721,6 +6201,77 @@
         if (toggleSpecialBtn) {
           const id = parseInt(toggleSpecialBtn.getAttribute('data-toggle-special'), 10);
           toggleWordSpecial(id);
+          return;
+        }
+
+        // Feature 1: Start Auto-Review from this card
+        const autoReviewFromBtn = e.target.closest('[data-autoreview-from]');
+        if (autoReviewFromBtn) {
+          e.stopPropagation();
+          const wid = parseInt(autoReviewFromBtn.getAttribute('data-autoreview-from'), 10);
+          if (typeof startAutoReviewFromWordId === 'function') {
+            startAutoReviewFromWordId(wid);
+          }
+          return;
+        }
+
+        // Feature 2: Smart 10-Word Review Dialogue toggle/refresh
+        const toggleGroupReviewBtn = e.target.closest('[data-toggle-group-review]');
+        if (toggleGroupReviewBtn) {
+          e.stopPropagation();
+          const gIdx = parseInt(toggleGroupReviewBtn.getAttribute('data-toggle-group-review'), 10);
+          const startNum = parseInt(toggleGroupReviewBtn.getAttribute('data-start-num'), 10);
+          const endNum = parseInt(toggleGroupReviewBtn.getAttribute('data-end-num'), 10);
+          if (openGroupReviewIndices.has(gIdx)) {
+            openGroupReviewIndices.delete(gIdx);
+            const w = document.querySelector(`[data-group-review-wrapper="${gIdx}"]`);
+            if (w) w.outerHTML = buildGroupReviewStripHTML(gIdx, startNum, endNum);
+          } else if (groupReviewCache[gIdx] && !groupReviewCache[gIdx].error) {
+            openGroupReviewIndices.add(gIdx);
+            const w = document.querySelector(`[data-group-review-wrapper="${gIdx}"]`);
+            if (w) w.outerHTML = buildGroupReviewStripHTML(gIdx, startNum, endNum);
+          } else {
+            fetchGroupReview(gIdx, startNum, endNum, false);
+          }
+          return;
+        }
+
+        const refreshGroupReviewBtn = e.target.closest('[data-refresh-group-review]');
+        if (refreshGroupReviewBtn) {
+          e.stopPropagation();
+          const gIdx = parseInt(refreshGroupReviewBtn.getAttribute('data-refresh-group-review'), 10);
+          const startNum = parseInt(refreshGroupReviewBtn.getAttribute('data-start-num'), 10);
+          const endNum = parseInt(refreshGroupReviewBtn.getAttribute('data-end-num'), 10);
+          fetchGroupReview(gIdx, startNum, endNum, true);
+          return;
+        }
+
+        // Feature 3: Optional Per-Card Difficult-Word Review Sentence toggle/refresh
+        const toggleReviewSentBtn = e.target.closest('[data-toggle-review-sentence]');
+        if (toggleReviewSentBtn) {
+          e.stopPropagation();
+          const wid = parseInt(toggleReviewSentBtn.getAttribute('data-toggle-review-sentence'), 10);
+          const item = vocabItems.find(x => x.id === wid);
+          if (!item) return;
+          if (openWordReviewIds.has(wid)) {
+            openWordReviewIds.delete(wid);
+            const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
+            if (slot) slot.innerHTML = '';
+          } else if (wordReviewSentenceCache[wid] && !wordReviewSentenceCache[wid].error) {
+            openWordReviewIds.add(wid);
+            const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
+            if (slot) slot.innerHTML = renderWordReviewSentenceBoxHTML(item);
+          } else {
+            fetchWordReviewSentence(wid, false);
+          }
+          return;
+        }
+
+        const refreshReviewSentBtn = e.target.closest('[data-refresh-review-sentence]');
+        if (refreshReviewSentBtn) {
+          e.stopPropagation();
+          const wid = parseInt(refreshReviewSentBtn.getAttribute('data-refresh-review-sentence'), 10);
+          fetchWordReviewSentence(wid, true);
           return;
         }
 
@@ -6622,7 +7173,7 @@
         function isInsideExcludedUI(node) {
           const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
           if (!el) return false;
-          return Boolean(el.closest('#selection-popup, #vocab-clips-drawer, #vocab-assistant-drawer, header, input, textarea, select'));
+          return Boolean(el.closest('#selection-popup, #vocab-clips-drawer, #vocab-assistant-drawer, #auto-review-dock, header, input, textarea, select'));
         }
 
         function extractSentenceFromNode(node, fallbackText) {
@@ -7023,9 +7574,460 @@
         }
       });
 
+      // ==========================================
+      // FEATURE 1: AUDIO-SYNCED AUTO-REVIEW PLAYER (100% ZERO GEMINI)
+      // ==========================================
+      const AUTO_REVIEW_PREFS_KEY = 'vocab_autoplay_prefs_v1';
+      let autoReviewPrefs = (() => {
+        const defaults = { voiceMode: 'de', scope: 'word', repeat: 1, speed: 1.0, pauseSec: 3, timerMin: 0 };
+        try {
+          const saved = JSON.parse(localStorage.getItem(AUTO_REVIEW_PREFS_KEY) || '{}');
+          return Object.assign({}, defaults, saved && typeof saved === 'object' ? saved : {});
+        } catch (_) {
+          return defaults;
+        }
+      })();
+
+      let arState = {
+        dockOpen: false,
+        playing: false,
+        paused: false,
+        index: 0,
+        reviewedCount: 0,
+        seq: 0,
+        activeAudio: null,
+        pauseTimerId: null,
+        sessionTimerId: null,
+        timerRemainingSec: 0,
+      };
+
+      function saveAutoReviewPrefs() {
+        try { localStorage.setItem(AUTO_REVIEW_PREFS_KEY, JSON.stringify(autoReviewPrefs)); } catch (_) {}
+      }
+
+      function clearAutoReviewHighlights() {
+        document.querySelectorAll('.card-autoreview-active').forEach(el => el.classList.remove('card-autoreview-active'));
+        document.querySelectorAll('.autoreview-speaking-pulse').forEach(el => el.classList.remove('autoreview-speaking-pulse'));
+        document.querySelectorAll('.autoreview-card-countdown').forEach(el => el.remove());
+        const dockCountdown = document.getElementById('ar-dock-countdown-wrap');
+        if (dockCountdown) dockCountdown.classList.add('hidden');
+      }
+
+      function cancelAutoReviewMedia() {
+        arState.seq++;
+        if (arState.pauseTimerId) {
+          clearInterval(arState.pauseTimerId);
+          arState.pauseTimerId = null;
+        }
+        if (arState.activeAudio) {
+          try { arState.activeAudio.pause(); arState.activeAudio.src = ''; } catch (_) {}
+          arState.activeAudio = null;
+        }
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+      }
+
+      function updateAutoReviewDockUI(statusLabel) {
+        const dock = document.getElementById('auto-review-dock');
+        const playBtn = document.getElementById('ar-play-pause-btn');
+        const progEl = document.getElementById('ar-progress-pill');
+        const timerEl = document.getElementById('ar-timer-pill');
+        const statusEl = document.getElementById('ar-status-text');
+        if (!dock) return;
+
+        dock.classList.toggle('hidden', !arState.dockOpen);
+        const total = currentFilteredItems.length;
+        const pos = total > 0 ? Math.min(arState.index + 1, total) : 0;
+        if (progEl) progEl.textContent = `${pos} / ${total}`;
+        if (playBtn) {
+          if (arState.playing && !arState.paused) {
+            playBtn.textContent = '⏸️ إيقاف مؤقت';
+          } else if (arState.paused) {
+            playBtn.textContent = '▶️ استئناف';
+          } else {
+            playBtn.textContent = '▶️ تشغيل';
+          }
+        }
+        if (timerEl) {
+          if (autoReviewPrefs.timerMin > 0 && arState.timerRemainingSec > 0) {
+            const mm = String(Math.floor(arState.timerRemainingSec / 60)).padStart(2, '0');
+            const ss = String(arState.timerRemainingSec % 60).padStart(2, '0');
+            timerEl.textContent = `⏱️ ${mm}:${ss}`;
+          } else {
+            timerEl.textContent = autoReviewPrefs.timerMin > 0 ? `⏱️ ${autoReviewPrefs.timerMin}:00` : 'مفتوح';
+          }
+        }
+        if (statusEl && statusLabel) statusEl.textContent = statusLabel;
+      }
+
+      function stopAutoReview(closeDock = false) {
+        cancelAutoReviewMedia();
+        if (arState.sessionTimerId) {
+          clearInterval(arState.sessionTimerId);
+          arState.sessionTimerId = null;
+        }
+        arState.playing = false;
+        arState.paused = false;
+        arState.timerRemainingSec = 0;
+        if (closeDock) arState.dockOpen = false;
+        clearAutoReviewHighlights();
+        updateAutoReviewDockUI('متوقف');
+      }
+
+      function startSessionFocusTimerIfNeeded() {
+        if (arState.sessionTimerId) {
+          clearInterval(arState.sessionTimerId);
+          arState.sessionTimerId = null;
+        }
+        const mins = Number(autoReviewPrefs.timerMin) || 0;
+        if (mins <= 0) {
+          arState.timerRemainingSec = 0;
+          updateAutoReviewDockUI();
+          return;
+        }
+        if (arState.timerRemainingSec <= 0) {
+          arState.timerRemainingSec = mins * 60;
+        }
+        arState.sessionTimerId = setInterval(() => {
+          if (!arState.playing || arState.paused) return;
+          arState.timerRemainingSec = Math.max(0, arState.timerRemainingSec - 1);
+          updateAutoReviewDockUI();
+          if (arState.timerRemainingSec <= 0) {
+            clearInterval(arState.sessionTimerId);
+            arState.sessionTimerId = null;
+            pauseAutoReview(`⏰ انتهى وقت الجلسة! تمت مراجعة ${arState.reviewedCount} كلمة`);
+            showToast(`⏰ انتهى المؤقت! راجعت ${arState.reviewedCount} كلمة بنجاح 🎉`, 4500);
+          }
+        }, 1000);
+      }
+
+      function pauseAutoReview(reasonText) {
+        cancelAutoReviewMedia();
+        arState.paused = true;
+        arState.playing = false;
+        document.querySelectorAll('.autoreview-speaking-pulse').forEach(el => el.classList.remove('autoreview-speaking-pulse'));
+        updateAutoReviewDockUI(reasonText || 'متوقف مؤقتاً');
+      }
+
+      function playTtsSegmentPromise(text, lang, speed, seq) {
+        return new Promise((resolve) => {
+          const clean = String(text || '').trim();
+          if (!clean || seq !== arState.seq) return resolve();
+
+          const fallbackSynth = () => {
+            if (seq !== arState.seq) return resolve();
+            if ('speechSynthesis' in window) {
+              try {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(clean);
+                u.lang = lang === 'ar' ? 'ar-EG' : 'de-DE';
+                u.rate = speed;
+                u.onend = () => resolve();
+                u.onerror = () => resolve();
+                window.speechSynthesis.speak(u);
+                return;
+              } catch (_) {}
+            }
+            setTimeout(resolve, 900);
+          };
+
+          if (typeof Audio === 'undefined') return fallbackSynth();
+          try {
+            const audio = new Audio(`/api/tts?text=${encodeURIComponent(clean)}&lang=${encodeURIComponent(lang)}`);
+            audio.playbackRate = speed;
+            arState.activeAudio = audio;
+            let done = false;
+            const finish = () => {
+              if (done) return;
+              done = true;
+              if (arState.activeAudio === audio) arState.activeAudio = null;
+              resolve();
+            };
+            audio.onended = finish;
+            audio.onerror = () => {
+              if (done) return;
+              done = true;
+              if (arState.activeAudio === audio) arState.activeAudio = null;
+              fallbackSynth();
+            };
+            const p = audio.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {
+                if (done) return;
+                done = true;
+                if (arState.activeAudio === audio) arState.activeAudio = null;
+                fallbackSynth();
+              });
+            }
+          } catch (_) {
+            fallbackSynth();
+          }
+        });
+      }
+
+      function prefetchNextAutoReviewCard(nextIdx) {
+        if (!Array.isArray(currentFilteredItems) || nextIdx >= currentFilteredItems.length) return;
+        const nextItem = currentFilteredItems[nextIdx];
+        if (!nextItem) return;
+        if (nextItem.spokenWord) {
+          fetch(`/api/tts?text=${encodeURIComponent(nextItem.spokenWord)}&lang=de`).catch(() => {});
+        }
+        if (autoReviewPrefs.scope === 'word_example') {
+          const ex = getWordPrimaryExampleText(nextItem);
+          if (ex) fetch(`/api/tts?text=${encodeURIComponent(ex)}&lang=de`).catch(() => {});
+        }
+        if (autoReviewPrefs.voiceMode === 'de_ar' && nextItem.arabic) {
+          fetch(`/api/tts?text=${encodeURIComponent(nextItem.arabic)}&lang=ar`).catch(() => {});
+        }
+      }
+
+      function runShadowingPauseCountdown(cardEl, totalSec, seq) {
+        return new Promise((resolve) => {
+          const durationMs = Math.max(1, Number(totalSec) || 3) * 1000;
+          const start = Date.now();
+          let cardBar = cardEl ? cardEl.querySelector('.autoreview-card-countdown') : null;
+          if (cardEl && !cardBar) {
+            cardBar = document.createElement('div');
+            cardBar.className = 'autoreview-card-countdown no-print';
+            cardBar.innerHTML = `
+              <div class="flex items-center justify-between">
+                <span class="ar-cd-text">🎤 دورك كرّر الكلمة...</span>
+                <span class="ar-cd-sec"></span>
+              </div>
+              <div class="autoreview-progress-track"><div class="autoreview-progress-fill ar-cd-fill"></div></div>
+            `;
+            cardEl.appendChild(cardBar);
+          }
+          const dockWrap = document.getElementById('ar-dock-countdown-wrap');
+          const dockSec = document.getElementById('ar-dock-countdown-sec');
+          const dockFill = document.getElementById('ar-dock-countdown-fill');
+          if (dockWrap) dockWrap.classList.remove('hidden');
+
+          const tick = () => {
+            if (seq !== arState.seq) {
+              clearInterval(arState.pauseTimerId);
+              arState.pauseTimerId = null;
+              if (dockWrap) dockWrap.classList.add('hidden');
+              if (cardBar) cardBar.remove();
+              return resolve();
+            }
+            const elapsed = Date.now() - start;
+            const remMs = Math.max(0, durationMs - elapsed);
+            const pct = Math.max(0, Math.min(100, (remMs / durationMs) * 100));
+            const secStr = `${(remMs / 1000).toFixed(1)}s`;
+            if (cardBar) {
+              const sEl = cardBar.querySelector('.ar-cd-sec');
+              const fEl = cardBar.querySelector('.ar-cd-fill');
+              if (sEl) sEl.textContent = secStr;
+              if (fEl) fEl.style.width = `${pct}%`;
+            }
+            if (dockSec) dockSec.textContent = secStr;
+            if (dockFill) dockFill.style.width = `${pct}%`;
+            if (remMs <= 0) {
+              clearInterval(arState.pauseTimerId);
+              arState.pauseTimerId = null;
+              if (dockWrap) dockWrap.classList.add('hidden');
+              if (cardBar) cardBar.remove();
+              resolve();
+            }
+          };
+          tick();
+          arState.pauseTimerId = setInterval(tick, 100);
+        });
+      }
+
+      async function runAutoReviewAt(idx) {
+        if (!Array.isArray(currentFilteredItems) || currentFilteredItems.length === 0) {
+          stopAutoReview(false);
+          showToast('لا توجد كلمات مطابقة للفلتر الحالي للمراجعة.');
+          return;
+        }
+        if (idx >= currentFilteredItems.length) {
+          stopAutoReview(false);
+          showToast(`✅ اكتملت مراجعة جميع الكلمات (${currentFilteredItems.length})!`, 3500);
+          return;
+        }
+        if (idx < 0) idx = 0;
+
+        cancelAutoReviewMedia();
+        const seq = arState.seq;
+        arState.index = idx;
+        arState.playing = true;
+        arState.paused = false;
+
+        if (currentView !== 'cards') {
+          currentView = 'cards';
+          applyViewSwitcherUI();
+          renderList({ reset: false });
+        }
+        if (idx >= renderedItemsCount) {
+          appendNextBatch(idx - renderedItemsCount + INFINITE_BATCH_SIZE);
+        }
+
+        const item = currentFilteredItems[idx];
+        clearAutoReviewHighlights();
+        const cardEl = document.querySelector(`[data-word-card="${item.id}"]`);
+        if (cardEl) {
+          cardEl.classList.add('card-autoreview-active');
+          cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        updateAutoReviewDockUI(`🇩🇪 ${cleanDisplayHeadword(item.word)}`);
+        prefetchNextAutoReviewCard(idx + 1);
+
+        const speed = Number(autoReviewPrefs.speed) || 1.0;
+        const repeatCount = Number(autoReviewPrefs.repeat) === 2 ? 2 : 1;
+
+        const wordBtn = cardEl ? cardEl.querySelector('.hero-word-btn') : null;
+        if (wordBtn) wordBtn.classList.add('autoreview-speaking-pulse');
+        for (let r = 0; r < repeatCount; r++) {
+          if (seq !== arState.seq) return;
+          await playTtsSegmentPromise(item.spokenWord || item.word, 'de', speed, seq);
+          if (seq !== arState.seq) return;
+          if (r === 0 && repeatCount === 2) {
+            await new Promise(res => setTimeout(res, 250));
+          }
+        }
+        if (wordBtn) wordBtn.classList.remove('autoreview-speaking-pulse');
+        if (seq !== arState.seq) return;
+
+        if (autoReviewPrefs.scope === 'word_example') {
+          const exText = getWordPrimaryExampleText(item);
+          if (exText) {
+            const exBox = cardEl ? cardEl.querySelector('.starter-ex-box') : null;
+            if (exBox) exBox.classList.add('autoreview-speaking-pulse');
+            updateAutoReviewDockUI(`📖 مثال: ${cleanDisplayHeadword(item.word)}`);
+            await playTtsSegmentPromise(exText, 'de', speed, seq);
+            if (exBox) exBox.classList.remove('autoreview-speaking-pulse');
+            if (seq !== arState.seq) return;
+          }
+        }
+
+        if (autoReviewPrefs.voiceMode === 'de_ar' && item.arabic) {
+          const arEl = cardEl ? cardEl.querySelector('.hero-ar-meaning') : null;
+          if (arEl) arEl.classList.add('autoreview-speaking-pulse');
+          updateAutoReviewDockUI(`🇪🇬 ${item.arabic}`);
+          await playTtsSegmentPromise(item.arabic, 'ar', speed, seq);
+          if (arEl) arEl.classList.remove('autoreview-speaking-pulse');
+          if (seq !== arState.seq) return;
+        }
+
+        updateAutoReviewDockUI('🎤 دورك كرّر الكلمة...');
+        await runShadowingPauseCountdown(cardEl, autoReviewPrefs.pauseSec, seq);
+        if (seq !== arState.seq) return;
+
+        arState.reviewedCount++;
+        runAutoReviewAt(idx + 1);
+      }
+
+      function startAutoReviewFromWordId(wordId) {
+        const idx = currentFilteredItems.findIndex(it => it.id === wordId);
+        arState.dockOpen = true;
+        if (arState.reviewedCount === 0) arState.timerRemainingSec = 0;
+        startSessionFocusTimerIfNeeded();
+        runAutoReviewAt(idx >= 0 ? idx : 0);
+      }
+
+      function toggleAutoReviewPlayPause() {
+        if (arState.playing && !arState.paused) {
+          pauseAutoReview('⏸️ متوقف مؤقتاً');
+        } else {
+          arState.dockOpen = true;
+          startSessionFocusTimerIfNeeded();
+          runAutoReviewAt(arState.index);
+        }
+      }
+
+      function initAutoReviewPlayer() {
+        const toggleBtn = document.getElementById('auto-review-toggle-btn');
+        const playBtn = document.getElementById('ar-play-pause-btn');
+        const prevBtn = document.getElementById('ar-prev-btn');
+        const nextBtn = document.getElementById('ar-next-btn');
+        const stopBtn = document.getElementById('ar-stop-btn');
+        const closeBtn = document.getElementById('ar-close-dock-btn');
+        const selVoice = document.getElementById('ar-voice-mode');
+        const selScope = document.getElementById('ar-scope');
+        const selRepeat = document.getElementById('ar-repeat');
+        const selSpeed = document.getElementById('ar-speed');
+        const selPause = document.getElementById('ar-pause');
+        const selTimer = document.getElementById('ar-timer');
+
+        if (selVoice) {
+          selVoice.value = autoReviewPrefs.voiceMode;
+          selVoice.onchange = () => { autoReviewPrefs.voiceMode = selVoice.value; saveAutoReviewPrefs(); };
+        }
+        if (selScope) {
+          selScope.value = autoReviewPrefs.scope;
+          selScope.onchange = () => { autoReviewPrefs.scope = selScope.value; saveAutoReviewPrefs(); };
+        }
+        if (selRepeat) {
+          selRepeat.value = String(autoReviewPrefs.repeat);
+          selRepeat.onchange = () => { autoReviewPrefs.repeat = parseInt(selRepeat.value, 10) || 1; saveAutoReviewPrefs(); };
+        }
+        if (selSpeed) {
+          selSpeed.value = String(autoReviewPrefs.speed);
+          selSpeed.onchange = () => { autoReviewPrefs.speed = parseFloat(selSpeed.value) || 1.0; saveAutoReviewPrefs(); };
+        }
+        if (selPause) {
+          selPause.value = String(autoReviewPrefs.pauseSec);
+          selPause.onchange = () => { autoReviewPrefs.pauseSec = parseInt(selPause.value, 10) || 3; saveAutoReviewPrefs(); };
+        }
+        if (selTimer) {
+          selTimer.value = String(autoReviewPrefs.timerMin);
+          selTimer.onchange = () => {
+            autoReviewPrefs.timerMin = parseInt(selTimer.value, 10) || 0;
+            arState.timerRemainingSec = autoReviewPrefs.timerMin * 60;
+            saveAutoReviewPrefs();
+            if (arState.playing) startSessionFocusTimerIfNeeded();
+            else updateAutoReviewDockUI();
+          };
+        }
+
+        if (toggleBtn) {
+          toggleBtn.addEventListener('click', () => {
+            arState.dockOpen = !arState.dockOpen;
+            if (!arState.dockOpen) stopAutoReview(true);
+            else updateAutoReviewDockUI('جاهز للمراجعة');
+          });
+        }
+        if (playBtn) playBtn.addEventListener('click', toggleAutoReviewPlayPause);
+        if (prevBtn) prevBtn.addEventListener('click', () => { arState.dockOpen = true; startSessionFocusTimerIfNeeded(); runAutoReviewAt(Math.max(0, arState.index - 1)); });
+        if (nextBtn) nextBtn.addEventListener('click', () => { arState.dockOpen = true; startSessionFocusTimerIfNeeded(); runAutoReviewAt(arState.index + 1); });
+        if (stopBtn) stopBtn.addEventListener('click', () => stopAutoReview(true));
+        if (closeBtn) closeBtn.addEventListener('click', () => stopAutoReview(true));
+
+        document.addEventListener('keydown', (e) => {
+          if (!arState.dockOpen) return;
+          const tag = (e.target && e.target.tagName || '').toLowerCase();
+          if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+          if (e.code === 'Space') {
+            e.preventDefault();
+            toggleAutoReviewPlayPause();
+          } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            startSessionFocusTimerIfNeeded();
+            runAutoReviewAt(arState.index + 1);
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            startSessionFocusTimerIfNeeded();
+            runAutoReviewAt(Math.max(0, arState.index - 1));
+          } else if (e.key === 'Escape') {
+            stopAutoReview(true);
+          }
+        });
+
+        window.addEventListener('message', (e) => {
+          if (e.data && e.data.type === 'portal-tab-hidden') {
+            if (arState.playing) pauseAutoReview('⏸️ متوقف (تم تغيير التبويب)');
+          }
+        });
+      }
+
       // Initial Bootstrap
       setupStaticTopChromeObserver();
       setupSelectionPopup();
+      initAutoReviewPlayer();
       loadVocabClips();
       handleRouting();
     })();

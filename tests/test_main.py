@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 4
-    assert "v53" in html
+    assert "v54" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,5 +197,30 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v53"
+    assert client.get("/api/version").json()["current_tag"] == "v54"
+
+
+def test_portal_draggable_fab_and_vocab_autoreview_ui(client):
+    html = client.get("/").text
+    for token in (
+        "floating-quick-switch",
+        "fab-drag-overlay",
+        "videos1_fab_pos_v1",
+        "videos1_fab_hidden_v1",
+        "btn-fab-toggle",
+        "btn-fab-reset",
+        "setPointerCapture",
+        "updateFloatingSwitchLabel",
+    ):
+        assert token in html
+
+    vocab_html = client.get("/vocab/").text
+    for token in (
+        "auto-review-toggle-btn",
+        "auto-review-dock",
+        "vocab_autoplay_prefs_v1",
+        "data-toggle-review-sentence",
+        "buildGroupReviewStripHTML",
+    ):
+        assert token in vocab_html
 

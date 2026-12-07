@@ -2284,6 +2284,222 @@ def test_normalize_preposition_meta_dativ_genitiv_rescue():
     assert normed["direct_pattern"] == "unterliegen (+D)"
 
 
+def test_tts_arabic_zero_gemini_and_caching(client, monkeypatch):
+    from app.services import fast_media
+
+    assert fast_media.clean_arabic_tts_text("يعتمد على (شيء) / يعوّل على / يثق") == "يعتمد على، يعوّل على"
+
+    calls = []
+
+    class _FakeResp:
+        status_code = 200
+        content = b"ID3" + (b"\x11" * 256)
+
+    class _FakeClient:
+        async def get(self, url, params=None, timeout=None):
+            calls.append((url, params))
+            return _FakeResp()
+
+    monkeypatch.setattr(fast_media, "_get_http_client", lambda: _FakeClient())
+
+    unique_ar = "اختبار نطق عربي فريد تلقائي"
+    digest = fast_media.get_tts_cache_key(
+        fast_media.clean_arabic_tts_text(unique_ar), lang="ar", voice="default", rate="1.0"
+    )
+    cache_file = fast_media.TTS_CACHE_DIR / f"{digest}.mp3"
+    if cache_file.exists():
+        cache_file.unlink()
+
+    try:
+        r1 = client.get("/api/tts", params={"text": unique_ar, "lang": "ar"})
+        assert r1.status_code == 200
+        assert r1.headers.get("content-type", "").startswith("audio/mpeg")
+        assert r1.headers.get("X-TTS-Lang") == "ar"
+        assert r1.headers.get("X-TTS-Cache") == "MISS"
+        assert len(calls) == 1
+        assert calls[0][1]["tl"] == "ar"
+
+        r2 = client.get("/api/tts", params={"text": unique_ar, "lang": "ar"})
+        assert r2.status_code == 200
+        assert r2.headers.get("X-TTS-Cache") == "HIT"
+        assert len(calls) == 1
+    finally:
+        if cache_file.exists():
+            cache_file.unlink()
+
+
+def test_group_review_dialogue_cache_and_groq_first(client, monkeypatch):
+    from app.services import review_generator
+
+    words_res = client.get("/api/documents/1/words", params={"sort": "alpha"}).json()["words"]
+    assert len(words_res) >= 20
+    starred_early = words_res[1]["id"]
+    learned_early = words_res[2]["id"]
+    slice_ids = [w["id"] for w in words_res[10:20]]
+
+    with get_db() as conn:
+        conn.execute("UPDATE vocabulary_words SET is_special = 1 WHERE id = ?", (starred_early,))
+        conn.execute(
+            "INSERT INTO user_progress (word_id, is_learned, is_review) VALUES (?, 0, 0) "
+            "ON CONFLICT(word_id) DO UPDATE SET is_learned = 0",
+            (starred_early,),
+        )
+        conn.execute(
+            "INSERT INTO user_progress (word_id, is_learned, is_review) VALUES (?, 1, 0) "
+            "ON CONFLICT(word_id) DO UPDATE SET is_learned = 1",
+            (learned_early,),
+        )
+        conn.execute("DELETE FROM group_review_dialogues WHERE doc_id = 1 AND group_index = 1")
+
+    groq_calls = []
+    gemini_calls = []
+
+    def fake_groq(prompt, system_prompt):
+        groq_calls.append(prompt)
+        return {
+            "title_ar": "حوار تجربة في المكتب",
+            "lines": [
+                {"speaker": "Sara", "de": "Wir müssen heute effizient arbeiten.", "ar": "علينا العمل بكفاءة اليوم."},
+                {"speaker": "Omar", "de": "Ja, das stimmt völlig.", "ar": "نعم، هذا صحيح تماماً."},
+            ],
+            "used_words": [
+                {"word_id": slice_ids[0], "headword": words_res[10]["word"], "forms_in_text": ["effizient"], "kind": "current"},
+                {"word_id": starred_early, "headword": words_res[1]["word"], "forms_in_text": ["heute"], "kind": "recycled"},
+            ],
+        }
+
+    def fake_gemini(prompt, system_prompt):
+        gemini_calls.append(prompt)
+        return {
+            "title_ar": "حوار بديل",
+            "lines": [{"speaker": "A", "de": "Hallo Welt.", "ar": "مرحبا."}],
+            "used_words": [],
+        }
+
+    monkeypatch.setattr(review_generator, "_call_groq_json", fake_groq)
+    monkeypatch.setattr(review_generator, "_call_gemini_json", fake_gemini)
+
+    try:
+        r_list_empty = client.get("/api/documents/1/group-reviews")
+        assert r_list_empty.status_code == 200
+        assert r_list_empty.json()["items"] == []
+
+        r1 = client.post("/api/documents/1/group-reviews/1", json={"word_ids": slice_ids, "sort": "alpha"})
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["provider"] == "groq"
+        assert d1["cached"] is False
+        assert starred_early in d1["recycled_word_ids"]
+        assert learned_early not in d1["recycled_word_ids"]
+        assert len(groq_calls) == 1
+        assert len(gemini_calls) == 0
+
+        # Second call hits SQLite cache (0 LLM calls)
+        r2 = client.post("/api/documents/1/group-reviews/1", json={"word_ids": slice_ids, "sort": "alpha"})
+        assert r2.status_code == 200
+        assert r2.json()["cached"] is True
+        assert len(groq_calls) == 1
+
+        # GET cached list returns 1 item with 0 LLM calls
+        r_list = client.get("/api/documents/1/group-reviews")
+        assert r_list.status_code == 200
+        assert len(r_list.json()["items"]) == 1
+
+        # Force refresh falls back to Gemini only when Groq returns None
+        monkeypatch.setattr(review_generator, "_call_groq_json", lambda p, s: None)
+        r3 = client.post(
+            "/api/documents/1/group-reviews/1?force_refresh=true",
+            json={"word_ids": slice_ids, "sort": "alpha"},
+        )
+        assert r3.status_code == 200
+        assert r3.json()["provider"] == "gemini"
+        assert len(gemini_calls) == 1
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM group_review_dialogues WHERE doc_id = 1 AND group_index = 1")
+            conn.execute("UPDATE vocabulary_words SET is_special = 0 WHERE id = ?", (starred_early,))
+            conn.execute("DELETE FROM user_progress WHERE word_id IN (?, ?)", (starred_early, learned_early))
+
+
+def test_word_review_sentence_cache_and_candidate_priority(client, monkeypatch):
+    from app.services import review_generator
+
+    words_res = client.get("/api/documents/1/words", params={"sort": "alpha"}).json()["words"]
+    target_id = words_res[0]["id"]
+    starred_cand = words_res[3]["id"]
+    learned_cand = words_res[4]["id"]
+
+    with get_db() as conn:
+        conn.execute("UPDATE vocabulary_words SET is_special = 1 WHERE id = ?", (starred_cand,))
+        conn.execute(
+            "INSERT INTO user_progress (word_id, is_learned, is_review) VALUES (?, 0, 0) "
+            "ON CONFLICT(word_id) DO UPDATE SET is_learned = 0",
+            (starred_cand,),
+        )
+        conn.execute(
+            "INSERT INTO user_progress (word_id, is_learned, is_review) VALUES (?, 1, 0) "
+            "ON CONFLICT(word_id) DO UPDATE SET is_learned = 1",
+            (learned_cand,),
+        )
+        conn.execute("DELETE FROM word_review_sentences WHERE word_id = ?", (target_id,))
+
+    groq_calls = []
+
+    def fake_groq(prompt, system_prompt):
+        groq_calls.append(prompt)
+        return {
+            "sentence_de": "Wir besprechen das Thema morgen ruhig im Büro.",
+            "sentence_ar": "سنناقش الموضوع غداً بهدوء في المكتب.",
+            "used_candidates": [
+                {"word_id": starred_cand, "headword": words_res[3]["word"], "form_in_sentence": "ruhig"},
+                {"word_id": learned_cand, "headword": words_res[4]["word"], "form_in_sentence": "Büro"},
+            ],
+        }
+
+    monkeypatch.setattr(review_generator, "_call_groq_json", fake_groq)
+    monkeypatch.setattr(review_generator, "_call_gemini_json", lambda p, s: None)
+
+    try:
+        r1 = client.post(f"/api/words/{target_id}/review-sentence")
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["provider"] == "groq"
+        assert d1["cached"] is False
+        recycled_ids = [rw["word_id"] for rw in d1["recycled_words"]]
+        assert starred_cand in recycled_ids
+        assert learned_cand not in recycled_ids
+        assert len(groq_calls) == 1
+
+        # Second call returns cached with 0 LLM calls
+        r2 = client.post(f"/api/words/{target_id}/review-sentence")
+        assert r2.status_code == 200
+        assert r2.json()["cached"] is True
+        assert len(groq_calls) == 1
+
+        # Document-level cached list endpoint returns it
+        r_doc = client.get("/api/documents/1/review-sentences")
+        assert r_doc.status_code == 200
+        assert str(target_id) in r_doc.json()["items"]
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM word_review_sentences WHERE word_id = ?", (target_id,))
+            conn.execute("UPDATE vocabulary_words SET is_special = 0 WHERE id = ?", (starred_cand,))
+            conn.execute("DELETE FROM user_progress WHERE word_id IN (?, ?)", (starred_cand, learned_cand))
+
+
+def test_auto_review_and_review_ui_markers(client):
+    html = client.get("/").text
+    for token in (
+        'id="auto-review-toggle-btn"',
+        'id="auto-review-dock"',
+        "vocab_autoplay_prefs_v1",
+        "data-toggle-review-sentence",
+        "buildGroupReviewStripHTML",
+        "playTtsSegmentPromise",
+    ):
+        assert token in html
+
+
 
 
 

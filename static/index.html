@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v53)</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v54)</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -367,6 +367,44 @@
       .btn-action span { display: none; }
       .health-pill { display: none; }
     }
+
+    /* Feature 4: Draggable Floating Quick-Switch Pill */
+    #floating-quick-switch {
+      position: fixed;
+      z-index: 2500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.65);
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.94));
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      box-shadow: 0 10px 26px rgba(2, 6, 23, 0.42);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    #floating-quick-switch:hover {
+      border-color: #38bdf8;
+      box-shadow: 0 12px 30px rgba(14, 165, 233, 0.32);
+    }
+    #floating-quick-switch.dragging {
+      cursor: grabbing;
+      opacity: 0.92;
+      box-shadow: 0 16px 36px rgba(14, 165, 233, 0.45);
+    }
+    #floating-quick-switch.hidden {
+      display: none !important;
+    }
+    body.fab-dragging .app-frame {
+      pointer-events: none !important;
+    }
   </style>
 </head>
 <body>
@@ -377,7 +415,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v53</span>
+        <span class="tab-badge" id="portal-version-badge">v54</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -417,6 +455,14 @@
       <a id="btn-external" href="/vocab/" target="_blank" class="btn-action" title="فتح التطبيق النشط في صفحة مستقلة">
         ↗ <span>فتح منفصل</span>
       </a>
+
+      <button id="btn-fab-toggle" type="button" class="btn-action" title="إظهار أو إخفاء زر التبديل العائم">
+        👁️ <span>زر التبديل</span>
+      </button>
+
+      <button id="btn-fab-reset" type="button" class="btn-action" title="إعادة ضبط مكان زر التبديل العائم">
+        ⌖ <span>ضبط الزر</span>
+      </button>
 
       <button id="btn-fullscreen" class="btn-action" title="إخفاء شريط المنصة والتركيز الكامل (Esc)">
         ✕ <span>طي الشريط</span>
@@ -476,6 +522,10 @@
     ></iframe>
   </main>
 
+  <!-- Feature 4: Iframe-Safe Drag Overlay & Floating Quick-Switch Button -->
+  <div id="fab-drag-overlay" style="display:none; position:fixed; inset:0; z-index:2490; cursor:grabbing;"></div>
+  <button id="floating-quick-switch" type="button" title="تبديل سريع بين القاموس والمدرب (اسحب لتحريك الزر)" aria-label="تبديل سريع بين القاموس والمدرب">🎙️ المدرب</button>
+
   <script>
     (function () {
       'use strict';
@@ -511,7 +561,7 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v53',
+        current_tag: 'v54',
         vocab_tutor_version: 'v48',
         german_coach_version: 'v57',
         english_vocab_version: 'v50',
@@ -557,11 +607,14 @@
           badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v53';
+          portalVersionBadge.textContent = versionData.current_tag || 'v54';
         }
         if (miniTabVocab && miniTabCoach) {
           miniTabVocab.classList.toggle('active', currentTab === 'vocab');
           miniTabCoach.classList.toggle('active', currentTab === 'coach');
+        }
+        if (typeof updateFloatingSwitchLabel === 'function') {
+          updateFloatingSwitchLabel();
         }
       }
 
@@ -723,7 +776,163 @@
         });
       }
 
+      // Feature 4: Draggable Floating Quick-Switch Button (Pointer Events + Iframe-Safe)
+      const fabBtn = document.getElementById('floating-quick-switch');
+      const fabOverlay = document.getElementById('fab-drag-overlay');
+      const btnFabToggle = document.getElementById('btn-fab-toggle');
+      const btnFabReset = document.getElementById('btn-fab-reset');
+      const FAB_POS_KEY = 'videos1_fab_pos_v1';
+      const FAB_HIDDEN_KEY = 'videos1_fab_hidden_v1';
+
+      function updateFloatingSwitchLabel() {
+        if (!fabBtn) return;
+        fabBtn.textContent = currentTab === 'vocab' ? '🎙️ المدرب' : '📚 القاموس';
+      }
+
+      function applyFloatingSwitchVisibility() {
+        if (!fabBtn) return;
+        let isHidden = false;
+        try { isHidden = localStorage.getItem(FAB_HIDDEN_KEY) === '1'; } catch (_) {}
+        fabBtn.classList.toggle('hidden', isHidden);
+        if (btnFabToggle) {
+          const span = btnFabToggle.querySelector('span');
+          if (span) span.textContent = isHidden ? 'إظهار الزر' : 'إخفاء الزر';
+        }
+      }
+
+      function clampFabCoords(leftPx, topPx) {
+        if (!fabBtn) return { left: 12, top: 72 };
+        const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 768;
+        const bw = fabBtn.offsetWidth || 110;
+        const bh = fabBtn.offsetHeight || 38;
+        const margin = 12;
+        const maxLeft = Math.max(margin, vw - bw - margin);
+        const maxTop = Math.max(margin, vh - bh - margin);
+        return {
+          left: Math.round(Math.max(margin, Math.min(leftPx, maxLeft))),
+          top: Math.round(Math.max(margin, Math.min(topPx, maxTop))),
+        };
+      }
+
+      function positionFabFromStorage() {
+        if (!fabBtn) return;
+        const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 768;
+        const bw = fabBtn.offsetWidth || 110;
+        const bh = fabBtn.offsetHeight || 38;
+        let pos = null;
+        try {
+          const raw = localStorage.getItem(FAB_POS_KEY);
+          if (raw) pos = JSON.parse(raw);
+        } catch (_) {}
+        let targetLeft = vw - bw - 16;
+        let targetTop = vh - bh - 76;
+        if (pos && typeof pos.xPct === 'number' && typeof pos.yPct === 'number') {
+          targetLeft = pos.xPct * vw;
+          targetTop = pos.yPct * vh;
+        }
+        const clamped = clampFabCoords(targetLeft, targetTop);
+        fabBtn.style.left = `${clamped.left}px`;
+        fabBtn.style.top = `${clamped.top}px`;
+      }
+
+      function saveFabPositionPct(leftPx, topPx) {
+        const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 768;
+        const xPct = Math.max(0, Math.min(1, leftPx / Math.max(1, vw)));
+        const yPct = Math.max(0, Math.min(1, topPx / Math.max(1, vh)));
+        try { localStorage.setItem(FAB_POS_KEY, JSON.stringify({ xPct, yPct })); } catch (_) {}
+      }
+
+      if (fabBtn) {
+        let dragState = null;
+
+        const endDrag = (e, shouldCheckClick) => {
+          if (!dragState || (e && dragState.pointerId !== e.pointerId)) return;
+          const moved = dragState.moved;
+          const finalLeft = parseFloat(fabBtn.style.left || '12');
+          const finalTop = parseFloat(fabBtn.style.top || '72');
+          try { if (e && fabBtn.hasPointerCapture(e.pointerId)) fabBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+          dragState = null;
+          fabBtn.classList.remove('dragging');
+          document.body.classList.remove('fab-dragging');
+          if (fabOverlay) fabOverlay.style.display = 'none';
+
+          if (moved) {
+            const clamped = clampFabCoords(finalLeft, finalTop);
+            fabBtn.style.left = `${clamped.left}px`;
+            fabBtn.style.top = `${clamped.top}px`;
+            saveFabPositionPct(clamped.left, clamped.top);
+          } else if (shouldCheckClick) {
+            switchTab(currentTab === 'vocab' ? 'coach' : 'vocab');
+          }
+        };
+
+        fabBtn.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+          const rect = fabBtn.getBoundingClientRect();
+          dragState = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            origLeft: rect.left,
+            origTop: rect.top,
+            moved: false,
+          };
+          try { fabBtn.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+
+        fabBtn.addEventListener('pointermove', (e) => {
+          if (!dragState || dragState.pointerId !== e.pointerId) return;
+          const dx = e.clientX - dragState.startX;
+          const dy = e.clientY - dragState.startY;
+          if (!dragState.moved && Math.hypot(dx, dy) > 6) {
+            dragState.moved = true;
+            fabBtn.classList.add('dragging');
+            document.body.classList.add('fab-dragging');
+            if (fabOverlay) fabOverlay.style.display = 'block';
+          }
+          if (dragState.moved) {
+            const clamped = clampFabCoords(dragState.origLeft + dx, dragState.origTop + dy);
+            fabBtn.style.left = `${clamped.left}px`;
+            fabBtn.style.top = `${clamped.top}px`;
+          }
+        });
+
+        fabBtn.addEventListener('pointerup', (e) => endDrag(e, true));
+        fabBtn.addEventListener('pointercancel', (e) => endDrag(e, false));
+
+        window.addEventListener('resize', () => {
+          positionFabFromStorage();
+        });
+      }
+
+      if (btnFabToggle) {
+        btnFabToggle.addEventListener('click', () => {
+          let isHidden = false;
+          try { isHidden = localStorage.getItem(FAB_HIDDEN_KEY) === '1'; } catch (_) {}
+          try { localStorage.setItem(FAB_HIDDEN_KEY, isHidden ? '0' : '1'); } catch (_) {}
+          applyFloatingSwitchVisibility();
+          if (isHidden) positionFabFromStorage();
+        });
+      }
+
+      if (btnFabReset) {
+        btnFabReset.addEventListener('click', () => {
+          try {
+            localStorage.removeItem(FAB_POS_KEY);
+            localStorage.removeItem(FAB_HIDDEN_KEY);
+          } catch (_) {}
+          applyFloatingSwitchVisibility();
+          positionFabFromStorage();
+        });
+      }
+
       renderActiveView();
+      applyFloatingSwitchVisibility();
+      positionFabFromStorage();
+      updateFloatingSwitchLabel();
       loadDynamicVersions();
       updateHealth();
       setInterval(updateHealth, 15000);
