@@ -1712,6 +1712,24 @@
       height: 39px;
       flex-shrink: 0;
     }
+    .headword-arrow-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 4px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #0284c7;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, color 0.15s ease;
+    }
+    .headword-arrow-btn:hover {
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+      color: #0369a1;
+      transform: scale(1.12);
+    }
 
     /* Feature 1: Auto-Review Player Dock & Active Card Highlight */
     .vocab-card.card-autoreview-active {
@@ -2440,11 +2458,13 @@
         <button id="ar-stop-btn" type="button" class="ar-ctrl-btn" title="إيقاف وإغلاق (Esc)">⏹</button>
       </div>
 
-      <div class="flex items-center gap-2 text-[11px] font-bold">
+      <div class="flex items-center gap-1.5 text-[11px] font-bold">
         <span id="ar-progress-pill" class="bg-slate-800 border border-slate-700 text-sky-300 px-2 py-0.5 rounded-md">0 / 0</span>
         <span id="ar-timer-pill" class="bg-slate-800 border border-slate-700 text-emerald-300 px-2 py-0.5 rounded-md">مفتوح</span>
-        <span id="ar-status-text" class="text-slate-300 truncate max-w-[180px]">جاهز للمراجعة</span>
-        <button id="ar-close-dock-btn" type="button" class="text-slate-400 hover:text-white text-xs px-1 cursor-pointer" title="إخفاء المشغّل">✕</button>
+        <span id="ar-status-text" class="text-slate-300 truncate max-w-[160px]">جاهز للمراجعة</span>
+        <button id="ar-toggle-cardbar-btn" type="button" class="ar-ctrl-btn text-[10px] px-2 py-0.5" title="إظهار أو إخفاء شريط التكرار داخل الكارت">💬 شريط الكارت</button>
+        <button id="ar-hide-dock-btn" type="button" class="ar-ctrl-btn text-[10px] px-2 py-0.5" title="إخفاء شريطَي المراجعة مع استمرار التشغيل">🔽 إخفاء</button>
+        <button id="ar-close-dock-btn" type="button" class="text-slate-400 hover:text-white text-xs px-1 cursor-pointer" title="إيقاف وإغلاق المشغّل">✕</button>
       </div>
     </div>
 
@@ -2474,6 +2494,31 @@
         <option value="3" selected>صمت 3s</option>
         <option value="4">صمت 4s</option>
         <option value="5">صمت 5s</option>
+        <option value="6">صمت 6s</option>
+        <option value="7">صمت 7s</option>
+        <option value="8">صمت 8s</option>
+        <option value="9">صمت 9s</option>
+        <option value="10">صمت 10s</option>
+        <option value="11">صمت 11s</option>
+        <option value="12">صمت 12s</option>
+        <option value="13">صمت 13s</option>
+        <option value="14">صمت 14s</option>
+        <option value="15">صمت 15s</option>
+        <option value="16">صمت 16s</option>
+        <option value="17">صمت 17s</option>
+        <option value="18">صمت 18s</option>
+        <option value="19">صمت 19s</option>
+        <option value="20">صمت 20s</option>
+        <option value="21">صمت 21s</option>
+        <option value="22">صمت 22s</option>
+        <option value="23">صمت 23s</option>
+        <option value="24">صمت 24s</option>
+        <option value="25">صمت 25s</option>
+        <option value="26">صمت 26s</option>
+        <option value="27">صمت 27s</option>
+        <option value="28">صمت 28s</option>
+        <option value="29">صمت 29s</option>
+        <option value="30">صمت 30s</option>
       </select>
       <select id="ar-timer" class="ar-select" aria-label="مؤقت الجلسة">
         <option value="0">المؤقت: مفتوح</option>
@@ -5040,6 +5085,10 @@
 
       const HEADWORD_ARROW_HTML = '<span class="headword-arrow" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>';
 
+      function buildHeadwordArrowButtonHTML(wordId) {
+        return `<button type="button" data-autoreview-from="${wordId}" class="headword-arrow headword-arrow-btn no-print" title="ابدأ المراجعة التلقائية من هنا" aria-label="ابدأ المراجعة التلقائية من هنا"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>`;
+      }
+
       function escapeRegexLiteral(s) {
         return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       }
@@ -5358,7 +5407,6 @@
               </div>
 
               <div class="flex items-center gap-1 no-print">
-                <button type="button" data-autoreview-from="${item.id}" class="meta-util-btn" title="ابدأ المراجعة التلقائية من هنا">▶️</button>
                 <button type="button" data-popup-type="images" data-word-id="${item.id}" class="meta-util-btn" title="صور الكلمة">🖼️ صور</button>
                 <button type="button" data-popup-type="youglish" data-word-id="${item.id}" class="meta-util-btn" title="نطق بالفيديو على YouGlish">🎬 YouGlish</button>
                 <button
@@ -5378,7 +5426,7 @@
             <!-- ZONE 2: Hero Study Focus (Headword Arrow + Word + Perfekt + Arabic Meaning + Main Sentence) -->
             <div>
               <div class="hero-word-row">
-                ${HEADWORD_ARROW_HTML}
+                ${buildHeadwordArrowButtonHTML(item.id)}
                 <button
                   type="button"
                   data-speak-id="${item.id}"
@@ -7578,11 +7626,19 @@
       // FEATURE 1: AUDIO-SYNCED AUTO-REVIEW PLAYER (100% ZERO GEMINI)
       // ==========================================
       const AUTO_REVIEW_PREFS_KEY = 'vocab_autoplay_prefs_v1';
+      function clampAutoReviewPauseSec(val) {
+        const n = parseInt(val, 10);
+        if (!Number.isFinite(n)) return 3;
+        return Math.max(1, Math.min(30, n));
+      }
       let autoReviewPrefs = (() => {
-        const defaults = { voiceMode: 'de', scope: 'word', repeat: 1, speed: 1.0, pauseSec: 3, timerMin: 0 };
+        const defaults = { voiceMode: 'de', scope: 'word', repeat: 1, speed: 1.0, pauseSec: 3, timerMin: 0, hideCardBar: false };
         try {
           const saved = JSON.parse(localStorage.getItem(AUTO_REVIEW_PREFS_KEY) || '{}');
-          return Object.assign({}, defaults, saved && typeof saved === 'object' ? saved : {});
+          const merged = Object.assign({}, defaults, saved && typeof saved === 'object' ? saved : {});
+          merged.pauseSec = clampAutoReviewPauseSec(merged.pauseSec);
+          merged.hideCardBar = Boolean(merged.hideCardBar);
+          return merged;
         } catch (_) {
           return defaults;
         }
@@ -7634,6 +7690,8 @@
         const progEl = document.getElementById('ar-progress-pill');
         const timerEl = document.getElementById('ar-timer-pill');
         const statusEl = document.getElementById('ar-status-text');
+        const toggleBtn = document.getElementById('auto-review-toggle-btn');
+        const cardBarBtn = document.getElementById('ar-toggle-cardbar-btn');
         if (!dock) return;
 
         dock.classList.toggle('hidden', !arState.dockOpen);
@@ -7649,6 +7707,19 @@
             playBtn.textContent = '▶️ تشغيل';
           }
         }
+        if (cardBarBtn) {
+          cardBarBtn.textContent = autoReviewPrefs.hideCardBar ? '💬 شريط الكارت: مخفي' : '💬 شريط الكارت';
+          cardBarBtn.style.opacity = autoReviewPrefs.hideCardBar ? '0.75' : '1';
+        }
+        if (toggleBtn) {
+          if (!arState.dockOpen && arState.playing && !arState.paused) {
+            toggleBtn.innerHTML = `<span>🟢</span><span>إظهار الشريط (${pos}/${total})</span>`;
+          } else if (!arState.dockOpen && arState.paused) {
+            toggleBtn.innerHTML = `<span>⏸</span><span>إظهار الشريط (${pos}/${total})</span>`;
+          } else {
+            toggleBtn.innerHTML = '<span>▶️</span><span>مراجعة تلقائية</span>';
+          }
+        }
         if (timerEl) {
           if (autoReviewPrefs.timerMin > 0 && arState.timerRemainingSec > 0) {
             const mm = String(Math.floor(arState.timerRemainingSec / 60)).padStart(2, '0');
@@ -7659,6 +7730,14 @@
           }
         }
         if (statusEl && statusLabel) statusEl.textContent = statusLabel;
+      }
+
+      function hideBothAutoReviewBars() {
+        arState.dockOpen = false;
+        autoReviewPrefs.hideCardBar = true;
+        saveAutoReviewPrefs();
+        document.querySelectorAll('.autoreview-card-countdown').forEach(el => el.remove());
+        updateAutoReviewDockUI();
       }
 
       function stopAutoReview(closeDock = false) {
@@ -7784,19 +7863,32 @@
 
       function runShadowingPauseCountdown(cardEl, totalSec, seq) {
         return new Promise((resolve) => {
-          const durationMs = Math.max(1, Number(totalSec) || 3) * 1000;
+          const durationMs = clampAutoReviewPauseSec(totalSec) * 1000;
           const start = Date.now();
           let cardBar = cardEl ? cardEl.querySelector('.autoreview-card-countdown') : null;
-          if (cardEl && !cardBar) {
+          if (cardEl && !cardBar && !autoReviewPrefs.hideCardBar) {
             cardBar = document.createElement('div');
             cardBar.className = 'autoreview-card-countdown no-print';
             cardBar.innerHTML = `
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2">
                 <span class="ar-cd-text">🎤 دورك كرّر الكلمة...</span>
-                <span class="ar-cd-sec"></span>
+                <div class="flex items-center gap-1.5">
+                  <span class="ar-cd-sec"></span>
+                  <button type="button" data-ar-hide-cardbar="1" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer" title="إخفاء شريط التكرار داخل الكارت">🔽 إخفاء</button>
+                </div>
               </div>
               <div class="autoreview-progress-track"><div class="autoreview-progress-fill ar-cd-fill"></div></div>
             `;
+            const hideBtn = cardBar.querySelector('[data-ar-hide-cardbar]');
+            if (hideBtn) {
+              hideBtn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                autoReviewPrefs.hideCardBar = true;
+                saveAutoReviewPrefs();
+                if (cardBar) { cardBar.remove(); cardBar = null; }
+                updateAutoReviewDockUI();
+              });
+            }
             cardEl.appendChild(cardBar);
           }
           const dockWrap = document.getElementById('ar-dock-countdown-wrap');
@@ -7816,11 +7908,14 @@
             const remMs = Math.max(0, durationMs - elapsed);
             const pct = Math.max(0, Math.min(100, (remMs / durationMs) * 100));
             const secStr = `${(remMs / 1000).toFixed(1)}s`;
-            if (cardBar) {
+            if (cardBar && !autoReviewPrefs.hideCardBar) {
               const sEl = cardBar.querySelector('.ar-cd-sec');
               const fEl = cardBar.querySelector('.ar-cd-fill');
               if (sEl) sEl.textContent = secStr;
               if (fEl) fEl.style.width = `${pct}%`;
+            } else if (cardBar && autoReviewPrefs.hideCardBar) {
+              cardBar.remove();
+              cardBar = null;
             }
             if (dockSec) dockSec.textContent = secStr;
             if (dockFill) dockFill.style.width = `${pct}%`;
@@ -7946,12 +8041,23 @@
         const nextBtn = document.getElementById('ar-next-btn');
         const stopBtn = document.getElementById('ar-stop-btn');
         const closeBtn = document.getElementById('ar-close-dock-btn');
+        const hideDockBtn = document.getElementById('ar-hide-dock-btn');
+        const toggleCardBarBtn = document.getElementById('ar-toggle-cardbar-btn');
         const selVoice = document.getElementById('ar-voice-mode');
         const selScope = document.getElementById('ar-scope');
         const selRepeat = document.getElementById('ar-repeat');
         const selSpeed = document.getElementById('ar-speed');
         const selPause = document.getElementById('ar-pause');
         const selTimer = document.getElementById('ar-timer');
+
+        function applyVocabZoom(pct) {
+          const n = Math.max(70, Math.min(150, parseInt(pct, 10) || 100));
+          document.documentElement.style.zoom = String(n / 100);
+        }
+        try {
+          const savedZoom = localStorage.getItem('videos1_zoom_pct_v1');
+          if (savedZoom) applyVocabZoom(savedZoom);
+        } catch (_) {}
 
         if (selVoice) {
           selVoice.value = autoReviewPrefs.voiceMode;
@@ -7970,8 +8076,13 @@
           selSpeed.onchange = () => { autoReviewPrefs.speed = parseFloat(selSpeed.value) || 1.0; saveAutoReviewPrefs(); };
         }
         if (selPause) {
+          autoReviewPrefs.pauseSec = clampAutoReviewPauseSec(autoReviewPrefs.pauseSec);
           selPause.value = String(autoReviewPrefs.pauseSec);
-          selPause.onchange = () => { autoReviewPrefs.pauseSec = parseInt(selPause.value, 10) || 3; saveAutoReviewPrefs(); };
+          selPause.onchange = () => {
+            autoReviewPrefs.pauseSec = clampAutoReviewPauseSec(selPause.value);
+            selPause.value = String(autoReviewPrefs.pauseSec);
+            saveAutoReviewPrefs();
+          };
         }
         if (selTimer) {
           selTimer.value = String(autoReviewPrefs.timerMin);
@@ -7986,9 +8097,27 @@
 
         if (toggleBtn) {
           toggleBtn.addEventListener('click', () => {
-            arState.dockOpen = !arState.dockOpen;
-            if (!arState.dockOpen) stopAutoReview(true);
-            else updateAutoReviewDockUI('جاهز للمراجعة');
+            if (!arState.dockOpen) {
+              arState.dockOpen = true;
+              updateAutoReviewDockUI(arState.playing ? undefined : 'جاهز للمراجعة');
+            } else if (arState.playing || arState.paused) {
+              hideBothAutoReviewBars();
+            } else {
+              stopAutoReview(true);
+            }
+          });
+        }
+        if (hideDockBtn) {
+          hideDockBtn.addEventListener('click', () => hideBothAutoReviewBars());
+        }
+        if (toggleCardBarBtn) {
+          toggleCardBarBtn.addEventListener('click', () => {
+            autoReviewPrefs.hideCardBar = !autoReviewPrefs.hideCardBar;
+            saveAutoReviewPrefs();
+            if (autoReviewPrefs.hideCardBar) {
+              document.querySelectorAll('.autoreview-card-countdown').forEach(el => el.remove());
+            }
+            updateAutoReviewDockUI();
           });
         }
         if (playBtn) playBtn.addEventListener('click', toggleAutoReviewPlayPause);
@@ -7998,7 +8127,7 @@
         if (closeBtn) closeBtn.addEventListener('click', () => stopAutoReview(true));
 
         document.addEventListener('keydown', (e) => {
-          if (!arState.dockOpen) return;
+          if (!arState.dockOpen && !arState.playing && !arState.paused) return;
           const tag = (e.target && e.target.tagName || '').toLowerCase();
           if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
           if (e.code === 'Space') {
@@ -8020,6 +8149,8 @@
         window.addEventListener('message', (e) => {
           if (e.data && e.data.type === 'portal-tab-hidden') {
             if (arState.playing) pauseAutoReview('⏸️ متوقف (تم تغيير التبويب)');
+          } else if (e.data && e.data.type === 'portal-zoom') {
+            applyVocabZoom(e.data.zoomPct);
           }
         });
       }

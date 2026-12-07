@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 4
-    assert "v55" in html
+    assert "v56" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v55"
+    assert client.get("/api/version").json()["current_tag"] == "v56"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,17 +213,29 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v55"',
-        'data-src="/coach/?v=v55"',
-        'data-src="/en/vocab/?v=v55"',
-        'data-src="/en/coach/?v=v55"',
+        'data-src="/vocab/?v=v56"',
+        'data-src="/coach/?v=v56"',
+        'data-src="/en/vocab/?v=v56"',
+        'data-src="/en/coach/?v=v56"',
     ):
         assert expected_src in html
 
+    for zoom_tok in (
+        'id="mini-zoom-out"',
+        'id="mini-zoom-reset"',
+        'id="mini-zoom-in"',
+        'id="mini-fullscreen-btn"',
+        "videos1_zoom_pct_v1",
+        "portal-zoom",
+        "requestFullscreen",
+        "fullscreenchange",
+    ):
+        assert zoom_tok in html
+
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v55"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v55"
+    assert launch_app.get_current_version() == "v56"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v56"
 
 
 def test_portal_draggable_fab_and_vocab_autoreview_ui(client):

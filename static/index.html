@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v55)</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v56)</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -356,6 +356,33 @@
       border-color: #94a3b8;
     }
 
+    .mini-zoom-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-inline-start: 6px;
+      padding-inline-start: 6px;
+      border-inline-start: 1px solid #334155;
+    }
+    .mini-pill-btn.mini-util {
+      min-width: 22px;
+      padding: 0 6px;
+      font-size: 11px;
+      background: #0f172a;
+      border-color: #334155;
+      color: #e2e8f0;
+    }
+    .mini-pill-btn.mini-util:hover {
+      background: #1e293b;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .mini-pill-btn.mini-util.active-fs {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(-8px); }
       to { opacity: 1; transform: translateY(0); }
@@ -415,7 +442,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v55</span>
+        <span class="tab-badge" id="portal-version-badge">v56</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -470,11 +497,17 @@
     </div>
   </header>
 
-  <!-- Ultra-Minimal 28px Collapsed Top Strip (Only 2 Mini Buttons + ☰ Toggle) -->
+  <!-- Ultra-Minimal 28px Collapsed Top Strip (Only 2 Mini Buttons + ☰ + Zoom/Fullscreen) -->
   <div id="collapsed-mini-bar" role="navigation" aria-label="التبديل السريع">
     <button id="mini-tab-vocab" type="button" class="mini-pill-btn mini-vocab active" title="بنك المفردات (Alt+1)">📚 بنك المفردات</button>
     <button id="mini-tab-coach" type="button" class="mini-pill-btn mini-coach" title="مدرب المحادثة (Alt+2)">🎙️ مدرب المحادثة</button>
     <button id="mini-expand-btn" type="button" class="mini-pill-btn mini-toggle" title="فتح شريط المنصة" aria-label="فتح شريط المنصة" aria-expanded="false">☰</button>
+    <div class="mini-zoom-group" role="group" aria-label="التكبير والشاشة الكاملة">
+      <button id="mini-zoom-out" type="button" class="mini-pill-btn mini-util" title="تصغير العرض">−</button>
+      <button id="mini-zoom-reset" type="button" class="mini-pill-btn mini-util" title="إعادة العرض للحجم الطبيعي 100%">100%</button>
+      <button id="mini-zoom-in" type="button" class="mini-pill-btn mini-util" title="تكبير العرض">+</button>
+      <button id="mini-fullscreen-btn" type="button" class="mini-pill-btn mini-util" title="ملء الشاشة / استعادة" aria-pressed="false">⛶</button>
+    </div>
   </div>
 
   <!-- Insecure HTTP Warning Banner (Fallback) -->
@@ -489,7 +522,7 @@
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      data-src="/vocab/?v=v55"
+      data-src="/vocab/?v=v56"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Vocab Tutor Platform"
     ></iframe>
@@ -498,7 +531,7 @@
     <iframe
       id="frame-coach"
       class="app-frame"
-      data-src="/coach/?v=v55"
+      data-src="/coach/?v=v56"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Speaking Coach"
     ></iframe>
@@ -507,7 +540,7 @@
     <iframe
       id="frame-en-vocab"
       class="app-frame"
-      data-src="/en/vocab/?v=v55"
+      data-src="/en/vocab/?v=v56"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Vocab Tutor Platform"
     ></iframe>
@@ -516,7 +549,7 @@
     <iframe
       id="frame-en-coach"
       class="app-frame"
-      data-src="/en/coach/?v=v55"
+      data-src="/en/coach/?v=v56"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Speaking Coach"
     ></iframe>
@@ -561,11 +594,11 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v55',
+        current_tag: 'v56',
         vocab_tutor_version: 'v48',
         german_coach_version: 'v57',
-        english_vocab_version: 'v55',
-        english_coach_version: 'v55',
+        english_vocab_version: 'v56',
+        english_coach_version: 'v56',
       };
 
       let currentLang = localStorage.getItem('active_platform_lang') || 'de';
@@ -582,7 +615,7 @@
 
       function buildVersionedFrameUrl(baseUrl) {
         const clean = String(baseUrl || '').split('?')[0];
-        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v55');
+        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v56');
         return `${clean}?v=${tag}`;
       }
 
@@ -613,7 +646,7 @@
           badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v55';
+          portalVersionBadge.textContent = versionData.current_tag || 'v56';
         }
         if (miniTabVocab && miniTabCoach) {
           miniTabVocab.classList.toggle('active', currentTab === 'vocab');
@@ -940,7 +973,69 @@
         });
       }
 
+      // Feature 5 (Upgrade 4): Top-Bar Zoom (- / 100% / +) & Fullscreen (⛶) Controls
+      const ZOOM_KEY = 'videos1_zoom_pct_v1';
+      const miniZoomOut = document.getElementById('mini-zoom-out');
+      const miniZoomReset = document.getElementById('mini-zoom-reset');
+      const miniZoomIn = document.getElementById('mini-zoom-in');
+      const miniFullscreenBtn = document.getElementById('mini-fullscreen-btn');
+
+      let currentZoomPct = (() => {
+        try {
+          const n = parseInt(localStorage.getItem(ZOOM_KEY) || '100', 10);
+          return Number.isFinite(n) ? Math.max(70, Math.min(150, n)) : 100;
+        } catch (_) {
+          return 100;
+        }
+      })();
+
+      function sendZoomToFrame(frame) {
+        if (!frame || !frame.contentWindow) return;
+        try {
+          frame.contentWindow.postMessage({ type: 'portal-zoom', zoomPct: currentZoomPct }, window.location.origin);
+        } catch (_) {}
+      }
+
+      function applyPortalZoom(pct) {
+        currentZoomPct = Math.max(70, Math.min(150, Math.round(pct / 10) * 10));
+        try { localStorage.setItem(ZOOM_KEY, String(currentZoomPct)); } catch (_) {}
+        if (miniZoomReset) miniZoomReset.textContent = `${currentZoomPct}%`;
+        [frameDeVocab, frameDeCoach, frameEnVocab, frameEnCoach].forEach(sendZoomToFrame);
+      }
+
+      [frameDeVocab, frameDeCoach, frameEnVocab, frameEnCoach].forEach((f) => {
+        if (f) f.addEventListener('load', () => sendZoomToFrame(f));
+      });
+
+      if (miniZoomOut) miniZoomOut.addEventListener('click', () => applyPortalZoom(currentZoomPct - 10));
+      if (miniZoomIn) miniZoomIn.addEventListener('click', () => applyPortalZoom(currentZoomPct + 10));
+      if (miniZoomReset) miniZoomReset.addEventListener('click', () => applyPortalZoom(100));
+
+      function syncFullscreenButtonState() {
+        if (!miniFullscreenBtn) return;
+        const isFs = Boolean(document.fullscreenElement);
+        miniFullscreenBtn.classList.toggle('active-fs', isFs);
+        miniFullscreenBtn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+        miniFullscreenBtn.title = isFs ? 'استعادة الحجم الطبيعي' : 'تكبير ملء الشاشة';
+      }
+
+      if (miniFullscreenBtn) {
+        miniFullscreenBtn.addEventListener('click', async () => {
+          try {
+            if (!document.fullscreenElement) {
+              await document.documentElement.requestFullscreen();
+            } else {
+              await document.exitFullscreen();
+            }
+          } catch (_) {}
+          syncFullscreenButtonState();
+        });
+        document.addEventListener('fullscreenchange', syncFullscreenButtonState);
+      }
+
       renderActiveView();
+      applyPortalZoom(currentZoomPct);
+      syncFullscreenButtonState();
       applyFloatingSwitchVisibility();
       positionFabFromStorage();
       updateFloatingSwitchLabel();

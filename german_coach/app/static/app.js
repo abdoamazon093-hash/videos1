@@ -4851,10 +4851,20 @@
       clearMicSilenceTimer();
       if (state.isRecording) stopRecording(true);
     });
+    const applyCoachZoom = (pct) => {
+      const n = Math.max(70, Math.min(150, parseInt(pct, 10) || 100));
+      document.documentElement.style.zoom = String(n / 100);
+    };
+    try {
+      const savedZoom = localStorage.getItem('videos1_zoom_pct_v1');
+      if (savedZoom) applyCoachZoom(savedZoom);
+    } catch (_) {}
     window.addEventListener('message', (e) => {
       if (e.origin === window.location.origin && e.data && e.data.type === 'portal-tab-hidden') {
         clearMicSilenceTimer();
         if (state.isRecording) stopRecording(true);
+      } else if (e.origin === window.location.origin && e.data && e.data.type === 'portal-zoom') {
+        applyCoachZoom(e.data.zoomPct);
       }
     });
   });
