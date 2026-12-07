@@ -2584,7 +2584,7 @@
 
         <div id="review-prep-progress-wrap" class="space-y-1">
           <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
-            <span id="review-prep-status-text">جاهز للتشغيل (10 كلمات في الطلب الواحد)</span>
+            <span id="review-prep-status-text">جاهز للتشغيل (5 كلمات عالية الجودة في الدفعة)</span>
             <span id="review-prep-pct-text">0%</span>
           </div>
           <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
@@ -2599,7 +2599,7 @@
           </label>
           <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
             <input id="review-pref-lookahead" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500">
-            <span>تجهيز تلقائي في الخلفية لأول 10 كلمات قادمة أثناء التصفح</span>
+            <span>تجهيز تلقائي في الخلفية لأول 5 كلمات قادمة أثناء التصفح</span>
           </label>
         </div>
 
@@ -2616,7 +2616,7 @@
             </button>
           </div>
           <button id="review-prep-regen-btn" type="button" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-extrabold transition cursor-pointer">
-            🔄 إعادة توليد الجمل بالترتيب الجديد (أول 30 كلمة)
+            🔄 إعادة توليد الجمل المخزنة بالمحرك الجديد
           </button>
         </div>
       </div>
@@ -5300,8 +5300,8 @@
         const docId = currentDocumentId;
         const missingIds = [];
         const startIdx = Math.max(0, fromIndex);
-        const endIdx = Math.min(currentFilteredItems.length, startIdx + 25);
-        for (let i = startIdx; i < endIdx && missingIds.length < 10; i++) {
+        const endIdx = Math.min(currentFilteredItems.length, startIdx + 20);
+        for (let i = startIdx; i < endIdx && missingIds.length < 5; i++) {
           const it = currentFilteredItems[i];
           if (it && !wordReviewSentenceCache[it.id] && !loadingWordReviewIds.has(it.id)) {
             missingIds.push(it.id);
@@ -8441,9 +8441,13 @@
         const list = (Array.isArray(currentFilteredItems) && currentFilteredItems.length > 0)
           ? currentFilteredItems
           : vocabItems;
-        const targets = forceRefresh
-          ? list.slice(0, maxCards)
-          : list.filter(it => !wordReviewSentenceCache[it.id] || wordReviewSentenceCache[it.id].error).slice(0, maxCards);
+        let targets = [];
+        if (forceRefresh) {
+          const cachedTargets = list.filter(it => wordReviewSentenceCache[it.id] && !wordReviewSentenceCache[it.id].error);
+          targets = (cachedTargets.length > 0 ? cachedTargets : list).slice(0, maxCards);
+        } else {
+          targets = list.filter(it => !wordReviewSentenceCache[it.id] || wordReviewSentenceCache[it.id].error).slice(0, maxCards);
+        }
 
         if (targets.length === 0) {
           setReviewPrepRunningUI(false, '✅ جميع الكلمات المختارة جاهزة بالفعل!');
@@ -8451,13 +8455,13 @@
         }
 
         reviewPrepAbort = false;
-        setReviewPrepRunningUI(true, `⏳ جاري تجهيز ${targets.length} كلمة (10 في الدفعة)...`);
+        setReviewPrepRunningUI(true, `⏳ جاري تجهيز ${targets.length} كلمة (5 في الدفعة)...`);
         let processed = 0;
 
         try {
-          for (let i = 0; i < targets.length; i += 10) {
+          for (let i = 0; i < targets.length; i += 5) {
             if (reviewPrepAbort || String(docId) !== String(currentDocumentId)) break;
-            const chunkIds = targets.slice(i, i + 10).map(x => x.id);
+            const chunkIds = targets.slice(i, i + 5).map(x => x.id);
             const res = await fetch(`/api/documents/${docId}/review-sentences/batch`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -8487,6 +8491,9 @@
             const ms = payload.elapsed_ms || 0;
             const doneText = stats ? ` (${stats.cached_count}/${stats.total_words})` : '';
             setReviewPrepRunningUI(true, `⏳ تم تجهيز ${processed}/${targets.length}${doneText} • ${prov} (${ms}ms)`);
+            if (i + 5 < targets.length && !reviewPrepAbort) {
+              await new Promise(resolve => setTimeout(resolve, 1200));
+            }
           }
           if (reviewPrepAbort) {
             setReviewPrepRunningUI(false, `⏹ تم الإيقاف بعد تجهيز ${processed} كلمة.`);
@@ -8539,7 +8546,7 @@
         }
         if (next30Btn) next30Btn.addEventListener('click', () => runBatchReviewPrep({ maxCards: 30, forceRefresh: false }));
         if (allBtn) allBtn.addEventListener('click', () => runBatchReviewPrep({ maxCards: 2000, forceRefresh: false }));
-        if (regenBtn) regenBtn.addEventListener('click', () => runBatchReviewPrep({ maxCards: 30, forceRefresh: true }));
+        if (regenBtn) regenBtn.addEventListener('click', () => runBatchReviewPrep({ maxCards: 2000, forceRefresh: true }));
         if (stopBtn) stopBtn.addEventListener('click', () => { reviewPrepAbort = true; });
       }
 

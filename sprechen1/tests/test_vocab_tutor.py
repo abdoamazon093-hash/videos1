@@ -2573,19 +2573,25 @@ def test_round_robin_pool_and_batch_review_sentences(client, monkeypatch, tmp_pa
                     "word_id": target_ids[0],
                     "sentence_de": f"Er bleibt ruhig, obwohl {words_res[3]['word']} wichtig ist.",
                     "sentence_ar": "يبقى هادئاً رغم الأهمية.",
+                    "used_cand_id": 1,
                     "form_in_sentence": words_res[3]["word"],
+                    "naturalness": 9,
                 },
                 {
                     "word_id": target_ids[1],
                     "sentence_de": f"Wir sprechen heute mit {words_res[4]['word']} im Team.",
                     "sentence_ar": "نتحدث اليوم مع الفريق.",
+                    "used_cand_id": 1,
                     "form_in_sentence": words_res[4]["word"],
+                    "naturalness": 9,
                 },
                 {
                     "word_id": target_ids[2],
                     "sentence_de": "Man wirkt ratlos vor dem großen Projekt.",
                     "sentence_ar": "يبدو المرء حائراً أمام المشروع.",
+                    "used_cand_id": 1,
                     "form_in_sentence": "ratlos",
+                    "naturalness": 9,
                 },
             ]
         }
@@ -2638,6 +2644,138 @@ def test_round_robin_pool_and_batch_review_sentences(client, monkeypatch, tmp_pa
                 "UPDATE vocabulary_words SET is_special = 0 WHERE id IN (?, ?)",
                 (starred_a, starred_b),
             )
+
+
+def test_cooldown_window_copy_paste_guardrail_and_batch_cap(client, monkeypatch):
+    import json
+    from app.services import review_generator
+
+    # 1. Verify batch cap == 5 and zero 8b models
+    assert review_generator.MAX_REVIEW_BATCH_SIZE == 5
+    assert all("8b" not in m.lower() for m in review_generator.GROQ_CANDIDATE_MODELS)
+
+    # 2. Verify copy-paste overlap detector
+    assert review_generator.has_high_example_overlap(
+        "Wir können durch den Park abkürzen, da wir ohnehin schon spät dran sind.",
+        "Wir können durch den Park abkürzen.",
+    )
+    assert not review_generator.has_high_example_overlap(
+        "Auf dem Heimweg vom Büro müssen wir heute über die Hauptstraße fahren.",
+        "Wir können durch den Park abkürzen.",
+    )
+
+    words_res = client.get("/api/documents/1/words", params={"sort": "alpha"}).json()["words"]
+    assert len(words_res) >= 12
+    target_w = words_res[1]
+    prev_w = words_res[0]
+    cands_w = [words_res[6], words_res[7], words_res[8]]
+
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE vocabulary_words SET is_special = 1 WHERE id IN (?, ?, ?)",
+            (cands_w[0]["id"], cands_w[1]["id"], cands_w[2]["id"]),
+        )
+        conn.execute(
+            "UPDATE vocabulary_words SET usage_meta_json = ? WHERE id = ?",
+            (json.dumps({"quick_example": "Wir können durch den Park abkürzen."}), target_w["id"]),
+        )
+        # Seed previous neighbor card #0 using cands_w[0] so cooldown pushes cands_w[0] behind cands_w[1]
+        conn.execute(
+            """
+            INSERT INTO word_review_sentences (
+                word_id, doc_id, sentence_de, sentence_ar, recycled_words_json, provider
+            ) VALUES (?, 1, 'Vorheriger Nachbarsatz.', 'جملة سابقة.', ?, 'groq')
+            ON CONFLICT(word_id) DO UPDATE SET
+                recycled_words_json = excluded.recycled_words_json
+            """,
+            (prev_w["id"], json.dumps([{"word_id": cands_w[0]["id"], "headword": cands_w[0]["word"]}])),
+        )
+        conn.execute("DELETE FROM word_review_sentences WHERE word_id = ?", (target_w["id"],))
+
+    single_calls = []
+
+    def fake_single_with_copy_paste_then_fresh(prompt, system_prompt):
+        single_calls.append(prompt)
+        if len(single_calls) == 1:
+            # First attempt lazily copies quick_example -> must be REJECTED by guardrail
+            return {
+                "sentence_de": "Wir können durch den Park abkürzen, da wir spät sind.",
+                "sentence_ar": "نسخة مكررة.",
+                "used_cand_id": 1,
+                "form_in_sentence": cands_w[1]["word"],
+                "naturalness": 9,
+            }
+        # Retry returns fresh scenario AND tries to stuff 2 candidates via legacy field -> must cap at 1
+        return {
+            "sentence_de": f"Nach dem Meeting blieb {cands_w[1]['word']} ruhig und hörte dem Chef genau zu.",
+            "sentence_ar": "بعد الاجتماع ظل هادئاً واستمع للمدير.",
+            "used_candidates": [
+                {"word_id": cands_w[1]["id"], "headword": cands_w[1]["word"], "form_in_sentence": cands_w[1]["word"]},
+                {"word_id": cands_w[2]["id"], "headword": cands_w[2]["word"], "form_in_sentence": "genau"},
+            ],
+        }
+
+    monkeypatch.setattr(review_generator, "_call_groq_json", fake_single_with_copy_paste_then_fresh)
+    monkeypatch.setattr(review_generator, "_call_gemini_json", lambda p, s: None)
+
+    try:
+        r = client.post(f"/api/words/{target_w['id']}/review-sentence?sort=alpha")
+        assert r.status_code == 200
+        data = r.json()
+        # Cooldown check: candidate #1 in prompt MUST be cands_w[1] (not neighbor prev_w's cands_w[0])
+        assert cands_w[1]["word"] in single_calls[0]
+        # Copy-paste retry triggered cleanly
+        assert len(single_calls) == 2
+        assert "Nach dem Meeting" in data["sentence_de"]
+        # Max 1 recycled word enforced
+        assert len(data["recycled_words"]) == 1
+        assert data["recycled_words"][0]["word_id"] == cands_w[1]["id"]
+
+        # Verify batch API rejects copy-pasted items & caps at 5 cards max
+        batch_ids = [w["id"] for w in words_res[2:9]]  # 7 IDs passed -> capped at 5
+        batch_calls = []
+
+        def fake_batch_cap(prompt, system_prompt):
+            batch_calls.append(prompt)
+            items = []
+            for idx, wid in enumerate(batch_ids[:5]):
+                cand_word = cands_w[idx % 3]["word"]
+                items.append(
+                    {
+                        "word_id": wid,
+                        "sentence_de": f"Im Café hat der Kollege heute über {cand_word} offen gesprochen.",
+                        "sentence_ar": "تحدث الزميل بصراحة اليوم.",
+                        "used_cand_id": 1,
+                        "form_in_sentence": cand_word,
+                        "naturalness": 9,
+                    }
+                )
+            return {"items": items}
+
+        monkeypatch.setattr(review_generator, "_call_groq_json", fake_batch_cap)
+        r_b = client.post(
+            "/api/documents/1/review-sentences/batch",
+            json={"word_ids": batch_ids, "force_refresh": True, "sort": "alpha"},
+        )
+        assert r_b.status_code == 200
+        b_data = r_b.json()
+        assert len(b_data["items"]) <= 5
+        for wid_str in b_data["items"]:
+            assert len(b_data["items"][wid_str]["recycled_words"]) <= 1
+    finally:
+        with get_db() as conn:
+            conn.execute(
+                "DELETE FROM word_review_sentences WHERE word_id IN ({})".format(
+                    ",".join("?" for _ in ([prev_w["id"], target_w["id"]] + [w["id"] for w in words_res[2:9]]))
+                ),
+                tuple([prev_w["id"], target_w["id"]] + [w["id"] for w in words_res[2:9]]),
+            )
+            conn.execute(
+                "UPDATE vocabulary_words SET is_special = 0 WHERE id IN (?, ?, ?)",
+                (cands_w[0]["id"], cands_w[1]["id"], cands_w[2]["id"]),
+            )
+            conn.execute("UPDATE vocabulary_words SET usage_meta_json = '' WHERE id = ?", (target_w["id"],))
+
 
 
 

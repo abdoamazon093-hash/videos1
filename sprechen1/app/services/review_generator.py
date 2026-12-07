@@ -1,7 +1,8 @@
 """Fast Groq-first (Gemini-fallback) generator & permanent SQLite cache for:
 1. Smart 10-word review dialogues (`group_review_dialogues`)
-2. Organized Round-Robin per-card & 10-card batch review sentences (`word_review_sentences`)
-   sourcing recycled target words from Starred (`★ مميز`) + Clipboard (`clips` in german_coach.db).
+2. Quality-gated per-card & 5-card batch review sentences (`word_review_sentences`)
+   sourcing recycled target words from Starred (`★ مميز`) + Clipboard (`clips` in german_coach.db)
+   using a Least-Used + Neighbor Cooldown candidate window and strict anti-copy-paste guardrails.
 """
 
 from __future__ import annotations
@@ -32,15 +33,29 @@ from app.services.gemini_keys import (
 logger = logging.getLogger("review_generator")
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
-# Verified active models on account: openai/gpt-oss-120b (~850ms), qwen/qwen3.8-27b (~650ms), openai/gpt-oss-20b (~700ms)
+MAX_REVIEW_BATCH_SIZE = 5
+COOLDOWN_NEIGHBOR_WINDOW = 6
+CANDIDATE_WINDOW_SIZE = 10
+
+# Verified strong large models active on account (no weak 8b/20b fallbacks for German authoring)
+_DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
+_env_groq_model = os.getenv("GROQ_REVIEW_MODEL", "").strip()
 GROQ_CANDIDATE_MODELS = [
-    m for m in dict.fromkeys([
-        os.getenv("GROQ_REVIEW_MODEL", "").strip() or "openai/gpt-oss-120b",
-        "qwen/qwen3.8-27b",
-        "openai/gpt-oss-20b",
-    ])
-    if m
+    m for m in dict.fromkeys(([_env_groq_model] if _env_groq_model else []) + _DEFAULT_GROQ_MODELS)
+    if m and "8b" not in m.lower()
 ]
+
+_STOPWORDS_DE = frozenset({
+    "ich", "du", "er", "sie", "es", "wir", "ihr", "man", "mich", "mir", "dich", "dir",
+    "sich", "uns", "euch", "der", "die", "das", "den", "dem", "des", "ein", "eine",
+    "einen", "einem", "einer", "eines", "kein", "keine", "und", "oder", "aber", "denn",
+    "weil", "dass", "wenn", "ob", "als", "wie", "zu", "in", "im", "an", "am", "auf",
+    "aus", "bei", "mit", "nach", "von", "vom", "vor", "für", "über", "unter", "durch",
+    "um", "ist", "sind", "war", "waren", "bin", "bist", "hat", "haben", "hatte", "wird",
+    "werden", "kann", "können", "muss", "müssen", "soll", "will", "hier", "da", "dort",
+    "nicht", "auch", "noch", "schon", "mal", "sehr", "nur", "jetzt", "heute", "nun",
+    "endlich",
+})
 
 
 def _resolve_groq_api_key() -> str:
@@ -96,7 +111,7 @@ def _call_groq_json(prompt: str, system_prompt: str) -> Optional[Dict[str, Any]]
         return None
     for model in GROQ_CANDIDATE_MODELS:
         try:
-            with httpx.Client(timeout=12.0) as client:
+            with httpx.Client(timeout=15.0) as client:
                 resp = client.post(
                     GROQ_CHAT_URL,
                     headers={
@@ -109,7 +124,7 @@ def _call_groq_json(prompt: str, system_prompt: str) -> Optional[Dict[str, Any]]
                             {"role": "system", "content": system_prompt},
                             {"role": "user", "content": prompt},
                         ],
-                        "temperature": 0.3,
+                        "temperature": 0.4,
                         "response_format": {"type": "json_object"},
                     },
                 )
@@ -174,8 +189,16 @@ def _fetch_doc_words_with_progress(doc_id: int) -> List[Dict[str, Any]]:
         rows = conn.execute(
             """
             SELECT w.id, w.document_id, w.page_number, w.word, w.arabic, w.is_special,
+                   w.usage_meta_json,
                    COALESCE(p.is_learned, 0) AS is_learned,
-                   COALESCE(p.is_review, 0) AS is_review
+                   COALESCE(p.is_review, 0) AS is_review,
+                   (
+                       SELECT e.de_sentence
+                       FROM word_examples e
+                       WHERE e.word_id = w.id
+                       ORDER BY e.id ASC
+                       LIMIT 1
+                   ) AS first_example_de
             FROM vocabulary_words w
             LEFT JOIN user_progress p ON w.id = p.word_id
             WHERE w.document_id = ?
@@ -183,7 +206,21 @@ def _fetch_doc_words_with_progress(doc_id: int) -> List[Dict[str, Any]]:
             """,
             (doc_id,),
         ).fetchall()
-    return [dict(r) for r in rows]
+    result: List[Dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        quick_ex = ""
+        try:
+            meta = json.loads(d.get("usage_meta_json") or "{}")
+            if isinstance(meta, dict):
+                quick_ex = str(meta.get("quick_example") or "").strip()
+        except Exception:
+            quick_ex = ""
+        if not quick_ex:
+            quick_ex = str(d.get("first_example_de") or "").strip()
+        d["existing_example"] = quick_ex
+        result.append(d)
+    return result
 
 
 def _order_doc_rows(all_rows: List[Dict[str, Any]], sort: str = "alpha") -> List[Dict[str, Any]]:
@@ -646,15 +683,305 @@ def get_review_sentence_stats(
     }
 
 
-def _build_recycled_entry(chosen_cand: Dict[str, Any], form: str) -> Dict[str, Any]:
+def _tokenize_alpha(text: str) -> List[str]:
+    return re.findall(r"[a-zäöüß]+", str(text or "").lower())
+
+
+def _content_tokens(text: str) -> set[str]:
+    return {t for t in _tokenize_alpha(text) if len(t) >= 3 and t not in _STOPWORDS_DE}
+
+
+def has_high_example_overlap(sentence_de: str, existing_example: str) -> bool:
+    """Detects lazy copy-pasting or clause-gluing onto an existing example sentence."""
+    cand_raw = _tokenize_alpha(sentence_de)
+    ex_raw = _tokenize_alpha(existing_example)
+    if not cand_raw or not ex_raw:
+        return False
+
+    # 1. Shared opening prefix of 5+ raw tokens, or 2+ opening tokens when sentence keeps same subject+modal structure
+    if len(cand_raw) >= 5 and len(ex_raw) >= 5 and cand_raw[:5] == ex_raw[:5]:
+        return True
+    if len(cand_raw) >= 3 and len(ex_raw) >= 3 and cand_raw[:2] == ex_raw[:2]:
+        # Same starter ("Wir können ...", "Das Projekt ...") with shared target verb/noun indicates template copy
+        if len(set(cand_raw) & set(ex_raw)) >= 3:
+            return True
+
+    # 2. High content-word overlap (>= 65% of the shorter sentence's content words)
+    cand_c = _content_tokens(sentence_de)
+    ex_c = _content_tokens(existing_example)
+    if cand_c and ex_c:
+        shared_c = cand_c & ex_c
+        ratio_c = len(shared_c) / float(min(len(cand_c), len(ex_c)))
+        if len(shared_c) >= 2 and ratio_c >= 0.65:
+            return True
+
+    # 3. High overall token containment (>= 65% when >= 4 tokens match)
+    cand_set = set(cand_raw)
+    ex_set = set(ex_raw)
+    shared_raw = cand_set & ex_set
+    ratio_raw = len(shared_raw) / float(min(len(cand_set), len(ex_set)))
+    if len(shared_raw) >= 4 and ratio_raw >= 0.65:
+        return True
+
+    return False
+
+
+def _sentence_contains_candidate(sentence_de: str, cand: Dict[str, Any], form: str) -> bool:
+    s_low = str(sentence_de or "").lower()
+    if not s_low:
+        return False
+    s_norm = s_low.replace("/", "")
+    f_raw = str(form or "").lower().strip()
+    if len(f_raw) >= 2 and f_raw != "infinitiv" and (f_raw in s_low or f_raw.replace("/", "") in s_norm):
+        return True
+    f_clean = re.sub(r"[^a-zäöüß\s]", "", f_raw).strip()
+    if len(f_clean) >= 2 and f_clean != "infinitiv" and (f_clean in s_low or f_clean in s_norm):
+        return True
+    hw = re.sub(r"^(der|die|das|sich)\s+", "", str(cand.get("headword") or "").lower()).strip()
+    hw_main = hw.replace("/", "").split(",")[0].strip()
+    if len(hw_main) >= 3 and (hw_main in s_low or hw_main in s_norm):
+        return True
+    if len(hw_main) >= 6 and (hw_main[:5] in s_low or hw_main[:5] in s_norm):
+        return True
+    return False
+
+
+def _load_doc_recycled_usage(
+    doc_id: int,
+    exclude_word_ids: Optional[set[int]] = None,
+) -> Tuple[Dict[str, int], Dict[int, str]]:
+    """Returns (usage_counts_by_key, primary_key_by_word_id) from existing doc cache."""
+    excl = exclude_word_ids or set()
+    usage_counts: Dict[str, int] = {}
+    key_by_wid: Dict[int, str] = {}
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT word_id, recycled_words_json FROM word_review_sentences WHERE doc_id = ?",
+            (doc_id,),
+        ).fetchall()
+    for r in rows:
+        wid = int(r["word_id"])
+        try:
+            items = json.loads(r["recycled_words_json"] or "[]")
+        except Exception:
+            items = []
+        if not isinstance(items, list) or not items:
+            continue
+        first_key = _normalize_dedup_key(items[0].get("headword", "")) if isinstance(items[0], dict) else ""
+        if first_key:
+            key_by_wid[wid] = first_key
+        if wid in excl:
+            continue
+        for it in items[:1]:
+            if not isinstance(it, dict):
+                continue
+            k = _normalize_dedup_key(it.get("headword", ""))
+            if k:
+                usage_counts[k] = usage_counts.get(k, 0) + 1
+    return usage_counts, key_by_wid
+
+
+def select_candidate_window(
+    pool: List[Dict[str, Any]],
+    card_index: int,
+    target_headword: str,
+    usage_counts: Dict[str, int],
+    key_by_wid: Dict[int, str],
+    ordered_rows: List[Dict[str, Any]],
+    extra_cooldown_keys: Optional[set[str]] = None,
+    window_size: int = CANDIDATE_WINDOW_SIZE,
+) -> List[Dict[str, Any]]:
+    """
+    Selects top 8-10 recycled candidates using:
+    1) Neighbor Cooldown (`min(6, max(1, len(pool) - 1))` previous cards + batch recent picks)
+    2) Lowest usage count in current document
+    3) Deterministic pool order (Starred first, then Clipboard)
+    """
+    n = len(pool)
+    if n == 0:
+        return []
+
+    target_key = _normalize_dedup_key(target_headword)
+    cooldown_n = min(COOLDOWN_NEIGHBOR_WINDOW, max(1, n - 1)) if n > 1 else 0
+    cooldown_keys: set[str] = set(extra_cooldown_keys or set())
+
+    start_pos = max(0, card_index - cooldown_n)
+    for pos in range(start_pos, min(card_index, len(ordered_rows))):
+        neighbor_wid = int(ordered_rows[pos]["id"])
+        k = key_by_wid.get(neighbor_wid)
+        if k:
+            cooldown_keys.add(k)
+
+    scored: List[Tuple[int, int, int, Dict[str, Any]]] = []
+    for pool_idx, cand in enumerate(pool):
+        ck = _normalize_dedup_key(cand["headword"])
+        if not ck or ck == target_key:
+            continue
+        in_cooldown = 1 if ck in cooldown_keys else 0
+        used_n = usage_counts.get(ck, 0)
+        scored.append((in_cooldown, used_n, pool_idx, cand))
+
+    scored.sort(key=lambda item: (item[0], item[1], item[2]))
+    chosen = [dict(item[3]) for item in scored[:window_size]]
+    for i, cand in enumerate(chosen, start=1):
+        cand["cand_id"] = i
+    return chosen
+
+
+def _extract_matching_form_from_sentence(
+    sentence_de: str,
+    cand: Dict[str, Any],
+    raw_form: str,
+    target_headword: str = "",
+) -> str:
+    """Finds the actual recycled word surface form inside sentence_de, never the target word."""
+    cand_hw = str(cand.get("headword") or "").strip()
+    target_clean = re.sub(r"^(der|die|das|sich)\s+", "", _normalize_dedup_key(target_headword)).replace("/", "")
+    rf = str(raw_form or "").strip()
+    rf_norm = rf.lower().replace("/", "")
+
+    # Accept model-supplied form only if it looks related to candidate and is NOT the target headword
+    cand_stem = re.sub(r"^(der|die|das|sich)\s+", "", cand_hw.lower()).replace("/", "").split(",")[0].strip()
+    if rf and rf.lower() in sentence_de.lower():
+        if not (target_clean and rf_norm == target_clean and target_clean not in cand_stem):
+            if cand_stem[:4] in rf_norm or rf_norm[:4] in cand_stem:
+                return rf
+
+    # Otherwise scan tokens in sentence_de matching candidate's main root (>= 4 chars)
+    if len(cand_stem) >= 4:
+        root = cand_stem[: min(6, max(4, len(cand_stem) - 2))]
+        for tok in re.findall(r"[A-Za-zÄÖÜäöüß]+", sentence_de):
+            tl = tok.lower()
+            if tl == target_clean:
+                continue
+            if cand_stem in tl or tl.startswith(root):
+                return tok
+    return cand_hw
+
+
+def _build_recycled_entry(
+    chosen_cand: Dict[str, Any],
+    form: str,
+    sentence_de: str = "",
+    target_headword: str = "",
+) -> Dict[str, Any]:
+    resolved_form = (
+        _extract_matching_form_from_sentence(sentence_de, chosen_cand, form, target_headword)
+        if sentence_de
+        else (form or chosen_cand["headword"]).strip()
+    )
     return {
         "word_id": chosen_cand.get("word_id"),
         "clip_id": chosen_cand.get("clip_id"),
         "headword": chosen_cand["headword"],
         "arabic": chosen_cand.get("arabic", ""),
-        "form_in_sentence": (form or chosen_cand["headword"]).strip(),
+        "form_in_sentence": resolved_form,
         "source": chosen_cand.get("source", "starred"),
     }
+
+
+def _resolve_chosen_candidate(
+    entry: Dict[str, Any],
+    candidates: List[Dict[str, Any]],
+    sentence_de: str,
+    forbidden_keys: Optional[set[str]] = None,
+    target_headword: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Resolves AT MOST ONE valid candidate from LLM output; respects naturalness & cooldown."""
+    if not candidates:
+        return None
+    forb = forbidden_keys or set()
+
+    # Check explicit naturalness gate if provided
+    nat_raw = entry.get("naturalness")
+    if nat_raw is not None:
+        try:
+            if int(nat_raw) < 5:
+                return None
+        except Exception:
+            pass
+
+    cand_by_num = {int(c["cand_id"]): c for c in candidates if c.get("cand_id") is not None}
+    cand_by_wid = {int(c["word_id"]): c for c in candidates if c.get("word_id") is not None}
+    cand_by_key = {_normalize_dedup_key(c["headword"]): c for c in candidates}
+
+    chosen_cand: Optional[Dict[str, Any]] = None
+    form = str(entry.get("recycled_form_in_sentence") or entry.get("form_in_sentence") or "").strip()
+
+    # Handle explicit null in new schema (`used_cand_id` key present and None)
+    if "used_cand_id" in entry:
+        raw_cid = entry.get("used_cand_id")
+        if raw_cid is None:
+            return None
+        try:
+            chosen_cand = cand_by_num.get(int(raw_cid))
+        except Exception:
+            chosen_cand = None
+
+    # Backward-compatibility with older single/mock schemas (`used_candidates` / `used_source`)
+    if chosen_cand is None and isinstance(entry.get("used_candidates"), list):
+        for uc in entry["used_candidates"]:
+            if not isinstance(uc, dict):
+                continue
+            wid_val = uc.get("word_id")
+            if wid_val is not None:
+                try:
+                    c_hit = cand_by_wid.get(int(wid_val))
+                    if c_hit:
+                        chosen_cand = c_hit
+                        form = str(uc.get("recycled_form_in_sentence") or uc.get("form_in_sentence") or form).strip()
+                        break
+                except Exception:
+                    pass
+            hk = _normalize_dedup_key(uc.get("headword", ""))
+            if hk and hk in cand_by_key:
+                chosen_cand = cand_by_key[hk]
+                form = str(uc.get("recycled_form_in_sentence") or uc.get("form_in_sentence") or form).strip()
+                break
+
+    if chosen_cand is None and "used_source" in entry:
+        us = str(entry.get("used_source") or "").strip().lower()
+        if us == "none":
+            return None
+        if us == "fallback" and len(candidates) > 1:
+            chosen_cand = candidates[1]
+        elif us == "primary":
+            chosen_cand = candidates[0]
+
+    if chosen_cand is None:
+        return None
+
+    ck = _normalize_dedup_key(chosen_cand["headword"])
+    if ck in forb:
+        return None
+    if not _sentence_contains_candidate(sentence_de, chosen_cand, form):
+        return None
+
+    return _build_recycled_entry(chosen_cand, form, sentence_de=sentence_de, target_headword=target_headword)
+
+
+def _single_system_prompt() -> str:
+    return (
+        "Du bist ein muttersprachlicher Deutschlehrer (B2-Alltagssprache). "
+        "Schreibe genau EINEN lebendigen, idiomatischen deutschen Alltagssatz (7 bis 13 Wörter) "
+        "mit natürlicher arabischer Übersetzung. Antworte AUSSCHLIESSLICH als valides JSON."
+    )
+
+
+def _single_user_prompt(spec: Dict[str, Any], retry_hint: str = "") -> str:
+    extra = f"\nWICHTIGE KORREKTUR:\n{retry_hint}\n" if retry_hint else ""
+    return (
+        f"Aufgabe:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
+        f"Strenge Qualitätsregeln:\n"
+        f"1. Verwende das Zielwort 'headword' natürlich in einer klaren, echten Alltagssituation (Arbeit, Telefonat, Freunde, Bahn, Café).\n"
+        f"2. MAXIMAL EIN (1) Wiederholungswort aus 'candidates': Wähle GENAU den einen Kandidaten ('used_cand_id'), der inhaltlich wirklich natürlich passt. NIEMALS zwei Wiederholungswörter in denselben Satz stopfen!\n"
+        f"3. Natürlichkeit zuerst: Bewerte 'naturalness' (1-10). Wenn KEINER der Kandidaten ohne Zwang passt, setze 'used_cand_id': null.\n"
+        f"4. STRENGES KOPIER-VERBOT: 'forbidden_existing_example' ist TABU! Übernimm weder den Satzanfang (erste 2 Wörter), Hauptnomen noch die Situation daraus — erfinde eine völlig NEUE Situation mit anderem Subjekt.\n"
+        f"5. Knackig & echtes Deutsch: 7 bis 13 Wörter. KEINE steifen Floskeln ('keine Sorge'), KEINE Adverb-Häufungen ('ohnehin schon im Vorhinein').\n"
+        f"6. Gib in 'recycled_form_in_sentence' die exakte gebeugte Form des WIEDERHOLUNGSWORTES ('used_cand_id') im Satz an (NICHT das Zielwort!).{extra}\n"
+        f'Gib NUR dieses JSON zurück:\n'
+        f'{{"sentence_de": "...", "sentence_ar": "...", "used_cand_id": 1, "recycled_form_in_sentence": "...", "naturalness": 9}}'
+    )
 
 
 def get_or_create_word_review_sentence(
@@ -684,67 +1011,66 @@ def get_or_create_word_review_sentence(
     doc_id = int(target["document_id"])
     all_rows = _fetch_doc_words_with_progress(doc_id)
     ordered = _order_doc_rows(all_rows, sort=sort)
+    by_id = {int(r["id"]): r for r in ordered}
     idx_map = {int(r["id"]): idx for idx, r in enumerate(ordered)}
     card_index = idx_map.get(word_id, 0)
+    existing_example = str((by_id.get(word_id) or {}).get("existing_example") or "").strip()
 
     pool_info = build_recycled_target_pool(ordered, coach_db_path=coach_db_path)
-    primary, fallback = assign_round_robin_targets(pool_info["pool"], card_index, target["word"])
+    usage_counts, key_by_wid = _load_doc_recycled_usage(doc_id, exclude_word_ids={word_id})
+    candidates = select_candidate_window(
+        pool=pool_info["pool"],
+        card_index=card_index,
+        target_headword=target["word"],
+        usage_counts=usage_counts,
+        key_by_wid=key_by_wid,
+        ordered_rows=ordered,
+    )
 
-    target_spec: Dict[str, Any] = {
+    spec: Dict[str, Any] = {
         "word_id": word_id,
         "headword": target["word"],
         "arabic": target["arabic"],
+        "forbidden_existing_example": existing_example,
+        "candidates": [
+            {
+                "cand_id": c["cand_id"],
+                "headword": c["headword"],
+                "arabic": c["arabic"],
+                "source": c["source"],
+            }
+            for c in candidates
+        ],
     }
-    if primary:
-        target_spec["primary_recycled"] = {
-            "headword": primary["headword"],
-            "arabic": primary["arabic"],
-            "source": primary["source"],
-        }
-    if fallback:
-        target_spec["fallback_recycled"] = {
-            "headword": fallback["headword"],
-            "arabic": fallback["arabic"],
-            "source": fallback["source"],
-        }
 
-    system_prompt = (
-        "Du bist ein erfahrener Deutschlehrer (B2). Bilde genau EINEN kurzen, "
-        "natürlichen deutschen Alltagssatz (7-14 Wörter) mit klarer arabischer Übersetzung. "
-        "Antworte AUSSCHLIESSLICH als valides JSON-Objekt."
-    )
-    user_prompt = (
-        f"Aufgabe:\n{json.dumps(target_spec, ensure_ascii=False)}\n\n"
-        f"Regeln:\n"
-        f"- Verwende das Zielwort 'headword' natürlich im Satz.\n"
-        f"- Baue bevorzugt 'primary_recycled' in denselben Satz ein (benutze 'fallback_recycled' NUR, falls 'primary_recycled' inhaltlich gar nicht passt).\n"
-        f"- Satzlänge: 7 bis 14 Wörter, alltagsnah, grammatikalisch sauber.\n"
-        f"- Gib NUR dieses JSON zurück:\n"
-        f'{{"sentence_de": "...", "sentence_ar": "...", "used_source": "primary", "form_in_sentence": "..."}}'
-    )
-
-    parsed, provider = _call_llm_json_groq_first(user_prompt, system_prompt)
-    sentence_de = str(parsed.get("sentence_de") or "").strip()
-    sentence_ar = str(parsed.get("sentence_ar") or "").strip()
-    if not sentence_de:
-        raise RuntimeError("Generated review sentence was empty.")
-
-    used_source = str(parsed.get("used_source") or "").strip().lower()
-    form = str(parsed.get("form_in_sentence") or "").strip()
-
+    system_prompt = _single_system_prompt()
+    sentence_de = ""
+    sentence_ar = ""
     recycled_words: List[Dict[str, Any]] = []
-    if used_source == "fallback" and fallback is not None:
-        recycled_words.append(_build_recycled_entry(fallback, form))
-    elif primary is not None and used_source != "none":
-        recycled_words.append(_build_recycled_entry(primary, form))
-    elif fallback is not None and used_source != "none":
-        recycled_words.append(_build_recycled_entry(fallback, form))
+    provider = "groq"
+    retry_hint = ""
 
-    # Backward-compatibility with callers returning used_candidates list
-    if not recycled_words and isinstance(parsed.get("used_candidates"), list) and parsed["used_candidates"]:
-        c0 = parsed["used_candidates"][0]
-        if isinstance(c0, dict) and primary is not None:
-            recycled_words.append(_build_recycled_entry(primary, str(c0.get("form_in_sentence") or "")))
+    for attempt in range(2):
+        parsed, provider = _call_llm_json_groq_first(_single_user_prompt(spec, retry_hint), system_prompt)
+        s_de = str(parsed.get("sentence_de") or "").strip()
+        s_ar = str(parsed.get("sentence_ar") or "").strip()
+        if not s_de:
+            retry_hint = "Der Satz darf nicht leer sein und muss 7 bis 13 Wörter haben."
+            continue
+        if has_high_example_overlap(s_de, existing_example):
+            retry_hint = (
+                f"Der letzte Satz '{s_de}' ähnelt '{existing_example}' zu stark! "
+                "Schreibe eine völlig andere Alltagssituation mit anderen Nomen."
+            )
+            continue
+        sentence_de = s_de
+        sentence_ar = s_ar
+        chosen = _resolve_chosen_candidate(parsed, candidates, sentence_de, target_headword=target["word"])
+        recycled_words = [chosen] if chosen is not None else []
+        break
+
+    if not sentence_de:
+        raise RuntimeError("Generated review sentence failed quality/anti-copy-paste guardrails.")
 
     with get_db() as conn:
         conn.execute(
@@ -765,7 +1091,7 @@ def get_or_create_word_review_sentence(
                 doc_id,
                 sentence_de,
                 sentence_ar,
-                json.dumps(recycled_words, ensure_ascii=False),
+                json.dumps(recycled_words[:1], ensure_ascii=False),
                 provider,
             ),
         )
@@ -775,6 +1101,31 @@ def get_or_create_word_review_sentence(
         ).fetchone()
 
     return _serialize_word_review_row(saved, cached=False, elapsed_ms=int((time.perf_counter() - t0) * 1000))
+
+
+def _batch_system_prompt() -> str:
+    return (
+        "Du bist ein muttersprachlicher Deutschlehrer (B2-Alltagssprache). "
+        "Schreibe für JEDES Zielwort genau EINEN lebendigen, idiomatischen Alltagssatz (7 bis 13 Wörter) "
+        "mit natürlicher arabischer Übersetzung. Antworte AUSSCHLIESSLICH als valides JSON."
+    )
+
+
+def _batch_user_prompt(batch_specs: List[Dict[str, Any]], retry_hint: str = "") -> str:
+    extra = f"\nWICHTIGE KORREKTUR:\n{retry_hint}\n" if retry_hint else ""
+    return (
+        f"Aufgabenliste ({len(batch_specs)} Wörter):\n"
+        f"{json.dumps(batch_specs, ensure_ascii=False)}\n\n"
+        f"Strenge Qualitätsregeln pro Eintrag:\n"
+        f"1. MAXIMAL EIN (1) Wiederholungswort aus 'candidates' ('used_cand_id'): Wähle den EINEN Kandidaten, der inhaltlich am besten passt. NIEMALS zwei Wiederholungswörter in einen Satz stopfen.\n"
+        f"2. KEINE Wiederholung innerhalb der Liste: Benutze NICHT dasselbe Wiederholungswort bei zwei Wörtern in dieser Aufgabenliste!\n"
+        f"3. Natürlichkeit zuerst: Bewerte 'naturalness' (1-10). Wenn kein Kandidat ohne Zwang passt, setze 'used_cand_id': null.\n"
+        f"4. STRENGES KOPIER-VERBOT: 'forbidden_existing_example' ist TABU! Übernimm weder den Satzanfang (erste 2 Wörter), Hauptnomen noch die Situation daraus — erfinde eine völlig NEUE Alltagssituation mit anderem Subjekt.\n"
+        f"5. 7 bis 13 Wörter pro Satz, lebendig und gesprochen; KEINE Adverb-Häufungen ('ohnehin schon im Vorhinein') und KEINE Floskeln ('keine Sorge').\n"
+        f"6. Gib in 'recycled_form_in_sentence' die exakte gebeugte Form des WIEDERHOLUNGSWORTES ('used_cand_id') im Satz an (NICHT das Zielwort!).{extra}\n"
+        f'Gib NUR dieses JSON zurück:\n'
+        f'{{"items": [{{"word_id": 1, "sentence_de": "...", "sentence_ar": "...", "used_cand_id": 1, "recycled_form_in_sentence": "...", "naturalness": 9}}]}}'
+    )
 
 
 def get_or_create_word_review_sentences_batch(
@@ -792,7 +1143,7 @@ def get_or_create_word_review_sentences_batch(
         if wid not in seen:
             seen.add(wid)
             clean_ids.append(wid)
-        if len(clean_ids) >= 10:
+        if len(clean_ids) >= MAX_REVIEW_BATCH_SIZE:
             break
 
     if not clean_ids:
@@ -800,7 +1151,7 @@ def get_or_create_word_review_sentences_batch(
 
     all_rows = _fetch_doc_words_with_progress(doc_id)
     if not all_rows:
-        raise ValueError("Document has no words.")
+        raise KeyError("Document not found")
 
     ordered = _order_doc_rows(all_rows, sort=sort)
     by_id = {int(r["id"]): r for r in ordered}
@@ -839,82 +1190,132 @@ def get_or_create_word_review_sentences_batch(
 
     pool_info = build_recycled_target_pool(ordered, coach_db_path=coach_db_path)
     pool = pool_info["pool"]
+    usage_counts, key_by_wid = _load_doc_recycled_usage(doc_id, exclude_word_ids=set(missing_ids))
 
+    # Reserve each card's candidate window using neighbor cooldown + temporary intra-batch rotation
+    batch_recent_keys: set[str] = set()
     batch_specs: List[Dict[str, Any]] = []
-    assignment_by_wid: Dict[int, Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]] = {}
+    candidates_by_wid: Dict[int, List[Dict[str, Any]]] = {}
+
     for wid in missing_ids:
         row = by_id[wid]
         card_idx = idx_map.get(wid, 0)
-        primary, fallback = assign_round_robin_targets(pool, card_idx, row["word"])
-        assignment_by_wid[wid] = (primary, fallback)
-        spec: Dict[str, Any] = {
-            "word_id": wid,
-            "headword": row["word"],
-            "arabic": row["arabic"],
-        }
-        if primary:
-            spec["primary_recycled"] = {
-                "headword": primary["headword"],
-                "arabic": primary["arabic"],
-            }
-        if fallback:
-            spec["fallback_recycled"] = {
-                "headword": fallback["headword"],
-                "arabic": fallback["arabic"],
-            }
-        batch_specs.append(spec)
+        cands = select_candidate_window(
+            pool=pool,
+            card_index=card_idx,
+            target_headword=row["word"],
+            usage_counts=usage_counts,
+            key_by_wid=key_by_wid,
+            ordered_rows=ordered,
+            extra_cooldown_keys=batch_recent_keys,
+        )
+        candidates_by_wid[wid] = cands
+        # Reserve top candidate temporarily so consecutive cards in the same batch naturally spread out
+        if cands:
+            top_k = _normalize_dedup_key(cands[0]["headword"])
+            batch_recent_keys.add(top_k)
+            usage_counts[top_k] = usage_counts.get(top_k, 0) + 1
 
-    system_prompt = (
-        "Du bist ein erfahrener Deutschlehrer (B2). Erstelle für JEDES Zielwort genau EINEN kurzen, "
-        "natürlichen deutschen Alltagssatz (7-14 Wörter) mit klarer arabischer Übersetzung. "
-        "Antworte AUSSCHLIESSLICH als valides JSON-Objekt."
-    )
-    user_prompt = (
-        f"Aufgabenliste ({len(batch_specs)} Wörter):\n"
-        f"{json.dumps(batch_specs, ensure_ascii=False)}\n\n"
-        f"Regeln pro Eintrag:\n"
-        f"- Verwende das Zielwort 'headword' natürlich im Satz.\n"
-        f"- Baue bevorzugt 'primary_recycled' in denselben Satz ein (nur falls es gar nicht passt, nimm 'fallback_recycled').\n"
-        f"- Satzlänge: 7 bis 14 Wörter, alltagsnah.\n"
-        f"- Gib NUR dieses JSON zurück:\n"
-        f'{{"items": [{{"word_id": 1, "sentence_de": "...", "sentence_ar": "...", "used_source": "primary", "form_in_sentence": "..."}}]}}'
-    )
+        batch_specs.append(
+            {
+                "word_id": wid,
+                "headword": row["word"],
+                "arabic": row["arabic"],
+                "forbidden_existing_example": row.get("existing_example", ""),
+                "candidates": [
+                    {
+                        "cand_id": c["cand_id"],
+                        "headword": c["headword"],
+                        "arabic": c["arabic"],
+                        "source": c["source"],
+                    }
+                    for c in cands
+                ],
+            }
+        )
 
-    parsed, provider = _call_llm_json_groq_first(user_prompt, system_prompt)
+    parsed, provider = _call_llm_json_groq_first(_batch_user_prompt(batch_specs), _batch_system_prompt())
     raw_items = parsed.get("items") if isinstance(parsed.get("items"), list) else []
 
-    to_save: List[Tuple[int, int, str, str, str, str]] = []
+    accepted_by_wid: Dict[int, Tuple[str, str, List[Dict[str, Any]]]] = {}
+    batch_used_recycled: set[str] = set()
     missing_set = set(missing_ids)
-    seen_gen = set()
 
-    for entry in raw_items:
-        if not isinstance(entry, dict):
-            continue
-        try:
-            wid = int(entry.get("word_id"))
-        except Exception:
-            continue
-        if wid not in missing_set or wid in seen_gen:
-            continue
-        s_de = str(entry.get("sentence_de") or "").strip()
-        s_ar = str(entry.get("sentence_ar") or "").strip()
-        if not s_de:
-            continue
-        seen_gen.add(wid)
-        primary, fallback = assignment_by_wid.get(wid, (None, None))
-        used_src = str(entry.get("used_source") or "").strip().lower()
-        form = str(entry.get("form_in_sentence") or "").strip()
-        rec_list: List[Dict[str, Any]] = []
-        if used_src == "fallback" and fallback is not None:
-            rec_list.append(_build_recycled_entry(fallback, form))
-        elif primary is not None and used_src != "none":
-            rec_list.append(_build_recycled_entry(primary, form))
-        elif fallback is not None and used_src != "none":
-            rec_list.append(_build_recycled_entry(fallback, form))
+    def _consume_entries(entries: List[Any], enforce_overlap: bool = True) -> None:
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            try:
+                wid = int(entry.get("word_id"))
+            except Exception:
+                continue
+            if wid not in missing_set or wid in accepted_by_wid:
+                continue
+            s_de = str(entry.get("sentence_de") or "").strip()
+            s_ar = str(entry.get("sentence_ar") or "").strip()
+            if not s_de:
+                continue
+            existing_ex = str(by_id[wid].get("existing_example") or "")
+            if enforce_overlap and has_high_example_overlap(s_de, existing_ex):
+                continue
+            chosen = _resolve_chosen_candidate(
+                entry,
+                candidates_by_wid.get(wid, []),
+                s_de,
+                forbidden_keys=batch_used_recycled,
+                target_headword=by_id[wid]["word"],
+            )
+            if chosen is not None:
+                batch_used_recycled.add(_normalize_dedup_key(chosen["headword"]))
+            accepted_by_wid[wid] = (s_de, s_ar, [chosen] if chosen is not None else [])
 
-        to_save.append((wid, doc_id, s_de, s_ar, json.dumps(rec_list, ensure_ascii=False), provider))
+    _consume_entries(raw_items, enforce_overlap=True)
+
+    # Targeted 1-time retry ONLY for cards rejected by overlap guardrail or missing from batch response
+    retry_ids = [wid for wid in missing_ids if wid not in accepted_by_wid]
+    if retry_ids:
+        retry_specs: List[Dict[str, Any]] = []
+        for wid in retry_ids:
+            row = by_id[wid]
+            filtered_cands = [
+                c for c in candidates_by_wid.get(wid, [])
+                if _normalize_dedup_key(c["headword"]) not in batch_used_recycled
+            ]
+            for i, c in enumerate(filtered_cands, start=1):
+                c["cand_id"] = i
+            candidates_by_wid[wid] = filtered_cands
+            retry_specs.append(
+                {
+                    "word_id": wid,
+                    "headword": row["word"],
+                    "arabic": row["arabic"],
+                    "forbidden_existing_example": row.get("existing_example", ""),
+                    "candidates": [
+                        {
+                            "cand_id": c["cand_id"],
+                            "headword": c["headword"],
+                            "arabic": c["arabic"],
+                            "source": c["source"],
+                        }
+                        for c in filtered_cands
+                    ],
+                }
+            )
+        retry_hint = "Schreibe für diese Wörter völlig NEUE Alltagssätze ohne jede Ähnlichkeit zu 'forbidden_existing_example'."
+        parsed_retry, provider = _call_llm_json_groq_first(
+            _batch_user_prompt(retry_specs, retry_hint),
+            _batch_system_prompt(),
+        )
+        raw_retry = parsed_retry.get("items") if isinstance(parsed_retry.get("items"), list) else []
+        _consume_entries(raw_retry, enforce_overlap=True)
+
+    to_save: List[Tuple[int, int, str, str, str, str]] = [
+        (wid, doc_id, vals[0], vals[1], json.dumps(vals[2][:1], ensure_ascii=False), provider)
+        for wid, vals in accepted_by_wid.items()
+    ]
 
     if to_save:
+        saved_wids = [item[0] for item in to_save]
         with get_db() as conn:
             conn.executemany(
                 """
@@ -931,10 +1332,10 @@ def get_or_create_word_review_sentences_batch(
                 """,
                 to_save,
             )
-            placeholders = ",".join("?" for _ in seen_gen)
+            placeholders = ",".join("?" for _ in saved_wids)
             saved_rows = conn.execute(
                 f"SELECT * FROM word_review_sentences WHERE word_id IN ({placeholders})",
-                list(seen_gen),
+                saved_wids,
             ).fetchall()
         for r in saved_rows:
             result_items[str(r["word_id"])] = _serialize_word_review_row(r, cached=False)

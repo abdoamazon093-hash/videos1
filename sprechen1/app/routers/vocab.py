@@ -1226,7 +1226,7 @@ def create_or_get_review_sentences_batch_endpoint(
     document_id: int,
     req: BatchReviewSentencesRequest,
 ):
-    """Batch-generates up to 10 cached per-card review sentences in one Groq-first LLM call."""
+    """Batch-generates up to 5 high-quality cached per-card review sentences in one Groq-first LLM call."""
     if not req.word_ids:
         return {
             "doc_id": document_id,
@@ -1239,7 +1239,7 @@ def create_or_get_review_sentences_batch_endpoint(
     try:
         return get_or_create_word_review_sentences_batch(
             doc_id=document_id,
-            word_ids=req.word_ids[:10],
+            word_ids=req.word_ids[:5],
             force_refresh=req.force_refresh,
             sort=req.sort or "alpha",
         )
