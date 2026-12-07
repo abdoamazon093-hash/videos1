@@ -2496,8 +2496,11 @@ def test_auto_review_and_review_ui_markers(client):
         'id="ar-toggle-cardbar-btn"',
         'data-ar-hide-cardbar="1"',
         "hideBothAutoReviewBars",
-        "buildHeadwordArrowButtonHTML",
+        "buildStartFromHereButtonHTML",
+        'class="start-from-here-btn no-print"',
+        "▶ ابدأ من هنا",
         'data-autoreview-from="${wordId}"',
+        "Number(it.id) === targetId",
         '<option value="30">صمت 30s</option>',
         "clampAutoReviewPauseSec",
         "portal-zoom",
@@ -2509,7 +2512,7 @@ def test_auto_review_and_review_ui_markers(client):
         assert token in html
     assert '<option value="1">صمت 1s</option>' in html
     assert '<option value="30">صمت 30s</option>' in html
-    # Ensure duplicate ▶️ button next to images was removed in favor of → arrow trigger
+    # Ensure duplicate ▶️ button next to images was removed in favor of ▶ ابدأ من هنا pill
     assert 'class="meta-util-btn" title="ابدأ المراجعة التلقائية من هنا">▶️</button>' not in html
 
 

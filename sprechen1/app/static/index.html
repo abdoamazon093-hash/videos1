@@ -1712,23 +1712,29 @@
       height: 39px;
       flex-shrink: 0;
     }
-    .headword-arrow-btn {
+    .start-from-here-btn {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      padding: 2px 4px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: #0284c7;
-      cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, color 0.15s ease;
-    }
-    .headword-arrow-btn:hover {
+      gap: 3px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      border: 1px solid #7dd3fc;
       background: #e0f2fe;
-      border-color: #7dd3fc;
       color: #0369a1;
-      transform: scale(1.12);
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1.3;
+      cursor: pointer;
+      pointer-events: auto;
+      flex-shrink: 0;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+    }
+    .start-from-here-btn:hover {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+      transform: translateY(-0.5px);
     }
 
     /* Feature 1: Auto-Review Player Dock & Active Card Highlight */
@@ -5085,8 +5091,8 @@
 
       const HEADWORD_ARROW_HTML = '<span class="headword-arrow" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>';
 
-      function buildHeadwordArrowButtonHTML(wordId) {
-        return `<button type="button" data-autoreview-from="${wordId}" class="headword-arrow headword-arrow-btn no-print" title="ابدأ المراجعة التلقائية من هنا" aria-label="ابدأ المراجعة التلقائية من هنا"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>`;
+      function buildStartFromHereButtonHTML(wordId) {
+        return `<button type="button" data-autoreview-from="${wordId}" class="start-from-here-btn no-print" dir="rtl" title="ابدأ المراجعة التلقائية من هنا" aria-label="ابدأ المراجعة التلقائية من هنا">▶ ابدأ من هنا</button>`;
       }
 
       function escapeRegexLiteral(s) {
@@ -5423,10 +5429,10 @@
               </div>
             </div>
 
-            <!-- ZONE 2: Hero Study Focus (Headword Arrow + Word + Perfekt + Arabic Meaning + Main Sentence) -->
+            <!-- ZONE 2: Hero Study Focus (Headword Arrow + Word + Perfekt + Start Auto-Review + Arabic Meaning + Main Sentence) -->
             <div>
               <div class="hero-word-row">
-                ${buildHeadwordArrowButtonHTML(item.id)}
+                ${HEADWORD_ARROW_HTML}
                 <button
                   type="button"
                   data-speak-id="${item.id}"
@@ -5439,6 +5445,7 @@
                   <span class="text-xs opacity-65">🔊</span>
                 </button>
                 ${renderPerfektBadgeHTML(item)}
+                ${buildStartFromHereButtonHTML(item.id)}
               </div>
 
               <p class="hero-ar-meaning">${escapeHTML(item.arabic)}</p>
@@ -6255,9 +6262,10 @@
         // Feature 1: Start Auto-Review from this card
         const autoReviewFromBtn = e.target.closest('[data-autoreview-from]');
         if (autoReviewFromBtn) {
+          e.preventDefault();
           e.stopPropagation();
           const wid = parseInt(autoReviewFromBtn.getAttribute('data-autoreview-from'), 10);
-          if (typeof startAutoReviewFromWordId === 'function') {
+          if (Number.isFinite(wid) && typeof startAutoReviewFromWordId === 'function') {
             startAutoReviewFromWordId(wid);
           }
           return;
@@ -8017,11 +8025,21 @@
       }
 
       function startAutoReviewFromWordId(wordId) {
-        const idx = currentFilteredItems.findIndex(it => it.id === wordId);
-        arState.dockOpen = true;
+        const targetId = Number(wordId);
+        const idx = currentFilteredItems.findIndex(it => Number(it.id) === targetId);
+        if (idx < 0) {
+          showToast('⚠️ هذه الكلمة غير موجودة في القائمة المعروضة حالياً.');
+          return;
+        }
+        const wasHiddenWhileActive = (arState.playing || arState.paused) && !arState.dockOpen;
+        if (!wasHiddenWhileActive) {
+          arState.dockOpen = true;
+        }
+        arState.index = idx;
         if (arState.reviewedCount === 0) arState.timerRemainingSec = 0;
         startSessionFocusTimerIfNeeded();
-        runAutoReviewAt(idx >= 0 ? idx : 0);
+        updateAutoReviewDockUI();
+        runAutoReviewAt(idx);
       }
 
       function toggleAutoReviewPlayPause() {
