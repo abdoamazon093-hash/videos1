@@ -12,3 +12,4 @@ requests>=2.31.0
 python-multipart>=0.0.9
 websockets>=13.0
 pytest>=8.0.0
+pillow>=10.0.0

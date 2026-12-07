@@ -32,7 +32,8 @@ This file is the permanent source of truth for any AI coding assistant working i
 - **Start all 3 apps:** `D:\DeutschApp\deutsch_windows_bundle\videos1\2_start_deutsch.bat`
 - **Stop all 3 apps:** `D:\DeutschApp\deutsch_windows_bundle\videos1\3_stop_deutsch.bat`
 - **1-Click Private Data Backup:** `D:\DeutschApp\deutsch_windows_bundle\videos1\4_backup_data.bat` (runs `scripts\backup_data.py` via `.venv\Scripts\python.exe`, uses `sqlite3.Connection.backup()` + `PRAGMA integrity_check`, and saves `D:\DeutschApp_Backup\deutsch_data_backup_YYYY-MM-DD_HHMM.zip`)
-- **Desktop Shortcuts:** `DE_Coach_Start.lnk`, `DE_Coach_Stop.lnk`, `DE_Coach_Backup.lnk` (created by `create_shortcuts.vbs`)
+- **Silent Desktop App Launcher:** `D:\DeutschApp\deutsch_windows_bundle\videos1\launch_de_coach.vbs` (runs `scripts\launch_app.py` via `.venv\Scripts\pythonw.exe` with zero terminal windows and opens `http://localhost:8095` in standalone `--app` mode)
+- **Desktop Shortcut:** Single clean `DE Coach.lnk` on Desktop (created by `create_shortcuts.vbs` with `static\icons\de_coach.ico`)
 
 > **Agent note:** The `.bat` files end with `pause`, so do not run them directly inside non-interactive agent terminals. Verify live services via HTTP (`8095`, `8085`, `8000`) and run `scripts\backup_data.py` directly via `.venv\Scripts\python.exe` when testing backups.
 
