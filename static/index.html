@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v52)</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v53)</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -377,7 +377,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v52</span>
+        <span class="tab-badge" id="portal-version-badge">v53</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -511,7 +511,7 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v52',
+        current_tag: 'v53',
         vocab_tutor_version: 'v48',
         german_coach_version: 'v57',
         english_vocab_version: 'v50',
@@ -557,7 +557,7 @@
           badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v52';
+          portalVersionBadge.textContent = versionData.current_tag || 'v53';
         }
         if (miniTabVocab && miniTabCoach) {
           miniTabVocab.classList.toggle('active', currentTab === 'vocab');

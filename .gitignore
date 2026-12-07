@@ -1,7 +1,10 @@
 # Environment & Secrets (STRICT - NEVER COMMIT)
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
 
 # Databases & Cache
 *.db
@@ -13,6 +16,7 @@
 *.sqlite
 *.sqlite3
 *.sqlite3-journal
+*.sqlite*
 
 # User Uploads & Backups (Isolated runtime data)
 uploads/
@@ -23,6 +27,8 @@ tts_cache/
 **/tts_cache/
 english_coach/data/
 english_vocab/data/
+german_coach/data/
+sprechen1/data/*.db
 
 # Virtual Environments & Python Cache
 venv/
