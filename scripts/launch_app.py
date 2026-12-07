@@ -1,11 +1,14 @@
 """Silent Windows Desktop launcher for the standalone videos1 DeutschApp monorepo.
 
+- Reads VERSION dynamically and appends ?v=<version> to http://localhost:8095
+  so clicking DE Coach.lnk always busts any browser cache.
 - Checks 127.0.0.1:8000 (german_coach), 127.0.0.1:8085 (sprechen1), and
   127.0.0.1:8095 (videos1 portal).
 - Starts ONLY services that are not already responding, completely silently
-  (CREATE_NO_WINDOW | DETACHED_PROCESS — zero visible terminal windows).
+  (DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW with DEVNULL
+  redirection — zero visible terminal windows and never hangs).
 - Waits up to 15s until http://127.0.0.1:8095/api/version returns HTTP 200.
-- Opens http://localhost:8095 in Chrome/Edge standalone --app window mode.
+- Opens http://localhost:8095/?v=<version> in Chrome/Edge standalone --app mode.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -23,13 +27,27 @@ from typing import Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 VENV_PYTHON = BASE_DIR / ".venv" / "Scripts" / "python.exe"
-PORTAL_URL = "http://localhost:8095"
+PORTAL_BASE_URL = "http://localhost:8095"
 
 SERVICES = [
     ("german_coach", 8000, BASE_DIR / "german_coach", "127.0.0.1", "http://127.0.0.1:8000/api/version"),
     ("sprechen1", 8085, BASE_DIR / "sprechen1", "127.0.0.1", "http://127.0.0.1:8085/api/documents"),
     ("videos1", 8095, BASE_DIR, "0.0.0.0", "http://127.0.0.1:8095/api/version"),
 ]
+
+
+def get_current_version() -> str:
+    vf = BASE_DIR / "VERSION"
+    if vf.is_file():
+        val = vf.read_text(encoding="utf-8").strip()
+        if val:
+            return val
+    return "v55"
+
+
+def build_portal_launch_url() -> str:
+    ver = urllib.parse.quote(get_current_version())
+    return f"{PORTAL_BASE_URL}/?v={ver}"
 
 
 def is_url_healthy(url: str, timeout: float = 1.5) -> bool:
@@ -43,7 +61,11 @@ def is_url_healthy(url: str, timeout: float = 1.5) -> bool:
 def _hidden_creation_flags() -> int:
     if os.name != "nt":
         return 0
-    return getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    return (
+        getattr(subprocess, "DETACHED_PROCESS", 0)
+        | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    )
 
 
 def start_service_silently(work_dir: Path, host: str, port: int) -> None:
@@ -93,18 +115,19 @@ def _find_app_browser() -> Optional[str]:
     return None
 
 
-def open_app_window(url: str = PORTAL_URL) -> str:
+def open_app_window(url: Optional[str] = None) -> str:
+    target_url = url or build_portal_launch_url()
     browser_exe = _find_app_browser()
     if browser_exe:
         subprocess.Popen(
-            [browser_exe, f"--app={url}"],
+            [browser_exe, f"--app={target_url}"],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) if os.name == "nt" else 0,
+            creationflags=_hidden_creation_flags(),
         )
         return browser_exe
-    webbrowser.open(url)
+    webbrowser.open(target_url)
     return "default-browser"
 
 
@@ -118,7 +141,7 @@ def main() -> int:
     if not ready:
         return 1
     if not args.no_browser:
-        open_app_window(PORTAL_URL)
+        open_app_window(build_portal_launch_url())
     return 0
 
 

@@ -16,7 +16,7 @@ This file is the permanent source of truth for any AI coding assistant working i
 
 | Sub-App / Component | Directory (Inside `videos1\`) | Local URL | Current `VERSION` | Production SQLite DB (DO NOT pollute) |
 |---|---|---|---|---|
-| Unified Portal (`videos1`) | `D:\DeutschApp\deutsch_windows_bundle\videos1` | `http://127.0.0.1:8095` (listens on `0.0.0.0:8095`) | `v54` | `cache.db` |
+| Unified Portal (`videos1`) | `D:\DeutschApp\deutsch_windows_bundle\videos1` | `http://127.0.0.1:8095` (listens on `0.0.0.0:8095`) | `v55` | `cache.db` |
 | Vocab Tutor (`sprechen1`) | `D:\DeutschApp\deutsch_windows_bundle\videos1\sprechen1` | `http://127.0.0.1:8085` | `v48` | `sprechen1\sprechen.db` |
 | German Coach (`german_coach`) | `D:\DeutschApp\deutsch_windows_bundle\videos1\german_coach` | `http://127.0.0.1:8000` | `v57` | `german_coach\data\german_coach.db` |
 | English Vocab (optional) | `D:\DeutschApp\deutsch_windows_bundle\videos1\english_vocab` | `http://127.0.0.1:8086` | `v51` | `english_vocab\english_vocab.db` |
@@ -68,7 +68,8 @@ Every code modification in `videos1\` MUST follow this workflow:
 1. **Isolated tests across all 3 suites:** Run `.\.venv\Scripts\python.exe -m pytest` on `tests/`, `sprechen1/tests/`, and `german_coach/tests/` using isolated temp DBs (never touching production SQLite files).
 2. **Bump version:** Increment `VERSION` (and matching version references/tests).
 3. **Security check:** Run `git status` and `git diff --cached --name-only` to confirm ZERO `.env`, `.db`, `tts_cache/`, `.venv/`, or secret files are staged.
-4. **Commit, tag, and push immediately:**
+4. **Hard-restart local servers & verify live output after EVERY edit:** Always stop old listeners on `8095/8085/8000`, launch fresh detached processes from `videos1\.venv` (redirecting `stdin/stdout/stderr` to `DEVNULL` with `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW`), and verify live HTML/API output on `http://127.0.0.1:8095` (including `Cache-Control: no-store` headers and current version) before reporting completion.
+5. **Commit, tag, and push immediately:**
    ```powershell
    git commit -m "<clear message>"
    git tag v<new_version>

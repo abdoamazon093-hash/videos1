@@ -39,7 +39,7 @@ async def check_service(url: str, path: str = "/health") -> bool:
     try:
         async with httpx.AsyncClient(timeout=1.5) as client:
             res = await client.get(f"{url}{path}")
-            return res.status_code in (200, 404)
+            return res.status_code == 200
     except Exception:
         return False
 
@@ -120,7 +120,7 @@ async def enforce_no_cache_headers(request: Request, call_next):
         response.headers["Cache-Control"] = "no-cache, no-transform"
         response.headers["X-Accel-Buffering"] = "no"
         return response
-    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
     return response
@@ -182,7 +182,7 @@ def _no_cache_file(
 ):
     if file_path.exists():
         headers = {
-            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
             "Pragma": "no-cache",
             "Expires": "0",
         }
@@ -324,7 +324,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v54")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v55")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48"))
     de_coach_ver = _read_version_from_dir(COACH_DIR, "v57")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v54)</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v55)</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -415,7 +415,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v54</span>
+        <span class="tab-badge" id="portal-version-badge">v55</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -489,7 +489,7 @@
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      data-src="/vocab/"
+      data-src="/vocab/?v=v55"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Vocab Tutor Platform"
     ></iframe>
@@ -498,7 +498,7 @@
     <iframe
       id="frame-coach"
       class="app-frame"
-      data-src="/coach/"
+      data-src="/coach/?v=v55"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Speaking Coach"
     ></iframe>
@@ -507,7 +507,7 @@
     <iframe
       id="frame-en-vocab"
       class="app-frame"
-      data-src="/en/vocab/"
+      data-src="/en/vocab/?v=v55"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Vocab Tutor Platform"
     ></iframe>
@@ -516,7 +516,7 @@
     <iframe
       id="frame-en-coach"
       class="app-frame"
-      data-src="/en/coach/"
+      data-src="/en/coach/?v=v55"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Speaking Coach"
     ></iframe>
@@ -561,11 +561,11 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v54',
+        current_tag: 'v55',
         vocab_tutor_version: 'v48',
         german_coach_version: 'v57',
-        english_vocab_version: 'v50',
-        english_coach_version: 'v50',
+        english_vocab_version: 'v55',
+        english_coach_version: 'v55',
       };
 
       let currentLang = localStorage.getItem('active_platform_lang') || 'de';
@@ -580,9 +580,15 @@
         return currentTab === 'vocab' ? frameDeVocab : frameDeCoach;
       }
 
+      function buildVersionedFrameUrl(baseUrl) {
+        const clean = String(baseUrl || '').split('?')[0];
+        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v55');
+        return `${clean}?v=${tag}`;
+      }
+
       function ensureFrameLoaded(frame) {
         if (frame && !frame.getAttribute('src') && frame.dataset.src) {
-          frame.setAttribute('src', frame.dataset.src);
+          frame.setAttribute('src', buildVersionedFrameUrl(frame.dataset.src));
         }
       }
 
@@ -607,7 +613,7 @@
           badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v54';
+          portalVersionBadge.textContent = versionData.current_tag || 'v55';
         }
         if (miniTabVocab && miniTabCoach) {
           miniTabVocab.classList.toggle('active', currentTab === 'vocab');
@@ -711,9 +717,14 @@
 
       async function loadDynamicVersions() {
         try {
-          const res = await fetch('/api/version');
+          const res = await fetch('/api/version', { cache: 'no-store' });
           if (res.ok) {
             versionData = await res.json();
+            [frameDeVocab, frameDeCoach, frameEnVocab, frameEnCoach].forEach((f) => {
+              if (f && f.dataset.src) {
+                f.dataset.src = buildVersionedFrameUrl(f.dataset.src);
+              }
+            });
             updateBadgesAndHeader();
           }
         } catch (_) {}
