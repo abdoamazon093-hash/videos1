@@ -16,6 +16,8 @@ from app.services.review_generator import (
     get_cached_word_review_sentences,
     get_or_create_group_review,
     get_or_create_word_review_sentence,
+    get_or_create_word_review_sentences_batch,
+    get_review_sentence_stats,
 )
 
 router = APIRouter(prefix="/api", tags=["vocabulary"])
@@ -51,6 +53,12 @@ class BulkProgressSync(BaseModel):
 
 class GroupReviewGenerateRequest(BaseModel):
     word_ids: Optional[List[int]] = None
+    sort: Optional[str] = "alpha"
+
+
+class BatchReviewSentencesRequest(BaseModel):
+    word_ids: List[int]
+    force_refresh: bool = False
     sort: Optional[str] = "alpha"
 
 
@@ -1201,14 +1209,60 @@ def list_cached_review_sentences(document_id: int):
     return {"doc_id": document_id, "items": get_cached_word_review_sentences(document_id)}
 
 
+@router.get("/documents/{document_id}/review-sentences/stats")
+def review_sentences_stats_endpoint(
+    document_id: int,
+    sort: str = Query(default="alpha"),
+):
+    """Returns review-sentence readiness stats and target pool breakdown (0 API calls)."""
+    try:
+        return get_review_sentence_stats(doc_id=document_id, sort=sort)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+
+@router.post("/documents/{document_id}/review-sentences/batch")
+def create_or_get_review_sentences_batch_endpoint(
+    document_id: int,
+    req: BatchReviewSentencesRequest,
+):
+    """Batch-generates up to 10 cached per-card review sentences in one Groq-first LLM call."""
+    if not req.word_ids:
+        return {
+            "doc_id": document_id,
+            "items": {},
+            "generated_count": 0,
+            "cached_count": 0,
+            "provider": "cache",
+            "elapsed_ms": 0,
+        }
+    try:
+        return get_or_create_word_review_sentences_batch(
+            doc_id=document_id,
+            word_ids=req.word_ids[:10],
+            force_refresh=req.force_refresh,
+            sort=req.sort or "alpha",
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Document not found")
+    except Exception as e:
+        logger.warning(f"Batch review sentence generation failed for doc_id={document_id}: {e}")
+        raise HTTPException(status_code=503, detail=str(e))
+
+
 @router.post("/words/{word_id}/review-sentence")
 def create_or_get_word_review_sentence_endpoint(
     word_id: int,
     force_refresh: bool = Query(default=False),
+    sort: str = Query(default="alpha"),
 ):
     """Returns cached per-card difficult-word review sentence or generates via Groq-first."""
     try:
-        return get_or_create_word_review_sentence(word_id=word_id, force_refresh=force_refresh)
+        return get_or_create_word_review_sentence(
+            word_id=word_id,
+            force_refresh=force_refresh,
+            sort=sort,
+        )
     except KeyError:
         raise HTTPException(status_code=404, detail="Word not found")
     except Exception as e:

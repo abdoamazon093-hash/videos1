@@ -2508,12 +2508,137 @@ def test_auto_review_and_review_ui_markers(client):
         "data-toggle-review-sentence",
         "buildGroupReviewStripHTML",
         "playTtsSegmentPromise",
+        'id="review-prep-toggle-btn"',
+        'id="review-prep-modal"',
+        "vocab_review_prefs_v1",
+        "/review-sentences/batch",
+        "/review-sentences/stats",
+        "triggerSmartReviewLookahead",
+        "★ مميز:",
+        "📋 الحافظة:",
     ):
         assert token in html
     assert '<option value="1">صمت 1s</option>' in html
     assert '<option value="30">صمت 30s</option>' in html
     # Ensure duplicate ▶️ button next to images was removed in favor of ▶ ابدأ من هنا pill
     assert 'class="meta-util-btn" title="ابدأ المراجعة التلقائية من هنا">▶️</button>' not in html
+
+
+def test_round_robin_pool_and_batch_review_sentences(client, monkeypatch, tmp_path):
+    import sqlite3
+    from app.services import review_generator
+
+    words_res = client.get("/api/documents/1/words", params={"sort": "alpha"}).json()["words"]
+    assert len(words_res) >= 6
+    target_ids = [w["id"] for w in words_res[:3]]
+    starred_a = words_res[3]["id"]
+    starred_b = words_res[4]["id"]
+    long_clip_dup = words_res[3]["word"]
+
+    coach_db = tmp_path / "test_german_coach_readonly.db"
+    c_conn = sqlite3.connect(str(coach_db))
+    c_conn.execute("CREATE TABLE clips (id INTEGER PRIMARY KEY, text TEXT, arabic_meaning TEXT, label TEXT)")
+    c_conn.executemany(
+        "INSERT INTO clips (id, text, arabic_meaning, label) VALUES (?, ?, ?, ?)",
+        [
+            (1, "ratlos", "حائر", "wort"),
+            (2, "Dieser sehr lange Satz hat viel mehr als fünf Wörter drin", "طويل", "satz"),
+            (3, "sich bemühen", "يجتهد", "verb"),
+            (4, long_clip_dup, "مكرر من المميز", "dup"),
+        ],
+    )
+    c_conn.commit()
+    c_conn.close()
+    monkeypatch.setenv("COACH_DB_PATH", str(coach_db))
+
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE vocabulary_words SET is_special = 1 WHERE id IN (?, ?)",
+            (starred_a, starred_b),
+        )
+        conn.execute(
+            "DELETE FROM word_review_sentences WHERE word_id IN ({})".format(
+                ",".join("?" for _ in target_ids)
+            ),
+            tuple(target_ids),
+        )
+
+    batch_calls = []
+
+    def fake_batch_groq(prompt, system_prompt):
+        batch_calls.append(prompt)
+        return {
+            "items": [
+                {
+                    "word_id": target_ids[0],
+                    "sentence_de": f"Er bleibt ruhig, obwohl {words_res[3]['word']} wichtig ist.",
+                    "sentence_ar": "يبقى هادئاً رغم الأهمية.",
+                    "form_in_sentence": words_res[3]["word"],
+                },
+                {
+                    "word_id": target_ids[1],
+                    "sentence_de": f"Wir sprechen heute mit {words_res[4]['word']} im Team.",
+                    "sentence_ar": "نتحدث اليوم مع الفريق.",
+                    "form_in_sentence": words_res[4]["word"],
+                },
+                {
+                    "word_id": target_ids[2],
+                    "sentence_de": "Man wirkt ratlos vor dem großen Projekt.",
+                    "sentence_ar": "يبدو المرء حائراً أمام المشروع.",
+                    "form_in_sentence": "ratlos",
+                },
+            ]
+        }
+
+    monkeypatch.setattr(review_generator, "_call_groq_json", fake_batch_groq)
+    monkeypatch.setattr(review_generator, "_call_gemini_json", lambda p, s: None)
+
+    try:
+        stats_res = client.get("/api/documents/1/review-sentences/stats?sort=alpha")
+        assert stats_res.status_code == 200
+        stats = stats_res.json()
+        assert stats["total_words"] == len(words_res)
+        assert stats["starred_pool_count"] >= 2
+        assert stats["clipboard_pool_count"] == 2  # "ratlos" + "sich bemühen" (6+ word & dup excluded)
+
+        # Verify strict Round-Robin order: starred first, then deduplicated clipboard
+        r_batch = client.post(
+            "/api/documents/1/review-sentences/batch",
+            json={"word_ids": target_ids, "force_refresh": False, "sort": "alpha"},
+        )
+        assert r_batch.status_code == 200
+        b1 = r_batch.json()
+        assert b1["provider"] == "groq"
+        assert b1["generated_count"] == 3
+        assert len(batch_calls) == 1
+        assert b1["items"][str(target_ids[0])]["recycled_words"][0]["source"] == "starred"
+        assert b1["items"][str(target_ids[1])]["recycled_words"][0]["source"] == "starred"
+        assert b1["items"][str(target_ids[2])]["recycled_words"][0]["source"] == "clipboard"
+        assert b1["items"][str(target_ids[2])]["recycled_words"][0]["headword"] == "ratlos"
+
+        # Second call returns all 3 from SQLite cache with 0 extra LLM calls
+        r_batch2 = client.post(
+            "/api/documents/1/review-sentences/batch",
+            json={"word_ids": target_ids, "force_refresh": False, "sort": "alpha"},
+        )
+        assert r_batch2.status_code == 200
+        b2 = r_batch2.json()
+        assert b2["cached_count"] == 3
+        assert b2["generated_count"] == 0
+        assert len(batch_calls) == 1
+    finally:
+        with get_db() as conn:
+            conn.execute(
+                "DELETE FROM word_review_sentences WHERE word_id IN ({})".format(
+                    ",".join("?" for _ in target_ids)
+                ),
+                tuple(target_ids),
+            )
+            conn.execute(
+                "UPDATE vocabulary_words SET is_special = 0 WHERE id IN (?, ?)",
+                (starred_a, starred_b),
+            )
+
 
 
 

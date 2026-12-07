@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -26,6 +26,13 @@ TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 MYMEMORY_EMAIL = os.getenv("MYMEMORY_EMAIL", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+if not GROQ_API_KEY:
+    _sibling_coach_env = BASE_DIR.parent / "german_coach" / ".env"
+    if _sibling_coach_env.is_file():
+        try:
+            GROQ_API_KEY = str(dotenv_values(_sibling_coach_env).get("GROQ_API_KEY") or "").strip()
+        except Exception:
+            GROQ_API_KEY = ""
 
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8085"))

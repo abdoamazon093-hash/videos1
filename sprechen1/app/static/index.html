@@ -1894,6 +1894,17 @@
               <span>▶️</span>
               <span>مراجعة تلقائية</span>
             </button>
+
+            <button
+              id="review-prep-toggle-btn"
+              type="button"
+              class="h-7 px-2.5 text-[11px] font-extrabold rounded-md border border-amber-400/70 bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
+              title="تجهيز جمل المراجعة مسبقاً (10 كلمات في ضغطة واحدة) وعرض الإحصائيات"
+            >
+              <span>⚡</span>
+              <span>تجهيز الجمل</span>
+              <span id="review-prep-count-pill" class="hidden text-[10px] font-black bg-slate-950/15 px-1 rounded"></span>
+            </button>
           </div>
 
           <!-- Library Inline Controls -->
@@ -2545,6 +2556,73 @@
     </div>
   </div>
 
+  <!-- Review Sentences Pre-Generation Modal -->
+  <div id="review-prep-modal" class="hidden fixed inset-0 z-[100020] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 no-print" dir="rtl">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-base">⚡</span>
+          <div>
+            <h3 class="text-sm font-black">تجهيز جمل المراجعة (التدوير المنظم)</h3>
+            <p class="text-[11px] text-slate-300">ربط الكلمات بكلمات ★ مميز + 📋 الحافظة بدون انتظار</p>
+          </div>
+        </div>
+        <button id="review-prep-close-btn" type="button" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer">✕</button>
+      </div>
+
+      <div class="p-4 space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200">
+            <div class="text-[11px] font-bold text-sky-700">الجمل الجاهزة في الملف</div>
+            <div id="review-prep-ready-stat" class="text-base font-black text-sky-950 mt-0.5">0 / 0</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+            <div class="text-[11px] font-bold text-amber-800">قائمة التدوير المنظم</div>
+            <div id="review-prep-pool-stat" class="text-xs font-extrabold text-amber-950 mt-1">★ 0 | 📋 0</div>
+          </div>
+        </div>
+
+        <div id="review-prep-progress-wrap" class="space-y-1">
+          <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+            <span id="review-prep-status-text">جاهز للتشغيل (10 كلمات في الطلب الواحد)</span>
+            <span id="review-prep-pct-text">0%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+            <div id="review-prep-progress-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="space-y-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
+            <input id="review-pref-autoshow" type="checkbox" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500">
+            <span>إظهار جمل المراجعة الجاهزة تلقائياً داخل كل كارت (0ms)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
+            <input id="review-pref-lookahead" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500">
+            <span>تجهيز تلقائي في الخلفية لأول 10 كلمات قادمة أثناء التصفح</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2 pt-1">
+          <button id="review-prep-next30-btn" type="button" class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black shadow-xs transition cursor-pointer">
+            ⚡ جهّز الـ 30 كلمة الجاية
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="review-prep-all-btn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold transition cursor-pointer">
+              🚀 جهّز كل الكلمات المتبقية
+            </button>
+            <button id="review-prep-stop-btn" type="button" class="hidden py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold transition cursor-pointer">
+              ⏹ إيقاف
+            </button>
+          </div>
+          <button id="review-prep-regen-btn" type="button" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-extrabold transition cursor-pointer">
+            🔄 إعادة توليد الجمل بالترتيب الجديد (أول 30 كلمة)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Universal App Toast -->
   <div id="app-toast" class="fixed bottom-6 right-1/2 translate-x-1/2 z-[100010] hidden items-center gap-2 bg-slate-950/95 text-white px-4 py-2.5 rounded-full shadow-2xl border border-slate-700 text-xs font-bold transition-all no-print">
     <span id="app-toast-message"></span>
@@ -2569,13 +2647,46 @@
       let openExampleIds = new Set();
       let showAllExamples = false;
 
-      // Feature 2 & 3 State (Strictly SQLite-backed, on-demand only)
+      // Feature 2 & 3 State (Strictly SQLite-backed, on-demand + smart batch pre-gen)
+      const REVIEW_PREFS_KEY = 'vocab_review_prefs_v1';
       let groupReviewCache = {};
       let openGroupReviewIndices = new Set();
       let loadingGroupReviewIndices = new Set();
       let wordReviewSentenceCache = {};
       let openWordReviewIds = new Set();
+      let hiddenWordReviewIds = new Set();
       let loadingWordReviewIds = new Set();
+      let reviewPrepRunning = false;
+      let reviewPrepAbort = false;
+      let reviewLookaheadRunning = false;
+      let reviewLookaheadTimer = null;
+      let reviewPrefs = (() => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(REVIEW_PREFS_KEY) || '{}');
+          return {
+            autoShowReady: Boolean(parsed.autoShowReady),
+            autoLookahead: parsed.autoLookahead !== false
+          };
+        } catch (_) {
+          return { autoShowReady: false, autoLookahead: true };
+        }
+      })();
+
+      function saveReviewPrefs() {
+        try {
+          localStorage.setItem(REVIEW_PREFS_KEY, JSON.stringify(reviewPrefs));
+        } catch (_) {}
+      }
+
+      function isWordReviewSentenceVisible(wid) {
+        if (openWordReviewIds.has(wid) || loadingWordReviewIds.has(wid)) return true;
+        if (hiddenWordReviewIds.has(wid)) return false;
+        return Boolean(
+          reviewPrefs.autoShowReady &&
+          wordReviewSentenceCache[wid] &&
+          !wordReviewSentenceCache[wid].error
+        );
+      }
 
       // AI Examples State & Persistent Cache
       const AI_EX_CACHE_KEY = 'vocab_ai_examples_v2';
@@ -3430,7 +3541,10 @@
           loadingGroupReviewIndices.clear();
           wordReviewSentenceCache = {};
           openWordReviewIds.clear();
+          hiddenWordReviewIds.clear();
           loadingWordReviewIds.clear();
+          reviewPrepAbort = true;
+          clearTimeout(reviewLookaheadTimer);
           renderList({ reset: true });
           loadCachedReviewsForDocument(docId);
           pollDocumentEnrichmentStatus(docId);
@@ -5135,6 +5249,95 @@
         return exDe ? cleanSpokenStreetAlt(exDe) : '';
       }
 
+      function updateReviewPrepBadgeCount() {
+        const pill = document.getElementById('review-prep-count-pill');
+        if (!pill) return;
+        const total = Array.isArray(vocabItems) ? vocabItems.length : 0;
+        const ready = Object.keys(wordReviewSentenceCache || {}).filter(k => {
+          const v = wordReviewSentenceCache[k];
+          return v && !v.error && v.sentence_de;
+        }).length;
+        if (total > 0) {
+          pill.textContent = `${ready}/${total}`;
+          pill.classList.remove('hidden');
+        } else {
+          pill.classList.add('hidden');
+        }
+      }
+
+      function applyReviewSentenceSlot(wid) {
+        const item = vocabItems.find(x => x.id === wid);
+        if (!item) return;
+        const btnSpan = document.querySelector(`[data-toggle-review-sentence="${wid}"] span`);
+        if (btnSpan && wordReviewSentenceCache[wid] && !wordReviewSentenceCache[wid].error) {
+          btnSpan.textContent = '🔁 جملة مراجعة ✓';
+        }
+        const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
+        if (slot) slot.innerHTML = renderWordReviewSentenceBoxHTML(item);
+      }
+
+      function refreshAllVisibleReviewSlots() {
+        document.querySelectorAll('[data-review-sentence-slot]').forEach(slot => {
+          const wid = parseInt(slot.getAttribute('data-review-sentence-slot'), 10);
+          if (Number.isFinite(wid)) applyReviewSentenceSlot(wid);
+        });
+      }
+
+      function scheduleSmartReviewLookahead(fromIndex = 0, delayMs = 280) {
+        if (!reviewPrefs.autoLookahead || reviewPrepRunning || reviewLookaheadRunning) return;
+        if (!currentDocumentId || !Array.isArray(currentFilteredItems) || currentFilteredItems.length === 0) return;
+        clearTimeout(reviewLookaheadTimer);
+        reviewLookaheadTimer = setTimeout(() => {
+          triggerSmartReviewLookahead(fromIndex);
+        }, delayMs);
+      }
+
+      async function triggerSmartReviewLookahead(fromIndex = 0) {
+        if (!reviewPrefs.autoLookahead || reviewPrepRunning || reviewLookaheadRunning) return;
+        if (!currentDocumentId || !viewStudy || viewStudy.classList.contains('hidden')) return;
+        if (typeof isLiveInteractiveBusy === 'function' && isLiveInteractiveBusy()) return;
+
+        const docId = currentDocumentId;
+        const missingIds = [];
+        const startIdx = Math.max(0, fromIndex);
+        const endIdx = Math.min(currentFilteredItems.length, startIdx + 25);
+        for (let i = startIdx; i < endIdx && missingIds.length < 10; i++) {
+          const it = currentFilteredItems[i];
+          if (it && !wordReviewSentenceCache[it.id] && !loadingWordReviewIds.has(it.id)) {
+            missingIds.push(it.id);
+          }
+        }
+        if (missingIds.length === 0) return;
+
+        reviewLookaheadRunning = true;
+        try {
+          const res = await fetch(`/api/documents/${docId}/review-sentences/batch`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              word_ids: missingIds,
+              force_refresh: false,
+              sort: currentSort || 'alpha'
+            })
+          });
+          if (!res.ok || String(docId) !== String(currentDocumentId)) return;
+          const payload = await res.json();
+          const map = payload.items || {};
+          Object.keys(map).forEach(widStr => {
+            const wid = parseInt(widStr, 10);
+            if (Number.isFinite(wid)) {
+              wordReviewSentenceCache[wid] = map[widStr];
+              applyReviewSentenceSlot(wid);
+            }
+          });
+          updateReviewPrepBadgeCount();
+        } catch (_) {
+          // Silent background lookahead — never disrupt UI on transient failure
+        } finally {
+          reviewLookaheadRunning = false;
+        }
+      }
+
       async function loadCachedReviewsForDocument(docId) {
         if (!docId) return;
         try {
@@ -5161,10 +5364,11 @@
             Object.keys(map).forEach(widStr => {
               const wid = parseInt(widStr, 10);
               wordReviewSentenceCache[wid] = map[widStr];
-              const btn = document.querySelector(`[data-toggle-review-sentence="${wid}"] span`);
-              if (btn) btn.textContent = '🔁 جملة مراجعة ✓';
+              applyReviewSentenceSlot(wid);
             });
           }
+          updateReviewPrepBadgeCount();
+          scheduleSmartReviewLookahead(0, 350);
         } catch (_) {}
       }
 
@@ -5283,7 +5487,7 @@
       function renderWordReviewSentenceBoxHTML(item) {
         if (!item) return '';
         const wid = item.id;
-        if (!openWordReviewIds.has(wid)) return '';
+        if (!isWordReviewSentenceVisible(wid)) return '';
         if (loadingWordReviewIds.has(wid)) {
           return `
             <div class="word-review-sent-box text-xs font-bold text-sky-900 flex items-center gap-2">
@@ -5306,9 +5510,20 @@
           if (rw.form_in_sentence) tokenEntries.push({ term: rw.form_in_sentence, cls: 'hl-recycled-word' });
           if (rw.headword) tokenEntries.push({ term: cleanDisplayHeadword(rw.headword), cls: 'hl-recycled-word' });
         });
-        const badges = (data.recycled_words || []).map(rw =>
-          `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300" title="${escapeHTML(rw.arabic || '')}">🔁 ${escapeHTML(rw.headword || rw.form_in_sentence || '')}</span>`
-        ).join(' ');
+        const badges = (data.recycled_words || []).map(rw => {
+          const src = rw.source || 'starred';
+          let prefix = '★ مميز:';
+          let pillCls = 'bg-amber-100 text-amber-900 border-amber-300';
+          if (src === 'clipboard') {
+            prefix = '📋 الحافظة:';
+            pillCls = 'bg-teal-100 text-teal-900 border-teal-300';
+          } else if (src === 'unmastered') {
+            prefix = '🔁 مراجعة:';
+            pillCls = 'bg-sky-100 text-sky-900 border-sky-300';
+          }
+          const label = rw.headword || rw.form_in_sentence || '';
+          return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${pillCls}" title="${escapeHTML(rw.arabic || '')}">${prefix} ${escapeHTML(label)}</span>`;
+        }).join(' ');
 
         return `
           <div class="word-review-sent-box space-y-1.5">
@@ -5330,28 +5545,29 @@
       async function fetchWordReviewSentence(wid, forceRefresh = false) {
         const item = vocabItems.find(x => x.id === wid);
         if (!item) return;
+        hiddenWordReviewIds.delete(wid);
         openWordReviewIds.add(wid);
         loadingWordReviewIds.add(wid);
         const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
         if (slot) slot.innerHTML = renderWordReviewSentenceBoxHTML(item);
 
         try {
-          const url = `/api/words/${wid}/review-sentence${forceRefresh ? '?force_refresh=true' : ''}`;
+          const qs = new URLSearchParams({ sort: currentSort || 'alpha' });
+          if (forceRefresh) qs.set('force_refresh', 'true');
+          const url = `/api/words/${wid}/review-sentence?${qs.toString()}`;
           const res = await fetch(url, { method: 'POST' });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             wordReviewSentenceCache[wid] = { error: err.detail || 'تعذر توليد الجملة.' };
           } else {
             wordReviewSentenceCache[wid] = await res.json();
-            const btnSpan = document.querySelector(`[data-toggle-review-sentence="${wid}"] span`);
-            if (btnSpan) btnSpan.textContent = '🔁 جملة مراجعة ✓';
+            updateReviewPrepBadgeCount();
           }
         } catch (err) {
           wordReviewSentenceCache[wid] = { error: (err && err.message) || 'تعذر الاتصال بالخادم.' };
         } finally {
           loadingWordReviewIds.delete(wid);
-          const s2 = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
-          if (s2) s2.innerHTML = renderWordReviewSentenceBoxHTML(item);
+          applyReviewSentenceSlot(wid);
         }
       }
 
@@ -5648,6 +5864,9 @@
           if (renderedItemsCount < currentFilteredItems.length) {
             infiniteObserver.observe(scrollSentinel);
           }
+        }
+        if (renderedItemsCount > 0) {
+          scheduleSmartReviewLookahead(Math.max(0, renderedItemsCount - slice.length), 300);
         }
         return slice.length;
       }
@@ -6309,11 +6528,13 @@
           const wid = parseInt(toggleReviewSentBtn.getAttribute('data-toggle-review-sentence'), 10);
           const item = vocabItems.find(x => x.id === wid);
           if (!item) return;
-          if (openWordReviewIds.has(wid)) {
+          if (isWordReviewSentenceVisible(wid)) {
             openWordReviewIds.delete(wid);
+            hiddenWordReviewIds.add(wid);
             const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
             if (slot) slot.innerHTML = '';
           } else if (wordReviewSentenceCache[wid] && !wordReviewSentenceCache[wid].error) {
+            hiddenWordReviewIds.delete(wid);
             openWordReviewIds.add(wid);
             const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
             if (slot) slot.innerHTML = renderWordReviewSentenceBoxHTML(item);
@@ -8173,10 +8394,160 @@
         });
       }
 
+      async function refreshReviewPrepStats() {
+        if (!currentDocumentId) return null;
+        const readyEl = document.getElementById('review-prep-ready-stat');
+        const poolEl = document.getElementById('review-prep-pool-stat');
+        const barEl = document.getElementById('review-prep-progress-bar');
+        const pctEl = document.getElementById('review-prep-pct-text');
+        try {
+          const res = await fetch(`/api/documents/${currentDocumentId}/review-sentences/stats?sort=${encodeURIComponent(currentSort || 'alpha')}`);
+          if (!res.ok) return null;
+          const stats = await res.json();
+          const total = stats.total_words || 0;
+          const ready = stats.cached_count || 0;
+          const pct = total > 0 ? Math.round((ready / total) * 100) : 0;
+          if (readyEl) readyEl.textContent = `${ready} / ${total}`;
+          if (poolEl) poolEl.textContent = `★ ${stats.starred_pool_count || 0} | 📋 ${stats.clipboard_pool_count || 0}`;
+          if (barEl) barEl.style.width = `${pct}%`;
+          if (pctEl) pctEl.textContent = `${pct}%`;
+          return stats;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function setReviewPrepRunningUI(running, statusMsg) {
+        reviewPrepRunning = running;
+        const next30Btn = document.getElementById('review-prep-next30-btn');
+        const allBtn = document.getElementById('review-prep-all-btn');
+        const regenBtn = document.getElementById('review-prep-regen-btn');
+        const stopBtn = document.getElementById('review-prep-stop-btn');
+        const statusEl = document.getElementById('review-prep-status-text');
+        [next30Btn, allBtn, regenBtn].forEach(b => {
+          if (b) {
+            b.disabled = running;
+            b.classList.toggle('opacity-50', running);
+            b.classList.toggle('cursor-not-allowed', running);
+          }
+        });
+        if (stopBtn) stopBtn.classList.toggle('hidden', !running);
+        if (statusEl && statusMsg) statusEl.textContent = statusMsg;
+      }
+
+      async function runBatchReviewPrep({ maxCards = 30, forceRefresh = false } = {}) {
+        if (!currentDocumentId || reviewPrepRunning) return;
+        const docId = currentDocumentId;
+        const list = (Array.isArray(currentFilteredItems) && currentFilteredItems.length > 0)
+          ? currentFilteredItems
+          : vocabItems;
+        const targets = forceRefresh
+          ? list.slice(0, maxCards)
+          : list.filter(it => !wordReviewSentenceCache[it.id] || wordReviewSentenceCache[it.id].error).slice(0, maxCards);
+
+        if (targets.length === 0) {
+          setReviewPrepRunningUI(false, '✅ جميع الكلمات المختارة جاهزة بالفعل!');
+          return;
+        }
+
+        reviewPrepAbort = false;
+        setReviewPrepRunningUI(true, `⏳ جاري تجهيز ${targets.length} كلمة (10 في الدفعة)...`);
+        let processed = 0;
+
+        try {
+          for (let i = 0; i < targets.length; i += 10) {
+            if (reviewPrepAbort || String(docId) !== String(currentDocumentId)) break;
+            const chunkIds = targets.slice(i, i + 10).map(x => x.id);
+            const res = await fetch(`/api/documents/${docId}/review-sentences/batch`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                word_ids: chunkIds,
+                force_refresh: forceRefresh,
+                sort: currentSort || 'alpha'
+              })
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || `HTTP ${res.status}`);
+            }
+            const payload = await res.json();
+            const map = payload.items || {};
+            Object.keys(map).forEach(widStr => {
+              const wid = parseInt(widStr, 10);
+              if (Number.isFinite(wid)) {
+                wordReviewSentenceCache[wid] = map[widStr];
+                applyReviewSentenceSlot(wid);
+              }
+            });
+            processed += chunkIds.length;
+            updateReviewPrepBadgeCount();
+            const stats = await refreshReviewPrepStats();
+            const prov = payload.provider || 'groq';
+            const ms = payload.elapsed_ms || 0;
+            const doneText = stats ? ` (${stats.cached_count}/${stats.total_words})` : '';
+            setReviewPrepRunningUI(true, `⏳ تم تجهيز ${processed}/${targets.length}${doneText} • ${prov} (${ms}ms)`);
+          }
+          if (reviewPrepAbort) {
+            setReviewPrepRunningUI(false, `⏹ تم الإيقاف بعد تجهيز ${processed} كلمة.`);
+          } else {
+            setReviewPrepRunningUI(false, `✅ اكتمل تجهيز ${processed} كلمة بنجاح!`);
+          }
+        } catch (err) {
+          setReviewPrepRunningUI(false, `⚠️ توقف مؤقت: ${(err && err.message) || 'تعذر التوليد'}`);
+        }
+      }
+
+      function initReviewPrepPanel() {
+        const toggleBtn = document.getElementById('review-prep-toggle-btn');
+        const modal = document.getElementById('review-prep-modal');
+        const closeBtn = document.getElementById('review-prep-close-btn');
+        const autoShowCb = document.getElementById('review-pref-autoshow');
+        const lookaheadCb = document.getElementById('review-pref-lookahead');
+        const next30Btn = document.getElementById('review-prep-next30-btn');
+        const allBtn = document.getElementById('review-prep-all-btn');
+        const regenBtn = document.getElementById('review-prep-regen-btn');
+        const stopBtn = document.getElementById('review-prep-stop-btn');
+
+        if (autoShowCb) {
+          autoShowCb.checked = Boolean(reviewPrefs.autoShowReady);
+          autoShowCb.addEventListener('change', () => {
+            reviewPrefs.autoShowReady = Boolean(autoShowCb.checked);
+            saveReviewPrefs();
+            refreshAllVisibleReviewSlots();
+          });
+        }
+        if (lookaheadCb) {
+          lookaheadCb.checked = Boolean(reviewPrefs.autoLookahead);
+          lookaheadCb.addEventListener('change', () => {
+            reviewPrefs.autoLookahead = Boolean(lookaheadCb.checked);
+            saveReviewPrefs();
+            if (reviewPrefs.autoLookahead) scheduleSmartReviewLookahead(0, 150);
+          });
+        }
+        if (toggleBtn && modal) {
+          toggleBtn.addEventListener('click', () => {
+            modal.classList.remove('hidden');
+            refreshReviewPrepStats();
+          });
+        }
+        if (closeBtn && modal) {
+          closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.classList.add('hidden');
+          });
+        }
+        if (next30Btn) next30Btn.addEventListener('click', () => runBatchReviewPrep({ maxCards: 30, forceRefresh: false }));
+        if (allBtn) allBtn.addEventListener('click', () => runBatchReviewPrep({ maxCards: 2000, forceRefresh: false }));
+        if (regenBtn) regenBtn.addEventListener('click', () => runBatchReviewPrep({ maxCards: 30, forceRefresh: true }));
+        if (stopBtn) stopBtn.addEventListener('click', () => { reviewPrepAbort = true; });
+      }
+
       // Initial Bootstrap
       setupStaticTopChromeObserver();
       setupSelectionPopup();
       initAutoReviewPlayer();
+      initReviewPrepPanel();
       loadVocabClips();
       handleRouting();
     })();
