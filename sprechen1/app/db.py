@@ -1,3 +1,4 @@
+import hashlib
 import sqlite3
 import logging
 from contextlib import contextmanager
@@ -159,6 +160,20 @@ def init_db() -> None:
             """
         )
         conn.execute("CREATE INDEX IF NOT EXISTS idx_word_review_doc ON word_review_sentences(doc_id)")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS context_word_translations (
+                cache_key TEXT PRIMARY KEY,
+                word TEXT NOT NULL,
+                sentence_hash TEXT NOT NULL,
+                context_meaning_ar TEXT NOT NULL,
+                other_meanings_ar TEXT DEFAULT '',
+                lemma TEXT DEFAULT '',
+                provider TEXT DEFAULT 'groq',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
 
         # Backfill grammatical_case for any existing vocabulary rows
         backfill_grammatical_cases(conn)
@@ -254,6 +269,104 @@ def save_cached_translation(
     except Exception as e:
         logger.warning(f"Could not save translation_cache entry: {e}")
 
+
+
+def _ensure_context_translations_table(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS context_word_translations (
+            cache_key TEXT PRIMARY KEY,
+            word TEXT NOT NULL,
+            sentence_hash TEXT NOT NULL,
+            context_meaning_ar TEXT NOT NULL,
+            other_meanings_ar TEXT DEFAULT '',
+            lemma TEXT DEFAULT '',
+            provider TEXT DEFAULT 'groq',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+
+def context_translation_cache_key(word: str, context_sentence: str) -> tuple[str, str, str]:
+    clean_word = " ".join((word or "").split())
+    norm_sent = " ".join((context_sentence or "").split())[:300]
+    sent_hash = hashlib.sha256(norm_sent.lower().encode("utf-8")).hexdigest()
+    return f"{clean_word.lower()}::{sent_hash}", clean_word, sent_hash
+
+
+def get_cached_context_translation(word: str, context_sentence: str):
+    """Retrieves cached contextual meaning for (word, sentence_hash) in 0ms."""
+    cache_key, clean_word, _ = context_translation_cache_key(word, context_sentence)
+    if not clean_word or not (context_sentence or "").strip():
+        return None
+    try:
+        conn = get_connection()
+        try:
+            _ensure_context_translations_table(conn)
+            row = conn.execute(
+                """
+                SELECT context_meaning_ar, other_meanings_ar, lemma, provider
+                FROM context_word_translations
+                WHERE cache_key = ?
+                """,
+                (cache_key,),
+            ).fetchone()
+            if row and row["context_meaning_ar"]:
+                return {
+                    "context_meaning_ar": str(row["context_meaning_ar"]).strip(),
+                    "other_meanings_ar": str(row["other_meanings_ar"] or "").strip(),
+                    "lemma": str(row["lemma"] or "").strip(),
+                    "provider": str(row["provider"] or "groq").strip(),
+                }
+            return None
+        finally:
+            conn.close()
+    except Exception:
+        return None
+
+
+def save_cached_context_translation(
+    word: str,
+    context_sentence: str,
+    context_meaning_ar: str,
+    other_meanings_ar: str = "",
+    lemma: str = "",
+    provider: str = "groq",
+) -> None:
+    """Persists a contextual Arabic translation keyed by (word_lower, sha256(sentence))."""
+    cache_key, clean_word, sent_hash = context_translation_cache_key(word, context_sentence)
+    meaning = " ".join((context_meaning_ar or "").split())
+    if not clean_word or not sent_hash or not meaning:
+        return
+    try:
+        with get_db() as conn:
+            _ensure_context_translations_table(conn)
+            conn.execute(
+                """
+                INSERT INTO context_word_translations (
+                    cache_key, word, sentence_hash, context_meaning_ar,
+                    other_meanings_ar, lemma, provider
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(cache_key) DO UPDATE SET
+                    context_meaning_ar = excluded.context_meaning_ar,
+                    other_meanings_ar = excluded.other_meanings_ar,
+                    lemma = excluded.lemma,
+                    provider = excluded.provider,
+                    created_at = CURRENT_TIMESTAMP
+                """,
+                (
+                    cache_key,
+                    clean_word,
+                    sent_hash,
+                    meaning,
+                    " ".join((other_meanings_ar or "").split()),
+                    " ".join((lemma or "").split()),
+                    (provider or "groq").strip(),
+                ),
+            )
+    except Exception as e:
+        logger.warning(f"Could not save context_word_translations entry: {e}")
 
 
 if __name__ == "__main__":

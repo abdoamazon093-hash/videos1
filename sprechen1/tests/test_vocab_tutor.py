@@ -2777,6 +2777,87 @@ def test_cooldown_window_copy_paste_guardrail_and_batch_cap(client, monkeypatch)
             conn.execute("UPDATE vocabulary_words SET usage_meta_json = '' WHERE id = ?", (target_w["id"],))
 
 
+def test_contextual_quick_translate_cache_and_fallback(client, monkeypatch):
+    from unittest.mock import AsyncMock
+    from app.db import context_translation_cache_key
+    from app.services import fast_media as fm
+
+    ctx_sent = "Das war nur ein bloßer Zufall im Büro."
+    ck, _, _ = context_translation_cache_key("bloßer", ctx_sent)
+    with get_db() as conn:
+        conn.execute("DELETE FROM context_word_translations WHERE cache_key = ?", (ck,))
+
+    groq_mock = AsyncMock(
+        return_value={
+            "context_meaning_ar": "مجرد",
+            "other_meanings_ar": "عارٍ • مكشوف",
+            "lemma": "bloß",
+        }
+    )
+    monkeypatch.setattr(fm, "_call_groq_context_meaning", groq_mock)
+
+    try:
+        r1 = client.post(
+            "/api/translate/quick",
+            json={"text": "bloßer", "context_sentence": ctx_sent},
+        )
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["context_meaning_ar"] == "مجرد"
+        assert d1["other_meanings_ar"] == "عارٍ • مكشوف"
+        assert d1["lemma"] == "bloß"
+        assert d1["is_contextual"] is True
+        assert d1["provider"] == "groq"
+        assert d1["cached"] is False
+        assert groq_mock.await_count == 1
+
+        # Second call with same (word + sentence) uses SQLite cache (0 Groq calls)
+        r2 = client.post(
+            "/api/translate/quick",
+            json={"text": "bloßer", "context_sentence": ctx_sent},
+        )
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["cached"] is True
+        assert d2["context_meaning_ar"] == "مجرد"
+        assert groq_mock.await_count == 1
+
+        # Fallback when Groq returns None: returns free fallback cleanly with is_contextual=False
+        other_sent = "Er fasste das heiße Metall mit bloßer Hand an."
+        ck2, _, _ = context_translation_cache_key("bloßer", other_sent)
+        with get_db() as conn:
+            conn.execute("DELETE FROM context_word_translations WHERE cache_key = ?", (ck2,))
+
+        class _FakeResp:
+            status_code = 200
+            def json(self):
+                return [[["عارٍ", "bloßer", None, None]]]
+
+        fake_client = AsyncMock()
+        fake_client.get = AsyncMock(return_value=_FakeResp())
+        monkeypatch.setattr(fm, "_call_groq_context_meaning", AsyncMock(return_value=None))
+        monkeypatch.setattr(fm, "get_cached_translation", lambda *a, **kw: "")
+        monkeypatch.setattr(fm, "_get_http_client", lambda: fake_client)
+
+        rf = client.post(
+            "/api/translate/quick",
+            json={"text": "bloßer", "context_sentence": other_sent},
+        )
+        assert rf.status_code == 200
+        df = rf.json()
+        assert df["is_contextual"] is False
+        assert df["provider"] == "fallback"
+        assert df["context_meaning_ar"] == "عارٍ"
+
+        html = client.get("/").text
+        for tok in ("sel-ctx-badge", "sel-other-meanings", "context_sentence", "في السياق", "جاري الترجمة بالسياق"):
+            assert tok in html
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM context_word_translations WHERE word = 'bloßer'")
+
+
+
 
 
 

@@ -1104,12 +1104,13 @@ class QuickTranslateRequest(BaseModel):
     text: str
     source: str = "de"
     target: str = "ar"
+    context_sentence: str = ""
 
 
 @router.post("/translate/quick")
 @router.post("/vocab/quick-translate")
 async def api_quick_translate(payload: QuickTranslateRequest):
-    """Near-instant SQLite-cached bidirectional translation (zero Gemini calls)."""
+    """Near-instant SQLite-cached & context-aware bidirectional translation (Groq-first, ZERO Gemini)."""
     clean_text = (payload.text or "").strip()
     if not clean_text:
         raise HTTPException(status_code=400, detail="Text cannot be empty")
@@ -1117,6 +1118,7 @@ async def api_quick_translate(payload: QuickTranslateRequest):
         clean_text,
         source_lang=payload.source or "de",
         target_lang=payload.target or "ar",
+        context_sentence=payload.context_sentence or "",
     )
 
 

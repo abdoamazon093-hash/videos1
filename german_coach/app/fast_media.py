@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import html
+import json
 import logging
 import os
 import re
@@ -11,7 +12,12 @@ import httpx
 
 from app import config as app_config
 from app.config import BASE_DIR
-from app.db import get_cached_translation, save_cached_translation
+from app.db import (
+    get_cached_context_translation,
+    get_cached_translation,
+    save_cached_context_translation,
+    save_cached_translation,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -232,16 +238,137 @@ def _is_suspicious_short_translation(source_text: str, translated_text: str) -> 
     return False
 
 
+GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_CONTEXT_MODELS = [
+    m for m in dict.fromkeys([
+        os.getenv("GROQ_CONTEXT_TRANSLATE_MODEL", "").strip(),
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-120b",
+    ])
+    if m
+]
+
+
+def _trim_context_around_word(word: str, context_sentence: str, max_len: int = 300) -> str:
+    norm = _clean_text(context_sentence)
+    if not norm or len(norm) <= max_len:
+        return norm
+    idx = norm.lower().find(word.lower())
+    if idx < 0:
+        return norm[:max_len].strip()
+    half = max_len // 2
+    start = max(0, idx - half)
+    end = min(len(norm), start + max_len)
+    if start > 0:
+        sp = norm.find(" ", start)
+        if 0 <= sp < idx:
+            start = sp + 1
+    if end < len(norm):
+        sp = norm.rfind(" ", idx, end)
+        if sp > idx:
+            end = sp
+    return norm[start:end].strip()
+
+
+def _strip_json_response(raw_text: str) -> str:
+    txt = re.sub(r"<think>.*?</think>", "", str(raw_text or ""), flags=re.S | re.I).strip()
+    if txt.startswith("```"):
+        txt = re.sub(r"^```(?:json)?\s*", "", txt, flags=re.I)
+        txt = re.sub(r"\s*```$", "", txt)
+    return txt.strip()
+
+
+async def _call_groq_context_meaning(word: str, context_sentence: str) -> Optional[Dict[str, str]]:
+    """Fast Groq-only contextual German->Arabic word lookup (4.5s timeout, ZERO Gemini)."""
+    api_key = (getattr(app_config, "GROQ_API_KEY", "") or os.getenv("GROQ_API_KEY", "")).strip()
+    if not api_key:
+        return None
+
+    trimmed = _trim_context_around_word(word, context_sentence, max_len=300)
+    if not trimmed:
+        return None
+
+    system_prompt = (
+        "You are a precise German-Arabic lexicographer. "
+        "Respond ONLY with valid JSON. Never include extra commentary."
+    )
+    user_prompt = (
+        f'Selected German word: "{word}"\n'
+        f'Surrounding German sentence: "{trimmed}"\n\n'
+        "Task: Determine the exact Arabic meaning of the selected word STRICTLY as used in this sentence.\n"
+        "Return ONLY this JSON object:\n"
+        "{\n"
+        '  "context_meaning_ar": "1-4 concise Arabic words strictly for this sentence context",\n'
+        '  "other_meanings_ar": "1-3 other common everyday Arabic meanings separated by \' • \', or empty string if there is only one main meaning",\n'
+        '  "lemma": "base German dictionary form (e.g. bloß, infinitive verb, or noun)"\n'
+        "}"
+    )
+
+    client = _get_http_client()
+    for model in GROQ_CONTEXT_MODELS:
+        try:
+            resp = await client.post(
+                GROQ_CHAT_URL,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "temperature": 0.1,
+                    "response_format": {"type": "json_object"},
+                },
+                timeout=httpx.Timeout(4.5, connect=2.0),
+            )
+            if resp.status_code != 200:
+                logger.debug("Groq context translate model %s returned HTTP %s", model, resp.status_code)
+                continue
+            body = resp.json()
+            raw_content = (
+                body.get("choices", [{}])[0]
+                .get("message", {})
+                .get("content", "")
+            )
+            parsed = json.loads(_strip_json_response(raw_content))
+            if not isinstance(parsed, dict):
+                continue
+            cm = _clean_text(str(parsed.get("context_meaning_ar") or ""))
+            if not cm:
+                continue
+            om = _clean_text(str(parsed.get("other_meanings_ar") or ""))
+            # Normalize bullet spacing
+            if om:
+                parts = [p.strip() for p in re.split(r"\s*[•|,/؛،]+\s*", om) if p.strip()]
+                parts = [p for p in parts if p != cm][:3]
+                om = " • ".join(parts)
+            lm = _clean_text(str(parsed.get("lemma") or ""))
+            return {
+                "context_meaning_ar": cm,
+                "other_meanings_ar": om,
+                "lemma": lm,
+            }
+        except Exception as exc:
+            logger.debug("Groq context translate model %s failed: %s", model, exc)
+            continue
+    return None
+
+
 async def quick_translate_de_to_ar(
-    text: str, source_lang: str = "de", target_lang: str = "ar"
+    text: str,
+    source_lang: str = "de",
+    target_lang: str = "ar",
+    context_sentence: str = "",
 ) -> Dict[str, Any]:
     """
-    Zero-Gemini 4-layer fast translator:
-    1) SQLite translation_cache (0ms)
-    2) Google Translate HTTP (translate.googleapis.com client=gtx) - accurate single words
-    3) Google Translate HTTP secondary (clients5.google.com)
-    4) MyMemory API (de=MYMEMORY_EMAIL) fallback ONLY if Layers 2 & 3 fail,
-       protected by single/short-word sanity validator against TM sentence garbage.
+    Zero-Gemini contextual + free-fallback fast translator:
+    When `context_sentence` is provided (DE->AR short word/phrase):
+      1) SQLite `context_word_translations` cache by (word + sha256(sentence)) (0ms)
+      2) Groq-first (4.5s tight timeout, ZERO Gemini)
+      3) Fallback to free SQLite + Google Translate HTTP + MyMemory
     """
     t0 = time.perf_counter()
     clean = _clean_text(text)
@@ -254,12 +381,72 @@ async def quick_translate_de_to_ar(
             "target_lang": tl,
             "translated_text": "",
             "arabic_meaning": "",
+            "meaning_ar": "",
+            "context_meaning_ar": "",
+            "other_meanings_ar": "",
+            "lemma": "",
+            "is_contextual": False,
             "cached": False,
+            "provider": "fallback",
             "source": "empty",
             "elapsed_ms": 0,
         }
 
-    # Layer 1: SQLite permanent cache
+    trimmed_ctx = _trim_context_around_word(clean, context_sentence, max_len=300)
+    word_count = len([w for w in clean.split(" ") if w])
+    if trimmed_ctx and sl == "de" and tl == "ar" and 1 <= word_count <= 5:
+        ctx_hit = await asyncio.to_thread(get_cached_context_translation, clean, trimmed_ctx)
+        if ctx_hit:
+            cm = ctx_hit["context_meaning_ar"]
+            return {
+                "text": clean,
+                "source_lang": sl,
+                "target_lang": tl,
+                "translated_text": cm,
+                "arabic_meaning": cm,
+                "meaning_ar": cm,
+                "context_meaning_ar": cm,
+                "other_meanings_ar": ctx_hit["other_meanings_ar"],
+                "lemma": ctx_hit["lemma"],
+                "is_contextual": True,
+                "cached": True,
+                "provider": ctx_hit["provider"] or "groq",
+                "source": "context_sqlite_cache",
+                "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+            }
+
+        groq_res = await _call_groq_context_meaning(clean, trimmed_ctx)
+        if groq_res and groq_res.get("context_meaning_ar"):
+            cm = groq_res["context_meaning_ar"]
+            om = groq_res.get("other_meanings_ar", "")
+            lm = groq_res.get("lemma", "")
+            await asyncio.to_thread(
+                save_cached_context_translation,
+                clean,
+                trimmed_ctx,
+                cm,
+                om,
+                lm,
+                "groq",
+            )
+            return {
+                "text": clean,
+                "source_lang": sl,
+                "target_lang": tl,
+                "translated_text": cm,
+                "arabic_meaning": cm,
+                "meaning_ar": cm,
+                "context_meaning_ar": cm,
+                "other_meanings_ar": om,
+                "lemma": lm,
+                "is_contextual": True,
+                "cached": False,
+                "provider": "groq",
+                "source": "groq_context",
+                "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+            }
+
+    # Layer 1: SQLite permanent cache (non-contextual fallback)
     cached_val = await asyncio.to_thread(get_cached_translation, clean, sl, tl)
     if cached_val and not _is_suspicious_short_translation(clean, cached_val):
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
@@ -269,7 +456,13 @@ async def quick_translate_de_to_ar(
             "target_lang": tl,
             "translated_text": cached_val,
             "arabic_meaning": cached_val,
+            "meaning_ar": cached_val,
+            "context_meaning_ar": cached_val,
+            "other_meanings_ar": "",
+            "lemma": "",
+            "is_contextual": False,
             "cached": True,
+            "provider": "fallback",
             "source": "sqlite_cache",
             "elapsed_ms": elapsed_ms,
         }
@@ -348,7 +541,13 @@ async def quick_translate_de_to_ar(
             "target_lang": tl,
             "translated_text": translated,
             "arabic_meaning": translated,
+            "meaning_ar": translated,
+            "context_meaning_ar": translated,
+            "other_meanings_ar": "",
+            "lemma": "",
+            "is_contextual": False,
             "cached": False,
+            "provider": "fallback",
             "source": source_used,
             "elapsed_ms": elapsed_ms,
         }
@@ -360,7 +559,13 @@ async def quick_translate_de_to_ar(
         "target_lang": tl,
         "translated_text": "",
         "arabic_meaning": "",
+        "meaning_ar": "",
+        "context_meaning_ar": "",
+        "other_meanings_ar": "",
+        "lemma": "",
+        "is_contextual": False,
         "cached": False,
+        "provider": "fallback",
         "source": "unavailable",
         "elapsed_ms": elapsed_ms,
     }

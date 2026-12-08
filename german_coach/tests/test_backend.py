@@ -668,8 +668,8 @@ class TestGermanCoachBackend(unittest.TestCase):
         for token in [".gender-der", ".gender-das", ".gender-die", "#dbeafe", "#bbf7d0", "#14532d", "#4ade80", "#ffe4e6", "#1e293b", ".starter-ex-box", ".usage-pos-shift-inline", ".usage-street-box", ".usage-street-ex-row", ".usage-street-why-sit", ".usage-work-label", ".usage-scope-warn", ".bidi-de", ".syn-chip", ".syn-meaning-ar", ".syn-swap-btn", ".syn-other-ctx-pill", ".syn-pct-high", ".syn-reg-street", ".syn-diff-popover", "flex-direction: column", "overflow-wrap: anywhere", ".assistant-retry-btn"]:
             self.assertIn(token, css_text)
         self.assertIn("(v57)", html_text)
-        self.assertIn("styles.css?v=61.0", html_text)
-        self.assertIn("app.js?v=61.0", html_text)
+        self.assertIn("styles.css?v=62.0", html_text)
+        self.assertIn("app.js?v=62.0", html_text)
         self.assertIn("DE Coach", html_text)
         self.assertIn("toggle-coach-menu-btn", html_text)
         self.assertIn("coach-tools-drawer", html_text)
@@ -1646,6 +1646,103 @@ class TestGermanCoachBackend(unittest.TestCase):
         finally:
             from app.gemini_keys import clear_cooldowns
             clear_cooldowns()
+
+    def test_contextual_word_translation_cache_fallback_and_clip(self):
+        from unittest.mock import AsyncMock, patch
+        from app import fast_media as fm
+        from app.db import context_translation_cache_key, get_connection, delete_clip
+
+        init_db()
+        ctx_sent = "du nicht ein bloßer Verdacht in unserem Team bist"
+        ck, _, _ = context_translation_cache_key("bloßer", ctx_sent)
+        conn = get_connection()
+        try:
+            with conn:
+                conn.execute("DELETE FROM context_word_translations WHERE cache_key = ?", (ck,))
+        finally:
+            conn.close()
+
+        client = TestClient(app)
+        groq_mock = AsyncMock(
+            return_value={
+                "context_meaning_ar": "مجرد",
+                "other_meanings_ar": "عارٍ • مكشوف",
+                "lemma": "bloß",
+            }
+        )
+        # Ensure Gemini is NEVER touched even on failure/fallback
+        gemini_guard = patch("app.gemini_service._call_gemini_json", side_effect=AssertionError("Gemini must never run"))
+        with gemini_guard, patch.object(fm, "_call_groq_context_meaning", groq_mock):
+            r1 = client.post(
+                "/api/translate/quick",
+                json={"text": "bloßer", "context_sentence": ctx_sent},
+            )
+            self.assertEqual(r1.status_code, 200)
+            d1 = r1.json()
+            self.assertEqual(d1["context_meaning_ar"], "مجرد")
+            self.assertEqual(d1["other_meanings_ar"], "عارٍ • مكشوف")
+            self.assertEqual(d1["lemma"], "bloß")
+            self.assertTrue(d1["is_contextual"])
+            self.assertEqual(d1["provider"], "groq")
+            self.assertFalse(d1["cached"])
+            self.assertEqual(groq_mock.await_count, 1)
+
+            # Second identical (word + sentence_hash) lookup hits SQLite in 0 Groq calls
+            r2 = client.post(
+                "/api/translate/quick",
+                json={"text": "bloßer", "context_sentence": ctx_sent},
+            )
+            self.assertEqual(r2.status_code, 200)
+            d2 = r2.json()
+            self.assertTrue(d2["cached"])
+            self.assertEqual(d2["context_meaning_ar"], "مجرد")
+            self.assertEqual(groq_mock.await_count, 1)
+
+            # Save to clipboard using contextual meaning (ZERO Gemini)
+            clip_res = client.post(
+                "/api/clips",
+                json={"text": "bloßer_test_ctx", "arabic_meaning": d2["context_meaning_ar"], "is_special": False},
+            )
+            self.assertIn(clip_res.status_code, (200, 201))
+            self.assertEqual(clip_res.json()["arabic_meaning"], "مجرد")
+            delete_clip(clip_res.json()["id"])
+
+        # Fallback test when Groq fails/times out (returns None): falls back cleanly without Gemini
+        other_sent = "Mit bloßer Hand konnte er den Stein kaum heben."
+        ck2, _, _ = context_translation_cache_key("bloßer", other_sent)
+        conn2 = get_connection()
+        try:
+            with conn2:
+                conn2.execute("DELETE FROM context_word_translations WHERE cache_key = ?", (ck2,))
+        finally:
+            conn2.close()
+
+        class _FakeResp:
+            status_code = 200
+            def json(self):
+                return [[["مجرد / عارٍ", "bloßer", None, None]]]
+
+        fake_client = AsyncMock()
+        fake_client.get = AsyncMock(return_value=_FakeResp())
+        with gemini_guard, \
+             patch.object(fm, "_call_groq_context_meaning", AsyncMock(return_value=None)), \
+             patch.object(fm, "get_cached_translation", return_value=""), \
+             patch.object(fm, "_get_http_client", return_value=fake_client):
+            rf = client.post(
+                "/api/translate/quick",
+                json={"text": "bloßer", "context_sentence": other_sent},
+            )
+            self.assertEqual(rf.status_code, 200)
+            df = rf.json()
+            self.assertFalse(df["is_contextual"])
+            self.assertEqual(df["provider"], "fallback")
+            self.assertTrue(bool(df["context_meaning_ar"]))
+
+        # Verify popup UI context markers in german_coach app.js & index.html
+        js_src = client.get("/static/app.js").text
+        html_src = client.get("/").text
+        for tok in ("sel-ctx-badge", "sel-other-meanings", "context_sentence", "في السياق", "جاري الترجمة بالسياق"):
+            self.assertTrue((tok in js_src) or (tok in html_src))
 
 
 if __name__ == "__main__":

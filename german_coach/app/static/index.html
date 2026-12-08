@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Lexend:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=61.0">
+  <link rel="stylesheet" href="/static/styles.css?v=62.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🇩🇪</text></svg>">
   <!-- JSZip for clean client-side Word (.docx) generation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -427,12 +427,16 @@
 
   </div><!-- .app-container -->
 
-  <!-- Floating Text Selection Toolbar with Arabic Word Meaning -->
+  <!-- Floating Text Selection Toolbar with Contextual Arabic Word Meaning -->
   <div id="selection-popup" class="selection-popup" role="toolbar" aria-label="شريط خيارات ومعاني الكلمة">
     <div id="sel-meaning-box" class="sel-meaning-box" style="display: none;">
-      <span id="sel-word-de" class="sel-word-de"></span>
-      <span class="sel-meaning-sep">—</span>
-      <span id="sel-word-ar" class="sel-word-ar"></span>
+      <div class="sel-meaning-primary">
+        <span id="sel-word-de" class="sel-word-de"></span>
+        <span class="sel-meaning-sep">—</span>
+        <span id="sel-word-ar" class="sel-word-ar"></span>
+        <span id="sel-ctx-badge" class="sel-ctx-badge" style="display: none;"></span>
+      </div>
+      <div id="sel-other-meanings" class="sel-other-meanings" style="display: none;"></div>
     </div>
     <div class="sel-actions-group">
       <button type="button" class="selection-btn" id="sel-btn-copy" title="نسخ">📋 نسخ</button>
@@ -467,6 +471,6 @@
   </div>
 
   <!-- Main Application Script -->
-  <script src="/static/app.js?v=61.0"></script>
+  <script src="/static/app.js?v=62.0"></script>
 </body>
 </html>

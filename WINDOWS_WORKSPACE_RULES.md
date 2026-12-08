@@ -16,7 +16,7 @@ This file is the permanent source of truth for any AI coding assistant working i
 
 | Sub-App / Component | Directory (Inside `videos1\`) | Local URL | Current `VERSION` | Production SQLite DB (DO NOT pollute) |
 |---|---|---|---|---|
-| Unified Portal (`videos1`) | `D:\DeutschApp\deutsch_windows_bundle\videos1` | `http://127.0.0.1:8095` (listens on `0.0.0.0:8095`) | `v59` | `cache.db` |
+| Unified Portal (`videos1`) | `D:\DeutschApp\deutsch_windows_bundle\videos1` | `http://127.0.0.1:8095` (listens on `0.0.0.0:8095`) | `v60` | `cache.db` |
 | Vocab Tutor (`sprechen1`) | `D:\DeutschApp\deutsch_windows_bundle\videos1\sprechen1` | `http://127.0.0.1:8085` | `v48` | `sprechen1\sprechen.db` |
 | German Coach (`german_coach`) | `D:\DeutschApp\deutsch_windows_bundle\videos1\german_coach` | `http://127.0.0.1:8000` | `v57` | `german_coach\data\german_coach.db` |
 | English Vocab (optional) | `D:\DeutschApp\deutsch_windows_bundle\videos1\english_vocab` | `http://127.0.0.1:8086` | `v51` | `english_vocab\english_vocab.db` |

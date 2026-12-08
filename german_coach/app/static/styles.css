@@ -1896,17 +1896,50 @@ body {
 
 .sel-meaning-box {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
   background: rgba(255, 255, 255, 0.12);
-  padding: 5px 10px;
+  padding: 6px 10px;
   border-radius: 10px;
   font-size: 0.82rem;
   max-width: 100%;
   overflow: visible;
   white-space: normal;
   line-height: 1.4;
+}
+
+.sel-meaning-primary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sel-ctx-badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.22);
+  color: #6EE7B7;
+  white-space: nowrap;
+}
+
+.sel-ctx-badge.is-fallback {
+  border-color: rgba(148, 163, 184, 0.4);
+  background: rgba(148, 163, 184, 0.2);
+  color: #CBD5E1;
+}
+
+.sel-other-meanings {
+  font-size: 0.72rem;
+  color: #CBD5E1;
+  direction: rtl;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 3px;
+  line-height: 1.35;
 }
 
 .sel-word-de {

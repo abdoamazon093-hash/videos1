@@ -309,11 +309,11 @@
 
     .sel-meaning-box {
       display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 6px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 3px;
       background: rgba(255, 255, 255, 0.12);
-      padding: 5px 10px;
+      padding: 6px 10px;
       border-radius: 10px;
       font-size: 0.82rem;
       max-width: 100%;
@@ -321,6 +321,39 @@
       overflow: visible;
       white-space: normal;
       line-height: 1.4;
+    }
+
+    .sel-meaning-primary {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .sel-ctx-badge {
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.22);
+      color: #6EE7B7;
+      white-space: nowrap;
+    }
+
+    .sel-ctx-badge.is-fallback {
+      border-color: rgba(148, 163, 184, 0.4);
+      background: rgba(148, 163, 184, 0.2);
+      color: #CBD5E1;
+    }
+
+    .sel-other-meanings {
+      font-size: 0.72rem;
+      color: #CBD5E1;
+      direction: rtl;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 3px;
+      line-height: 1.35;
     }
 
     .sel-word-de {
@@ -2353,12 +2386,16 @@
     </div>
   </div>
 
-  <!-- Floating Text Selection Toolbar with Arabic Word Meaning -->
+  <!-- Floating Text Selection Toolbar with Contextual Arabic Word Meaning -->
   <div id="selection-popup" class="selection-popup no-print" role="toolbar" aria-label="شريط خيارات ومعاني الكلمة">
     <div id="sel-meaning-box" class="sel-meaning-box">
-      <span id="sel-word-de" class="sel-word-de"></span>
-      <span class="sel-meaning-sep">—</span>
-      <span id="sel-word-ar" class="sel-word-ar"></span>
+      <div class="sel-meaning-primary">
+        <span id="sel-word-de" class="sel-word-de"></span>
+        <span class="sel-meaning-sep">—</span>
+        <span id="sel-word-ar" class="sel-word-ar"></span>
+        <span id="sel-ctx-badge" class="sel-ctx-badge" style="display: none;"></span>
+      </div>
+      <div id="sel-other-meanings" class="sel-other-meanings" style="display: none;"></div>
     </div>
     <div class="sel-actions-group">
       <button type="button" class="selection-btn" id="sel-btn-copy" title="نسخ">📋 نسخ</button>
@@ -7352,6 +7389,8 @@
         const meaningBox = document.getElementById('sel-meaning-box');
         const wordDeEl = document.getElementById('sel-word-de');
         const wordArEl = document.getElementById('sel-word-ar');
+        const ctxBadgeEl = document.getElementById('sel-ctx-badge');
+        const otherMeaningsEl = document.getElementById('sel-other-meanings');
         const btnCopy = document.getElementById('sel-btn-copy');
         const btnClip = document.getElementById('sel-btn-clip');
         const btnSpecial = document.getElementById('sel-btn-special');
@@ -7377,7 +7416,7 @@
         let isPointerDown = false;
         let pointerDownX = 0;
         let pointerDownY = 0;
-        const QUICK_TRANS_STORAGE_KEY = 'vocab_quick_trans_cache_v1';
+        const QUICK_TRANS_STORAGE_KEY = 'vocab_quick_trans_ctx_v1';
         const memoryCache = (() => {
           try {
             const raw = localStorage.getItem(QUICK_TRANS_STORAGE_KEY);
@@ -7387,6 +7426,19 @@
             return {};
           }
         })();
+        function hashShortStr(str) {
+          let h = 2166136261;
+          for (let i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+          }
+          return (h >>> 0).toString(36);
+        }
+        function makeLookupCacheKey(word, sentence) {
+          const w = (word || '').trim().toLowerCase();
+          const s = (sentence || '').replace(/\s+/g, ' ').trim().toLowerCase();
+          return s ? `${w}::${hashShortStr(s)}` : w;
+        }
         function persistQuickTrans(key, entry) {
           memoryCache[key] = entry;
           try {
@@ -7394,6 +7446,37 @@
             if (keys.length > 400) delete memoryCache[keys[0]];
             localStorage.setItem(QUICK_TRANS_STORAGE_KEY, JSON.stringify(memoryCache));
           } catch (_) {}
+        }
+
+        function renderPopupMeaning(germanTerm, payloadObj, fallbackWord) {
+          const cm = (payloadObj && (payloadObj.context_meaning_ar || payloadObj.arabic)) || '—';
+          const om = (payloadObj && payloadObj.other_meanings_ar) || '';
+          const lemma = (payloadObj && payloadObj.lemma) || '';
+          const isCtx = Boolean(payloadObj && payloadObj.is_contextual);
+
+          if (meaningBox) meaningBox.style.display = 'flex';
+          wordDeEl.textContent = germanTerm || fallbackWord;
+          wordArEl.textContent = cm;
+          if (ctxBadgeEl) {
+            ctxBadgeEl.textContent = isCtx ? 'في السياق' : 'معنى عام';
+            ctxBadgeEl.classList.toggle('is-fallback', !isCtx);
+            ctxBadgeEl.style.display = 'inline-block';
+          }
+          if (otherMeaningsEl) {
+            const notes = [];
+            if (om) notes.push(`معاني أخرى: ${om}`);
+            if (lemma && lemma.toLowerCase() !== String(fallbackWord || '').trim().toLowerCase()) {
+              notes.push(`الأصل: ${lemma}`);
+            }
+            if (notes.length > 0) {
+              otherMeaningsEl.textContent = notes.join('  •  ');
+              otherMeaningsEl.style.display = 'block';
+            } else {
+              otherMeaningsEl.textContent = '';
+              otherMeaningsEl.style.display = 'none';
+            }
+          }
+          repositionPopupIfVisible();
         }
 
         function hidePopup() {
@@ -7453,12 +7536,29 @@
           return Boolean(el.closest('#selection-popup, #vocab-clips-drawer, #vocab-assistant-drawer, #auto-review-dock, header, input, textarea, select'));
         }
 
+        function extractSentenceAroundWord(fullText, targetWord) {
+          const cleanFull = String(fullText || '').replace(/\s+/g, ' ').trim();
+          if (!cleanFull) return '';
+          if (cleanFull.length <= 300 && !/[.!?]/.test(cleanFull)) return cleanFull;
+          const idx = cleanFull.toLowerCase().indexOf(String(targetWord || '').trim().toLowerCase());
+          if (idx < 0) return cleanFull.slice(0, 300).trim();
+          let s = idx;
+          let e = idx + String(targetWord || '').trim().length;
+          while (s > 0 && !/[.!?\n]/.test(cleanFull[s - 1])) s--;
+          while (e < cleanFull.length && !/[.!?\n]/.test(cleanFull[e])) e++;
+          const sent = cleanFull.slice(s, e).trim();
+          return sent.length > 300 ? sent.slice(0, 300).trim() : sent;
+        }
+
         function extractSentenceFromNode(node, fallbackText) {
           const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+          if (node && node.nodeType === Node.TEXT_NODE && node.textContent && /[.!?\n]/.test(node.textContent)) {
+            return extractSentenceAroundWord(node.textContent, fallbackText);
+          }
           if (el) {
             const sentenceEl = el.closest('p, li, .font-german, .vocab-card, td');
             if (sentenceEl) {
-              const s = (sentenceEl.textContent || '').trim();
+              const s = extractSentenceAroundWord(sentenceEl.textContent || '', fallbackText);
               if (s) return s;
             }
           }
@@ -7490,8 +7590,9 @@
           }
         }
 
-        async function fetchMeaningForPopup(rawText) {
+        async function fetchMeaningForPopup(rawText, rawContextSentence = '') {
           const text = (rawText || '').trim();
+          const contextSentence = String(rawContextSentence || '').replace(/\s+/g, ' ').trim().slice(0, 300);
           if (!text || !/[a-zA-ZäöüÄÖÜß]/.test(text)) {
             return;
           }
@@ -7508,53 +7609,57 @@
 
           if (meaningBox) meaningBox.style.display = 'flex';
           wordDeEl.textContent = text;
-          wordArEl.innerHTML = '<span class="sel-meaning-loading">⏳ جاري الترجمة...</span>';
+          wordArEl.innerHTML = '<span class="sel-meaning-loading">⏳ جاري الترجمة بالسياق...</span>';
+          if (ctxBadgeEl) ctxBadgeEl.style.display = 'none';
+          if (otherMeaningsEl) otherMeaningsEl.style.display = 'none';
           repositionPopupIfVisible();
 
           const cleanLower = text.toLowerCase();
+          const hasMultiWordCtx = contextSentence.split(' ').filter(Boolean).length >= 2 && contextSentence.toLowerCase() !== cleanLower;
+          const cacheKey = makeLookupCacheKey(text, hasMultiWordCtx ? contextSentence : '');
 
-          // 1. Check local session/memory cache
-          if (memoryCache[cleanLower]) {
-            const cached = memoryCache[cleanLower];
+          // 1. Check local session/memory cache (keyed by word + sentence hash)
+          if (memoryCache[cacheKey]) {
+            const cached = memoryCache[cacheKey];
             if (reqId !== lookupSeq) return;
-            currentLookupMeaning = cached.arabic || '';
-            wordDeEl.textContent = cached.german || text;
-            wordArEl.textContent = cached.arabic || '—';
-            repositionPopupIfVisible();
+            currentLookupMeaning = cached.context_meaning_ar || cached.arabic || '';
+            renderPopupMeaning(cached.german || text, cached, text);
             return;
           }
 
-          // 2. Fast check in loaded vocabItems (instant 0ms)
-          if (Array.isArray(vocabItems) && vocabItems.length > 0) {
+          // 2. Instant 0ms headword lookup ONLY when clicking isolated headword without a full sentence
+          if (!hasMultiWordCtx && Array.isArray(vocabItems) && vocabItems.length > 0) {
             const found = vocabItems.find(item => {
               const w = (item.word || '').trim().toLowerCase();
               const sw = (item.spokenWord || '').trim().toLowerCase();
               return w === cleanLower || sw === cleanLower;
             });
-              if (found && found.arabic) {
+            if (found && found.arabic) {
               const germanTerm = found.word || found.spokenWord || text;
               const arabicMeaning = found.arabic;
-              persistQuickTrans(cleanLower, { german: germanTerm, arabic: arabicMeaning });
+              const obj = { german: germanTerm, arabic: arabicMeaning, context_meaning_ar: arabicMeaning, other_meanings_ar: '', lemma: '', is_contextual: false };
+              persistQuickTrans(cacheKey, obj);
               if (reqId !== lookupSeq) return;
               currentLookupMeaning = arabicMeaning;
-              wordDeEl.textContent = germanTerm;
-              wordArEl.textContent = arabicMeaning;
-              repositionPopupIfVisible();
+              renderPopupMeaning(germanTerm, obj, text);
               return;
             }
           }
 
-          // 3. Fast SQLite + non-Gemini quick translate endpoint (~2ms cached / ~345ms uncached)
+          // 3. Context-aware Groq-first + SQLite cache + free fallback endpoint (ZERO Gemini)
           const timeoutId = setTimeout(() => {
             try { controller.abort(); } catch (_) {}
-          }, 5000);
+          }, 5500);
 
           beginLiveInteractive();
           try {
             const res = await fetch('/api/translate/quick', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text }),
+              body: JSON.stringify({
+                text,
+                context_sentence: hasMultiWordCtx ? contextSentence : ''
+              }),
               signal: controller.signal
             });
 
@@ -7565,12 +7670,19 @@
               if (reqId !== lookupSeq) return;
               const germanTerm = data.text || text;
               learnGenderFromGermanTerm(germanTerm);
-              const arabicMeaning = (data.arabic_meaning || '').trim();
+              const arabicMeaning = (data.context_meaning_ar || data.meaning_ar || data.arabic_meaning || '').trim();
               if (arabicMeaning) {
-                persistQuickTrans(cleanLower, { german: germanTerm, arabic: arabicMeaning });
+                const obj = {
+                  german: germanTerm,
+                  arabic: arabicMeaning,
+                  context_meaning_ar: arabicMeaning,
+                  other_meanings_ar: (data.other_meanings_ar || '').trim(),
+                  lemma: (data.lemma || '').trim(),
+                  is_contextual: Boolean(data.is_contextual)
+                };
+                persistQuickTrans(cacheKey, obj);
                 currentLookupMeaning = arabicMeaning;
-                wordDeEl.textContent = germanTerm;
-                wordArEl.textContent = arabicMeaning;
+                renderPopupMeaning(germanTerm, obj, text);
               } else {
                 currentLookupMeaning = '';
                 wordDeEl.textContent = germanTerm;
@@ -7595,14 +7707,16 @@
 
         function openToolbarForTarget(text, rect, sentence) {
           currentSourceSentence = sentence || text;
-          // Populate text first so measured popup width matches full toolbar
+          const sentKey = makeLookupCacheKey(text, (currentSourceSentence || '').split(' ').filter(Boolean).length >= 2 ? currentSourceSentence : '');
           if (meaningBox) meaningBox.style.display = 'flex';
           wordDeEl.textContent = text;
-          if (!memoryCache[text.toLowerCase()]) {
-            wordArEl.innerHTML = '<span class="sel-meaning-loading">⏳ جاري الترجمة...</span>';
+          if (!memoryCache[sentKey]) {
+            wordArEl.innerHTML = '<span class="sel-meaning-loading">⏳ جاري الترجمة بالسياق...</span>';
+            if (ctxBadgeEl) ctxBadgeEl.style.display = 'none';
+            if (otherMeaningsEl) otherMeaningsEl.style.display = 'none';
           }
           positionPopupAtRect(rect);
-          fetchMeaningForPopup(text);
+          fetchMeaningForPopup(text, currentSourceSentence);
         }
 
         function getWordRangeAtPoint(x, y) {

@@ -146,6 +146,8 @@
   const selMeaningBox = document.getElementById('sel-meaning-box');
   const selWordDe = document.getElementById('sel-word-de');
   const selWordAr = document.getElementById('sel-word-ar');
+  const selCtxBadge = document.getElementById('sel-ctx-badge');
+  const selOtherMeanings = document.getElementById('sel-other-meanings');
   const selBtnCopy = document.getElementById('sel-btn-copy');
   const selBtnClip = document.getElementById('sel-btn-clip');
   const selBtnSpecial = document.getElementById('sel-btn-special');
@@ -2606,10 +2608,11 @@
 
   function setupSelectionPopup() {
     let currentLookupWord = '';
+    let currentLookupSentence = '';
     let currentLookupAbort = null;
     let selectionDebounceTimer = null;
     let lastAnchorRect = null;
-    const COACH_QUICK_TRANS_KEY = 'coach_quick_trans_cache_v1';
+    const COACH_QUICK_TRANS_KEY = 'coach_quick_trans_ctx_v1';
     const quickTransMemory = (() => {
       try {
         const raw = localStorage.getItem(COACH_QUICK_TRANS_KEY);
@@ -2619,14 +2622,95 @@
         return {};
       }
     })();
-    function saveQuickTransLocal(key, meaning) {
-      if (!key || !meaning) return;
-      quickTransMemory[key] = meaning;
+    function hashShortStr(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(36);
+    }
+    function makeLookupCacheKey(word, sentence) {
+      const w = (word || '').trim().toLowerCase();
+      const s = (sentence || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      return s ? `${w}::${hashShortStr(s)}` : w;
+    }
+    function saveQuickTransLocal(key, payload) {
+      if (!key || !payload || !payload.context_meaning_ar) return;
+      quickTransMemory[key] = payload;
       try {
         const ks = Object.keys(quickTransMemory);
         if (ks.length > 400) delete quickTransMemory[ks[0]];
         localStorage.setItem(COACH_QUICK_TRANS_KEY, JSON.stringify(quickTransMemory));
       } catch (_) {}
+    }
+
+    function extractSentenceAroundOffsets(fullText, startOffset, endOffset) {
+      const txt = String(fullText || '');
+      if (!txt) return '';
+      let s = Math.max(0, startOffset);
+      let e = Math.min(txt.length, Math.max(s, endOffset));
+      while (s > 0 && !/[.!?\n]/.test(txt[s - 1])) s--;
+      while (e < txt.length && !/[.!?\n]/.test(txt[e])) e++;
+      const sentence = txt.slice(s, e).replace(/\s+/g, ' ').trim();
+      return sentence.length > 300 ? sentence.slice(0, 300).trim() : sentence;
+    }
+
+    function extractSentenceFromSelectionOrNode(node, selectedText) {
+      const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+      if (node && node.nodeType === Node.TEXT_NODE && node.textContent) {
+        const rawNode = node.textContent;
+        const idx = rawNode.toLowerCase().indexOf((selectedText || '').toLowerCase());
+        if (idx >= 0 && /[.!?\n]/.test(rawNode)) {
+          return extractSentenceAroundOffsets(rawNode, idx, idx + selectedText.length);
+        }
+      }
+      if (el) {
+        const blockEl = el.closest('.de-text, .rendered-text, .clip-text, .turn-text, .example-box, p, li, .coach-card, div');
+        if (blockEl) {
+          const full = (blockEl.textContent || '').replace(/\s+/g, ' ').trim();
+          if (full) {
+            if (full.length <= 300 && !/[.!?]/.test(full)) return full;
+            const idx = full.toLowerCase().indexOf((selectedText || '').toLowerCase());
+            if (idx >= 0) return extractSentenceAroundOffsets(full, idx, idx + selectedText.length);
+            return full.slice(0, 300).trim();
+          }
+        }
+      }
+      return '';
+    }
+
+    function renderMeaningInPopup(germanTerm, meaningObj, selectedWordRaw) {
+      const cm = (meaningObj && (meaningObj.context_meaning_ar || meaningObj.meaning_ar || meaningObj.arabic_meaning)) || '—';
+      const om = (meaningObj && meaningObj.other_meanings_ar) || '';
+      const lemma = (meaningObj && meaningObj.lemma) || '';
+      const isCtx = Boolean(meaningObj && meaningObj.is_contextual);
+
+      if (selMeaningBox && selWordDe && selWordAr) {
+        selMeaningBox.style.display = 'flex';
+        selWordDe.textContent = germanTerm || selectedWordRaw;
+        selWordAr.textContent = cm;
+        if (selCtxBadge) {
+          selCtxBadge.textContent = isCtx ? 'في السياق' : 'معنى عام';
+          selCtxBadge.classList.toggle('is-fallback', !isCtx);
+          selCtxBadge.style.display = 'inline-block';
+        }
+        if (selOtherMeanings) {
+          const notes = [];
+          if (om) notes.push(`معاني أخرى: ${om}`);
+          if (lemma && lemma.toLowerCase() !== String(selectedWordRaw || '').trim().toLowerCase()) {
+            notes.push(`الأصل: ${lemma}`);
+          }
+          if (notes.length > 0) {
+            selOtherMeanings.textContent = notes.join('  •  ');
+            selOtherMeanings.style.display = 'block';
+          } else {
+            selOtherMeanings.textContent = '';
+            selOtherMeanings.style.display = 'none';
+          }
+        }
+        repositionPopupIfVisible();
+      }
     }
 
     // Helper: Position popup near bounding rect with accurate multi-line viewport clamping
@@ -2669,9 +2753,10 @@
       }
     }
 
-    // Helper: Fetch Arabic meaning for word or phrase
-    async function fetchMeaningForPopup(rawText) {
+    // Helper: Fetch contextual Arabic meaning for word or phrase
+    async function fetchMeaningForPopup(rawText, rawContext = '') {
       const text = (rawText || '').trim();
+      const contextSentence = String(rawContext || '').replace(/\s+/g, ' ').trim().slice(0, 300);
       if (!text || !/[a-zA-ZäöüÄÖÜß]/.test(text)) {
         if (selMeaningBox) selMeaningBox.style.display = 'none';
         return;
@@ -2684,32 +2769,33 @@
       currentLookupAbort = new AbortController();
 
       currentLookupWord = text;
+      currentLookupSentence = contextSentence;
       state.currentSelectedWord = text;
       state.currentSelectedMeaning = '';
 
       if (selMeaningBox && selWordDe && selWordAr) {
         selMeaningBox.style.display = 'flex';
         selWordDe.textContent = text;
-        selWordAr.innerHTML = '<span class="sel-meaning-loading">⏳ جاري البحث...</span>';
+        selWordAr.innerHTML = '<span class="sel-meaning-loading">⏳ جاري الترجمة بالسياق...</span>';
+        if (selCtxBadge) selCtxBadge.style.display = 'none';
+        if (selOtherMeanings) selOtherMeanings.style.display = 'none';
         repositionPopupIfVisible();
       }
 
       const cleanLower = text.toLowerCase();
+      const hasMultiWordCtx = contextSentence.split(' ').filter(Boolean).length >= 2;
+      const cacheKey = makeLookupCacheKey(text, hasMultiWordCtx ? contextSentence : '');
 
-      // 1. Instant 0ms localStorage + memory cache hit
-      if (quickTransMemory[cleanLower]) {
-        const cachedMeaning = quickTransMemory[cleanLower];
-        state.currentSelectedMeaning = cachedMeaning;
-        if (selMeaningBox && selWordDe && selWordAr) {
-          selWordDe.textContent = text;
-          selWordAr.textContent = cachedMeaning;
-          selMeaningBox.style.display = 'flex';
-          repositionPopupIfVisible();
-        }
+      // 1. Instant 0ms localStorage + memory cache hit (keyed by word + sentence hash)
+      if (quickTransMemory[cacheKey]) {
+        const cachedObj = quickTransMemory[cacheKey];
+        const cm = cachedObj.context_meaning_ar || '';
+        state.currentSelectedMeaning = cm;
+        renderMeaningInPopup(text, cachedObj, text);
         return;
       }
 
-      // 2. Fast check in session data: last correction errors or clips
+      // 2. Fallback hint from last correction errors (used only if API fails when multi-word context exists)
       let fastMeaning = '';
       if (state.lastCorrection && state.lastCorrection.errors) {
         const found = state.lastCorrection.errors.find(
@@ -2717,31 +2803,27 @@
                    (err.correction && err.correction.toLowerCase() === cleanLower)
         );
         if (found) {
-          fastMeaning = found.explanation_ar || found.right_ar || '';
+          fastMeaning = found.right_ar || found.explanation_ar || '';
         }
       }
-      if (fastMeaning) {
-        saveQuickTransLocal(cleanLower, fastMeaning);
+      if (!hasMultiWordCtx && fastMeaning) {
+        const obj = { context_meaning_ar: fastMeaning, other_meanings_ar: '', lemma: '', is_contextual: false };
+        saveQuickTransLocal(cacheKey, obj);
         state.currentSelectedMeaning = fastMeaning;
-        if (selMeaningBox && selWordDe && selWordAr) {
-          selWordDe.textContent = text;
-          selWordAr.textContent = fastMeaning;
-          selMeaningBox.style.display = 'flex';
-          repositionPopupIfVisible();
-        }
+        renderMeaningInPopup(text, obj, text);
         return;
       }
 
-      // 3. Near-instant SQLite + non-Gemini quick translation endpoint
+      // 3. Context-aware Groq-first + SQLite cache + free fallback endpoint (ZERO Gemini)
       beginLiveInteractive();
       const timeoutId = setTimeout(() => {
         try { if (currentLookupAbort) currentLookupAbort.abort(); } catch (_) {}
-      }, 5000);
+      }, 5500);
       try {
         const res = await fetch('/api/translate/quick', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text, context_sentence: hasMultiWordCtx ? contextSentence : '' }),
           signal: currentLookupAbort.signal,
         });
 
@@ -2750,22 +2832,24 @@
           if (currentLookupWord === text) {
             const germanTerm = data.text || text;
             learnGenderFromGermanTerm(germanTerm);
-            const rawAr = (data.arabic_meaning || '').trim();
-            const arabicMeaning = rawAr || fastMeaning || '—';
-            state.currentSelectedMeaning = rawAr || fastMeaning || '';
-            if (rawAr) saveQuickTransLocal(cleanLower, rawAr);
-
-            if (selMeaningBox && selWordDe && selWordAr) {
-              selWordDe.textContent = germanTerm;
-              selWordAr.textContent = arabicMeaning;
-              selMeaningBox.style.display = 'flex';
-              repositionPopupIfVisible();
-            }
+            const rawAr = (data.context_meaning_ar || data.meaning_ar || data.arabic_meaning || '').trim();
+            const finalAr = rawAr || fastMeaning || '';
+            state.currentSelectedMeaning = finalAr;
+            const viewObj = {
+              context_meaning_ar: finalAr || '—',
+              other_meanings_ar: (data.other_meanings_ar || '').trim(),
+              lemma: (data.lemma || '').trim(),
+              is_contextual: Boolean(data.is_contextual && rawAr),
+            };
+            if (rawAr) saveQuickTransLocal(cacheKey, viewObj);
+            renderMeaningInPopup(germanTerm, viewObj, text);
 
             // Sync with Section 3 inspector if open/available
             if (inspWordDe && inspWordAr && wordInspector) {
               inspWordDe.textContent = germanTerm;
-              inspWordAr.textContent = arabicMeaning && arabicMeaning !== '—' ? `— ${arabicMeaning}` : '';
+              inspWordAr.textContent = viewObj.context_meaning_ar && viewObj.context_meaning_ar !== '—'
+                ? `— ${viewObj.context_meaning_ar}`
+                : '';
               wordInspector.classList.add('show');
             }
           }
@@ -2773,19 +2857,15 @@
           selWordDe.textContent = text;
           selWordAr.textContent = '⏳ الحد المؤقت — أعد المحاولة بعد لحظات';
           repositionPopupIfVisible();
-        } else if (fastMeaning && selMeaningBox && selWordDe && selWordAr) {
-          selWordDe.textContent = text;
-          selWordAr.textContent = fastMeaning;
+        } else if (fastMeaning) {
           state.currentSelectedMeaning = fastMeaning;
-          repositionPopupIfVisible();
+          renderMeaningInPopup(text, { context_meaning_ar: fastMeaning, other_meanings_ar: '', lemma: '', is_contextual: false }, text);
         }
       } catch (err) {
         if (err.name === 'AbortError') return;
-        if (fastMeaning && selMeaningBox && selWordDe && selWordAr) {
-          selWordDe.textContent = text;
-          selWordAr.textContent = fastMeaning;
+        if (fastMeaning) {
           state.currentSelectedMeaning = fastMeaning;
-          repositionPopupIfVisible();
+          renderMeaningInPopup(text, { context_meaning_ar: fastMeaning, other_meanings_ar: '', lemma: '', is_contextual: false }, text);
         }
       } finally {
         clearTimeout(timeoutId);
@@ -2855,14 +2935,16 @@
       wordRange.setStart(textNode, start);
       wordRange.setEnd(textNode, end);
 
-      return { word: cleanWord, range: wordRange };
+      return { word: cleanWord, range: wordRange, textNode };
     }
 
     showPopupForElement = (el, word) => {
       if (!el) return;
       const rect = el.getBoundingClientRect();
+      const targetWord = word || el.textContent;
+      const contextSentence = extractSentenceFromSelectionOrNode(el, targetWord);
       positionPopupAtRect(rect);
-      fetchMeaningForPopup(word || el.textContent);
+      fetchMeaningForPopup(targetWord, contextSentence);
     };
 
     // 1. Selection Handler (Drag / Highlight anywhere)
@@ -2871,6 +2953,7 @@
       selectionDebounceTimer = setTimeout(() => {
         let text = '';
         let rect = null;
+        let contextSentence = '';
 
         const selection = window.getSelection();
         if (selection && !selection.isCollapsed && selection.toString().trim()) {
@@ -2878,6 +2961,7 @@
           try {
             const range = selection.getRangeAt(0);
             rect = range.getBoundingClientRect();
+            contextSentence = extractSentenceFromSelectionOrNode(range.commonAncestorContainer, text);
           } catch (_) {}
         } else if (document.activeElement === mainInput) {
           const sStart = mainInput.selectionStart;
@@ -2885,6 +2969,7 @@
           if (sStart !== sEnd) {
             text = mainInput.value.substring(sStart, sEnd).trim();
             rect = mainInput.getBoundingClientRect();
+            contextSentence = extractSentenceAroundOffsets(mainInput.value, sStart, sEnd);
           }
         }
 
@@ -2893,7 +2978,7 @@
         }
 
         positionPopupAtRect(rect);
-        fetchMeaningForPopup(text);
+        fetchMeaningForPopup(text, contextSentence);
       }, 150);
     });
 
@@ -2927,8 +3012,9 @@
             selection.addRange(wordInfo.range);
           } catch (_) {}
 
+          const contextSentence = extractSentenceFromSelectionOrNode(wordInfo.textNode, wordInfo.word);
           positionPopupAtRect(rect);
-          fetchMeaningForPopup(wordInfo.word);
+          fetchMeaningForPopup(wordInfo.word, contextSentence);
           if (/[a-zA-ZäöüÄÖÜß]/.test(wordInfo.word)) {
             speakGerman(wordInfo.word);
           }

@@ -629,6 +629,7 @@ class QuickTranslateRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=4000)
     source: str = Field(default="de")
     target: str = Field(default="ar")
+    context_sentence: str = Field(default="", max_length=1000)
 
 
 class DirectTranslateRequest(BaseModel):
@@ -639,11 +640,12 @@ class DirectTranslateRequest(BaseModel):
 
 @app.post("/api/translate/quick", tags=["Dictionary"])
 async def quick_translate_endpoint(payload: QuickTranslateRequest):
-    """Near-instant SQLite-cached quick translation without hitting Gemini quota."""
+    """Near-instant SQLite-cached & context-aware quick translation (Groq-first, ZERO Gemini)."""
     return await quick_translate_de_to_ar(
         payload.text,
         source_lang=payload.source or "de",
         target_lang=payload.target or "ar",
+        context_sentence=payload.context_sentence or "",
     )
 
 
