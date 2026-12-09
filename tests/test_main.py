@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 4
-    assert "v60" in html
+    assert "v61" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v60"
+    assert client.get("/api/version").json()["current_tag"] == "v61"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,10 +213,10 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v60"',
-        'data-src="/coach/?v=v60"',
-        'data-src="/en/vocab/?v=v60"',
-        'data-src="/en/coach/?v=v60"',
+        'data-src="/vocab/?v=v61"',
+        'data-src="/coach/?v=v61"',
+        'data-src="/en/vocab/?v=v61"',
+        'data-src="/en/coach/?v=v61"',
     ):
         assert expected_src in html
 
@@ -234,8 +234,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v60"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v60"
+    assert launch_app.get_current_version() == "v61"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v61"
 
 
 def test_portal_draggable_fab_and_vocab_autoreview_ui(client):
@@ -263,6 +263,9 @@ def test_portal_draggable_fab_and_vocab_autoreview_ui(client):
         "review-prep-modal",
         "vocab_review_prefs_v1",
         "/review-sentences/batch",
+        "review-batch-count-select",
+        "data-gen-from-here",
+        "vocab_gen_batch_count_v1",
     ):
         assert token in vocab_html
 

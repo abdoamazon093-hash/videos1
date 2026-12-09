@@ -25,12 +25,16 @@ from app import config as app_config
 from app.db import get_db
 from app.services.example_generator import CANDIDATE_MODELS, _clean_json_output
 from app.services.gemini_keys import (
+    GeminiRateLimitError,
     generate_with_key_rotation,
+    is_rate_limit_error,
     live_request_guard,
     parse_configured_keys,
 )
 
 logger = logging.getLogger("review_generator")
+
+GEMINI_RATE_LIMIT_SHORT_AR = "تم الوصول للحد المؤقت لـ Gemini، جرّب بعد دقيقة"
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 MAX_REVIEW_BATCH_SIZE = 5
@@ -147,6 +151,15 @@ def _call_groq_json(prompt: str, system_prompt: str) -> Optional[Dict[str, Any]]
     return None
 
 
+def _is_transient_quota_or_overload(err: Optional[Exception]) -> bool:
+    if err is None:
+        return False
+    if isinstance(err, GeminiRateLimitError) or is_rate_limit_error(err):
+        return True
+    s = str(err).upper()
+    return "503" in s or "UNAVAILABLE" in s or "OVERLOADED" in s
+
+
 def _call_gemini_json(prompt: str, system_prompt: str) -> Optional[Dict[str, Any]]:
     gemini_key = getattr(app_config, "GEMINI_API_KEY", "") or os.getenv("GEMINI_API_KEY", "")
     if not parse_configured_keys(gemini_key):
@@ -155,21 +168,36 @@ def _call_gemini_json(prompt: str, system_prompt: str) -> Optional[Dict[str, Any
     full_prompt = f"{system_prompt}\n\n{prompt}"
     config = types.GenerateContentConfig(
         response_mime_type="application/json",
-        temperature=0.3,
+        temperature=0.35,
     )
     with live_request_guard():
-        raw_text, _ = generate_with_key_rotation(
+        raw_text, err = generate_with_key_rotation(
             gemini_key,
             CANDIDATE_MODELS[:2],
-            lambda k: genai.Client(api_key=k, http_options=types.HttpOptions(timeout=8000)),
+            lambda k: genai.Client(api_key=k, http_options=types.HttpOptions(timeout=18000)),
             contents=full_prompt,
             config=config,
             logger_obj=logger,
+            raise_on_rate_limit=False,
         )
     if not raw_text:
+        if _is_transient_quota_or_overload(err):
+            raise GeminiRateLimitError(GEMINI_RATE_LIMIT_SHORT_AR)
         return None
     parsed = json.loads(_strip_think_and_fences(raw_text))
     return parsed if isinstance(parsed, dict) else None
+
+
+def _call_llm_json_gemini_first(prompt: str, system_prompt: str) -> Tuple[Dict[str, Any], str]:
+    gemini_res = _call_gemini_json(prompt, system_prompt)
+    if gemini_res is not None:
+        return gemini_res, "gemini"
+
+    groq_res = _call_groq_json(prompt, system_prompt)
+    if groq_res is not None:
+        return groq_res, "groq"
+
+    raise RuntimeError("تعذر توليد جمل المراجعة عبر Gemini حالياً. حاول مرة أخرى بعد قليل.")
 
 
 def _call_llm_json_groq_first(prompt: str, system_prompt: str) -> Tuple[Dict[str, Any], str]:
@@ -238,7 +266,10 @@ def _normalize_dedup_key(text: str) -> str:
 
 
 def _clean_clipboard_phrase(raw_text: str) -> str:
-    txt = re.sub(r"^[•\-\*→➜📌\d\.\)\s]+", "", str(raw_text or "")).strip()
+    txt = str(raw_text or "")
+    # Strip trailing/inline UI icons or separators copied accidentally (e.g. "mittels 🔊 —")
+    txt = re.sub(r"[🔊📌⭐🔁⚡▶◀⏹✕—–]+", " ", txt)
+    txt = re.sub(r"^[•\-\*→➜📌\d\.\)\s]+", "", txt).strip()
     txt = re.sub(r"\s+", " ", txt)
     if not txt or len(txt) < 2:
         return ""
@@ -296,9 +327,9 @@ def build_recycled_target_pool(
     coach_db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
-    Builds the strict deterministic Round-Robin target pool:
-    1. Part 1 (`starred`): all `is_special = 1` words in current document ordered by card position.
-    2. Part 2 (`clipboard`): practical 1-5 word phrases from german_coach.db `clips` (read-only URI),
+    Builds the deterministic Clipboard-First target pool:
+    1. Part 1 (`clipboard`): practical 1-5 word phrases from german_coach.db `clips` (read-only URI).
+    2. Part 2 (`starred`): `is_special = 1` words in current document ordered by card position,
        deduplicated against Part 1.
     3. Fallback ONLY if both empty: unmastered (`not is_learned`) words in document order.
     """
@@ -306,6 +337,14 @@ def build_recycled_target_pool(
     seen_keys: set[str] = set()
     starred_count = 0
     clipboard_count = 0
+
+    for clip in _fetch_clipboard_phrases_readonly(coach_db_path=coach_db_path):
+        key = _normalize_dedup_key(clip["headword"])
+        if not key or key in seen_keys:
+            continue
+        seen_keys.add(key)
+        clipboard_count += 1
+        pool.append(clip)
 
     for row in ordered_rows:
         if not row.get("is_special"):
@@ -324,14 +363,6 @@ def build_recycled_target_pool(
                 "source": "starred",
             }
         )
-
-    for clip in _fetch_clipboard_phrases_readonly(coach_db_path=coach_db_path):
-        key = _normalize_dedup_key(clip["headword"])
-        if not key or key in seen_keys:
-            continue
-        seen_keys.add(key)
-        clipboard_count += 1
-        pool.append(clip)
 
     if not pool:
         for row in ordered_rows:
@@ -726,6 +757,51 @@ def has_high_example_overlap(sentence_de: str, existing_example: str) -> bool:
     return False
 
 
+def _sentence_contains_target_headword(sentence_de: str, target_word: str) -> bool:
+    """Verifies that the generated sentence actually uses the card's target word (never forgets it)."""
+    s_low = str(sentence_de or "").lower()
+    if not s_low:
+        return False
+    tw = str(target_word or "").lower().strip()
+    tw = re.sub(r"\([^)]*\)", " ", tw)
+    # Handle slash variants like "ab/kürzen" or "erfahren / erleben"
+    first_alt = tw.split(",")[0].strip()
+    if " / " in first_alt:
+        first_alt = first_alt.split(" / ")[0].strip()
+    # Strip article/reflexive helper tokens
+    tokens = [
+        tok for tok in re.findall(r"[a-zäöüß/]+", first_alt)
+        if tok not in {"der", "die", "das", "ein", "eine", "sich", "etwas", "jemandem", "jemanden", "jdm", "jdn"}
+    ]
+    if not tokens:
+        return True
+    for tok in tokens:
+        if "/" in tok:
+            # Separable verb like "ab/kürzen" -> accept whole ("abkürz") OR root after "/" ("kürz") + prefix
+            parts = [p for p in tok.split("/") if p]
+            joined = "".join(parts)
+            stem = parts[-1][: min(5, max(4, len(parts[-1]) - 1))] if parts else ""
+            pref = parts[0] if len(parts) > 1 else ""
+            if joined[: min(6, len(joined))] in s_low or (stem and pref and stem in s_low and re.search(rf"\b{re.escape(pref)}\b", s_low)):
+                continue
+            return False
+        root = tok[: min(6, max(4, len(tok) - 2))] if len(tok) >= 5 else tok
+        if tok in s_low or root in s_low:
+            continue
+        # Handle separable-verb inflections (e.g. abzuarbeiten, abgearbeitet, arbeitete ... ab)
+        sep_matched = False
+        for pfx in ("zurück", "zusammen", "vorbei", "auf", "aus", "bei", "ein", "mit", "nach", "vor", "ab", "an", "um", "zu"):
+            if tok.startswith(pfx) and len(tok) - len(pfx) >= 4:
+                base_stem = tok[len(pfx):][:4]
+                if base_stem in s_low and pfx in s_low:
+                    sep_matched = True
+                    break
+        if sep_matched:
+            continue
+        return False
+    return True
+
+
 def _sentence_contains_candidate(sentence_de: str, cand: Dict[str, Any], form: str) -> bool:
     s_low = str(sentence_de or "").lower()
     if not s_low:
@@ -963,7 +1039,7 @@ def _resolve_chosen_candidate(
 def _single_system_prompt() -> str:
     return (
         "Du bist ein muttersprachlicher Deutschlehrer (B2-Alltagssprache). "
-        "Schreibe genau EINEN lebendigen, idiomatischen deutschen Alltagssatz (7 bis 13 Wörter) "
+        "Schreibe genau EINEN kurzen, lebendigen deutschen Alltagssatz (7 bis 12 Wörter MAX) "
         "mit natürlicher arabischer Übersetzung. Antworte AUSSCHLIESSLICH als valides JSON."
     )
 
@@ -973,11 +1049,11 @@ def _single_user_prompt(spec: Dict[str, Any], retry_hint: str = "") -> str:
     return (
         f"Aufgabe:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
         f"Strenge Qualitätsregeln:\n"
-        f"1. Verwende das Zielwort 'headword' natürlich in einer klaren, echten Alltagssituation (Arbeit, Telefonat, Freunde, Bahn, Café).\n"
-        f"2. MAXIMAL EIN (1) Wiederholungswort aus 'candidates': Wähle GENAU den einen Kandidaten ('used_cand_id'), der inhaltlich wirklich natürlich passt. NIEMALS zwei Wiederholungswörter in denselben Satz stopfen!\n"
-        f"3. Natürlichkeit zuerst: Bewerte 'naturalness' (1-10). Wenn KEINER der Kandidaten ohne Zwang passt, setze 'used_cand_id': null.\n"
-        f"4. STRENGES KOPIER-VERBOT: 'forbidden_existing_example' ist TABU! Übernimm weder den Satzanfang (erste 2 Wörter), Hauptnomen noch die Situation daraus — erfinde eine völlig NEUE Situation mit anderem Subjekt.\n"
-        f"5. Knackig & echtes Deutsch: 7 bis 13 Wörter. KEINE steifen Floskeln ('keine Sorge'), KEINE Adverb-Häufungen ('ohnehin schon im Vorhinein').\n"
+        f"1. Verwende das Zielwort 'headword' natürlich in einer klaren Alltagssituation (Arbeit, Telefonat, Alltag, Café).\n"
+        f"2. MAXIMAL EIN (1) Wiederholungswort aus 'candidates': Wähle GENAU den einen Kandidaten ('used_cand_id'), der inhaltlich wirklich natürlich passt. NIEMALS zwei Wiederholungswörter zusammenstopfen!\n"
+        f"3. Kein Flickwerk: Bewerte 'naturalness' (1-10). Wenn KEINER der Kandidaten ohne Zwang passt, setze 'used_cand_id': null.\n"
+        f"4. STRENGES KOPIER-VERBOT: 'forbidden_existing_example' ist TABU! Übernimm weder Satzanfang (erste 2 Wörter), Hauptnomen noch Situation daraus — erfinde eine völlig NEUE Alltagssituation.\n"
+        f"5. Kurz & merkfähig: 7 bis 12 Wörter MAX, echtes gesprochenes Deutsch. KEINE steifen Floskeln ('keine Sorge'), KEINE Adverb-Häufungen ('ohnehin schon im Vorhinein').\n"
         f"6. Gib in 'recycled_form_in_sentence' die exakte gebeugte Form des WIEDERHOLUNGSWORTES ('used_cand_id') im Satz an (NICHT das Zielwort!).{extra}\n"
         f'Gib NUR dieses JSON zurück:\n'
         f'{{"sentence_de": "...", "sentence_ar": "...", "used_cand_id": 1, "recycled_form_in_sentence": "...", "naturalness": 9}}'
@@ -1047,15 +1123,21 @@ def get_or_create_word_review_sentence(
     sentence_de = ""
     sentence_ar = ""
     recycled_words: List[Dict[str, Any]] = []
-    provider = "groq"
+    provider = "gemini"
     retry_hint = ""
 
     for attempt in range(2):
-        parsed, provider = _call_llm_json_groq_first(_single_user_prompt(spec, retry_hint), system_prompt)
+        parsed, provider = _call_llm_json_gemini_first(_single_user_prompt(spec, retry_hint), system_prompt)
         s_de = str(parsed.get("sentence_de") or "").strip()
         s_ar = str(parsed.get("sentence_ar") or "").strip()
         if not s_de:
-            retry_hint = "Der Satz darf nicht leer sein und muss 7 bis 13 Wörter haben."
+            retry_hint = "Der Satz darf nicht leer sein und muss 7 bis 12 Wörter haben."
+            continue
+        if not _sentence_contains_target_headword(s_de, target["word"]):
+            retry_hint = (
+                f"Der letzte Satz '{s_de}' hat das Zielwort '{target['word']}' vergessen! "
+                f"Verwende '{target['word']}' unbedingt explizit im Satz!"
+            )
             continue
         if has_high_example_overlap(s_de, existing_example):
             retry_hint = (
@@ -1106,7 +1188,7 @@ def get_or_create_word_review_sentence(
 def _batch_system_prompt() -> str:
     return (
         "Du bist ein muttersprachlicher Deutschlehrer (B2-Alltagssprache). "
-        "Schreibe für JEDES Zielwort genau EINEN lebendigen, idiomatischen Alltagssatz (7 bis 13 Wörter) "
+        "Schreibe für JEDES Zielwort genau EINEN kurzen, lebendigen Alltagssatz (7 bis 12 Wörter MAX) "
         "mit natürlicher arabischer Übersetzung. Antworte AUSSCHLIESSLICH als valides JSON."
     )
 
@@ -1117,12 +1199,13 @@ def _batch_user_prompt(batch_specs: List[Dict[str, Any]], retry_hint: str = "") 
         f"Aufgabenliste ({len(batch_specs)} Wörter):\n"
         f"{json.dumps(batch_specs, ensure_ascii=False)}\n\n"
         f"Strenge Qualitätsregeln pro Eintrag:\n"
-        f"1. MAXIMAL EIN (1) Wiederholungswort aus 'candidates' ('used_cand_id'): Wähle den EINEN Kandidaten, der inhaltlich am besten passt. NIEMALS zwei Wiederholungswörter in einen Satz stopfen.\n"
-        f"2. KEINE Wiederholung innerhalb der Liste: Benutze NICHT dasselbe Wiederholungswort bei zwei Wörtern in dieser Aufgabenliste!\n"
-        f"3. Natürlichkeit zuerst: Bewerte 'naturalness' (1-10). Wenn kein Kandidat ohne Zwang passt, setze 'used_cand_id': null.\n"
-        f"4. STRENGES KOPIER-VERBOT: 'forbidden_existing_example' ist TABU! Übernimm weder den Satzanfang (erste 2 Wörter), Hauptnomen noch die Situation daraus — erfinde eine völlig NEUE Alltagssituation mit anderem Subjekt.\n"
-        f"5. 7 bis 13 Wörter pro Satz, lebendig und gesprochen; KEINE Adverb-Häufungen ('ohnehin schon im Vorhinein') und KEINE Floskeln ('keine Sorge').\n"
-        f"6. Gib in 'recycled_form_in_sentence' die exakte gebeugte Form des WIEDERHOLUNGSWORTES ('used_cand_id') im Satz an (NICHT das Zielwort!).{extra}\n"
+        f"1. ZWINGEND PFLICHT: Jeder Satz MUSS sein eigenes Zielwort 'headword' klar und deutlich enthalten (als Hauptverb, Nomen oder Ausdruck — NIEMALS weglassen!).\n"
+        f"2. MAXIMAL EIN (1) Wiederholungswort aus 'candidates' ('used_cand_id'): Wähle den EINEN Kandidaten, der inhaltlich wirklich natürlich zum 'headword' passt. NIEMALS zwei Wiederholungswörter zusammenstopfen!\n"
+        f"3. KEINE Wiederholung innerhalb der Liste: Benutze NICHT dasselbe Wiederholungswort bei zwei Wörtern in dieser Liste!\n"
+        f"4. Kein Flickwerk: Bewerte 'naturalness' (1-10). Wenn kein Kandidat natürlich zum 'headword' passt, setze 'used_cand_id': null.\n"
+        f"5. STRENGES KOPIER-VERBOT: 'forbidden_existing_example' ist TABU! Übernimm weder Satzanfang (erste 2 Wörter), Hauptnomen noch Situation daraus — erfinde eine völlig NEUE Alltagssituation.\n"
+        f"6. Kurz & merkfähig: 7 bis 12 Wörter MAX pro Satz, lebendig gesprochen; KEINE Adverb-Häufungen ('ohnehin schon im Vorhinein') und KEINE Floskeln ('keine Sorge').\n"
+        f"7. Gib in 'recycled_form_in_sentence' die exakte gebeugte Form des WIEDERHOLUNGSWORTES ('used_cand_id') im Satz an (NICHT das Zielwort!).{extra}\n"
         f'Gib NUR dieses JSON zurück:\n'
         f'{{"items": [{{"word_id": 1, "sentence_de": "...", "sentence_ar": "...", "used_cand_id": 1, "recycled_form_in_sentence": "...", "naturalness": 9}}]}}'
     )
@@ -1234,7 +1317,7 @@ def get_or_create_word_review_sentences_batch(
             }
         )
 
-    parsed, provider = _call_llm_json_groq_first(_batch_user_prompt(batch_specs), _batch_system_prompt())
+    parsed, provider = _call_llm_json_gemini_first(_batch_user_prompt(batch_specs), _batch_system_prompt())
     raw_items = parsed.get("items") if isinstance(parsed.get("items"), list) else []
 
     accepted_by_wid: Dict[int, Tuple[str, str, List[Dict[str, Any]]]] = {}
@@ -1254,6 +1337,9 @@ def get_or_create_word_review_sentences_batch(
             s_de = str(entry.get("sentence_de") or "").strip()
             s_ar = str(entry.get("sentence_ar") or "").strip()
             if not s_de:
+                continue
+            target_hw = str(by_id[wid]["word"] or "")
+            if enforce_overlap and not _sentence_contains_target_headword(s_de, target_hw):
                 continue
             existing_ex = str(by_id[wid].get("existing_example") or "")
             if enforce_overlap and has_high_example_overlap(s_de, existing_ex):
@@ -1301,8 +1387,11 @@ def get_or_create_word_review_sentences_batch(
                     ],
                 }
             )
-        retry_hint = "Schreibe für diese Wörter völlig NEUE Alltagssätze ohne jede Ähnlichkeit zu 'forbidden_existing_example'."
-        parsed_retry, provider = _call_llm_json_groq_first(
+        retry_hint = (
+            "Schreibe für diese Wörter völlig NEUE Alltagssätze, verwende das eigene 'headword' "
+            "ZWINGEND in jedem Satz, und ohne jede Ähnlichkeit zu 'forbidden_existing_example'."
+        )
+        parsed_retry, provider = _call_llm_json_gemini_first(
             _batch_user_prompt(retry_specs, retry_hint),
             _batch_system_prompt(),
         )

@@ -11,6 +11,7 @@ from app.db import get_db
 from app.services.case_classifier import classify_case, split_synonyms_and_case
 from app.services.example_generator import generate_ai_example
 from app.services.fast_media import get_or_create_tts_audio, quick_translate_de_to_ar, translate_text_fast
+from app.services.gemini_keys import GeminiRateLimitError
 from app.services.review_generator import (
     get_cached_group_reviews,
     get_cached_word_review_sentences,
@@ -1228,7 +1229,7 @@ def create_or_get_review_sentences_batch_endpoint(
     document_id: int,
     req: BatchReviewSentencesRequest,
 ):
-    """Batch-generates up to 5 high-quality cached per-card review sentences in one Groq-first LLM call."""
+    """Batch-generates up to 5 high-quality cached per-card review sentences in one Gemini-first LLM call."""
     if not req.word_ids:
         return {
             "doc_id": document_id,
@@ -1247,6 +1248,8 @@ def create_or_get_review_sentences_batch_endpoint(
         )
     except KeyError:
         raise HTTPException(status_code=404, detail="Document not found")
+    except GeminiRateLimitError as rle:
+        raise HTTPException(status_code=429, detail=str(rle))
     except Exception as e:
         logger.warning(f"Batch review sentence generation failed for doc_id={document_id}: {e}")
         raise HTTPException(status_code=503, detail=str(e))
@@ -1258,7 +1261,7 @@ def create_or_get_word_review_sentence_endpoint(
     force_refresh: bool = Query(default=False),
     sort: str = Query(default="alpha"),
 ):
-    """Returns cached per-card difficult-word review sentence or generates via Groq-first."""
+    """Returns cached per-card difficult-word review sentence or generates via Gemini-first."""
     try:
         return get_or_create_word_review_sentence(
             word_id=word_id,
@@ -1267,6 +1270,8 @@ def create_or_get_word_review_sentence_endpoint(
         )
     except KeyError:
         raise HTTPException(status_code=404, detail="Word not found")
+    except GeminiRateLimitError as rle:
+        raise HTTPException(status_code=429, detail=str(rle))
     except Exception as e:
         logger.warning(f"Word review sentence generation failed for word_id={word_id}: {e}")
         raise HTTPException(status_code=503, detail=str(e))

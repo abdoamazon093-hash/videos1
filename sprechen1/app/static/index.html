@@ -1932,12 +1932,25 @@
               id="review-prep-toggle-btn"
               type="button"
               class="h-7 px-2.5 text-[11px] font-extrabold rounded-md border border-amber-400/70 bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
-              title="تجهيز جمل المراجعة مسبقاً (10 كلمات في ضغطة واحدة) وعرض الإحصائيات"
+              title="تجهيز جمل المراجعة مسبقاً (5 كلمات في الدفعة بـ Gemini) وعرض الإحصائيات"
             >
               <span>⚡</span>
               <span>تجهيز الجمل</span>
               <span id="review-prep-count-pill" class="hidden text-[10px] font-black bg-slate-950/15 px-1 rounded"></span>
             </button>
+
+            <select
+              id="review-batch-count-select"
+              class="h-7 px-1.5 text-[11px] font-extrabold rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 text-amber-300 transition cursor-pointer shrink-0"
+              title="عدد الكلمات عند الضغط على ✨ ولّد من هنا"
+              aria-label="عدد الجمل للدفعة"
+            >
+              <option value="3">دفعة: 3</option>
+              <option value="5">دفعة: 5</option>
+              <option value="10" selected>دفعة: 10</option>
+              <option value="15">دفعة: 15</option>
+              <option value="20">دفعة: 20</option>
+            </select>
           </div>
 
           <!-- Library Inline Controls -->
@@ -2597,13 +2610,13 @@
   <div id="review-prep-modal" class="hidden fixed inset-0 z-[100020] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 no-print" dir="rtl">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
       <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="text-base">⚡</span>
-          <div>
-            <h3 class="text-sm font-black">تجهيز جمل المراجعة (التدوير المنظم)</h3>
-            <p class="text-[11px] text-slate-300">ربط الكلمات بكلمات ★ مميز + 📋 الحافظة بدون انتظار</p>
+          <div class="flex items-center gap-2">
+            <span class="text-base">⚡</span>
+            <div>
+              <h3 class="text-sm font-black">تجهيز جمل المراجعة (Gemini + الحافظة)</h3>
+              <p class="text-[11px] text-slate-300">توليد جمل مراجعة قصيرة بـ Gemini (5 كلمات في الدفعة) تربط كلمات 📋 الحافظة و★ مميز</p>
+            </div>
           </div>
-        </div>
         <button id="review-prep-close-btn" type="button" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer">✕</button>
       </div>
 
@@ -2636,7 +2649,7 @@
           </label>
           <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
             <input id="review-pref-lookahead" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500">
-            <span>تجهيز تلقائي في الخلفية لأول 5 كلمات قادمة أثناء التصفح</span>
+            <span>تجهيز تلقائي في الخلفية لأول 5 كلمات أثناء التصفح (متوقف افتراضياً لحماية الكوتا)</span>
           </label>
         </div>
 
@@ -2658,6 +2671,12 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Floating Non-Blocking Batch Review Streaming Pill -->
+  <div id="review-gen-floating-pill" class="hidden fixed bottom-16 right-4 z-[99990] bg-slate-900/95 text-white px-3.5 py-2 rounded-full shadow-2xl border border-amber-400/60 flex items-center gap-2.5 text-xs font-extrabold no-print" dir="rtl">
+    <span id="review-gen-floating-text">✨ Gemini: 0 / 0...</span>
+    <button id="review-gen-floating-stop-btn" type="button" class="px-2.5 py-0.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black cursor-pointer">⏹ إيقاف</button>
   </div>
 
   <!-- Universal App Toast -->
@@ -2684,8 +2703,10 @@
       let openExampleIds = new Set();
       let showAllExamples = false;
 
-      // Feature 2 & 3 State (Strictly SQLite-backed, on-demand + smart batch pre-gen)
+      // Feature 2 & 3 State (Strictly SQLite-backed, Gemini-first + chunked streaming)
       const REVIEW_PREFS_KEY = 'vocab_review_prefs_v1';
+      const GEN_BATCH_COUNT_KEY = 'vocab_gen_batch_count_v1';
+      const ALLOWED_GEN_BATCH_COUNTS = [3, 5, 10, 15, 20];
       let groupReviewCache = {};
       let openGroupReviewIndices = new Set();
       let loadingGroupReviewIndices = new Set();
@@ -2697,15 +2718,30 @@
       let reviewPrepAbort = false;
       let reviewLookaheadRunning = false;
       let reviewLookaheadTimer = null;
+      let genBatchCount = (() => {
+        const raw = parseInt(localStorage.getItem(GEN_BATCH_COUNT_KEY) || '10', 10);
+        return ALLOWED_GEN_BATCH_COUNTS.includes(raw) ? raw : 10;
+      })();
+      function getGenBatchCount() {
+        return ALLOWED_GEN_BATCH_COUNTS.includes(genBatchCount) ? genBatchCount : 10;
+      }
+      function updateAllGenFromHereButtons() {
+        const n = getGenBatchCount();
+        document.querySelectorAll('[data-gen-from-here]').forEach(btn => {
+          btn.title = `توليد جمل مراجعة لهذه الكلمة والـ ${n} كلمات القادمة بـ Gemini`;
+          const sp = btn.querySelector('span');
+          if (sp) sp.textContent = `✨ ولّد من هنا (${n})`;
+        });
+      }
       let reviewPrefs = (() => {
         try {
           const parsed = JSON.parse(localStorage.getItem(REVIEW_PREFS_KEY) || '{}');
           return {
-            autoShowReady: Boolean(parsed.autoShowReady),
-            autoLookahead: parsed.autoLookahead !== false
+            autoShowReady: parsed.autoShowReady !== false,
+            autoLookahead: Boolean(parsed.autoLookahead)
           };
         } catch (_) {
-          return { autoShowReady: false, autoLookahead: true };
+          return { autoShowReady: true, autoLookahead: false };
         }
       })();
 
@@ -5723,14 +5759,24 @@
               >
                 <span>${(showAllExamples || openExampleIds.has(item.id)) ? '🔼 إخفاء الأمثلة الإضافية' : 'إظهار أمثلة إضافية (A1–C1)'}</span>
               </button>
-              <button
-                type="button"
-                data-toggle-review-sentence="${item.id}"
-                class="py-0.5 px-2 rounded-md border border-slate-200 bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-800 font-bold flex items-center gap-1 transition cursor-pointer"
-                title="توليد أو عرض جملة مراجعة قصيرة تجمع الكلمة مع كلمة صعبة سابقة"
-              >
-                <span>🔁 جملة مراجعة${hasCachedReviewSent ? ' ✓' : ''}</span>
-              </button>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  data-gen-from-here="${item.id}"
+                  class="py-0.5 px-2 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-extrabold flex items-center gap-1 transition cursor-pointer"
+                  title="توليد جمل مراجعة لهذه الكلمة والـ ${getGenBatchCount()} كلمات القادمة بـ Gemini"
+                >
+                  <span>✨ ولّد من هنا (${getGenBatchCount()})</span>
+                </button>
+                <button
+                  type="button"
+                  data-toggle-review-sentence="${item.id}"
+                  class="py-0.5 px-2 rounded-md border border-slate-200 bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-800 font-bold flex items-center gap-1 transition cursor-pointer"
+                  title="توليد أو عرض جملة مراجعة قصيرة تجمع الكلمة مع كلمة صعبة سابقة"
+                >
+                  <span>🔁 جملة مراجعة${hasCachedReviewSent ? ' ✓' : ''}</span>
+                </button>
+              </div>
             </div>
             <div data-review-sentence-slot="${item.id}">${renderWordReviewSentenceBoxHTML(item)}</div>
           </article>
@@ -6558,7 +6604,17 @@
           return;
         }
 
-        // Feature 3: Optional Per-Card Difficult-Word Review Sentence toggle/refresh
+        // Feature 3: Generate review sentences starting from THIS card (+N) OR toggle/refresh
+        const genFromHereBtn = e.target.closest('[data-gen-from-here]');
+        if (genFromHereBtn) {
+          e.stopPropagation();
+          const wid = parseInt(genFromHereBtn.getAttribute('data-gen-from-here'), 10);
+          if (Number.isFinite(wid) && typeof generateReviewSentencesFromCard === 'function') {
+            generateReviewSentencesFromCard(wid);
+          }
+          return;
+        }
+
         const toggleReviewSentBtn = e.target.closest('[data-toggle-review-sentence]');
         if (toggleReviewSentBtn) {
           e.stopPropagation();
@@ -8531,6 +8587,98 @@
         }
       }
 
+      function updateFloatingReviewGenPill(visible, textMsg = '') {
+        const pill = document.getElementById('review-gen-floating-pill');
+        const txt = document.getElementById('review-gen-floating-text');
+        if (!pill) return;
+        pill.classList.toggle('hidden', !visible);
+        if (txt && textMsg) txt.textContent = textMsg;
+      }
+
+      async function generateReviewSentencesFromCard(startWordId) {
+        if (!currentDocumentId) return;
+        if (reviewPrepRunning) {
+          showToast('⏳ يوجد توليد قيد التشغيل حالياً — أوقفه أولاً أو انتظر قليلاً');
+          return;
+        }
+        const docId = currentDocumentId;
+        const list = (Array.isArray(currentFilteredItems) && currentFilteredItems.length > 0)
+          ? currentFilteredItems
+          : vocabItems;
+        const startIdx = list.findIndex(it => Number(it.id) === Number(startWordId));
+        if (startIdx < 0) return;
+
+        const batchN = getGenBatchCount();
+        const slice = list.slice(startIdx, startIdx + batchN);
+        const targets = slice.filter(it => !wordReviewSentenceCache[it.id] || wordReviewSentenceCache[it.id].error);
+
+        if (targets.length === 0) {
+          showToast('الجمل دي جاهزة بالفعل ✓');
+          return;
+        }
+
+        reviewPrepAbort = false;
+        const startCardNum = startIdx + 1;
+        setReviewPrepRunningUI(true, `✨ Gemini: 0 / ${targets.length} بدءاً من #${startCardNum}...`);
+        updateFloatingReviewGenPill(true, `✨ Gemini: 0 / ${targets.length} بدءاً من #${startCardNum}...`);
+        let processed = 0;
+
+        try {
+          for (let i = 0; i < targets.length; i += 5) {
+            if (reviewPrepAbort || String(docId) !== String(currentDocumentId)) break;
+            const chunkIds = targets.slice(i, i + 5).map(x => x.id);
+            const res = await fetch(`/api/documents/${docId}/review-sentences/batch`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                word_ids: chunkIds,
+                force_refresh: false,
+                sort: currentSort || 'alpha'
+              })
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || `HTTP ${res.status}`);
+            }
+            const payload = await res.json();
+            const map = payload.items || {};
+            Object.keys(map).forEach(widStr => {
+              const wid = parseInt(widStr, 10);
+              if (Number.isFinite(wid)) {
+                wordReviewSentenceCache[wid] = map[widStr];
+                hiddenWordReviewIds.delete(wid);
+                openWordReviewIds.add(wid);
+                applyReviewSentenceSlot(wid);
+              }
+            });
+            processed += chunkIds.length;
+            updateReviewPrepBadgeCount();
+            refreshReviewPrepStats();
+            const progMsg = `✨ Gemini: ${processed} / ${targets.length} بدءاً من #${startCardNum}...`;
+            setReviewPrepRunningUI(true, progMsg);
+            updateFloatingReviewGenPill(true, progMsg);
+
+            if (i + 5 < targets.length && !reviewPrepAbort) {
+              await new Promise(resolve => setTimeout(resolve, 1500));
+            }
+          }
+
+          if (reviewPrepAbort) {
+            setReviewPrepRunningUI(false, `⏹ تم الإيقاف بعد توليد ${processed} جملة.`);
+            showToast(`⏹ تم الإيقاف (${processed}/${targets.length})`);
+          } else {
+            setReviewPrepRunningUI(false, `✅ اكتمل توليد ${processed} جملة بدءاً من #${startCardNum}!`);
+            showToast(`✅ تم توليد ${processed} جملة مراجعة بدءاً من #${startCardNum}`);
+          }
+        } catch (err) {
+          const msg = (err && err.message) || 'تعذر التوليد';
+          setReviewPrepRunningUI(false, `⚠️ ${msg}`);
+          showToast(`⚠️ ${msg}`, 4000);
+        } finally {
+          updateFloatingReviewGenPill(false);
+        }
+      }
+
       function setReviewPrepRunningUI(running, statusMsg) {
         reviewPrepRunning = running;
         const next30Btn = document.getElementById('review-prep-next30-btn');
@@ -8604,9 +8752,11 @@
             const prov = payload.provider || 'groq';
             const ms = payload.elapsed_ms || 0;
             const doneText = stats ? ` (${stats.cached_count}/${stats.total_words})` : '';
-            setReviewPrepRunningUI(true, `⏳ تم تجهيز ${processed}/${targets.length}${doneText} • ${prov} (${ms}ms)`);
+            const progMsg = `⏳ تم تجهيز ${processed}/${targets.length}${doneText} • ${prov} (${ms}ms)`;
+            setReviewPrepRunningUI(true, progMsg);
+            updateFloatingReviewGenPill(true, progMsg);
             if (i + 5 < targets.length && !reviewPrepAbort) {
-              await new Promise(resolve => setTimeout(resolve, 1200));
+              await new Promise(resolve => setTimeout(resolve, 1500));
             }
           }
           if (reviewPrepAbort) {
@@ -8616,10 +8766,14 @@
           }
         } catch (err) {
           setReviewPrepRunningUI(false, `⚠️ توقف مؤقت: ${(err && err.message) || 'تعذر التوليد'}`);
+        } finally {
+          updateFloatingReviewGenPill(false);
         }
       }
 
       function initReviewPrepPanel() {
+        const batchSelect = document.getElementById('review-batch-count-select');
+        const floatingStopBtn = document.getElementById('review-gen-floating-stop-btn');
         const toggleBtn = document.getElementById('review-prep-toggle-btn');
         const modal = document.getElementById('review-prep-modal');
         const closeBtn = document.getElementById('review-prep-close-btn');
@@ -8629,6 +8783,24 @@
         const allBtn = document.getElementById('review-prep-all-btn');
         const regenBtn = document.getElementById('review-prep-regen-btn');
         const stopBtn = document.getElementById('review-prep-stop-btn');
+
+        if (batchSelect) {
+          batchSelect.value = String(getGenBatchCount());
+          batchSelect.addEventListener('change', () => {
+            const val = parseInt(batchSelect.value, 10);
+            if (ALLOWED_GEN_BATCH_COUNTS.includes(val)) {
+              genBatchCount = val;
+              try { localStorage.setItem(GEN_BATCH_COUNT_KEY, String(val)); } catch (_) {}
+              updateAllGenFromHereButtons();
+            }
+          });
+        }
+        if (floatingStopBtn) {
+          floatingStopBtn.addEventListener('click', () => {
+            reviewPrepAbort = true;
+            updateFloatingReviewGenPill(true, '⏹ جاري الإيقاف...');
+          });
+        }
 
         if (autoShowCb) {
           autoShowCb.checked = Boolean(reviewPrefs.autoShowReady);

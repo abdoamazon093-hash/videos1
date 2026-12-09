@@ -2331,7 +2331,19 @@ def test_tts_arabic_zero_gemini_and_caching(client, monkeypatch):
 def test_group_review_dialogue_cache_and_groq_first(client, monkeypatch):
     from app.services import review_generator
 
+    # Test dirty clipboard cleaning & target headword presence check
+    assert review_generator._clean_clipboard_phrase("mittels 🔊 —") == "mittels"
+    assert not review_generator._sentence_contains_target_headword(
+        "Nach dem Meeting war ich völlig ratlos.", "die Interaktion"
+    )
+    assert review_generator._sentence_contains_target_headword(
+        "Die gute Interaktion im Team hilft uns sehr.", "die Interaktion"
+    )
+
     words_res = client.get("/api/documents/1/words", params={"sort": "alpha"}).json()["words"]
+
+    # Mock LLM for single-card retry test:
+    # In isolated temp DB, words_res[1] == 'abarbeiten' so valid sentences include 'abarbeiten' or 'arbeite ... ab'.
     assert len(words_res) >= 20
     starred_early = words_res[1]["id"]
     learned_early = words_res[2]["id"]
@@ -2421,10 +2433,24 @@ def test_group_review_dialogue_cache_and_groq_first(client, monkeypatch):
             conn.execute("DELETE FROM user_progress WHERE word_id IN (?, ?)", (starred_early, learned_early))
 
 
-def test_word_review_sentence_cache_and_candidate_priority(client, monkeypatch):
+def test_word_review_sentence_cache_and_candidate_priority(client, monkeypatch, tmp_path):
     from app.services import review_generator
 
+    monkeypatch.setenv("COACH_DB_PATH", str(tmp_path / "missing_coach.db"))
+
+    # Test dirty clipboard cleaning & target headword presence check
+    assert review_generator._clean_clipboard_phrase("mittels 🔊 —") == "mittels"
+    assert not review_generator._sentence_contains_target_headword(
+        "Nach dem Meeting war ich völlig ratlos.", "die Interaktion"
+    )
+    assert review_generator._sentence_contains_target_headword(
+        "Die gute Interaktion im Team hilft uns sehr.", "die Interaktion"
+    )
+
     words_res = client.get("/api/documents/1/words", params={"sort": "alpha"}).json()["words"]
+
+    # Mock LLM for single-card retry test:
+    # In isolated temp DB, words_res[1] == 'abarbeiten' so valid sentences include 'abarbeiten' or 'arbeite ... ab'.
     target_id = words_res[0]["id"]
     starred_cand = words_res[3]["id"]
     learned_cand = words_res[4]["id"]
@@ -2448,7 +2474,7 @@ def test_word_review_sentence_cache_and_candidate_priority(client, monkeypatch):
     def fake_groq(prompt, system_prompt):
         groq_calls.append(prompt)
         return {
-            "sentence_de": "Wir besprechen das Thema morgen ruhig im Büro.",
+            "sentence_de": "Wir müssen diese Liste morgen ruhig im Büro abarbeiten.",
             "sentence_ar": "سنناقش الموضوع غداً بهدوء في المكتب.",
             "used_candidates": [
                 {"word_id": starred_cand, "headword": words_res[3]["word"], "form_in_sentence": "ruhig"},
@@ -2516,6 +2542,19 @@ def test_auto_review_and_review_ui_markers(client):
         "triggerSmartReviewLookahead",
         "★ مميز:",
         "📋 الحافظة:",
+        'id="review-batch-count-select"',
+        "vocab_gen_batch_count_v1",
+        "data-gen-from-here",
+        "✨ ولّد من هنا",
+        'id="review-gen-floating-pill"',
+        'id="review-gen-floating-stop-btn"',
+        '<option value="3">دفعة: 3</option>',
+        '<option value="5">دفعة: 5</option>',
+        '<option value="10" selected>دفعة: 10</option>',
+        '<option value="15">دفعة: 15</option>',
+        '<option value="20">دفعة: 20</option>',
+        "autoLookahead: Boolean(parsed.autoLookahead)",
+        "autoShowReady: parsed.autoShowReady !== false",
     ):
         assert token in html
     assert '<option value="1">صمت 1s</option>' in html
@@ -2528,7 +2567,19 @@ def test_round_robin_pool_and_batch_review_sentences(client, monkeypatch, tmp_pa
     import sqlite3
     from app.services import review_generator
 
+    # Test dirty clipboard cleaning & target headword presence check
+    assert review_generator._clean_clipboard_phrase("mittels 🔊 —") == "mittels"
+    assert not review_generator._sentence_contains_target_headword(
+        "Nach dem Meeting war ich völlig ratlos.", "die Interaktion"
+    )
+    assert review_generator._sentence_contains_target_headword(
+        "Die gute Interaktion im Team hilft uns sehr.", "die Interaktion"
+    )
+
     words_res = client.get("/api/documents/1/words", params={"sort": "alpha"}).json()["words"]
+
+    # Mock LLM for single-card retry test:
+    # In isolated temp DB, words_res[1] == 'abarbeiten' so valid sentences include 'abarbeiten' or 'arbeite ... ab'.
     assert len(words_res) >= 6
     target_ids = [w["id"] for w in words_res[:3]]
     starred_a = words_res[3]["id"]
@@ -2565,62 +2616,64 @@ def test_round_robin_pool_and_batch_review_sentences(client, monkeypatch, tmp_pa
 
     batch_calls = []
 
-    def fake_batch_groq(prompt, system_prompt):
+    def fake_batch_gemini(prompt, system_prompt):
         batch_calls.append(prompt)
         return {
             "items": [
                 {
                     "word_id": target_ids[0],
-                    "sentence_de": f"Er bleibt ruhig, obwohl {words_res[3]['word']} wichtig ist.",
-                    "sentence_ar": "يبقى هادئاً رغم الأهمية.",
+                    "sentence_de": "Man wirkt ratlos, wenn man alles allein abarbeiten muss.",
+                    "sentence_ar": "يبدو المرء حائراً عندما يضطر لإنجاز كل شيء وحده.",
                     "used_cand_id": 1,
-                    "form_in_sentence": words_res[3]["word"],
+                    "recycled_form_in_sentence": "ratlos",
                     "naturalness": 9,
                 },
                 {
                     "word_id": target_ids[1],
-                    "sentence_de": f"Wir sprechen heute mit {words_res[4]['word']} im Team.",
-                    "sentence_ar": "نتحدث اليوم مع الفريق.",
+                    "sentence_de": "Wir müssen uns bemühen, diese Aufgaben pünktlich abzuarbeiten.",
+                    "sentence_ar": "يجب أن نجتهد لإنجاز هذه المهام في موعدها.",
                     "used_cand_id": 1,
-                    "form_in_sentence": words_res[4]["word"],
+                    "recycled_form_in_sentence": "bemühen",
                     "naturalness": 9,
                 },
                 {
                     "word_id": target_ids[2],
-                    "sentence_de": "Man wirkt ratlos vor dem großen Projekt.",
-                    "sentence_ar": "يبدو المرء حائراً أمام المشروع.",
+                    "sentence_de": f"Er bleibt ruhig, obwohl man das Feuer abbrennen und {words_res[3]['word']} sieht.",
+                    "sentence_ar": "يبقى هادئاً رغم ذلك.",
                     "used_cand_id": 1,
-                    "form_in_sentence": "ratlos",
+                    "recycled_form_in_sentence": words_res[3]["word"],
                     "naturalness": 9,
                 },
             ]
         }
 
-    monkeypatch.setattr(review_generator, "_call_groq_json", fake_batch_groq)
-    monkeypatch.setattr(review_generator, "_call_gemini_json", lambda p, s: None)
+    monkeypatch.setattr(review_generator, "_call_gemini_json", fake_batch_gemini)
+    monkeypatch.setattr(review_generator, "_call_groq_json", lambda p, s: None)
 
     try:
         stats_res = client.get("/api/documents/1/review-sentences/stats?sort=alpha")
         assert stats_res.status_code == 200
         stats = stats_res.json()
         assert stats["total_words"] == len(words_res)
-        assert stats["starred_pool_count"] >= 2
-        assert stats["clipboard_pool_count"] == 2  # "ratlos" + "sich bemühen" (6+ word & dup excluded)
+        # Clipboard comes FIRST and deduplicates long_clip_dup (words_res[3]) so starred_pool_count == 1 (words_res[4])
+        assert stats["clipboard_pool_count"] == 3  # "ratlos", "sich bemühen", long_clip_dup
+        assert stats["starred_pool_count"] >= 1
 
-        # Verify strict Round-Robin order: starred first, then deduplicated clipboard
+        # Verify Clipboard-First ordering: first 2 items pull from clipboard, then starred
         r_batch = client.post(
             "/api/documents/1/review-sentences/batch",
             json={"word_ids": target_ids, "force_refresh": False, "sort": "alpha"},
         )
         assert r_batch.status_code == 200
         b1 = r_batch.json()
-        assert b1["provider"] == "groq"
+        assert b1["provider"] == "gemini"
         assert b1["generated_count"] == 3
         assert len(batch_calls) == 1
-        assert b1["items"][str(target_ids[0])]["recycled_words"][0]["source"] == "starred"
-        assert b1["items"][str(target_ids[1])]["recycled_words"][0]["source"] == "starred"
+        assert b1["items"][str(target_ids[0])]["recycled_words"][0]["source"] == "clipboard"
+        assert b1["items"][str(target_ids[0])]["recycled_words"][0]["headword"] == "ratlos"
+        assert b1["items"][str(target_ids[1])]["recycled_words"][0]["source"] == "clipboard"
+        assert b1["items"][str(target_ids[1])]["recycled_words"][0]["headword"] == "sich bemühen"
         assert b1["items"][str(target_ids[2])]["recycled_words"][0]["source"] == "clipboard"
-        assert b1["items"][str(target_ids[2])]["recycled_words"][0]["headword"] == "ratlos"
 
         # Second call returns all 3 from SQLite cache with 0 extra LLM calls
         r_batch2 = client.post(
@@ -2632,6 +2685,20 @@ def test_round_robin_pool_and_batch_review_sentences(client, monkeypatch, tmp_pa
         assert b2["cached_count"] == 3
         assert b2["generated_count"] == 0
         assert len(batch_calls) == 1
+
+        # Rate-limit error from Gemini returns clean 429 Arabic status message instead of hanging
+        from app.services.gemini_keys import GeminiRateLimitError
+
+        def raise_rl(_p, _s):
+            raise GeminiRateLimitError(review_generator.GEMINI_RATE_LIMIT_SHORT_AR)
+
+        monkeypatch.setattr(review_generator, "_call_gemini_json", raise_rl)
+        r_rl = client.post(
+            "/api/documents/1/review-sentences/batch",
+            json={"word_ids": [target_ids[0]], "force_refresh": True, "sort": "alpha"},
+        )
+        assert r_rl.status_code == 429
+        assert "تم الوصول للحد المؤقت لـ Gemini" in r_rl.json()["detail"]
     finally:
         with get_db() as conn:
             conn.execute(
@@ -2646,9 +2713,11 @@ def test_round_robin_pool_and_batch_review_sentences(client, monkeypatch, tmp_pa
             )
 
 
-def test_cooldown_window_copy_paste_guardrail_and_batch_cap(client, monkeypatch):
+def test_cooldown_window_copy_paste_guardrail_and_batch_cap(client, monkeypatch, tmp_path):
     import json
     from app.services import review_generator
+
+    monkeypatch.setenv("COACH_DB_PATH", str(tmp_path / "missing_coach.db"))
 
     # 1. Verify batch cap == 5 and zero 8b models
     assert review_generator.MAX_REVIEW_BATCH_SIZE == 5
@@ -2664,7 +2733,19 @@ def test_cooldown_window_copy_paste_guardrail_and_batch_cap(client, monkeypatch)
         "Wir können durch den Park abkürzen.",
     )
 
+    # Test dirty clipboard cleaning & target headword presence check
+    assert review_generator._clean_clipboard_phrase("mittels 🔊 —") == "mittels"
+    assert not review_generator._sentence_contains_target_headword(
+        "Nach dem Meeting war ich völlig ratlos.", "die Interaktion"
+    )
+    assert review_generator._sentence_contains_target_headword(
+        "Die gute Interaktion im Team hilft uns sehr.", "die Interaktion"
+    )
+
     words_res = client.get("/api/documents/1/words", params={"sort": "alpha"}).json()["words"]
+
+    # Mock LLM for single-card retry test:
+    # In isolated temp DB, words_res[1] == 'abarbeiten' so valid sentences include 'abarbeiten' or 'arbeite ... ab'.
     assert len(words_res) >= 12
     target_w = words_res[1]
     prev_w = words_res[0]
@@ -2705,18 +2786,18 @@ def test_cooldown_window_copy_paste_guardrail_and_batch_cap(client, monkeypatch)
                 "form_in_sentence": cands_w[1]["word"],
                 "naturalness": 9,
             }
-        # Retry returns fresh scenario AND tries to stuff 2 candidates via legacy field -> must cap at 1
+        # Retry returns fresh scenario including target 'abarbeiten' AND tries to stuff 2 candidates -> must cap at 1
         return {
-            "sentence_de": f"Nach dem Meeting blieb {cands_w[1]['word']} ruhig und hörte dem Chef genau zu.",
-            "sentence_ar": "بعد الاجتماع ظل هادئاً واستمع للمدير.",
+            "sentence_de": f"Nach dem Meeting wollte er die Liste trotz {cands_w[1]['word']} ruhig abarbeiten.",
+            "sentence_ar": "بعد الاجتماع أراد إنجاز القائمة بهدوء.",
             "used_candidates": [
                 {"word_id": cands_w[1]["id"], "headword": cands_w[1]["word"], "form_in_sentence": cands_w[1]["word"]},
                 {"word_id": cands_w[2]["id"], "headword": cands_w[2]["word"], "form_in_sentence": "genau"},
             ],
         }
 
-    monkeypatch.setattr(review_generator, "_call_groq_json", fake_single_with_copy_paste_then_fresh)
-    monkeypatch.setattr(review_generator, "_call_gemini_json", lambda p, s: None)
+    monkeypatch.setattr(review_generator, "_call_gemini_json", fake_single_with_copy_paste_then_fresh)
+    monkeypatch.setattr(review_generator, "_call_groq_json", lambda p, s: None)
 
     try:
         r = client.post(f"/api/words/{target_w['id']}/review-sentence?sort=alpha")
@@ -2740,10 +2821,12 @@ def test_cooldown_window_copy_paste_guardrail_and_batch_cap(client, monkeypatch)
             items = []
             for idx, wid in enumerate(batch_ids[:5]):
                 cand_word = cands_w[idx % 3]["word"]
+                w_row = next(x for x in words_res if x["id"] == wid)
+                clean_target = w_row["word"].replace("der ", "").replace("die ", "").replace("das ", "").replace("/", "")
                 items.append(
                     {
                         "word_id": wid,
-                        "sentence_de": f"Im Café hat der Kollege heute über {cand_word} offen gesprochen.",
+                        "sentence_de": f"Im Café konnte er {clean_target} mit {cand_word} gut verbinden.",
                         "sentence_ar": "تحدث الزميل بصراحة اليوم.",
                         "used_cand_id": 1,
                         "form_in_sentence": cand_word,
@@ -2752,13 +2835,14 @@ def test_cooldown_window_copy_paste_guardrail_and_batch_cap(client, monkeypatch)
                 )
             return {"items": items}
 
-        monkeypatch.setattr(review_generator, "_call_groq_json", fake_batch_cap)
+        monkeypatch.setattr(review_generator, "_call_gemini_json", fake_batch_cap)
         r_b = client.post(
             "/api/documents/1/review-sentences/batch",
             json={"word_ids": batch_ids, "force_refresh": True, "sort": "alpha"},
         )
         assert r_b.status_code == 200
         b_data = r_b.json()
+        assert b_data["provider"] == "gemini"
         assert len(b_data["items"]) <= 5
         for wid_str in b_data["items"]:
             assert len(b_data["items"][wid_str]["recycled_words"]) <= 1
