@@ -2555,6 +2555,18 @@ def test_auto_review_and_review_ui_markers(client):
         '<option value="20">دفعة: 20</option>',
         "autoLookahead: Boolean(parsed.autoLookahead)",
         "autoShowReady: parsed.autoShowReady !== false",
+        'id="word-jump-popover"',
+        'id="word-jump-input"',
+        'id="word-jump-buckets"',
+        'id="study-word-count-pill"',
+        "vocab_last_pos_v1",
+        "vocab_last_doc_id_v1",
+        "isRestoringPosition",
+        "jumpToCardIndex",
+        "renderWordJumpBuckets",
+        "vocab-card-jump-pulse",
+        "saveLastViewedPosition",
+        "resolveSavedCardIndex",
     ):
         assert token in html
     assert '<option value="1">صمت 1s</option>' in html

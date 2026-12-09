@@ -1769,6 +1769,14 @@
       color: #ffffff;
       transform: translateY(-0.5px);
     }
+    @keyframes vocabJumpPulse {
+      0% { box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.72), 0 10px 24px rgba(14, 165, 233, 0.25); border-color: #0ea5e9; }
+      100% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
+    }
+    .vocab-card-jump-pulse {
+      animation: vocabJumpPulse 1.5s ease-out;
+      border-color: #0284c7 !important;
+    }
 
     /* Feature 1: Auto-Review Player Dock & Active Card Highlight */
     .vocab-card.card-autoreview-active {
@@ -1986,7 +1994,40 @@
               📋
             </button>
           </div>
-          <span id="study-word-count-pill" class="text-[11px] font-bold text-sky-200 bg-slate-800 border border-slate-700 px-2 py-0.5 rounded-md whitespace-nowrap">0 كلمة</span>
+          <div id="word-jump-anchor" class="relative shrink-0">
+            <button
+              id="study-word-count-pill"
+              type="button"
+              aria-expanded="false"
+              aria-haspopup="true"
+              class="text-[11px] font-bold text-sky-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-sky-400 px-2 py-0.5 rounded-md whitespace-nowrap cursor-pointer transition flex items-center gap-1"
+              title="انتقال سريع إلى أي نطاق (كل 100 كلمة) أو رقم كلمة محدد"
+            >
+              <span id="study-word-count-text">0 كلمة</span>
+              <span class="text-[9px] text-sky-400">▾</span>
+            </button>
+            <div
+              id="word-jump-popover"
+              class="hidden absolute left-0 top-full mt-1.5 w-60 bg-slate-900 text-slate-100 border border-slate-700 rounded-xl shadow-2xl p-2.5 z-[100030] space-y-2"
+              dir="rtl"
+            >
+              <form id="word-jump-direct-form" class="flex items-center gap-1.5">
+                <input
+                  id="word-jump-input"
+                  type="number"
+                  min="1"
+                  placeholder="رقم #..."
+                  class="w-full h-7 px-2 text-xs font-bold bg-slate-800 text-white placeholder-slate-400 border border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-sky-400"
+                >
+                <button
+                  id="word-jump-go-btn"
+                  type="submit"
+                  class="h-7 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold shrink-0 cursor-pointer"
+                >اذهب</button>
+              </form>
+              <div id="word-jump-buckets" class="max-h-64 overflow-y-auto space-y-1 text-xs"></div>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -2927,6 +2968,11 @@
       const libUploadShortcutBtn = document.getElementById('lib-upload-shortcut-btn');
       const libClipsCountBadge = document.getElementById('lib-clips-count-badge');
       const studyWordCountPill = document.getElementById('study-word-count-pill');
+      const studyWordCountText = document.getElementById('study-word-count-text');
+      const LAST_POS_STORAGE_KEY = 'vocab_last_pos_v1';
+      const LAST_DOC_ID_V1_KEY = 'vocab_last_doc_id_v1';
+      let isRestoringPosition = false;
+      let scrollSaveTimer = null;
 
       const cardsContainer = document.getElementById('cards-container');
       const tableContainer = document.getElementById('table-container');
@@ -3127,7 +3173,7 @@
           await showLibraryView();
         } else {
           // If hash is completely empty (user opened the website freshly):
-          const lastDocId = localStorage.getItem('vocab_tutor_last_doc_id');
+          const lastDocId = localStorage.getItem(LAST_DOC_ID_V1_KEY) || localStorage.getItem('vocab_tutor_last_doc_id');
           if (lastDocId && lastDocId !== 'null' && lastDocId !== '') {
             window.location.hash = `#/doc/${lastDocId}`;
             return;
@@ -3352,7 +3398,12 @@
       // 2. STUDY VIEW FUNCTIONS (صفحة دراسة الملف المحدد)
       // ==========================================
       async function showStudyView(docId) {
+        isRestoringPosition = true;
         currentDocumentId = docId;
+        try {
+          localStorage.setItem('vocab_tutor_last_doc_id', String(docId));
+          localStorage.setItem(LAST_DOC_ID_V1_KEY, String(docId));
+        } catch (_) {}
         viewLibrary.classList.add('hidden');
         if (libraryInlineControls) libraryInlineControls.classList.add('hidden');
         if (studyInlineControls) studyInlineControls.classList.remove('hidden');
@@ -3360,7 +3411,7 @@
         viewStudy.classList.remove('hidden');
         setStudyDrawerOpen(false);
         updateTopChromeSpacer();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
         await loadDocumentWords(docId);
       }
 
@@ -3618,9 +3669,32 @@
           loadingWordReviewIds.clear();
           reviewPrepAbort = true;
           clearTimeout(reviewLookaheadTimer);
+          isRestoringPosition = true;
+          clearTimeout(scrollSaveTimer);
           renderList({ reset: true });
-          loadCachedReviewsForDocument(docId);
           pollDocumentEnrichmentStatus(docId);
+
+          const hasSearchQuery = Boolean((currentSearch || '').trim());
+          const savedPos = !hasSearchQuery ? getSavedPositionForDoc(docId) : null;
+          const restoreIdx = savedPos ? resolveSavedCardIndex(docId) : -1;
+
+          if (restoreIdx > 0) {
+            jumpToCardIndex(restoreIdx, { smooth: false, highlight: true, updateSaved: false });
+            await loadCachedReviewsForDocument(docId);
+            if (String(docId) === String(currentDocumentId) && !(currentSearch || '').trim()) {
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  jumpToCardIndex(restoreIdx, { smooth: false, highlight: false, updateSaved: false });
+                  setTimeout(() => { isRestoringPosition = false; }, 350);
+                });
+              });
+            } else {
+              isRestoringPosition = false;
+            }
+          } else {
+            await loadCachedReviewsForDocument(docId);
+            setTimeout(() => { isRestoringPosition = false; }, 200);
+          }
         } catch (e) {
           console.error('Error loading document words:', e);
         }
@@ -5788,7 +5862,7 @@
         const isSpecial = Boolean(item.is_special);
         const trClass = isSpecial ? 'bg-amber-50/70' : (isLearned ? 'bg-emerald-50/60' : 'hover:bg-slate-50');
         return `
-          <tr class="${trClass} transition">
+          <tr data-word-card="${item.id}" class="${trClass} transition">
             <td class="py-3 px-3 text-center align-top">
               <div class="font-extrabold text-slate-800 text-sm">#${itemNum}</div>
               <div class="text-[11px] text-slate-400">ص ${item.page}</div>
@@ -5872,10 +5946,173 @@
         `;
       }
 
+      function getSavedPositionsMap() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(LAST_POS_STORAGE_KEY) || '{}');
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function getSavedPositionForDoc(docId) {
+        if (!docId) return null;
+        const map = getSavedPositionsMap();
+        const entry = map[String(docId)];
+        return entry && typeof entry === 'object' ? entry : null;
+      }
+
+      function saveLastViewedPosition(docId, wordId, index) {
+        if (!docId || !Number.isFinite(index) || index < 0) return;
+        try {
+          const map = getSavedPositionsMap();
+          map[String(docId)] = {
+            wordId: Number.isFinite(Number(wordId)) ? Number(wordId) : null,
+            index: Number(index),
+            updatedAt: Date.now()
+          };
+          localStorage.setItem(LAST_POS_STORAGE_KEY, JSON.stringify(map));
+          localStorage.setItem(LAST_DOC_ID_V1_KEY, String(docId));
+          localStorage.setItem('vocab_tutor_last_doc_id', String(docId));
+        } catch (_) {}
+      }
+
+      function resolveSavedCardIndex(docId) {
+        const list = Array.isArray(currentFilteredItems) ? currentFilteredItems : [];
+        if (list.length === 0) return -1;
+        const saved = getSavedPositionForDoc(docId);
+        if (!saved) return -1;
+        if (saved.wordId != null) {
+          const byIdIdx = list.findIndex(it => Number(it.id) === Number(saved.wordId));
+          if (byIdIdx >= 0) return byIdIdx;
+        }
+        if (Number.isFinite(Number(saved.index))) {
+          return Math.max(0, Math.min(Number(saved.index), list.length - 1));
+        }
+        return -1;
+      }
+
+      function getCurrentVisibleCardIndex() {
+        const list = Array.isArray(currentFilteredItems) ? currentFilteredItems : [];
+        if (list.length === 0) return 0;
+        const stickyOffset = (topChromeWrapper ? topChromeWrapper.offsetHeight : 44) + 12;
+        const cards = document.querySelectorAll('#cards-container > [data-word-card], #table-body > [data-word-card]');
+        let bestIdx = -1;
+        let bestDist = Infinity;
+        for (const el of cards) {
+          const rect = el.getBoundingClientRect();
+          if (rect.height === 0 && rect.width === 0) continue;
+          if (rect.bottom < stickyOffset) continue;
+          const dist = Math.abs(rect.top - stickyOffset);
+          if (dist < bestDist) {
+            const wid = parseInt(el.getAttribute('data-word-card'), 10);
+            const idx = list.findIndex(it => Number(it.id) === wid);
+            if (idx >= 0) {
+              bestDist = dist;
+              bestIdx = idx;
+            }
+          }
+          if (rect.top > stickyOffset + 120) break;
+        }
+        if (bestIdx >= 0) return bestIdx;
+        const savedIdx = resolveSavedCardIndex(currentDocumentId);
+        return savedIdx >= 0 ? savedIdx : 0;
+      }
+
+      function jumpToCardIndex(targetIndex, options = {}) {
+        const { smooth = true, highlight = true, updateSaved = true } = options;
+        const list = Array.isArray(currentFilteredItems) ? currentFilteredItems : [];
+        if (list.length === 0) return false;
+        const idx = Math.max(0, Math.min(Number(targetIndex) || 0, list.length - 1));
+        const targetItem = list[idx];
+        if (!targetItem) return false;
+
+        const prevGuard = isRestoringPosition;
+        isRestoringPosition = true;
+        try {
+          const minNeeded = Math.min(list.length, idx + 11);
+          while (renderedItemsCount < minNeeded) {
+            const added = appendNextBatch(Math.max(INFINITE_BATCH_SIZE, minNeeded - renderedItemsCount));
+            if (!added) break;
+          }
+          const cardEl = document.querySelector(`[data-word-card="${targetItem.id}"]`);
+          if (cardEl) {
+            const stickyOffset = (topChromeWrapper ? topChromeWrapper.offsetHeight : 44) + 10;
+            const absTop = cardEl.getBoundingClientRect().top + window.scrollY - stickyOffset;
+            window.scrollTo({ top: Math.max(0, absTop), behavior: smooth ? 'smooth' : 'auto' });
+            if (highlight) {
+              document.querySelectorAll('.vocab-card-jump-pulse').forEach(el => el.classList.remove('vocab-card-jump-pulse'));
+              cardEl.classList.remove('vocab-card-jump-pulse');
+              void cardEl.offsetWidth;
+              cardEl.classList.add('vocab-card-jump-pulse');
+              setTimeout(() => cardEl.classList.remove('vocab-card-jump-pulse'), 1550);
+            }
+          }
+          if (updateSaved && currentDocumentId) {
+            saveLastViewedPosition(currentDocumentId, targetItem.id, idx);
+          }
+          return true;
+        } finally {
+          setTimeout(() => {
+            isRestoringPosition = prevGuard;
+          }, smooth ? 420 : 120);
+        }
+      }
+
+      function renderWordJumpBuckets() {
+        const container = document.getElementById('word-jump-buckets');
+        const inputEl = document.getElementById('word-jump-input');
+        if (!container) return;
+        const total = Array.isArray(currentFilteredItems) ? currentFilteredItems.length : 0;
+        if (inputEl) inputEl.max = String(Math.max(1, total));
+        if (total === 0) {
+          container.innerHTML = '<div class="text-slate-400 text-center py-2">لا توجد كلمات</div>';
+          return;
+        }
+        const currPos = getCurrentVisibleCardIndex() + 1;
+        const ranges = [];
+        if (total <= 100) {
+          ranges.push({ start: 1, end: total });
+          if (total > 50) {
+            ranges.push({ start: 1, end: 50, sub: true });
+            ranges.push({ start: 51, end: total, sub: true });
+          }
+        } else {
+          for (let s = 1; s <= total; s += 100) {
+            ranges.push({ start: s, end: Math.min(total, s + 99) });
+          }
+        }
+        container.innerHTML = ranges.map(r => {
+          const isActive = !r.sub && currPos >= r.start && currPos <= r.end;
+          return `
+            <button
+              type="button"
+              data-jump-card-pos="${r.start}"
+              class="w-full px-2.5 py-1.5 rounded-lg text-right font-bold flex items-center justify-between transition cursor-pointer ${
+                isActive
+                  ? 'bg-sky-600/30 border border-sky-400/70 text-sky-200'
+                  : 'bg-slate-800/70 hover:bg-slate-700 border border-slate-700/60 text-slate-200'
+              }"
+            >
+              <span>${r.start} – ${r.end}</span>
+              <span class="text-[10px] ${isActive ? 'text-sky-300 font-black' : 'text-slate-400'}">${isActive ? '● موقعك' : `#${r.start}`}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function closeWordJumpPopover() {
+        const pop = document.getElementById('word-jump-popover');
+        if (pop) pop.classList.add('hidden');
+        if (studyWordCountPill) studyWordCountPill.setAttribute('aria-expanded', 'false');
+      }
+
       function updateInfiniteStatusUI() {
         const total = currentFilteredItems.length;
         const loaded = Math.min(renderedItemsCount, total);
-        if (studyWordCountPill) {
+        if (studyWordCountText) {
+          studyWordCountText.textContent = `${total} كلمة`;
+        } else if (studyWordCountPill) {
           studyWordCountPill.textContent = `${total} كلمة`;
         }
         if (resultsCounter) {
@@ -8362,6 +8599,9 @@
         const item = currentFilteredItems[idx];
         clearAutoReviewHighlights();
         const cardEl = document.querySelector(`[data-word-card="${item.id}"]`);
+        if (currentDocumentId) {
+          saveLastViewedPosition(currentDocumentId, item.id, idx);
+        }
         if (cardEl) {
           cardEl.classList.add('card-autoreview-active');
           cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -8836,11 +9076,90 @@
         if (stopBtn) stopBtn.addEventListener('click', () => { reviewPrepAbort = true; });
       }
 
+      function initWordJumpAndPositionTracker() {
+        const pop = document.getElementById('word-jump-popover');
+        const directForm = document.getElementById('word-jump-direct-form');
+        const inputEl = document.getElementById('word-jump-input');
+        const bucketsEl = document.getElementById('word-jump-buckets');
+        const anchorEl = document.getElementById('word-jump-anchor');
+
+        if (studyWordCountPill && pop) {
+          studyWordCountPill.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = pop.classList.contains('hidden');
+            if (willOpen) {
+              renderWordJumpBuckets();
+              pop.classList.remove('hidden');
+              studyWordCountPill.setAttribute('aria-expanded', 'true');
+              if (inputEl) setTimeout(() => inputEl.focus(), 30);
+            } else {
+              closeWordJumpPopover();
+            }
+          });
+        }
+        if (pop) {
+          pop.addEventListener('click', (e) => e.stopPropagation());
+        }
+        if (bucketsEl) {
+          bucketsEl.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-jump-card-pos]');
+            if (!btn) return;
+            const pos1 = parseInt(btn.getAttribute('data-jump-card-pos'), 10);
+            closeWordJumpPopover();
+            if (Number.isFinite(pos1)) {
+              jumpToCardIndex(pos1 - 1, { smooth: true, highlight: true, updateSaved: true });
+            }
+          });
+        }
+        if (directForm && inputEl) {
+          directForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const raw = parseInt(inputEl.value, 10);
+            if (!Number.isFinite(raw) || raw < 1) return;
+            closeWordJumpPopover();
+            jumpToCardIndex(raw - 1, { smooth: true, highlight: true, updateSaved: true });
+          });
+        }
+        document.addEventListener('click', (e) => {
+          if (anchorEl && !anchorEl.contains(e.target)) {
+            closeWordJumpPopover();
+          }
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeWordJumpPopover();
+        });
+
+        // Update saved position when interacting directly with any card
+        document.body.addEventListener('click', (e) => {
+          const cardEl = e.target && e.target.closest ? e.target.closest('[data-word-card]') : null;
+          if (!cardEl || isRestoringPosition || !currentDocumentId || (currentSearch || '').trim()) return;
+          const wid = parseInt(cardEl.getAttribute('data-word-card'), 10);
+          const idx = currentFilteredItems.findIndex(it => Number(it.id) === wid);
+          if (idx >= 0) saveLastViewedPosition(currentDocumentId, wid, idx);
+        });
+
+        // Debounced scroll tracker guarded by isRestoringPosition
+        window.addEventListener('scroll', () => {
+          if (isRestoringPosition || !currentDocumentId || !viewStudy || viewStudy.classList.contains('hidden')) return;
+          if ((currentSearch || '').trim()) return;
+          clearTimeout(scrollSaveTimer);
+          scrollSaveTimer = setTimeout(() => {
+            if (isRestoringPosition || !currentDocumentId || !viewStudy || viewStudy.classList.contains('hidden')) return;
+            if ((currentSearch || '').trim()) return;
+            const idx = getCurrentVisibleCardIndex();
+            const item = currentFilteredItems[idx];
+            if (item) saveLastViewedPosition(currentDocumentId, item.id, idx);
+          }, 250);
+        }, { passive: true });
+      }
+
       // Initial Bootstrap
       setupStaticTopChromeObserver();
       setupSelectionPopup();
       initAutoReviewPlayer();
       initReviewPrepPanel();
+      initWordJumpAndPositionTracker();
       loadVocabClips();
       handleRouting();
     })();
