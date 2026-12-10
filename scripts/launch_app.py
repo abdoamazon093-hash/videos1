@@ -42,7 +42,7 @@ def get_current_version() -> str:
         val = vf.read_text(encoding="utf-8").strip()
         if val:
             return val
-    return "v62"
+    return "v63"
 
 
 def build_portal_launch_url() -> str:

@@ -13,12 +13,14 @@ from app.services.example_generator import generate_ai_example
 from app.services.fast_media import get_or_create_tts_audio, quick_translate_de_to_ar, translate_text_fast
 from app.services.gemini_keys import GeminiRateLimitError
 from app.services.review_generator import (
+    generate_missing_clip_sentences,
     get_cached_group_reviews,
     get_cached_word_review_sentences,
     get_or_create_group_review,
     get_or_create_word_review_sentence,
     get_or_create_word_review_sentences_batch,
     get_review_sentence_stats,
+    get_rotation_pool,
 )
 
 router = APIRouter(prefix="/api", tags=["vocabulary"])
@@ -61,6 +63,12 @@ class BatchReviewSentencesRequest(BaseModel):
     word_ids: List[int]
     force_refresh: bool = False
     sort: Optional[str] = "alpha"
+
+
+class GenerateMissingClipsRequest(BaseModel):
+    clip_key: Optional[str] = None
+    force: bool = False
+    doc_id: int = 1
 
 
 def german_sort_key(text: str):
@@ -1274,6 +1282,38 @@ def create_or_get_word_review_sentence_endpoint(
         raise HTTPException(status_code=429, detail=str(rle))
     except Exception as e:
         logger.warning(f"Word review sentence generation failed for word_id={word_id}: {e}")
+        raise HTTPException(status_code=503, detail=str(e))
+
+
+@router.get("/documents/{document_id}/rotation-pool")
+def get_document_rotation_pool_endpoint(
+    document_id: int,
+    source: str = Query(default="all"),
+    sort: str = Query(default="alpha"),
+):
+    """Returns the 0ms deterministic rotating review pool (Clipboard + Starred) for a document."""
+    try:
+        return get_rotation_pool(doc_id=document_id, source=source, sort=sort)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+
+@router.post("/rotation-pool/generate-missing-clips")
+def generate_missing_clips_endpoint(req: Optional[GenerateMissingClipsRequest] = None):
+    """Generates and permanently caches sentences ONLY for clipboard items missing an example (max 5/call)."""
+    payload = req or GenerateMissingClipsRequest()
+    try:
+        return generate_missing_clip_sentences(
+            doc_id=payload.doc_id,
+            clip_key=payload.clip_key,
+            force=payload.force,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke))
+    except GeminiRateLimitError as rle:
+        raise HTTPException(status_code=429, detail=str(rle))
+    except Exception as e:
+        logger.warning(f"Missing clip sentence generation failed: {e}")
         raise HTTPException(status_code=503, detail=str(e))
 
 

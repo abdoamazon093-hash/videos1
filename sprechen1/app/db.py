@@ -174,6 +174,7 @@ def init_db() -> None:
             )
             """
         )
+        _ensure_clipboard_item_sentences_table(conn)
 
         # Backfill grammatical_case for any existing vocabulary rows
         backfill_grammatical_cases(conn)
@@ -367,6 +368,93 @@ def save_cached_context_translation(
             )
     except Exception as e:
         logger.warning(f"Could not save context_word_translations entry: {e}")
+
+
+def _ensure_clipboard_item_sentences_table(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS clipboard_item_sentences (
+            clip_key TEXT PRIMARY KEY,
+            text_de TEXT NOT NULL,
+            meaning_ar TEXT DEFAULT '',
+            sentence_de TEXT NOT NULL,
+            sentence_ar TEXT NOT NULL,
+            provider TEXT DEFAULT 'gemini',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+
+
+def get_all_clipboard_item_sentences() -> dict[str, dict[str, str]]:
+    """Returns all permanently cached clipboard item sentences keyed by normalized clip_key."""
+    try:
+        conn = get_connection()
+        try:
+            _ensure_clipboard_item_sentences_table(conn)
+            rows = conn.execute(
+                """
+                SELECT clip_key, text_de, meaning_ar, sentence_de, sentence_ar, provider
+                FROM clipboard_item_sentences
+                """
+            ).fetchall()
+            out: dict[str, dict[str, str]] = {}
+            for r in rows:
+                k = str(r["clip_key"] or "").strip()
+                if not k:
+                    continue
+                out[k] = {
+                    "clip_key": k,
+                    "text_de": str(r["text_de"] or "").strip(),
+                    "meaning_ar": str(r["meaning_ar"] or "").strip(),
+                    "sentence_de": str(r["sentence_de"] or "").strip(),
+                    "sentence_ar": str(r["sentence_ar"] or "").strip(),
+                    "provider": str(r["provider"] or "gemini").strip(),
+                }
+            return out
+        finally:
+            conn.close()
+    except Exception:
+        return {}
+
+
+def save_clipboard_item_sentence(
+    clip_key: str,
+    text_de: str,
+    meaning_ar: str,
+    sentence_de: str,
+    sentence_ar: str,
+    provider: str = "gemini",
+) -> None:
+    """Persists a generated German+Arabic sentence for a clipboard item keyed by clip_key."""
+    key = " ".join((clip_key or "").split()).lower()
+    sent_de = " ".join((sentence_de or "").split())
+    if not key or not sent_de:
+        return
+    with get_db() as conn:
+        _ensure_clipboard_item_sentences_table(conn)
+        conn.execute(
+            """
+            INSERT INTO clipboard_item_sentences (
+                clip_key, text_de, meaning_ar, sentence_de, sentence_ar, provider
+            ) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(clip_key) DO UPDATE SET
+                text_de = excluded.text_de,
+                meaning_ar = excluded.meaning_ar,
+                sentence_de = excluded.sentence_de,
+                sentence_ar = excluded.sentence_ar,
+                provider = excluded.provider,
+                created_at = CURRENT_TIMESTAMP
+            """,
+            (
+                key,
+                " ".join((text_de or "").split()),
+                " ".join((meaning_ar or "").split()),
+                sent_de,
+                " ".join((sentence_ar or "").split()),
+                (provider or "gemini").strip(),
+            ),
+        )
 
 
 if __name__ == "__main__":

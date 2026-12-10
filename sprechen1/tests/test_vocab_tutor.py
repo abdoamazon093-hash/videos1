@@ -2531,30 +2531,23 @@ def test_auto_review_and_review_ui_markers(client):
         "clampAutoReviewPauseSec",
         "portal-zoom",
         "vocab_autoplay_prefs_v1",
-        "data-toggle-review-sentence",
         "buildGroupReviewStripHTML",
         "playTtsSegmentPromise",
-        'id="review-prep-toggle-btn"',
-        'id="review-prep-modal"',
-        "vocab_review_prefs_v1",
-        "/review-sentences/batch",
-        "/review-sentences/stats",
-        "triggerSmartReviewLookahead",
-        "★ مميز:",
-        "📋 الحافظة:",
-        'id="review-batch-count-select"',
-        "vocab_gen_batch_count_v1",
-        "data-gen-from-here",
-        "✨ ولّد من هنا",
-        'id="review-gen-floating-pill"',
-        'id="review-gen-floating-stop-btn"',
-        '<option value="3">دفعة: 3</option>',
-        '<option value="5">دفعة: 5</option>',
-        '<option value="10" selected>دفعة: 10</option>',
-        '<option value="15">دفعة: 15</option>',
-        '<option value="20">دفعة: 20</option>',
-        "autoLookahead: Boolean(parsed.autoLookahead)",
-        "autoShowReady: parsed.autoShowReady !== false",
+        'id="rotation-review-toggle-btn"',
+        'id="rotation-review-popover"',
+        "vocab_rotation_prefs_v1",
+        "/rotation-pool",
+        "/rotation-pool/generate-missing-clips",
+        "data-companion-review-slot",
+        "renderCompanionReviewBoxHTML",
+        "pickCompanionItemForCard",
+        "data-gen-clip-key",
+        "data-regen-clip-key",
+        'id="rot-prep-missing-btn"',
+        'id="rot-enabled-cb"',
+        'data-rot-source="clipboard"',
+        'data-rot-source="starred"',
+        "syncPoolOnReturn",
         'id="word-jump-popover"',
         'id="word-jump-input"',
         'id="word-jump-buckets"',
@@ -2951,6 +2944,170 @@ def test_contextual_quick_translate_cache_and_fallback(client, monkeypatch):
     finally:
         with get_db() as conn:
             conn.execute("DELETE FROM context_word_translations WHERE word = 'bloßer'")
+
+
+def test_rotation_pool_and_missing_clip_sentences(client, tmp_path, monkeypatch):
+    """Verifies 0ms rotation-pool endpoint (read-only clips + starred) and <=5 missing-clip generation with Gemini + Groq fallback."""
+    import json
+    import sqlite3
+    from app.services import review_generator
+
+    coach_db = tmp_path / "isolated_coach.db"
+    c_conn = sqlite3.connect(coach_db)
+    c_conn.execute(
+        """
+        CREATE TABLE clips (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            text TEXT NOT NULL,
+            arabic_meaning TEXT DEFAULT '',
+            examples_json TEXT DEFAULT '[]',
+            usage_meta_json TEXT DEFAULT ''
+        )
+        """
+    )
+    # 1. Clip with existing quick_example in usage_meta_json (should require 0 AI calls!)
+    c_conn.execute(
+        "INSERT INTO clips (text, arabic_meaning, examples_json, usage_meta_json) VALUES (?, ?, ?, ?)",
+        (
+            "ohnehin",
+            "على أي حال",
+            "[]",
+            json.dumps({
+                "quick_example": "Wir müssen das Formular ohnehin noch ausfüllen.",
+                "quick_example_ar": "يجب أن نملأ الاستمارة على أي حال.",
+            }, ensure_ascii=False),
+        ),
+    )
+    # 2. Clip with trailing UI icon & empty examples (needs_sentence=True)
+    c_conn.execute(
+        "INSERT INTO clips (text, arabic_meaning, examples_json, usage_meta_json) VALUES (?, ?, ?, ?)",
+        ("mittels\n🔊\n—", "بواسطة", "[]", "{}"),
+    )
+    # 3. Second missing clip to test batch <= 5 & caching
+    c_conn.execute(
+        "INSERT INTO clips (text, arabic_meaning, examples_json, usage_meta_json) VALUES (?, ?, ?, ?)",
+        ("bezüglich\n🔊", "بخصوص", "[]", "{}"),
+    )
+    # 4. Clip that also gets starred in doc 1 (should deduplicate cleanly!)
+    c_conn.execute(
+        "INSERT INTO clips (text, arabic_meaning, examples_json, usage_meta_json) VALUES (?, ?, ?, ?)",
+        ("abarbeiten", "ينجز بالتتابع", json.dumps([{"de": "Ich muss heute viele Mails abarbeiten.", "ar": "يجب أن أنجز رسائل كثيرة اليوم."}]), "{}"),
+    )
+    c_conn.commit()
+    c_conn.close()
+
+    monkeypatch.setenv("COACH_DB_PATH", str(coach_db))
+
+    with get_db() as conn:
+        words = conn.execute(
+            "SELECT id, word FROM vocabulary_words WHERE document_id = 1 ORDER BY id ASC LIMIT 2"
+        ).fetchall()
+        assert len(words) == 2
+        w_star_1 = words[0]
+        w_star_2 = words[1]
+        conn.execute("UPDATE vocabulary_words SET is_special = 1 WHERE id IN (?, ?)", (w_star_1["id"], w_star_2["id"]))
+        conn.execute(
+            "UPDATE vocabulary_words SET usage_meta_json = ? WHERE id = ?",
+            (json.dumps({"quick_example": "Der erste Punkt ist schon erledigt.", "quick_example_ar": "النقطة الأولى منجزة بالفعل."}), w_star_1["id"]),
+        )
+        conn.execute("DELETE FROM clipboard_item_sentences WHERE clip_key IN ('mittels', 'bezüglich')")
+
+    try:
+        # 1. Pool loads in 0ms without calling any LLM
+        pool_all = client.get("/api/documents/1/rotation-pool?source=all&sort=alpha")
+        assert pool_all.status_code == 200
+        pdata = pool_all.json()
+        keys = [it["key"] for it in pdata["items"]]
+        assert "ohnehin" in keys
+        assert "mittels" in keys
+        assert "bezüglich" in keys
+        # Cleaned UI icons
+        mittels_item = next(it for it in pdata["items"] if it["key"] == "mittels")
+        assert mittels_item["word_de"] == "mittels"
+        assert mittels_item["needs_sentence"] is True
+        ohnehin_item = next(it for it in pdata["items"] if it["key"] == "ohnehin")
+        assert ohnehin_item["needs_sentence"] is False
+        assert "ohnehin" in ohnehin_item["sentence_de"]
+        assert pdata["counts"]["missing_clip_sentences"] == 2
+        assert pdata["counts"]["total_starred"] >= 2
+
+        # Source filter checks
+        pool_clip_only = client.get("/api/documents/1/rotation-pool?source=clipboard").json()
+        assert all(it["source"] == "clipboard" for it in pool_clip_only["items"])
+        pool_star_only = client.get("/api/documents/1/rotation-pool?source=starred").json()
+        assert all(it["source"] == "starred" for it in pool_star_only["items"])
+
+        # 2. Generate missing clip sentences via mocked Gemini (first call)
+        gemini_calls = []
+        def fake_gemini(prompt, system_prompt):
+            gemini_calls.append(prompt)
+            return {
+                "items": [
+                    {
+                        "clip_key": "mittels",
+                        "sentence_de": "Wir senden den Bericht mittels E-Mail ans Team.",
+                        "sentence_ar": "نرسل التقرير بواسطة البريد الإلكتروني إلى الفريق.",
+                    },
+                    {
+                        "clip_key": "bezüglich",
+                        "sentence_de": "Ich habe eine Frage bezüglich des neuen Vertrags.",
+                        "sentence_ar": "لدي سؤال بخصوص العقد الجديد.",
+                    },
+                ]
+            }
+
+        monkeypatch.setattr(review_generator, "_call_gemini_json", fake_gemini)
+        gen_res = client.post("/api/rotation-pool/generate-missing-clips", json={"doc_id": 1})
+        assert gen_res.status_code == 200
+        gdata = gen_res.json()
+        assert gdata["provider"] == "gemini"
+        assert gdata["generated_count"] == 2
+        assert gdata["remaining_missing"] == 0
+        assert len(gemini_calls) == 1
+
+        # Pool now has 0 missing sentences in 0ms
+        pool_after = client.get("/api/documents/1/rotation-pool?source=all").json()
+        assert pool_after["counts"]["missing_clip_sentences"] == 0
+        mittels_after = next(it for it in pool_after["items"] if it["key"] == "mittels")
+        assert "E-Mail" in mittels_after["sentence_de"]
+
+        # Subsequent call without clip_key does 0 LLM calls
+        gen_noop = client.post("/api/rotation-pool/generate-missing-clips", json={"doc_id": 1})
+        assert gen_noop.status_code == 200
+        assert gen_noop.json()["generated_count"] == 0
+        assert gen_noop.json()["provider"] == "cache"
+        assert len(gemini_calls) == 1
+
+        # 3. Single clip regeneration falls back cleanly to Groq if Gemini hits rate limit
+        def fail_gemini_rate(*args, **kwargs):
+            raise review_generator.GeminiRateLimitError("rate limited")
+
+        monkeypatch.setattr(review_generator, "_call_gemini_json", fail_gemini_rate)
+        monkeypatch.setattr(
+            review_generator,
+            "_call_groq_json",
+            lambda p, sp: {
+                "items": [{
+                    "clip_key": "mittels",
+                    "sentence_de": "Die Daten werden mittels sicherer Verbindung übertragen.",
+                    "sentence_ar": "يتم نقل البيانات بواسطة اتصال آمن.",
+                }]
+            },
+        )
+        regen_res = client.post(
+            "/api/rotation-pool/generate-missing-clips",
+            json={"doc_id": 1, "clip_key": "mittels", "force": True},
+        )
+        assert regen_res.status_code == 200
+        rdata = regen_res.json()
+        assert rdata["provider"] == "groq"
+        assert rdata["generated_count"] == 1
+        assert "Verbindung" in rdata["items"][0]["sentence_de"]
+    finally:
+        with get_db() as conn:
+            conn.execute("UPDATE vocabulary_words SET is_special = 0 WHERE id IN (?, ?)", (w_star_1["id"], w_star_2["id"]))
+            conn.execute("UPDATE vocabulary_words SET usage_meta_json = '' WHERE id = ?", (w_star_1["id"],))
+            conn.execute("DELETE FROM clipboard_item_sentences WHERE clip_key IN ('mittels', 'bezüglich')")
 
 
 

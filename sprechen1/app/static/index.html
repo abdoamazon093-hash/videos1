@@ -1886,6 +1886,13 @@
       border-radius: 10px;
       padding: 8px 10px;
     }
+    .companion-review-strip {
+      margin-top: 6px;
+      background: linear-gradient(135deg, #fffbeb 0%, #f0fdfa 100%);
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 7px 10px;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -1936,29 +1943,60 @@
               <span>مراجعة تلقائية</span>
             </button>
 
-            <button
-              id="review-prep-toggle-btn"
-              type="button"
-              class="h-7 px-2.5 text-[11px] font-extrabold rounded-md border border-amber-400/70 bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
-              title="تجهيز جمل المراجعة مسبقاً (5 كلمات في الدفعة بـ Gemini) وعرض الإحصائيات"
-            >
-              <span>⚡</span>
-              <span>تجهيز الجمل</span>
-              <span id="review-prep-count-pill" class="hidden text-[10px] font-black bg-slate-950/15 px-1 rounded"></span>
-            </button>
+            <div id="rotation-review-anchor" class="relative shrink-0">
+              <button
+                id="rotation-review-toggle-btn"
+                type="button"
+                aria-expanded="false"
+                aria-haspopup="true"
+                class="h-7 px-2.5 text-[11px] font-extrabold rounded-md border border-teal-400/70 bg-teal-600 hover:bg-teal-500 text-white transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
+                title="شريط المراجعة الدورية الفوري لكلمات الحافظة والمميز (0ms)"
+              >
+                <span>🔁</span>
+                <span>مراجعة الحافظة</span>
+                <span id="rotation-review-count-pill" class="hidden text-[10px] font-black bg-slate-950/25 px-1 rounded">0</span>
+              </button>
+              <div
+                id="rotation-review-popover"
+                class="hidden absolute right-0 top-full mt-1.5 w-72 bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 p-3 z-[100025] text-xs space-y-2.5"
+                dir="rtl"
+              >
+                <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+                  <span class="font-black text-slate-900">🔁 المراجعة الدورية (0ms)</span>
+                  <div class="flex items-center gap-1.5 text-[11px] font-extrabold">
+                    <span id="rot-clip-stat" class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">📋 0</span>
+                    <span id="rot-starred-stat" class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">★ 0</span>
+                  </div>
+                </div>
 
-            <select
-              id="review-batch-count-select"
-              class="h-7 px-1.5 text-[11px] font-extrabold rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 text-amber-300 transition cursor-pointer shrink-0"
-              title="عدد الكلمات عند الضغط على ✨ ولّد من هنا"
-              aria-label="عدد الجمل للدفعة"
-            >
-              <option value="3">دفعة: 3</option>
-              <option value="5">دفعة: 5</option>
-              <option value="10" selected>دفعة: 10</option>
-              <option value="15">دفعة: 15</option>
-              <option value="20">دفعة: 20</option>
-            </select>
+                <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
+                  <input id="rot-enabled-cb" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+                  <span>إظهار المراجعة الدورية تحت كل كارت</span>
+                </label>
+
+                <div class="space-y-1">
+                  <div class="text-[11px] font-bold text-slate-500">المصدر:</div>
+                  <div class="grid grid-cols-3 gap-1">
+                    <button type="button" data-rot-source="all" class="rot-src-pill py-1 px-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition">الكل</button>
+                    <button type="button" data-rot-source="clipboard" class="rot-src-pill py-1 px-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition">الحافظة فقط</button>
+                    <button type="button" data-rot-source="starred" class="rot-src-pill py-1 px-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition">مميز فقط</button>
+                  </div>
+                </div>
+
+                <div class="space-y-1.5 pt-1 border-t border-slate-100">
+                  <div class="flex items-center gap-1.5">
+                    <button id="rot-prep-missing-btn" type="button" class="flex-1 py-1.5 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition cursor-pointer text-[11px]">
+                      ✨ جهّز جمل الحافظة الناقصة (<span id="rot-missing-count">0</span>)
+                    </button>
+                    <button id="rot-prep-stop-btn" type="button" class="hidden py-1.5 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold transition cursor-pointer text-[11px]">⏹ إيقاف</button>
+                  </div>
+                  <div id="rot-prep-status" class="hidden text-[11px] font-bold text-slate-600"></div>
+                  <button id="rot-refresh-btn" type="button" class="w-full py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold transition cursor-pointer text-[11px]">
+                    🔄 تحديث القائمة
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Library Inline Controls -->
@@ -2647,79 +2685,6 @@
     </div>
   </div>
 
-  <!-- Review Sentences Pre-Generation Modal -->
-  <div id="review-prep-modal" class="hidden fixed inset-0 z-[100020] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-3 no-print" dir="rtl">
-    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="text-base">⚡</span>
-            <div>
-              <h3 class="text-sm font-black">تجهيز جمل المراجعة (Gemini + الحافظة)</h3>
-              <p class="text-[11px] text-slate-300">توليد جمل مراجعة قصيرة بـ Gemini (5 كلمات في الدفعة) تربط كلمات 📋 الحافظة و★ مميز</p>
-            </div>
-          </div>
-        <button id="review-prep-close-btn" type="button" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer">✕</button>
-      </div>
-
-      <div class="p-4 space-y-3 text-xs">
-        <div class="grid grid-cols-2 gap-2">
-          <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200">
-            <div class="text-[11px] font-bold text-sky-700">الجمل الجاهزة في الملف</div>
-            <div id="review-prep-ready-stat" class="text-base font-black text-sky-950 mt-0.5">0 / 0</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
-            <div class="text-[11px] font-bold text-amber-800">قائمة التدوير المنظم</div>
-            <div id="review-prep-pool-stat" class="text-xs font-extrabold text-amber-950 mt-1">★ 0 | 📋 0</div>
-          </div>
-        </div>
-
-        <div id="review-prep-progress-wrap" class="space-y-1">
-          <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
-            <span id="review-prep-status-text">جاهز للتشغيل (5 كلمات عالية الجودة في الدفعة)</span>
-            <span id="review-prep-pct-text">0%</span>
-          </div>
-          <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-            <div id="review-prep-progress-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%;"></div>
-          </div>
-        </div>
-
-        <div class="space-y-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-          <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-            <input id="review-pref-autoshow" type="checkbox" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500">
-            <span>إظهار جمل المراجعة الجاهزة تلقائياً داخل كل كارت (0ms)</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-            <input id="review-pref-lookahead" type="checkbox" class="rounded border-slate-300 text-sky-600 focus:ring-sky-500">
-            <span>تجهيز تلقائي في الخلفية لأول 5 كلمات أثناء التصفح (متوقف افتراضياً لحماية الكوتا)</span>
-          </label>
-        </div>
-
-        <div class="grid grid-cols-1 gap-2 pt-1">
-          <button id="review-prep-next30-btn" type="button" class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black shadow-xs transition cursor-pointer">
-            ⚡ جهّز الـ 30 كلمة الجاية
-          </button>
-          <div class="flex items-center gap-2">
-            <button id="review-prep-all-btn" type="button" class="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold transition cursor-pointer">
-              🚀 جهّز كل الكلمات المتبقية
-            </button>
-            <button id="review-prep-stop-btn" type="button" class="hidden py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold transition cursor-pointer">
-              ⏹ إيقاف
-            </button>
-          </div>
-          <button id="review-prep-regen-btn" type="button" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-extrabold transition cursor-pointer">
-            🔄 إعادة توليد الجمل المخزنة بالمحرك الجديد
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Floating Non-Blocking Batch Review Streaming Pill -->
-  <div id="review-gen-floating-pill" class="hidden fixed bottom-16 right-4 z-[99990] bg-slate-900/95 text-white px-3.5 py-2 rounded-full shadow-2xl border border-amber-400/60 flex items-center gap-2.5 text-xs font-extrabold no-print" dir="rtl">
-    <span id="review-gen-floating-text">✨ Gemini: 0 / 0...</span>
-    <button id="review-gen-floating-stop-btn" type="button" class="px-2.5 py-0.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black cursor-pointer">⏹ إيقاف</button>
-  </div>
-
   <!-- Universal App Toast -->
   <div id="app-toast" class="fixed bottom-6 right-1/2 translate-x-1/2 z-[100010] hidden items-center gap-2 bg-slate-950/95 text-white px-4 py-2.5 rounded-full shadow-2xl border border-slate-700 text-xs font-bold transition-all no-print">
     <span id="app-toast-message"></span>
@@ -2744,62 +2709,35 @@
       let openExampleIds = new Set();
       let showAllExamples = false;
 
-      // Feature 2 & 3 State (Strictly SQLite-backed, Gemini-first + chunked streaming)
-      const REVIEW_PREFS_KEY = 'vocab_review_prefs_v1';
-      const GEN_BATCH_COUNT_KEY = 'vocab_gen_batch_count_v1';
-      const ALLOWED_GEN_BATCH_COUNTS = [3, 5, 10, 15, 20];
+      // Feature 2 & Instant Companion Rotation Pool State (0ms)
+      const ROTATION_PREFS_KEY = 'vocab_rotation_prefs_v1';
       let groupReviewCache = {};
       let openGroupReviewIndices = new Set();
       let loadingGroupReviewIndices = new Set();
-      let wordReviewSentenceCache = {};
-      let openWordReviewIds = new Set();
-      let hiddenWordReviewIds = new Set();
-      let loadingWordReviewIds = new Set();
-      let reviewPrepRunning = false;
-      let reviewPrepAbort = false;
-      let reviewLookaheadRunning = false;
-      let reviewLookaheadTimer = null;
-      let genBatchCount = (() => {
-        const raw = parseInt(localStorage.getItem(GEN_BATCH_COUNT_KEY) || '10', 10);
-        return ALLOWED_GEN_BATCH_COUNTS.includes(raw) ? raw : 10;
-      })();
-      function getGenBatchCount() {
-        return ALLOWED_GEN_BATCH_COUNTS.includes(genBatchCount) ? genBatchCount : 10;
-      }
-      function updateAllGenFromHereButtons() {
-        const n = getGenBatchCount();
-        document.querySelectorAll('[data-gen-from-here]').forEach(btn => {
-          btn.title = `توليد جمل مراجعة لهذه الكلمة والـ ${n} كلمات القادمة بـ Gemini`;
-          const sp = btn.querySelector('span');
-          if (sp) sp.textContent = `✨ ولّد من هنا (${n})`;
-        });
-      }
-      let reviewPrefs = (() => {
+      let rotationPoolItems = [];
+      let rotationPoolCounts = { total: 0, clipboard: 0, starred: 0, total_clipboard: 0, total_starred: 0, missing_clip_sentences: 0 };
+      let loadingClipKeys = new Set();
+      let rotationPrepRunning = false;
+      let rotationPrepAbort = false;
+      let lastPoolFocusSyncAt = 0;
+
+      let rotationPrefs = (() => {
         try {
-          const parsed = JSON.parse(localStorage.getItem(REVIEW_PREFS_KEY) || '{}');
+          const parsed = JSON.parse(localStorage.getItem(ROTATION_PREFS_KEY) || '{}');
+          const src = ['all', 'clipboard', 'starred'].includes(parsed.source) ? parsed.source : 'all';
           return {
-            autoShowReady: parsed.autoShowReady !== false,
-            autoLookahead: Boolean(parsed.autoLookahead)
+            enabled: parsed.enabled !== false,
+            source: src
           };
         } catch (_) {
-          return { autoShowReady: true, autoLookahead: false };
+          return { enabled: true, source: 'all' };
         }
       })();
 
-      function saveReviewPrefs() {
+      function saveRotationPrefs() {
         try {
-          localStorage.setItem(REVIEW_PREFS_KEY, JSON.stringify(reviewPrefs));
+          localStorage.setItem(ROTATION_PREFS_KEY, JSON.stringify(rotationPrefs));
         } catch (_) {}
-      }
-
-      function isWordReviewSentenceVisible(wid) {
-        if (openWordReviewIds.has(wid) || loadingWordReviewIds.has(wid)) return true;
-        if (hiddenWordReviewIds.has(wid)) return false;
-        return Boolean(
-          reviewPrefs.autoShowReady &&
-          wordReviewSentenceCache[wid] &&
-          !wordReviewSentenceCache[wid].error
-        );
       }
 
       // AI Examples State & Persistent Cache
@@ -3566,8 +3504,9 @@
           studyDocBadge.textContent = 'جارٍ التحميل...';
           studyMainTitle.textContent = 'جارٍ تحميل كلمات الملف...';
 
-          const [res] = await Promise.all([
+          const [res, poolRes] = await Promise.all([
             fetch(`/api/documents/${docId}/words`),
+            fetch(`/api/documents/${docId}/rotation-pool?source=${encodeURIComponent(rotationPrefs.source)}&sort=${encodeURIComponent(currentSort || 'alpha')}`, { cache: 'no-store' }).catch(() => null),
             ensureDocumentsLoaded()
           ]);
           if (!res.ok) {
@@ -3576,6 +3515,19 @@
             await showLibraryView();
             return;
           }
+
+          if (poolRes && poolRes.ok) {
+            try {
+              const pData = await poolRes.json();
+              rotationPoolItems = Array.isArray(pData.items) ? pData.items : [];
+              rotationPoolCounts = pData.counts || rotationPoolCounts;
+            } catch (_) {
+              rotationPoolItems = [];
+            }
+          } else {
+            rotationPoolItems = [];
+          }
+          updateRotationReviewUI();
 
           const data = await res.json();
           currentDocInfo = data.document;
@@ -3663,12 +3615,8 @@
           groupReviewCache = {};
           openGroupReviewIndices.clear();
           loadingGroupReviewIndices.clear();
-          wordReviewSentenceCache = {};
-          openWordReviewIds.clear();
-          hiddenWordReviewIds.clear();
-          loadingWordReviewIds.clear();
-          reviewPrepAbort = true;
-          clearTimeout(reviewLookaheadTimer);
+          loadingClipKeys.clear();
+          rotationPrepAbort = true;
           isRestoringPosition = true;
           clearTimeout(scrollSaveTimer);
           renderList({ reset: true });
@@ -3995,6 +3943,7 @@
 
           await loadVocabClips();
           broadcastClipsSync();
+          await loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
         } catch (err) {
           console.warn('Special sync error:', err);
           showToast('⚠️ تعذر مزامنة «مميز جداً» مع الحافظة.');
@@ -5396,102 +5345,186 @@
         return exDe ? cleanSpokenStreetAlt(exDe) : '';
       }
 
-      function updateReviewPrepBadgeCount() {
-        const pill = document.getElementById('review-prep-count-pill');
-        if (!pill) return;
-        const total = Array.isArray(vocabItems) ? vocabItems.length : 0;
-        const ready = Object.keys(wordReviewSentenceCache || {}).filter(k => {
-          const v = wordReviewSentenceCache[k];
-          return v && !v.error && v.sentence_de;
-        }).length;
-        if (total > 0) {
-          pill.textContent = `${ready}/${total}`;
-          pill.classList.remove('hidden');
-        } else {
-          pill.classList.add('hidden');
-        }
+      function normalizeCompanionCompareKey(str) {
+        let t = String(str || '').toLowerCase().trim();
+        t = t.replace(/[🔊📌⭐🔁⚡▶◀⏹✕—–•\*→➜]+/g, ' ').replace(/\s+/g, ' ').trim();
+        t = t.replace(/^(der|die|das)\s+/i, '').trim();
+        return t;
       }
 
-      function applyReviewSentenceSlot(wid) {
-        const item = vocabItems.find(x => x.id === wid);
-        if (!item) return;
-        const btnSpan = document.querySelector(`[data-toggle-review-sentence="${wid}"] span`);
-        if (btnSpan && wordReviewSentenceCache[wid] && !wordReviewSentenceCache[wid].error) {
-          btnSpan.textContent = '🔁 جملة مراجعة ✓';
-        }
-        const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
-        if (slot) slot.innerHTML = renderWordReviewSentenceBoxHTML(item);
-      }
+      function updateRotationReviewUI() {
+        const pill = document.getElementById('rotation-review-count-pill');
+        const clipStat = document.getElementById('rot-clip-stat');
+        const starredStat = document.getElementById('rot-starred-stat');
+        const missingEl = document.getElementById('rot-missing-count');
+        const prepBtn = document.getElementById('rot-prep-missing-btn');
+        const enabledCb = document.getElementById('rot-enabled-cb');
+        const total = rotationPoolCounts.total || rotationPoolItems.length || 0;
 
-      function refreshAllVisibleReviewSlots() {
-        document.querySelectorAll('[data-review-sentence-slot]').forEach(slot => {
-          const wid = parseInt(slot.getAttribute('data-review-sentence-slot'), 10);
-          if (Number.isFinite(wid)) applyReviewSentenceSlot(wid);
+        if (pill) {
+          if (total > 0) {
+            pill.textContent = String(total);
+            pill.classList.remove('hidden');
+          } else {
+            pill.classList.add('hidden');
+          }
+        }
+        if (clipStat) clipStat.textContent = `📋 ${rotationPoolCounts.total_clipboard ?? rotationPoolCounts.clipboard ?? 0}`;
+        if (starredStat) starredStat.textContent = `★ ${rotationPoolCounts.total_starred ?? rotationPoolCounts.starred ?? 0}`;
+        const missingCount = Number(rotationPoolCounts.missing_clip_sentences || 0);
+        if (missingEl) missingEl.textContent = String(missingCount);
+        if (prepBtn && !rotationPrepRunning) {
+          prepBtn.disabled = missingCount === 0;
+          prepBtn.classList.toggle('opacity-50', missingCount === 0);
+          prepBtn.classList.toggle('cursor-not-allowed', missingCount === 0);
+        }
+        if (enabledCb) enabledCb.checked = Boolean(rotationPrefs.enabled);
+
+        document.querySelectorAll('.rot-src-pill').forEach(btn => {
+          const isActive = btn.getAttribute('data-rot-source') === rotationPrefs.source;
+          btn.className = isActive
+            ? 'rot-src-pill py-1 px-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition bg-teal-600 text-white border-teal-600'
+            : 'rot-src-pill py-1 px-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
         });
       }
 
-      function scheduleSmartReviewLookahead(fromIndex = 0, delayMs = 280) {
-        if (!reviewPrefs.autoLookahead || reviewPrepRunning || reviewLookaheadRunning) return;
-        if (!currentDocumentId || !Array.isArray(currentFilteredItems) || currentFilteredItems.length === 0) return;
-        clearTimeout(reviewLookaheadTimer);
-        reviewLookaheadTimer = setTimeout(() => {
-          triggerSmartReviewLookahead(fromIndex);
-        }, delayMs);
+      function pickCompanionItemForCard(cardItem, cardIndex) {
+        if (!rotationPrefs.enabled) return null;
+        if (!Array.isArray(rotationPoolItems) || rotationPoolItems.length === 0) return null;
+        const len = rotationPoolItems.length;
+        let idx = ((Number(cardIndex || 0) % len) + len) % len;
+        let chosen = rotationPoolItems[idx];
+        const cardKey = normalizeCompanionCompareKey(cardItem ? (cardItem.spokenWord || cardItem.word) : '');
+        const chosenKey = normalizeCompanionCompareKey(chosen ? chosen.word_de : '');
+        if (cardKey && chosenKey && cardKey === chosenKey && len > 1) {
+          idx = (idx + 1) % len;
+          chosen = rotationPoolItems[idx];
+        }
+        if (!chosen) return null;
+        return {
+          item: chosen,
+          cyclePos: idx + 1,
+          cycleTotal: len
+        };
       }
 
-      async function triggerSmartReviewLookahead(fromIndex = 0) {
-        if (!reviewPrefs.autoLookahead || reviewPrepRunning || reviewLookaheadRunning) return;
-        if (!currentDocumentId || !viewStudy || viewStudy.classList.contains('hidden')) return;
-        if (typeof isLiveInteractiveBusy === 'function' && isLiveInteractiveBusy()) return;
+      function renderCompanionReviewBoxHTML(cardItem, cardIndex) {
+        if (!cardItem) return '';
+        const pick = pickCompanionItemForCard(cardItem, cardIndex);
+        if (!pick || !pick.item) return '';
+        const c = pick.item;
+        const isClip = c.source === 'clipboard';
+        const badgeCls = isClip
+          ? 'bg-teal-100 text-teal-900 border-teal-300'
+          : 'bg-amber-100 text-amber-900 border-amber-300';
+        const badgeLabel = isClip
+          ? `📋 الحافظة (${pick.cyclePos}/${pick.cycleTotal})`
+          : `★ مميز (${pick.cyclePos}/${pick.cycleTotal})`;
+        const isLoadingClip = isClip && loadingClipKeys.has(c.key);
+        const tokenEntries = c.word_de ? [{ term: c.word_de, cls: 'hl-recycled-word' }] : [];
 
-        const docId = currentDocumentId;
-        const missingIds = [];
-        const startIdx = Math.max(0, fromIndex);
-        const endIdx = Math.min(currentFilteredItems.length, startIdx + 20);
-        for (let i = startIdx; i < endIdx && missingIds.length < 5; i++) {
-          const it = currentFilteredItems[i];
-          if (it && !wordReviewSentenceCache[it.id] && !loadingWordReviewIds.has(it.id)) {
-            missingIds.push(it.id);
-          }
-        }
-        if (missingIds.length === 0) return;
+        return `
+          <div class="companion-review-strip space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full border shrink-0 ${badgeCls}">${badgeLabel}</span>
+                <span class="text-xs font-black font-german text-slate-900" dir="ltr">${escapeHTML(c.word_de)}</span>
+                ${c.meaning_ar ? `<span class="text-[11px] font-bold text-slate-600">— ${escapeHTML(c.meaning_ar)}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1 shrink-0 no-print">
+                ${c.sentence_de ? `<button type="button" data-speak-alt="${escapeHTML(c.sentence_de)}" class="text-xs px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-200 font-bold cursor-pointer" title="نطق الجملة">🔊</button>` : ''}
+                ${isClip && c.sentence_de ? `<button type="button" data-regen-clip-key="${escapeHTML(c.key)}" class="text-xs px-1.5 py-0.5 rounded bg-white hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold cursor-pointer" title="إعادة توليد جملة هذا العنصر">🔄</button>` : ''}
+              </div>
+            </div>
+            ${c.sentence_de ? `
+              <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed" dir="ltr">
+                ${highlightTokensSafeHTML(c.sentence_de, tokenEntries)}
+              </p>
+              ${c.sentence_ar ? `<p class="text-xs font-semibold text-slate-700 border-t border-slate-200/80 pt-1">${escapeHTML(c.sentence_ar)}</p>` : ''}
+            ` : `
+              <div class="flex items-center justify-between gap-2 pt-0.5">
+                <span class="text-[11px] font-semibold text-slate-500">لا توجد جملة مثال محفوظة لهذا العنصر بعد</span>
+                <button
+                  type="button"
+                  data-gen-clip-key="${escapeHTML(c.key)}"
+                  ${isLoadingClip ? 'disabled' : ''}
+                  class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer no-print ${isLoadingClip ? 'opacity-60 cursor-not-allowed' : ''}"
+                >${isLoadingClip ? '⏳ جاري التوليد...' : '✨ ولّد جملة'}</button>
+              </div>
+            `}
+          </div>
+        `;
+      }
 
-        reviewLookaheadRunning = true;
+      function refreshAllVisibleCompanionSlots() {
+        const indexById = new Map();
+        (currentFilteredItems || []).forEach((it, idx) => {
+          if (it) indexById.set(Number(it.id), idx);
+        });
+        document.querySelectorAll('[data-companion-review-slot]').forEach(slot => {
+          const wid = parseInt(slot.getAttribute('data-companion-review-slot'), 10);
+          if (!Number.isFinite(wid)) return;
+          const item = vocabItems.find(x => Number(x.id) === wid);
+          const cardIdx = indexById.has(wid) ? indexById.get(wid) : 0;
+          slot.innerHTML = item ? renderCompanionReviewBoxHTML(item, cardIdx) : '';
+        });
+      }
+
+      async function loadRotationPoolForDocument(docId, { preserveScroll = false } = {}) {
+        if (!docId) return null;
         try {
-          const res = await fetch(`/api/documents/${docId}/review-sentences/batch`, {
+          const qs = new URLSearchParams({
+            source: rotationPrefs.source || 'all',
+            sort: currentSort || 'alpha'
+          });
+          const res = await fetch(`/api/documents/${docId}/rotation-pool?${qs.toString()}`, { cache: 'no-store' });
+          if (!res.ok || String(docId) !== String(currentDocumentId)) return null;
+          const payload = await res.json();
+          const prevScrollY = preserveScroll ? window.scrollY : 0;
+          rotationPoolItems = Array.isArray(payload.items) ? payload.items : [];
+          rotationPoolCounts = payload.counts || rotationPoolCounts;
+          updateRotationReviewUI();
+          refreshAllVisibleCompanionSlots();
+          if (preserveScroll && Math.abs(window.scrollY - prevScrollY) > 4) {
+            window.scrollTo({ top: prevScrollY, behavior: 'auto' });
+          }
+          return payload;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      async function generateSingleClipSentence(clipKey, force = false) {
+        if (!clipKey || loadingClipKeys.has(clipKey)) return;
+        loadingClipKeys.add(clipKey);
+        refreshAllVisibleCompanionSlots();
+        try {
+          const res = await fetch('/api/rotation-pool/generate-missing-clips', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              word_ids: missingIds,
-              force_refresh: false,
-              sort: currentSort || 'alpha'
+              clip_key: clipKey,
+              force: Boolean(force),
+              doc_id: currentDocumentId || 1
             })
           });
-          if (!res.ok || String(docId) !== String(currentDocumentId)) return;
-          const payload = await res.json();
-          const map = payload.items || {};
-          Object.keys(map).forEach(widStr => {
-            const wid = parseInt(widStr, 10);
-            if (Number.isFinite(wid)) {
-              wordReviewSentenceCache[wid] = map[widStr];
-              applyReviewSentenceSlot(wid);
-            }
-          });
-          updateReviewPrepBadgeCount();
-        } catch (_) {
-          // Silent background lookahead — never disrupt UI on transient failure
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+          }
+          await loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر توليد الجملة'}`, 3500);
         } finally {
-          reviewLookaheadRunning = false;
+          loadingClipKeys.delete(clipKey);
+          refreshAllVisibleCompanionSlots();
         }
       }
 
       async function loadCachedReviewsForDocument(docId) {
         if (!docId) return;
         try {
-          const [grRes, rsRes] = await Promise.all([
-            fetch(`/api/documents/${docId}/group-reviews`),
-            fetch(`/api/documents/${docId}/review-sentences`)
-          ]);
+          const grRes = await fetch(`/api/documents/${docId}/group-reviews`);
           if (String(docId) !== String(currentDocumentId)) return;
           if (grRes.ok) {
             const grData = await grRes.json();
@@ -5505,17 +5538,6 @@
               }
             });
           }
-          if (rsRes.ok) {
-            const rsData = await rsRes.json();
-            const map = rsData.items || {};
-            Object.keys(map).forEach(widStr => {
-              const wid = parseInt(widStr, 10);
-              wordReviewSentenceCache[wid] = map[widStr];
-              applyReviewSentenceSlot(wid);
-            });
-          }
-          updateReviewPrepBadgeCount();
-          scheduleSmartReviewLookahead(0, 350);
         } catch (_) {}
       }
 
@@ -5631,93 +5653,6 @@
         }
       }
 
-      function renderWordReviewSentenceBoxHTML(item) {
-        if (!item) return '';
-        const wid = item.id;
-        if (!isWordReviewSentenceVisible(wid)) return '';
-        if (loadingWordReviewIds.has(wid)) {
-          return `
-            <div class="word-review-sent-box text-xs font-bold text-sky-900 flex items-center gap-2">
-              <span class="inline-block animate-spin">⏳</span>
-              <span>جاري صياغة جملة مراجعة قصيرة تربط الكلمة بكلمة صعبة سابقة...</span>
-            </div>
-          `;
-        }
-        const data = wordReviewSentenceCache[wid];
-        if (!data || data.error) {
-          return `
-            <div class="word-review-sent-box bg-rose-50 border-rose-200 text-xs font-bold text-rose-800 flex items-center justify-between gap-2">
-              <span>⚠️ ${escapeHTML((data && data.error) || 'تعذر توليد جملة المراجعة.')}</span>
-              <button type="button" data-refresh-review-sentence="${wid}" class="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-extrabold cursor-pointer">🔄 إعادة</button>
-            </div>
-          `;
-        }
-        const tokenEntries = [{ term: cleanDisplayHeadword(item.word), cls: 'hl-current-word' }];
-        (data.recycled_words || []).forEach(rw => {
-          if (rw.form_in_sentence) tokenEntries.push({ term: rw.form_in_sentence, cls: 'hl-recycled-word' });
-          if (rw.headword) tokenEntries.push({ term: cleanDisplayHeadword(rw.headword), cls: 'hl-recycled-word' });
-        });
-        const badges = (data.recycled_words || []).map(rw => {
-          const src = rw.source || 'starred';
-          let prefix = '★ مميز:';
-          let pillCls = 'bg-amber-100 text-amber-900 border-amber-300';
-          if (src === 'clipboard') {
-            prefix = '📋 الحافظة:';
-            pillCls = 'bg-teal-100 text-teal-900 border-teal-300';
-          } else if (src === 'unmastered') {
-            prefix = '🔁 مراجعة:';
-            pillCls = 'bg-sky-100 text-sky-900 border-sky-300';
-          }
-          const label = rw.headword || rw.form_in_sentence || '';
-          return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${pillCls}" title="${escapeHTML(rw.arabic || '')}">${prefix} ${escapeHTML(label)}</span>`;
-        }).join(' ');
-
-        return `
-          <div class="word-review-sent-box space-y-1.5">
-            <div class="flex items-start justify-between gap-2">
-              <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed flex-1" dir="ltr">
-                ${highlightTokensSafeHTML(data.sentence_de, tokenEntries)}
-              </p>
-              <div class="flex items-center gap-1 shrink-0 no-print">
-                <button type="button" data-speak-alt="${escapeHTML(data.sentence_de)}" class="text-xs px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-200 font-bold cursor-pointer" title="نطق الجملة">🔊</button>
-                <button type="button" data-refresh-review-sentence="${wid}" class="text-xs px-1.5 py-0.5 rounded bg-white hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold cursor-pointer" title="توليد جملة مراجعة أخرى">🔄</button>
-              </div>
-            </div>
-            ${data.sentence_ar ? `<p class="text-xs font-semibold text-slate-700 border-t border-slate-200 pt-1">${escapeHTML(data.sentence_ar)}</p>` : ''}
-            ${badges ? `<div class="flex items-center gap-1 flex-wrap pt-0.5">${badges}</div>` : ''}
-          </div>
-        `;
-      }
-
-      async function fetchWordReviewSentence(wid, forceRefresh = false) {
-        const item = vocabItems.find(x => x.id === wid);
-        if (!item) return;
-        hiddenWordReviewIds.delete(wid);
-        openWordReviewIds.add(wid);
-        loadingWordReviewIds.add(wid);
-        const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
-        if (slot) slot.innerHTML = renderWordReviewSentenceBoxHTML(item);
-
-        try {
-          const qs = new URLSearchParams({ sort: currentSort || 'alpha' });
-          if (forceRefresh) qs.set('force_refresh', 'true');
-          const url = `/api/words/${wid}/review-sentence?${qs.toString()}`;
-          const res = await fetch(url, { method: 'POST' });
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            wordReviewSentenceCache[wid] = { error: err.detail || 'تعذر توليد الجملة.' };
-          } else {
-            wordReviewSentenceCache[wid] = await res.json();
-            updateReviewPrepBadgeCount();
-          }
-        } catch (err) {
-          wordReviewSentenceCache[wid] = { error: (err && err.message) || 'تعذر الاتصال بالخادم.' };
-        } finally {
-          loadingWordReviewIds.delete(wid);
-          applyReviewSentenceSlot(wid);
-        }
-      }
-
       function buildGroupBannerHTML(cCase, isTable) {
         let bannerTitle = '';
         let bannerDesc = '';
@@ -5756,7 +5691,6 @@
         const isLearned = learnedSet.has(item.id);
         const isSpecial = Boolean(item.is_special);
         const cardStyleClass = isSpecial ? 'card-special' : (isLearned ? 'card-learned' : 'card-default');
-        const hasCachedReviewSent = Boolean(wordReviewSentenceCache && wordReviewSentenceCache[item.id]);
         const compactCaseTag = cCase === 'akk'
           ? '<span class="meta-chip" dir="ltr" title="Akkusativ (+A)">+A</span>'
           : (cCase === 'dat'
@@ -5833,26 +5767,8 @@
               >
                 <span>${(showAllExamples || openExampleIds.has(item.id)) ? '🔼 إخفاء الأمثلة الإضافية' : 'إظهار أمثلة إضافية (A1–C1)'}</span>
               </button>
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  data-gen-from-here="${item.id}"
-                  class="py-0.5 px-2 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-extrabold flex items-center gap-1 transition cursor-pointer"
-                  title="توليد جمل مراجعة لهذه الكلمة والـ ${getGenBatchCount()} كلمات القادمة بـ Gemini"
-                >
-                  <span>✨ ولّد من هنا (${getGenBatchCount()})</span>
-                </button>
-                <button
-                  type="button"
-                  data-toggle-review-sentence="${item.id}"
-                  class="py-0.5 px-2 rounded-md border border-slate-200 bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-800 font-bold flex items-center gap-1 transition cursor-pointer"
-                  title="توليد أو عرض جملة مراجعة قصيرة تجمع الكلمة مع كلمة صعبة سابقة"
-                >
-                  <span>🔁 جملة مراجعة${hasCachedReviewSent ? ' ✓' : ''}</span>
-                </button>
-              </div>
             </div>
-            <div data-review-sentence-slot="${item.id}">${renderWordReviewSentenceBoxHTML(item)}</div>
+            <div data-companion-review-slot="${item.id}">${renderCompanionReviewBoxHTML(item, itemNum - 1)}</div>
           </article>
         `;
       }
@@ -6184,9 +6100,6 @@
           if (renderedItemsCount < currentFilteredItems.length) {
             infiniteObserver.observe(scrollSentinel);
           }
-        }
-        if (renderedItemsCount > 0) {
-          scheduleSmartReviewLookahead(Math.max(0, renderedItemsCount - slice.length), 300);
         }
         return slice.length;
       }
@@ -6841,44 +6754,20 @@
           return;
         }
 
-        // Feature 3: Generate review sentences starting from THIS card (+N) OR toggle/refresh
-        const genFromHereBtn = e.target.closest('[data-gen-from-here]');
-        if (genFromHereBtn) {
+        // Companion Review Strip: generate or regenerate single clipboard item sentence
+        const genClipBtn = e.target.closest('[data-gen-clip-key]');
+        if (genClipBtn) {
           e.stopPropagation();
-          const wid = parseInt(genFromHereBtn.getAttribute('data-gen-from-here'), 10);
-          if (Number.isFinite(wid) && typeof generateReviewSentencesFromCard === 'function') {
-            generateReviewSentencesFromCard(wid);
-          }
+          const ck = genClipBtn.getAttribute('data-gen-clip-key');
+          if (ck) generateSingleClipSentence(ck, false);
           return;
         }
 
-        const toggleReviewSentBtn = e.target.closest('[data-toggle-review-sentence]');
-        if (toggleReviewSentBtn) {
+        const regenClipBtn = e.target.closest('[data-regen-clip-key]');
+        if (regenClipBtn) {
           e.stopPropagation();
-          const wid = parseInt(toggleReviewSentBtn.getAttribute('data-toggle-review-sentence'), 10);
-          const item = vocabItems.find(x => x.id === wid);
-          if (!item) return;
-          if (isWordReviewSentenceVisible(wid)) {
-            openWordReviewIds.delete(wid);
-            hiddenWordReviewIds.add(wid);
-            const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
-            if (slot) slot.innerHTML = '';
-          } else if (wordReviewSentenceCache[wid] && !wordReviewSentenceCache[wid].error) {
-            hiddenWordReviewIds.delete(wid);
-            openWordReviewIds.add(wid);
-            const slot = document.querySelector(`[data-review-sentence-slot="${wid}"]`);
-            if (slot) slot.innerHTML = renderWordReviewSentenceBoxHTML(item);
-          } else {
-            fetchWordReviewSentence(wid, false);
-          }
-          return;
-        }
-
-        const refreshReviewSentBtn = e.target.closest('[data-refresh-review-sentence]');
-        if (refreshReviewSentBtn) {
-          e.stopPropagation();
-          const wid = parseInt(refreshReviewSentBtn.getAttribute('data-refresh-review-sentence'), 10);
-          fetchWordReviewSentence(wid, true);
+          const ck = regenClipBtn.getAttribute('data-regen-clip-key');
+          if (ck) generateSingleClipSentence(ck, true);
           return;
         }
 
@@ -8804,276 +8693,151 @@
         });
       }
 
-      async function refreshReviewPrepStats() {
-        if (!currentDocumentId) return null;
-        const readyEl = document.getElementById('review-prep-ready-stat');
-        const poolEl = document.getElementById('review-prep-pool-stat');
-        const barEl = document.getElementById('review-prep-progress-bar');
-        const pctEl = document.getElementById('review-prep-pct-text');
-        try {
-          const res = await fetch(`/api/documents/${currentDocumentId}/review-sentences/stats?sort=${encodeURIComponent(currentSort || 'alpha')}`);
-          if (!res.ok) return null;
-          const stats = await res.json();
-          const total = stats.total_words || 0;
-          const ready = stats.cached_count || 0;
-          const pct = total > 0 ? Math.round((ready / total) * 100) : 0;
-          if (readyEl) readyEl.textContent = `${ready} / ${total}`;
-          if (poolEl) poolEl.textContent = `★ ${stats.starred_pool_count || 0} | 📋 ${stats.clipboard_pool_count || 0}`;
-          if (barEl) barEl.style.width = `${pct}%`;
-          if (pctEl) pctEl.textContent = `${pct}%`;
-          return stats;
-        } catch (_) {
-          return null;
+      function setRotationPrepRunningUI(running, statusMsg = '') {
+        rotationPrepRunning = running;
+        const prepBtn = document.getElementById('rot-prep-missing-btn');
+        const stopBtn = document.getElementById('rot-prep-stop-btn');
+        const statusEl = document.getElementById('rot-prep-status');
+        if (prepBtn) {
+          const disabled = running || Number(rotationPoolCounts.missing_clip_sentences || 0) === 0;
+          prepBtn.disabled = disabled;
+          prepBtn.classList.toggle('opacity-50', disabled);
+          prepBtn.classList.toggle('cursor-not-allowed', disabled);
         }
-      }
-
-      function updateFloatingReviewGenPill(visible, textMsg = '') {
-        const pill = document.getElementById('review-gen-floating-pill');
-        const txt = document.getElementById('review-gen-floating-text');
-        if (!pill) return;
-        pill.classList.toggle('hidden', !visible);
-        if (txt && textMsg) txt.textContent = textMsg;
-      }
-
-      async function generateReviewSentencesFromCard(startWordId) {
-        if (!currentDocumentId) return;
-        if (reviewPrepRunning) {
-          showToast('⏳ يوجد توليد قيد التشغيل حالياً — أوقفه أولاً أو انتظر قليلاً');
-          return;
-        }
-        const docId = currentDocumentId;
-        const list = (Array.isArray(currentFilteredItems) && currentFilteredItems.length > 0)
-          ? currentFilteredItems
-          : vocabItems;
-        const startIdx = list.findIndex(it => Number(it.id) === Number(startWordId));
-        if (startIdx < 0) return;
-
-        const batchN = getGenBatchCount();
-        const slice = list.slice(startIdx, startIdx + batchN);
-        const targets = slice.filter(it => !wordReviewSentenceCache[it.id] || wordReviewSentenceCache[it.id].error);
-
-        if (targets.length === 0) {
-          showToast('الجمل دي جاهزة بالفعل ✓');
-          return;
-        }
-
-        reviewPrepAbort = false;
-        const startCardNum = startIdx + 1;
-        setReviewPrepRunningUI(true, `✨ Gemini: 0 / ${targets.length} بدءاً من #${startCardNum}...`);
-        updateFloatingReviewGenPill(true, `✨ Gemini: 0 / ${targets.length} بدءاً من #${startCardNum}...`);
-        let processed = 0;
-
-        try {
-          for (let i = 0; i < targets.length; i += 5) {
-            if (reviewPrepAbort || String(docId) !== String(currentDocumentId)) break;
-            const chunkIds = targets.slice(i, i + 5).map(x => x.id);
-            const res = await fetch(`/api/documents/${docId}/review-sentences/batch`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                word_ids: chunkIds,
-                force_refresh: false,
-                sort: currentSort || 'alpha'
-              })
-            });
-            if (!res.ok) {
-              const err = await res.json().catch(() => ({}));
-              throw new Error(err.detail || `HTTP ${res.status}`);
-            }
-            const payload = await res.json();
-            const map = payload.items || {};
-            Object.keys(map).forEach(widStr => {
-              const wid = parseInt(widStr, 10);
-              if (Number.isFinite(wid)) {
-                wordReviewSentenceCache[wid] = map[widStr];
-                hiddenWordReviewIds.delete(wid);
-                openWordReviewIds.add(wid);
-                applyReviewSentenceSlot(wid);
-              }
-            });
-            processed += chunkIds.length;
-            updateReviewPrepBadgeCount();
-            refreshReviewPrepStats();
-            const progMsg = `✨ Gemini: ${processed} / ${targets.length} بدءاً من #${startCardNum}...`;
-            setReviewPrepRunningUI(true, progMsg);
-            updateFloatingReviewGenPill(true, progMsg);
-
-            if (i + 5 < targets.length && !reviewPrepAbort) {
-              await new Promise(resolve => setTimeout(resolve, 1500));
-            }
-          }
-
-          if (reviewPrepAbort) {
-            setReviewPrepRunningUI(false, `⏹ تم الإيقاف بعد توليد ${processed} جملة.`);
-            showToast(`⏹ تم الإيقاف (${processed}/${targets.length})`);
-          } else {
-            setReviewPrepRunningUI(false, `✅ اكتمل توليد ${processed} جملة بدءاً من #${startCardNum}!`);
-            showToast(`✅ تم توليد ${processed} جملة مراجعة بدءاً من #${startCardNum}`);
-          }
-        } catch (err) {
-          const msg = (err && err.message) || 'تعذر التوليد';
-          setReviewPrepRunningUI(false, `⚠️ ${msg}`);
-          showToast(`⚠️ ${msg}`, 4000);
-        } finally {
-          updateFloatingReviewGenPill(false);
-        }
-      }
-
-      function setReviewPrepRunningUI(running, statusMsg) {
-        reviewPrepRunning = running;
-        const next30Btn = document.getElementById('review-prep-next30-btn');
-        const allBtn = document.getElementById('review-prep-all-btn');
-        const regenBtn = document.getElementById('review-prep-regen-btn');
-        const stopBtn = document.getElementById('review-prep-stop-btn');
-        const statusEl = document.getElementById('review-prep-status-text');
-        [next30Btn, allBtn, regenBtn].forEach(b => {
-          if (b) {
-            b.disabled = running;
-            b.classList.toggle('opacity-50', running);
-            b.classList.toggle('cursor-not-allowed', running);
-          }
-        });
         if (stopBtn) stopBtn.classList.toggle('hidden', !running);
-        if (statusEl && statusMsg) statusEl.textContent = statusMsg;
+        if (statusEl) {
+          if (statusMsg) {
+            statusEl.textContent = statusMsg;
+            statusEl.classList.remove('hidden');
+          } else if (!running) {
+            statusEl.classList.add('hidden');
+          }
+        }
       }
 
-      async function runBatchReviewPrep({ maxCards = 30, forceRefresh = false } = {}) {
-        if (!currentDocumentId || reviewPrepRunning) return;
-        const docId = currentDocumentId;
-        const list = (Array.isArray(currentFilteredItems) && currentFilteredItems.length > 0)
-          ? currentFilteredItems
-          : vocabItems;
-        let targets = [];
-        if (forceRefresh) {
-          const cachedTargets = list.filter(it => wordReviewSentenceCache[it.id] && !wordReviewSentenceCache[it.id].error);
-          targets = (cachedTargets.length > 0 ? cachedTargets : list).slice(0, maxCards);
-        } else {
-          targets = list.filter(it => !wordReviewSentenceCache[it.id] || wordReviewSentenceCache[it.id].error).slice(0, maxCards);
-        }
-
-        if (targets.length === 0) {
-          setReviewPrepRunningUI(false, '✅ جميع الكلمات المختارة جاهزة بالفعل!');
+      async function generateAllMissingClipSentencesBatch() {
+        if (!currentDocumentId || rotationPrepRunning) return;
+        const totalMissing = Number(rotationPoolCounts.missing_clip_sentences || 0);
+        if (totalMissing <= 0) {
+          showToast('كل عناصر الحافظة جاهزة بجملها بالفعل ✓');
           return;
         }
-
-        reviewPrepAbort = false;
-        setReviewPrepRunningUI(true, `⏳ جاري تجهيز ${targets.length} كلمة (5 في الدفعة)...`);
-        let processed = 0;
-
+        rotationPrepAbort = false;
+        let generatedTotal = 0;
+        setRotationPrepRunningUI(true, `⏳ جاري تجهيز ${totalMissing} عنصر (5 في الدفعة)...`);
         try {
-          for (let i = 0; i < targets.length; i += 5) {
-            if (reviewPrepAbort || String(docId) !== String(currentDocumentId)) break;
-            const chunkIds = targets.slice(i, i + 5).map(x => x.id);
-            const res = await fetch(`/api/documents/${docId}/review-sentences/batch`, {
+          while (!rotationPrepAbort) {
+            const res = await fetch('/api/rotation-pool/generate-missing-clips', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                word_ids: chunkIds,
-                force_refresh: forceRefresh,
-                sort: currentSort || 'alpha'
-              })
+              body: JSON.stringify({ doc_id: currentDocumentId, force: false })
             });
             if (!res.ok) {
               const err = await res.json().catch(() => ({}));
               throw new Error(err.detail || `HTTP ${res.status}`);
             }
-            const payload = await res.json();
-            const map = payload.items || {};
-            Object.keys(map).forEach(widStr => {
-              const wid = parseInt(widStr, 10);
-              if (Number.isFinite(wid)) {
-                wordReviewSentenceCache[wid] = map[widStr];
-                applyReviewSentenceSlot(wid);
-              }
-            });
-            processed += chunkIds.length;
-            updateReviewPrepBadgeCount();
-            const stats = await refreshReviewPrepStats();
-            const prov = payload.provider || 'groq';
-            const ms = payload.elapsed_ms || 0;
-            const doneText = stats ? ` (${stats.cached_count}/${stats.total_words})` : '';
-            const progMsg = `⏳ تم تجهيز ${processed}/${targets.length}${doneText} • ${prov} (${ms}ms)`;
-            setReviewPrepRunningUI(true, progMsg);
-            updateFloatingReviewGenPill(true, progMsg);
-            if (i + 5 < targets.length && !reviewPrepAbort) {
-              await new Promise(resolve => setTimeout(resolve, 1500));
+            const data = await res.json();
+            generatedTotal += Number(data.generated_count || 0);
+            await loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
+            const rem = Number(data.remaining_missing || 0);
+            if (rem <= 0 || Number(data.generated_count || 0) === 0) break;
+            setRotationPrepRunningUI(true, `⏳ تم تجهيز ${generatedTotal}، متبقي ${rem}...`);
+            if (!rotationPrepAbort) {
+              await new Promise(resolve => setTimeout(resolve, 1000));
             }
           }
-          if (reviewPrepAbort) {
-            setReviewPrepRunningUI(false, `⏹ تم الإيقاف بعد تجهيز ${processed} كلمة.`);
+          if (rotationPrepAbort) {
+            setRotationPrepRunningUI(false, `⏹ تم الإيقاف (${generatedTotal} جملة جاهزة).`);
           } else {
-            setReviewPrepRunningUI(false, `✅ اكتمل تجهيز ${processed} كلمة بنجاح!`);
+            setRotationPrepRunningUI(false, `✅ اكتمل تجهيز جمل الحافظة (${generatedTotal})!`);
+            showToast(`✅ تم تجهيز ${generatedTotal} جملة لعناصر الحافظة!`);
           }
         } catch (err) {
-          setReviewPrepRunningUI(false, `⚠️ توقف مؤقت: ${(err && err.message) || 'تعذر التوليد'}`);
-        } finally {
-          updateFloatingReviewGenPill(false);
+          setRotationPrepRunningUI(false, `⚠️ ${(err && err.message) || 'تعذر التوليد'}`);
         }
       }
 
-      function initReviewPrepPanel() {
-        const batchSelect = document.getElementById('review-batch-count-select');
-        const floatingStopBtn = document.getElementById('review-gen-floating-stop-btn');
-        const toggleBtn = document.getElementById('review-prep-toggle-btn');
-        const modal = document.getElementById('review-prep-modal');
-        const closeBtn = document.getElementById('review-prep-close-btn');
-        const autoShowCb = document.getElementById('review-pref-autoshow');
-        const lookaheadCb = document.getElementById('review-pref-lookahead');
-        const next30Btn = document.getElementById('review-prep-next30-btn');
-        const allBtn = document.getElementById('review-prep-all-btn');
-        const regenBtn = document.getElementById('review-prep-regen-btn');
-        const stopBtn = document.getElementById('review-prep-stop-btn');
+      function initRotationReviewPanel() {
+        const anchor = document.getElementById('rotation-review-anchor');
+        const toggleBtn = document.getElementById('rotation-review-toggle-btn');
+        const pop = document.getElementById('rotation-review-popover');
+        const enabledCb = document.getElementById('rot-enabled-cb');
+        const prepBtn = document.getElementById('rot-prep-missing-btn');
+        const stopBtn = document.getElementById('rot-prep-stop-btn');
+        const refreshBtn = document.getElementById('rot-refresh-btn');
 
-        if (batchSelect) {
-          batchSelect.value = String(getGenBatchCount());
-          batchSelect.addEventListener('change', () => {
-            const val = parseInt(batchSelect.value, 10);
-            if (ALLOWED_GEN_BATCH_COUNTS.includes(val)) {
-              genBatchCount = val;
-              try { localStorage.setItem(GEN_BATCH_COUNT_KEY, String(val)); } catch (_) {}
-              updateAllGenFromHereButtons();
+        updateRotationReviewUI();
+
+        function closeRotPop() {
+          if (pop) pop.classList.add('hidden');
+          if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+        }
+
+        if (toggleBtn && pop) {
+          toggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = pop.classList.contains('hidden');
+            if (willOpen) {
+              updateRotationReviewUI();
+              pop.classList.remove('hidden');
+              toggleBtn.setAttribute('aria-expanded', 'true');
+            } else {
+              closeRotPop();
             }
           });
+          pop.addEventListener('click', (e) => e.stopPropagation());
         }
-        if (floatingStopBtn) {
-          floatingStopBtn.addEventListener('click', () => {
-            reviewPrepAbort = true;
-            updateFloatingReviewGenPill(true, '⏹ جاري الإيقاف...');
+
+        if (enabledCb) {
+          enabledCb.addEventListener('change', () => {
+            rotationPrefs.enabled = Boolean(enabledCb.checked);
+            saveRotationPrefs();
+            refreshAllVisibleCompanionSlots();
           });
         }
 
-        if (autoShowCb) {
-          autoShowCb.checked = Boolean(reviewPrefs.autoShowReady);
-          autoShowCb.addEventListener('change', () => {
-            reviewPrefs.autoShowReady = Boolean(autoShowCb.checked);
-            saveReviewPrefs();
-            refreshAllVisibleReviewSlots();
+        document.querySelectorAll('.rot-src-pill').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const src = btn.getAttribute('data-rot-source');
+            if (!['all', 'clipboard', 'starred'].includes(src)) return;
+            rotationPrefs.source = src;
+            saveRotationPrefs();
+            updateRotationReviewUI();
+            if (currentDocumentId) {
+              await loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
+            }
+          });
+        });
+
+        if (prepBtn) prepBtn.addEventListener('click', generateAllMissingClipSentencesBatch);
+        if (stopBtn) stopBtn.addEventListener('click', () => { rotationPrepAbort = true; });
+        if (refreshBtn) {
+          refreshBtn.addEventListener('click', async () => {
+            if (!currentDocumentId) return;
+            await loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
+            showToast(`🔄 تم تحديث القائمة (${rotationPoolItems.length} عنصر)`);
           });
         }
-        if (lookaheadCb) {
-          lookaheadCb.checked = Boolean(reviewPrefs.autoLookahead);
-          lookaheadCb.addEventListener('change', () => {
-            reviewPrefs.autoLookahead = Boolean(lookaheadCb.checked);
-            saveReviewPrefs();
-            if (reviewPrefs.autoLookahead) scheduleSmartReviewLookahead(0, 150);
-          });
+
+        document.addEventListener('click', (e) => {
+          if (anchor && !anchor.contains(e.target)) closeRotPop();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeRotPop();
+        });
+
+        function syncPoolOnReturn() {
+          const now = Date.now();
+          if (now - lastPoolFocusSyncAt < 3000) return;
+          if (!currentDocumentId || !viewStudy || viewStudy.classList.contains('hidden')) return;
+          lastPoolFocusSyncAt = now;
+          loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
         }
-        if (toggleBtn && modal) {
-          toggleBtn.addEventListener('click', () => {
-            modal.classList.remove('hidden');
-            refreshReviewPrepStats();
-          });
-        }
-        if (closeBtn && modal) {
-          closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
-          modal.addEventListener('click', (e) => {
-            if (e.target === modal) modal.classList.add('hidden');
-          });
-        }
-        if (next30Btn) next30Btn.addEventListener('click', () => runBatchReviewPrep({ maxCards: 30, forceRefresh: false }));
-        if (allBtn) allBtn.addEventListener('click', () => runBatchReviewPrep({ maxCards: 2000, forceRefresh: false }));
-        if (regenBtn) regenBtn.addEventListener('click', () => runBatchReviewPrep({ maxCards: 2000, forceRefresh: true }));
-        if (stopBtn) stopBtn.addEventListener('click', () => { reviewPrepAbort = true; });
+
+        window.addEventListener('focus', syncPoolOnReturn);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') syncPoolOnReturn();
+        });
       }
 
       function initWordJumpAndPositionTracker() {
@@ -9158,7 +8922,7 @@
       setupStaticTopChromeObserver();
       setupSelectionPopup();
       initAutoReviewPlayer();
-      initReviewPrepPanel();
+      initRotationReviewPanel();
       initWordJumpAndPositionTracker();
       loadVocabClips();
       handleRouting();

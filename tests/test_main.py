@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 4
-    assert "v62" in html
+    assert "v63" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v62"
+    assert client.get("/api/version").json()["current_tag"] == "v63"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,10 +213,10 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v62"',
-        'data-src="/coach/?v=v62"',
-        'data-src="/en/vocab/?v=v62"',
-        'data-src="/en/coach/?v=v62"',
+        'data-src="/vocab/?v=v63"',
+        'data-src="/coach/?v=v63"',
+        'data-src="/en/vocab/?v=v63"',
+        'data-src="/en/coach/?v=v63"',
     ):
         assert expected_src in html
 
@@ -234,8 +234,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v62"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v62"
+    assert launch_app.get_current_version() == "v63"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v63"
 
 
 def test_portal_draggable_fab_and_vocab_autoreview_ui(client):
@@ -257,15 +257,14 @@ def test_portal_draggable_fab_and_vocab_autoreview_ui(client):
         "auto-review-toggle-btn",
         "auto-review-dock",
         "vocab_autoplay_prefs_v1",
-        "data-toggle-review-sentence",
         "buildGroupReviewStripHTML",
-        "review-prep-toggle-btn",
-        "review-prep-modal",
-        "vocab_review_prefs_v1",
-        "/review-sentences/batch",
-        "review-batch-count-select",
-        "data-gen-from-here",
-        "vocab_gen_batch_count_v1",
+        "rotation-review-toggle-btn",
+        "rotation-review-popover",
+        "vocab_rotation_prefs_v1",
+        "/rotation-pool",
+        "/rotation-pool/generate-missing-clips",
+        "data-companion-review-slot",
+        "renderCompanionReviewBoxHTML",
         "word-jump-popover",
         "vocab_last_pos_v1",
         "isRestoringPosition",
@@ -283,4 +282,28 @@ def test_portal_draggable_fab_and_vocab_autoreview_ui(client):
     )
     assert batch_empty.status_code == 200
     assert batch_empty.json()["items"] == {}
+
+
+def test_portal_rotation_pool_proxy_routes_and_no_cache(client):
+    from unittest.mock import AsyncMock, patch
+    from fastapi.responses import JSONResponse
+
+    mocked_resp = JSONResponse(
+        content={"doc_id": 1, "source": "all", "items": [], "counts": {"total": 0}},
+        status_code=200,
+    )
+    with patch("app.main.forward_request", new=AsyncMock(return_value=mocked_resp)) as mock_fwd:
+        res_direct = client.get("/api/documents/1/rotation-pool?source=all")
+        assert res_direct.status_code == 200
+        assert "no-store" in res_direct.headers.get("cache-control", "")
+
+        res_prefixed = client.get("/vocab/api/documents/1/rotation-pool?source=clipboard")
+        assert res_prefixed.status_code == 200
+        assert "no-store" in res_prefixed.headers.get("cache-control", "")
+        assert mock_fwd.await_args_list[1].kwargs["custom_path"] == "/api/documents/1/rotation-pool"
+
+        res_gen = client.post("/vocab/api/rotation-pool/generate-missing-clips", json={"doc_id": 1})
+        assert res_gen.status_code == 200
+        assert "no-store" in res_gen.headers.get("cache-control", "")
+        assert mock_fwd.await_args_list[2].kwargs["custom_path"] == "/api/rotation-pool/generate-missing-clips"
 

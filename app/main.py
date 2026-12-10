@@ -324,7 +324,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v62")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v63")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48"))
     de_coach_ver = _read_version_from_dir(COACH_DIR, "v57")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
@@ -343,9 +343,29 @@ async def get_version(request: Request):
 # German API Routing (Untouched German Services on :8085 and :8000)
 # ============================================================================
 
+def _strip_vocab_prefix(request: Request) -> str:
+    p = request.url.path
+    return p[6:] if p.startswith("/vocab/") else p
+
+
 @app.api_route("/api/documents{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
 async def proxy_documents(path: str, request: Request):
     return await forward_request(VOCAB_URL, request)
+
+
+@app.api_route("/vocab/api/documents{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+async def proxy_vocab_prefixed_documents(path: str, request: Request):
+    return await forward_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request))
+
+
+@app.api_route("/api/rotation-pool{path:path}", methods=["GET", "POST", "OPTIONS", "HEAD"])
+async def proxy_rotation_pool(path: str, request: Request):
+    return await forward_request(VOCAB_URL, request)
+
+
+@app.api_route("/vocab/api/rotation-pool{path:path}", methods=["GET", "POST", "OPTIONS", "HEAD"])
+async def proxy_vocab_prefixed_rotation_pool(path: str, request: Request):
+    return await forward_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request))
 
 
 @app.api_route("/api/words{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])

@@ -22,7 +22,11 @@ from google import genai
 from google.genai import types
 
 from app import config as app_config
-from app.db import get_db
+from app.db import (
+    get_all_clipboard_item_sentences,
+    get_db,
+    save_clipboard_item_sentence,
+)
 from app.services.example_generator import CANDIDATE_MODELS, _clean_json_output
 from app.services.gemini_keys import (
     GeminiRateLimitError,
@@ -42,7 +46,7 @@ COOLDOWN_NEIGHBOR_WINDOW = 6
 CANDIDATE_WINDOW_SIZE = 10
 
 # Verified strong large models active on account (no weak 8b/20b fallbacks for German authoring)
-_DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
+_DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile"]
 _env_groq_model = os.getenv("GROQ_REVIEW_MODEL", "").strip()
 GROQ_CANDIDATE_MODELS = [
     m for m in dict.fromkeys(([_env_groq_model] if _env_groq_model else []) + _DEFAULT_GROQ_MODELS)
@@ -212,6 +216,30 @@ def _call_llm_json_groq_first(prompt: str, system_prompt: str) -> Tuple[Dict[str
     raise RuntimeError("تعذر توليد المحتوى عبر Groq أو Gemini حالياً. حاول مرة أخرى بعد قليل.")
 
 
+def _call_llm_json_gemini_first_with_groq_fallback(
+    prompt: str,
+    system_prompt: str,
+) -> Tuple[Dict[str, Any], str]:
+    rate_err: Optional[GeminiRateLimitError] = None
+    try:
+        gemini_res = _call_gemini_json(prompt, system_prompt)
+        if gemini_res is not None:
+            return gemini_res, "gemini"
+    except GeminiRateLimitError as rle:
+        rate_err = rle
+        logger.warning("Gemini rate-limited during clip sentence generation; falling back to Groq: %s", rle)
+    except Exception as exc:
+        logger.warning("Gemini failed during clip sentence generation; falling back to Groq: %s", exc)
+
+    groq_res = _call_groq_json(prompt, system_prompt)
+    if groq_res is not None:
+        return groq_res, "groq"
+
+    if rate_err is not None:
+        raise rate_err
+    raise RuntimeError("تعذر توليد جملة الحافظة عبر Gemini أو Groq حالياً. حاول مرة أخرى بعد قليل.")
+
+
 def _fetch_doc_words_with_progress(doc_id: int) -> List[Dict[str, Any]]:
     with get_db() as conn:
         rows = conn.execute(
@@ -226,7 +254,14 @@ def _fetch_doc_words_with_progress(doc_id: int) -> List[Dict[str, Any]]:
                        WHERE e.word_id = w.id
                        ORDER BY e.id ASC
                        LIMIT 1
-                   ) AS first_example_de
+                   ) AS first_example_de,
+                   (
+                       SELECT e.ar_sentence
+                       FROM word_examples e
+                       WHERE e.word_id = w.id
+                       ORDER BY e.id ASC
+                       LIMIT 1
+                   ) AS first_example_ar
             FROM vocabulary_words w
             LEFT JOIN user_progress p ON w.id = p.word_id
             WHERE w.document_id = ?
@@ -238,15 +273,25 @@ def _fetch_doc_words_with_progress(doc_id: int) -> List[Dict[str, Any]]:
     for r in rows:
         d = dict(r)
         quick_ex = ""
+        quick_ar = ""
         try:
             meta = json.loads(d.get("usage_meta_json") or "{}")
             if isinstance(meta, dict):
                 quick_ex = str(meta.get("quick_example") or "").strip()
+                quick_ar = str(meta.get("quick_example_ar") or "").strip()
+                if not quick_ex:
+                    quick_ex = str(meta.get("street_example") or "").strip()
+                    quick_ar = str(meta.get("street_example_ar") or "").strip()
         except Exception:
             quick_ex = ""
+            quick_ar = ""
         if not quick_ex:
             quick_ex = str(d.get("first_example_de") or "").strip()
+            quick_ar = str(d.get("first_example_ar") or "").strip()
+        elif not quick_ar:
+            quick_ar = str(d.get("first_example_ar") or "").strip()
         d["existing_example"] = quick_ex
+        d["existing_example_ar"] = quick_ar
         result.append(d)
     return result
 
@@ -1434,6 +1479,352 @@ def get_or_create_word_review_sentences_batch(
         "items": result_items,
         "generated_count": len(to_save),
         "cached_count": cached_count,
+        "provider": provider,
+        "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+    }
+
+
+def _clean_clip_display_word(raw_text: str) -> str:
+    txt = str(raw_text or "")
+    txt = re.sub(r"[🔊📌⭐🔁⚡▶◀⏹✕]+", " ", txt)
+    txt = re.sub(r"[\r\n]+", " ", txt)
+    txt = re.sub(r"^[•\-\*→➜📌\d\.\)\s]+", "", txt).strip()
+    txt = re.sub(r"[\s—–]+$", "", txt).strip()
+    txt = re.sub(r"\s+", " ", txt)
+    if not txt or len(txt) < 2:
+        return ""
+    if not re.search(r"[A-Za-zÄÖÜäöüß]{2,}", txt):
+        return ""
+    return txt
+
+
+def _normalize_clip_key(text_de: str) -> str:
+    cleaned = _clean_clip_display_word(text_de)
+    base = cleaned if cleaned else str(text_de or "")
+    return " ".join(base.split()).lower()
+
+
+def _is_usable_clip_sentence(sent_de: str, word_de: str) -> bool:
+    s = " ".join(str(sent_de or "").split()).strip()
+    if not s:
+        return False
+    if len(s.split(" ")) < 3:
+        return False
+    if _normalize_clip_key(s) == _normalize_clip_key(word_de):
+        return False
+    return True
+
+
+def _extract_existing_clip_sentence(
+    usage_meta_json: str,
+    examples_json: str,
+    word_de: str,
+) -> Tuple[str, str]:
+    try:
+        um = json.loads(usage_meta_json or "{}")
+        if isinstance(um, dict):
+            for de_k, ar_k in (("quick_example", "quick_example_ar"), ("street_example", "street_example_ar")):
+                s_de = " ".join(str(um.get(de_k) or "").split())
+                s_ar = " ".join(str(um.get(ar_k) or "").split())
+                if _is_usable_clip_sentence(s_de, word_de):
+                    return s_de, s_ar
+    except Exception:
+        pass
+
+    try:
+        arr = json.loads(examples_json or "[]")
+        if isinstance(arr, list):
+            for ex in arr:
+                if not isinstance(ex, dict):
+                    continue
+                s_de = " ".join(str(ex.get("de") or ex.get("german") or "").split())
+                s_ar = " ".join(str(ex.get("ar") or ex.get("arabic") or "").split())
+                if _is_usable_clip_sentence(s_de, word_de):
+                    return s_de, s_ar
+    except Exception:
+        pass
+
+    return "", ""
+
+
+def _fetch_clipboard_rotation_items(
+    cached_clips_map: Optional[Dict[str, Dict[str, str]]] = None,
+    coach_db_path: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    db_path = coach_db_path or _resolve_coach_db_path()
+    if not db_path.is_file():
+        return []
+    cache = cached_clips_map if cached_clips_map is not None else get_all_clipboard_item_sentences()
+    conn = None
+    try:
+        conn = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=2.0)
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT id, text, arabic_meaning, examples_json, usage_meta_json FROM clips ORDER BY id ASC"
+        ).fetchall()
+    except Exception as exc:
+        logger.warning("Could not read clipboard clips for rotation pool from %s: %s", db_path, exc)
+        return []
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    items: List[Dict[str, Any]] = []
+    seen_keys: set[str] = set()
+    for r in rows:
+        word_de = _clean_clip_display_word(r["text"])
+        if not word_de:
+            continue
+        key = _normalize_clip_key(word_de)
+        if not key or key in seen_keys:
+            continue
+        seen_keys.add(key)
+
+        meaning_ar = " ".join(str(r["arabic_meaning"] or "").split())
+        cached = cache.get(key)
+        if cached and cached.get("sentence_de"):
+            sent_de = str(cached["sentence_de"]).strip()
+            sent_ar = str(cached.get("sentence_ar") or "").strip()
+            needs_sentence = False
+        else:
+            sent_de, sent_ar = _extract_existing_clip_sentence(
+                str(r["usage_meta_json"] or ""),
+                str(r["examples_json"] or ""),
+                word_de,
+            )
+            needs_sentence = not bool(sent_de)
+
+        items.append(
+            {
+                "key": key,
+                "clip_id": int(r["id"]),
+                "word_id": None,
+                "source": "clipboard",
+                "word_de": word_de,
+                "meaning_ar": meaning_ar,
+                "sentence_de": sent_de,
+                "sentence_ar": sent_ar,
+                "needs_sentence": needs_sentence,
+            }
+        )
+    return items
+
+
+def get_rotation_pool(
+    doc_id: int,
+    source: str = "all",
+    sort: str = "alpha",
+    coach_db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    Returns an instant (0ms, zero API calls) deterministic rotating review pool
+    built from Clipboard (`german_coach.db` clips, read-only) + Starred (`★ مميز` in `sprechen.db`).
+    """
+    with get_db() as conn:
+        doc = conn.execute("SELECT id FROM documents WHERE id = ?", (doc_id,)).fetchone()
+        if not doc:
+            raise KeyError(f"Document {doc_id} not found")
+
+    src = (source or "all").strip().lower()
+    if src not in ("all", "clipboard", "starred"):
+        src = "all"
+
+    cached_clips_map = get_all_clipboard_item_sentences()
+    clip_items = _fetch_clipboard_rotation_items(cached_clips_map, coach_db_path=coach_db_path)
+
+    ordered_doc = _order_doc_rows(_fetch_doc_words_with_progress(doc_id), sort=sort)
+    starred_items: List[Dict[str, Any]] = []
+    seen_starred: set[str] = set()
+    for r in ordered_doc:
+        if not bool(r.get("is_special")):
+            continue
+        word_de = " ".join(str(r.get("word") or "").split())
+        key = _normalize_clip_key(word_de)
+        if not word_de or not key or key in seen_starred:
+            continue
+        seen_starred.add(key)
+        starred_items.append(
+            {
+                "key": key,
+                "clip_id": None,
+                "word_id": int(r["id"]),
+                "source": "starred",
+                "word_de": word_de,
+                "meaning_ar": " ".join(str(r.get("arabic") or "").split()),
+                "sentence_de": " ".join(str(r.get("existing_example") or "").split()),
+                "sentence_ar": " ".join(str(r.get("existing_example_ar") or "").split()),
+                "needs_sentence": False,
+            }
+        )
+
+    if src == "clipboard":
+        final_items = list(clip_items)
+    elif src == "starred":
+        final_items = list(starred_items)
+    else:
+        merged_by_key: Dict[str, int] = {}
+        final_items = []
+        for it in clip_items:
+            merged_by_key[it["key"]] = len(final_items)
+            final_items.append(it)
+        for st in starred_items:
+            existing_idx = merged_by_key.get(st["key"])
+            if existing_idx is None:
+                merged_by_key[st["key"]] = len(final_items)
+                final_items.append(st)
+            else:
+                prev = final_items[existing_idx]
+                if not prev.get("sentence_de") and st.get("sentence_de"):
+                    final_items[existing_idx] = st
+
+    clipboard_in_list = sum(1 for it in final_items if it["source"] == "clipboard")
+    starred_in_list = sum(1 for it in final_items if it["source"] == "starred")
+    missing_clip_sentences = sum(1 for it in clip_items if it.get("needs_sentence"))
+
+    return {
+        "doc_id": doc_id,
+        "source": src,
+        "items": final_items,
+        "counts": {
+            "total": len(final_items),
+            "clipboard": clipboard_in_list,
+            "starred": starred_in_list,
+            "total_clipboard": len(clip_items),
+            "total_starred": len(starred_items),
+            "missing_clip_sentences": missing_clip_sentences,
+        },
+    }
+
+
+def _clip_sentence_system_prompt() -> str:
+    return (
+        "Du bist ein muttersprachlicher Deutschlehrer (B2-Niveau).\n"
+        "Schreibe für jeden gegebenen deutschen Ausdruck aus der Merkliste genau EINEN kurzen, "
+        "natürlichen Alltagssatz oder Büro-Satz auf Deutsch (7 bis 12 Wörter MAX) und eine präzise "
+        "arabische Übersetzung.\n"
+        "REGELN:\n"
+        "1. Der Satz muss das Zielwort ('word_de') natürlich und grammatisch korrekt enthalten.\n"
+        "2. Keine künstlichen oder gestelzten Konstruktionen, keine Füllfloskeln.\n"
+        "3. Antworte NUR als gültiges JSON: "
+        '{"items": [{"clip_key": "...", "sentence_de": "...", "sentence_ar": "..."}]}'
+    )
+
+
+def generate_missing_clip_sentences(
+    doc_id: int = 1,
+    clip_key: Optional[str] = None,
+    force: bool = False,
+    coach_db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    Generates & permanently caches B2 German + Arabic sentences ONLY for clipboard items
+    that currently lack an example sentence (`needs_sentence=True`), up to 5 clips per Gemini call
+    (or regenerates 1 single clip when `clip_key` + `force=True` are passed).
+    """
+    t0 = time.perf_counter()
+    cached_map = get_all_clipboard_item_sentences()
+    clip_items = _fetch_clipboard_rotation_items(cached_map, coach_db_path=coach_db_path)
+
+    if clip_key:
+        norm_key = _normalize_clip_key(clip_key)
+        match = next((it for it in clip_items if it["key"] == norm_key), None)
+        if not match:
+            raise KeyError(f"Clip '{clip_key}' not found")
+        if not force and not match["needs_sentence"] and norm_key in cached_map:
+            cached = cached_map[norm_key]
+            missing_left = sum(1 for it in clip_items if it.get("needs_sentence"))
+            return {
+                "doc_id": doc_id,
+                "items": [
+                    {
+                        **match,
+                        "sentence_de": cached["sentence_de"],
+                        "sentence_ar": cached.get("sentence_ar", ""),
+                        "needs_sentence": False,
+                    }
+                ],
+                "generated_count": 0,
+                "remaining_missing": missing_left,
+                "provider": "cache",
+                "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+            }
+        targets = [match]
+    else:
+        missing_all = [it for it in clip_items if it.get("needs_sentence")]
+        if not missing_all:
+            return {
+                "doc_id": doc_id,
+                "items": [],
+                "generated_count": 0,
+                "remaining_missing": 0,
+                "provider": "cache",
+                "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+            }
+        targets = missing_all[:MAX_REVIEW_BATCH_SIZE]
+
+    specs = [
+        {
+            "clip_key": t["key"],
+            "word_de": t["word_de"],
+            "meaning_ar": t["meaning_ar"],
+        }
+        for t in targets
+    ]
+    user_prompt = (
+        "Schreibe für diese Ausdrücke je genau 1 kurzen, lebendigen deutschen B2-Alltagssatz "
+        "(7–12 Wörter) + passende arabische Übersetzung:\n"
+        + json.dumps(specs, ensure_ascii=False)
+    )
+    parsed, provider = _call_llm_json_gemini_first_with_groq_fallback(
+        user_prompt,
+        _clip_sentence_system_prompt(),
+    )
+    raw_items = parsed.get("items") if isinstance(parsed.get("items"), list) else []
+    target_by_key = {t["key"]: t for t in targets}
+    saved_items: List[Dict[str, Any]] = []
+
+    for entry in raw_items:
+        if not isinstance(entry, dict):
+            continue
+        k = _normalize_clip_key(str(entry.get("clip_key") or ""))
+        if not k or k not in target_by_key:
+            continue
+        s_de = " ".join(str(entry.get("sentence_de") or "").split())
+        s_ar = " ".join(str(entry.get("sentence_ar") or "").split())
+        if not s_de:
+            continue
+        orig = target_by_key[k]
+        save_clipboard_item_sentence(
+            clip_key=k,
+            text_de=orig["word_de"],
+            meaning_ar=orig["meaning_ar"],
+            sentence_de=s_de,
+            sentence_ar=s_ar,
+            provider=provider,
+        )
+        saved_items.append(
+            {
+                **orig,
+                "sentence_de": s_de,
+                "sentence_ar": s_ar,
+                "needs_sentence": False,
+                "provider": provider,
+            }
+        )
+
+    if not saved_items:
+        raise RuntimeError("تعذر استخراج جمل صالحة لعناصر الحافظة. حاول مرة أخرى.")
+
+    refreshed = _fetch_clipboard_rotation_items(coach_db_path=coach_db_path)
+    remaining_missing = sum(1 for it in refreshed if it.get("needs_sentence"))
+    return {
+        "doc_id": doc_id,
+        "items": saved_items,
+        "generated_count": len(saved_items),
+        "remaining_missing": remaining_missing,
         "provider": provider,
         "elapsed_ms": int((time.perf_counter() - t0) * 1000),
     }
