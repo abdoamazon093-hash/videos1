@@ -330,7 +330,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v64")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v65")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48"))
     de_coach_ver = _read_version_from_dir(COACH_DIR, "v57")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
@@ -374,12 +374,12 @@ async def proxy_vocab_prefixed_rotation_pool(path: str, request: Request):
     return await forward_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request))
 
 
-@app.api_route("/api/memory-sentences{path:path}", methods=["GET", "POST", "DELETE", "OPTIONS", "HEAD"])
+@app.api_route("/api/memory-sentences{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
 async def proxy_memory_sentences(path: str, request: Request):
     return await forward_request(VOCAB_URL, request)
 
 
-@app.api_route("/vocab/api/memory-sentences{path:path}", methods=["GET", "POST", "DELETE", "OPTIONS", "HEAD"])
+@app.api_route("/vocab/api/memory-sentences{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
 async def proxy_vocab_prefixed_memory_sentences(path: str, request: Request):
     return await forward_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request))
 

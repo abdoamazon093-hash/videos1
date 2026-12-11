@@ -3257,6 +3257,142 @@ def test_sentence_memorizer_splitter_and_api(client, monkeypatch):
             client.delete(f"/api/memory-sentences/{created_id}")
 
 
+def test_manual_line_splitting_and_unlimited_resplit_edit(client, monkeypatch):
+    """Tests saving exact Google-Docs manual lines, Case A re-split caching (0ms on unchanged lines), and Case B text edit."""
+    from app.services import sentence_memorizer as sm
+
+    manual_sample = (
+        "Laut dem Gesundheitsministerium\n"
+        "verursacht Alkohol allein in Deutschland\n"
+        "jedes Jahr\n"
+        "rund 57 Milliarden Euro Schaden\n"
+        "Im Islam ist er verboten,\n"
+        "um Gesundheit und Familien zu schützen."
+    )
+    assert sm.extract_manual_lines(manual_sample) == [
+        "Laut dem Gesundheitsministerium",
+        "verursacht Alkohol allein in Deutschland",
+        "jedes Jahr",
+        "rund 57 Milliarden Euro Schaden",
+        "Im Islam ist er verboten,",
+        "um Gesundheit und Familien zu schützen.",
+    ]
+
+    llm_prompts = []
+
+    def fake_groq(prompt, system_prompt):
+        llm_prompts.append((prompt, system_prompt))
+        if '"full_translation_ar"' in system_prompt:
+            if "Tee" in prompt:
+                return {
+                    "full_translation_ar": "بحسب وزارة الصحة يسبب الشاي فائدة.",
+                    "chunk_translations": [
+                        {"idx": 0, "ar": "بحسب وزارة الصحة"},
+                        {"idx": 1, "ar": "يسبب الشاي فائدة."},
+                    ],
+                    "glossary": [
+                        {"word_de": "Tee", "lemma_de": "der Tee", "meaning_ar": "الشاي"},
+                    ],
+                }
+            return {
+                "full_translation_ar": "وفقاً لوزارة الصحة يسبب الكحول في ألمانيا وحدها كل عام أضراراً بنحو 57 مليار يورو. في الإسلام هو محرم لحماية الصحة والعائلات.",
+                "chunk_translations": [
+                    {"idx": 0, "ar": "وفقاً لوزارة الصحة"},
+                    {"idx": 1, "ar": "يسبب الكحول في ألمانيا وحدها"},
+                    {"idx": 2, "ar": "كل عام"},
+                    {"idx": 3, "ar": "أضراراً بنحو 57 مليار يورو"},
+                    {"idx": 4, "ar": "في الإسلام هو محرم،"},
+                    {"idx": 5, "ar": "لحماية الصحة والعائلات."},
+                ],
+                "glossary": [
+                    {"word_de": "verursacht", "lemma_de": "verursachen", "meaning_ar": "يُسبّب"},
+                    {"word_de": "verboten", "lemma_de": "verbieten", "meaning_ar": "محرّم / ممنوع"},
+                ],
+            }
+        # Only new/changed lines should be requested during Case A re-split!
+        return {
+            "chunk_translations": [
+                {"idx": 1, "ar": "يسبب الكحول في ألمانيا وحدها كل عام"},
+            ]
+        }
+
+    monkeypatch.setattr(sm, "_call_groq_json", fake_groq)
+
+    page_html = client.get("/sentences/").text
+    for tok in ("data-toggle-edit", "data-save-edit", "data-merge-up", "data-composer-preset", "/edit"):
+        assert tok in page_html
+
+    sid = None
+    try:
+        # 1. Save exact 6 manual lines
+        r1 = client.post(
+            "/api/memory-sentences",
+            json={"text_de": manual_sample, "split_mode": "manual", "tag": "صحة"},
+        )
+        assert r1.status_code == 200
+        d1 = r1.json()
+        sid = d1["id"]
+        assert d1["default_split_mode"] == "manual"
+        assert len(d1["chunks"]) == 6
+        assert d1["chunks"][2]["de"] == "jedes Jahr"
+        assert d1["chunks"][2]["ar"] == "كل عام"
+        assert len(llm_prompts) == 1
+
+        # 2. Case A: Re-split ONLY (merge lines 2+3 -> 5 lines; lines 0, 3, 4, 5 UNCHANGED!)
+        resplit_text = (
+            "Laut dem Gesundheitsministerium\n"
+            "verursacht Alkohol allein in Deutschland jedes Jahr\n"
+            "rund 57 Milliarden Euro Schaden\n"
+            "Im Islam ist er verboten,\n"
+            "um Gesundheit und Familien zu schützen."
+        )
+        r_resplit = client.put(
+            f"/api/memory-sentences/{sid}/edit",
+            json={"raw_text_de": resplit_text},
+        )
+        assert r_resplit.status_code == 200
+        d2 = r_resplit.json()
+        assert d2["resplit_only"] is True
+        assert len(d2["chunks"]) == 5
+        assert d2["chunks"][1]["de"] == "verursacht Alkohol allein in Deutschland jedes Jahr"
+        assert d2["chunks"][1]["ar"] == "يسبب الكحول في ألمانيا وحدها كل عام"
+        # Unchanged lines kept their cached Arabic translations in 0ms!
+        assert d2["chunks"][0]["ar"] == "وفقاً لوزارة الصحة"
+        assert d2["chunks"][4]["ar"] == "لحماية الصحة والعائلات."
+        # Full translation & glossary stayed untouched & LLM was NOT asked for full_translation_ar!
+        assert d2["full_translation_ar"] == d1["full_translation_ar"]
+        assert d2["glossary"] == d1["glossary"]
+        assert len(llm_prompts) == 2
+        assert "Exakte Chunks" not in llm_prompts[1][0]
+        assert "Chunks (1):" in llm_prompts[1][0]
+
+        # 3. Repeating an already-seen line split uses memory_chunk_translations -> ZERO LLM calls!
+        r_cached_edit = client.put(
+            f"/api/memory-sentences/{sid}/edit",
+            json={"raw_text_de": manual_sample},
+        )
+        assert r_cached_edit.status_code == 200
+        d3 = r_cached_edit.json()
+        assert d3["provider"] == "cache"
+        assert len(d3["chunks"]) == 6
+        assert len(llm_prompts) == 2
+
+        # 4. Case B: Actual German word edit -> refreshes full_translation_ar & glossary
+        r_word_edit = client.put(
+            f"/api/memory-sentences/{sid}/edit",
+            json={"raw_text_de": "Laut dem Gesundheitsministerium\nverursacht Tee Vorteil."},
+        )
+        assert r_word_edit.status_code == 200
+        d4 = r_word_edit.json()
+        assert d4["resplit_only"] is False
+        assert "الشاي" in d4["full_translation_ar"]
+        assert d4["glossary"][0]["word_de"] == "Tee"
+        assert len(llm_prompts) == 3
+    finally:
+        if sid is not None:
+            client.delete(f"/api/memory-sentences/{sid}")
+
+
 
 
 

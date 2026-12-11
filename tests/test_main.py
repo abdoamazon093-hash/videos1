@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 5
-    assert "v64" in html
+    assert "v65" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v64"
+    assert client.get("/api/version").json()["current_tag"] == "v65"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,11 +213,11 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v64"',
-        'data-src="/coach/?v=v64"',
-        'data-src="/sentences/?v=v64"',
-        'data-src="/en/vocab/?v=v64"',
-        'data-src="/en/coach/?v=v64"',
+        'data-src="/vocab/?v=v65"',
+        'data-src="/coach/?v=v65"',
+        'data-src="/sentences/?v=v65"',
+        'data-src="/en/vocab/?v=v65"',
+        'data-src="/en/coach/?v=v65"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -238,8 +238,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v64"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v64"
+    assert launch_app.get_current_version() == "v65"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v65"
 
 
 def test_portal_draggable_fab_and_vocab_autoreview_ui(client):
@@ -319,4 +319,9 @@ def test_portal_rotation_pool_proxy_routes_and_no_cache(client):
         res_ms_post = client.post("/api/memory-sentences", json={"text_de": "Hallo Welt."})
         assert res_ms_post.status_code == 200
         assert "no-store" in res_ms_post.headers.get("cache-control", "")
+
+        res_ms_put = client.put("/vocab/api/memory-sentences/1/edit", json={"raw_text_de": "Hallo\nWelt."})
+        assert res_ms_put.status_code == 200
+        assert "no-store" in res_ms_put.headers.get("cache-control", "")
+        assert mock_fwd.await_args_list[5].kwargs["custom_path"] == "/api/memory-sentences/1/edit"
 

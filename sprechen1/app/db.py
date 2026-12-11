@@ -464,14 +464,23 @@ def _ensure_memory_sentences_tables(conn: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS memory_sentences (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             text_de TEXT NOT NULL,
+            manual_lines_text TEXT NOT NULL DEFAULT '',
             full_translation_ar TEXT NOT NULL,
-            default_split_mode TEXT NOT NULL DEFAULT 'natural',
+            default_split_mode TEXT NOT NULL DEFAULT 'manual',
             glossary_json TEXT NOT NULL,
             tag TEXT DEFAULT '',
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT ''
         )
         """
     )
+    ms_cols = [r["name"] for r in conn.execute("PRAGMA table_info(memory_sentences)").fetchall()]
+    if "manual_lines_text" not in ms_cols:
+        conn.execute("ALTER TABLE memory_sentences ADD COLUMN manual_lines_text TEXT NOT NULL DEFAULT ''")
+        conn.execute("UPDATE memory_sentences SET manual_lines_text = text_de WHERE manual_lines_text = ''")
+    if "updated_at" not in ms_cols:
+        conn.execute("ALTER TABLE memory_sentences ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''")
+        conn.execute("UPDATE memory_sentences SET updated_at = created_at WHERE updated_at = ''")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS memory_sentence_splits (
@@ -480,6 +489,17 @@ def _ensure_memory_sentences_tables(conn: sqlite3.Connection) -> None:
             chunks_json TEXT NOT NULL,
             created_at TEXT NOT NULL,
             PRIMARY KEY (sentence_id, split_mode)
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS memory_chunk_translations (
+            sentence_hash TEXT NOT NULL,
+            chunk_de TEXT NOT NULL,
+            translation_ar TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (sentence_hash, chunk_de)
         )
         """
     )

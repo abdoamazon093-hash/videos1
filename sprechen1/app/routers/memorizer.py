@@ -11,6 +11,7 @@ from app.services.sentence_memorizer import (
     ALLOWED_SPLIT_MODES,
     create_memory_sentence,
     delete_memory_sentence,
+    edit_memory_sentence,
     list_memory_sentences,
     split_or_get_cached_sentence,
 )
@@ -21,8 +22,13 @@ logger = logging.getLogger(__name__)
 
 class CreateMemorySentenceRequest(BaseModel):
     text_de: str = Field(..., min_length=1, max_length=3500)
-    split_mode: Optional[str] = "natural"
+    split_mode: Optional[str] = "manual"
     tag: Optional[str] = ""
+
+
+class EditMemorySentenceRequest(BaseModel):
+    raw_text_de: str = Field(..., min_length=1, max_length=3500)
+    tag: Optional[str] = None
 
 
 class SwitchSplitModeRequest(BaseModel):
@@ -38,8 +44,8 @@ def get_memory_sentences_endpoint():
 
 @router.post("/memory-sentences")
 def create_memory_sentence_endpoint(req: CreateMemorySentenceRequest):
-    """Splits text deterministically, translates + builds contextual glossary in 1 LLM call, and saves."""
-    clean_mode = (req.split_mode or "natural").strip().lower()
+    """Saves manual line-by-line (or preset) split sentence + translation + contextual glossary."""
+    clean_mode = (req.split_mode or "manual").strip().lower()
     if clean_mode not in ALLOWED_SPLIT_MODES:
         raise HTTPException(status_code=400, detail=f"Unsupported split_mode: {req.split_mode}")
     try:
@@ -54,6 +60,26 @@ def create_memory_sentence_endpoint(req: CreateMemorySentenceRequest):
         raise HTTPException(status_code=429, detail=str(rle))
     except Exception as exc:
         logger.warning("Failed to create memory sentence: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.put("/memory-sentences/{sentence_id}/edit")
+def edit_memory_sentence_endpoint(sentence_id: int, req: EditMemorySentenceRequest):
+    """Unlimited re-splitting or text editing (reuses unchanged lines, full translation & glossary when text is identical)."""
+    try:
+        return edit_memory_sentence(
+            sentence_id=sentence_id,
+            raw_text_de=req.raw_text_de,
+            tag=req.tag,
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Memory sentence not found")
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except GeminiRateLimitError as rle:
+        raise HTTPException(status_code=429, detail=str(rle))
+    except Exception as exc:
+        logger.warning("Failed to edit memory sentence_id=%s: %s", sentence_id, exc)
         raise HTTPException(status_code=503, detail=str(exc))
 
 

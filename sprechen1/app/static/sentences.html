@@ -170,28 +170,69 @@
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
     }
 
-    .composer-label {
-      font-size: 0.84rem;
-      font-weight: 800;
-      color: #1e293b;
+    .composer-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .composer-title {
+      font-size: 0.86rem;
+      font-weight: 900;
+      color: #0f172a;
+    }
+
+    .composer-hint {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #0f766e;
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+
+    .preset-helpers-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .preset-btn:hover {
+      background: #e2e8f0;
+      border-color: #94a3b8;
+      color: #0f172a;
     }
 
     .composer-textarea {
       width: 100%;
-      min-height: 78px;
+      min-height: 112px;
       padding: 10px 12px;
       border: 1.5px solid #cbd5e1;
       border-radius: 10px;
       font-family: 'Inter', 'Cairo', sans-serif;
       font-size: 0.96rem;
       font-weight: 600;
+      line-height: 1.65;
       color: #0f172a;
       background: #f8fafc;
       resize: vertical;
@@ -214,7 +255,7 @@
 
     .tag-input {
       flex: 1;
-      min-width: 150px;
+      min-width: 160px;
       height: 36px;
       padding: 0 10px;
       border-radius: 9px;
@@ -231,17 +272,15 @@
       background: #ffffff;
     }
 
-    .mode-select {
-      height: 36px;
-      padding: 0 10px;
-      border-radius: 9px;
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      color: #0f172a;
-      font-family: inherit;
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
+    .live-lines-pill {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #0f766e;
+      background: #ccfbf1;
+      border: 1px solid #99f6e4;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
     }
 
     .btn-primary {
@@ -360,6 +399,19 @@
       color: #ffffff;
     }
 
+    .util-btn.btn-edit {
+      background: #fef3c7;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .util-btn.btn-edit:hover,
+    .util-btn.btn-edit.active {
+      background: #f59e0b;
+      border-color: #d97706;
+      color: #ffffff;
+    }
+
     .util-btn.btn-del {
       color: #be123c;
       border-color: #fecdd3;
@@ -396,39 +448,56 @@
       color: #334155;
       border-top: 1px dashed #cbd5e1;
       padding-top: 5px;
+      direction: rtl;
+      text-align: right;
     }
 
-    /* Split Mode Pills Bar */
-    .split-modes-bar {
+    /* Inline Manual Re-Split Editor */
+    .inline-editor-box {
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .inline-editor-header {
       display: flex;
       align-items: center;
-      gap: 6px;
+      justify-content: space-between;
+      gap: 8px;
       flex-wrap: wrap;
-    }
-
-    .split-mode-pill {
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: #475569;
-      font-family: inherit;
-      font-size: 0.74rem;
+      font-size: 0.78rem;
       font-weight: 800;
-      cursor: pointer;
-      transition: all 0.14s ease;
+      color: #92400e;
     }
 
-    .split-mode-pill:hover {
-      border-color: #14b8a6;
-      color: #0f766e;
+    .inline-editor-textarea {
+      width: 100%;
+      min-height: 125px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1.5px solid #f59e0b;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'Inter', 'Cairo', sans-serif;
+      font-size: 0.94rem;
+      font-weight: 600;
+      line-height: 1.65;
+      resize: vertical;
+      outline: none;
+      direction: ltr;
+      text-align: left;
     }
 
-    .split-mode-pill.active {
-      background: #0d9488;
-      border-color: #0d9488;
-      color: #ffffff;
-      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.24);
+    .inline-editor-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     /* Chunks List */
@@ -493,6 +562,32 @@
       color: #ffffff;
     }
 
+    .merge-up-btn {
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #475569;
+      font-family: inherit;
+      font-size: 0.68rem;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.14s ease;
+    }
+
+    .merge-up-btn:hover:not(:disabled) {
+      background: #fef3c7;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .merge-up-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
     .chunk-body {
       flex: 1;
       min-width: 0;
@@ -513,6 +608,8 @@
       font-size: 0.82rem;
       font-weight: 700;
       color: #0f766e;
+      direction: rtl;
+      text-align: right;
     }
 
     /* Collapsible Glossary */
@@ -648,29 +745,35 @@
   </header>
 
   <main class="container">
-    <!-- Input Composer -->
-    <section class="composer-card" aria-label="إضافة جملة أو فقرة جديدة">
-      <div class="composer-label">
-        <span>✨ أضف جملة أو فقرة ألمانية لتقسيمها وحفظها</span>
-        <span style="font-size:0.74rem; color:#64748b;">تقسيم فوري + ترجمة سياقية + معاني الكلمات</span>
+    <!-- Google-Docs-Style Input Composer -->
+    <section class="composer-card" aria-label="إضافة وتقسيم جملة جديدة">
+      <div class="composer-header">
+        <span class="composer-title">✨ محرر التقسيم اليدوي (مثل Google Docs)</span>
+        <span id="composer-lines-count" class="live-lines-pill">عدد المقاطع: 0</span>
       </div>
+
+      <div class="composer-hint">
+        الصق النص الألماني هنا — اضغط Enter في أي مكان لتقسيمه لسطور براحتك (كل سطر = مقطع بصوت وترجمة)
+      </div>
+
+      <div class="preset-helpers-bar" role="group" aria-label="أزرار تقسيم مساعدة">
+        <button type="button" class="preset-btn" data-composer-preset="natural">تقسيم تلقائي (فواصل وروابط)</button>
+        <button type="button" class="preset-btn" data-composer-preset="words_3">كل 3 كلمات</button>
+        <button type="button" class="preset-btn" data-composer-preset="words_4">كل 4 كلمات</button>
+        <button type="button" class="preset-btn" data-composer-preset="single_line">دمج في سطر واحد</button>
+      </div>
+
       <textarea
         id="input-sentence-de"
         class="composer-textarea"
-        placeholder="الصق الجملة أو الفقرة الألمانية هنا..."
+        placeholder="الصق النص الألماني هنا — اضغط Enter في أي مكان لتقسيمه لسطور براحتك (كل سطر = مقطع بصوت وترجمة)"
         dir="ltr"
       ></textarea>
+
       <div class="composer-actions">
         <input id="input-sentence-tag" type="text" class="tag-input" maxlength="80" placeholder="تصنيف اختياري (مثلاً: عمل، دين، محادثة)">
-        <select id="input-split-mode" class="mode-select" aria-label="طريقة التقسيم">
-          <option value="natural" selected>فواصل وروابط (موصى به)</option>
-          <option value="punctuation">عند كل فاصلة</option>
-          <option value="conjunctions">عند الروابط (und / weil)</option>
-          <option value="words_3">كل 3 كلمات</option>
-          <option value="words_4">كل 4 كلمات</option>
-        </select>
         <button id="btn-split-save" type="button" class="btn-primary">
-          <span id="btn-split-save-label">✨ تقسيم وحفظ</span>
+          <span id="btn-split-save-label">✨ حفظ وتجهيز الصوت والترجمة</span>
         </button>
       </div>
     </section>
@@ -678,7 +781,7 @@
     <!-- Saved Cards Container -->
     <section id="sentences-list" class="chunks-list" aria-live="polite"></section>
     <div id="empty-state" class="empty-state hidden">
-      لا توجد جمل محفوظة بعد — الصق أول جملة ألمانية في المربع أعلاه واضغط «✨ تقسيم وحفظ».
+      لا توجد جمل محفوظة بعد — الصق أول جملة ألمانية في المربع أعلاه واضغط «✨ حفظ وتجهيز الصوت والترجمة».
     </div>
   </main>
 
@@ -688,19 +791,19 @@
     (function () {
       'use strict';
 
-      const SPLIT_MODES = [
-        { id: 'natural', label: 'فواصل + روابط' },
-        { id: 'punctuation', label: 'فواصل' },
-        { id: 'conjunctions', label: 'روابط' },
-        { id: 'words_3', label: '3 كلمات' },
-        { id: 'words_4', label: '4 كلمات' },
-      ];
+      const CLAUSE_STARTERS = new Set([
+        'und', 'oder', 'aber', 'denn', 'sondern', 'weil', 'dass', 'wenn',
+        'obwohl', 'während', 'bevor', 'nachdem', 'damit', 'sodass', 'falls',
+        'ob', 'als', 'bis', 'seit', 'da'
+      ]);
 
       const SPEED_KEY = 'sentences_playback_speed_v1';
       let savedSentences = [];
       let searchQuery = '';
       let openGlossaryIds = new Set();
-      let loadingSplitMap = new Map(); // sentenceId -> mode
+      let editingSentenceIds = new Set();
+      let editorDrafts = new Map(); // sentenceId -> raw text
+      let savingEditIds = new Set();
       let activeSeqSentenceId = null;
       let seqAbortFlag = false;
       let seqRunToken = 0;
@@ -715,7 +818,7 @@
       const speedSelectEl = document.getElementById('playback-speed-select');
       const inputDeEl = document.getElementById('input-sentence-de');
       const inputTagEl = document.getElementById('input-sentence-tag');
-      const inputModeEl = document.getElementById('input-split-mode');
+      const composerLinesEl = document.getElementById('composer-lines-count');
       const saveBtnEl = document.getElementById('btn-split-save');
       const saveBtnLabelEl = document.getElementById('btn-split-save-label');
       const toastEl = document.getElementById('toast');
@@ -766,6 +869,97 @@
           .replace(/'/g, '&#39;');
       }
 
+      // Pure JS deterministic helpers for instant Google-Docs editor preset formatting (0ms)
+      function extractNonEmptyLines(raw) {
+        return String(raw || '')
+          .split(/\r?\n/)
+          .map(ln => ln.replace(/\s+/g, ' ').trim())
+          .filter(Boolean);
+      }
+
+      function joinNormalizedFullText(raw) {
+        const lines = extractNonEmptyLines(raw);
+        return lines.join(' ').replace(/\s+([,.;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
+      }
+
+      function formatTextByPreset(raw, preset) {
+        const cleanFull = joinNormalizedFullText(raw);
+        if (!cleanFull) return '';
+        if (preset === 'single_line') return cleanFull;
+
+        const purePunctRe = /^[,.;:!?–—\-\(\)\[\]"'„“‚‘«»]+$/;
+        function attachLonely(tokens) {
+          const out = [];
+          for (const rawTok of tokens) {
+            const t = rawTok.trim();
+            if (!t) continue;
+            if (purePunctRe.test(t) && out.length > 0) {
+              out[out.length - 1] = `${out[out.length - 1]} ${t}`;
+            } else {
+              out.push(t);
+            }
+          }
+          return out;
+        }
+
+        if (preset === 'words_3' || preset === 'words_4') {
+          const width = preset === 'words_3' ? 3 : 4;
+          const toks = attachLonely(cleanFull.split(/\s+/));
+          const groups = [];
+          for (let i = 0; i < toks.length; i += width) {
+            groups.push(toks.slice(i, i + width));
+          }
+          if (groups.length >= 2 && groups[groups.length - 1].length === 1) {
+            groups[groups.length - 2].push(...groups[groups.length - 1]);
+            groups.pop();
+          }
+          return groups.map(g => g.join(' ')).join('\n');
+        }
+
+        // natural: split at punctuation boundaries + before German clause starters
+        const punctSegments = [];
+        const boundaryRe = /(?:\s*[–—]+|[,.;:?!]+)(?=\s|$)/g;
+        let lastIdx = 0;
+        let m;
+        while ((m = boundaryRe.exec(cleanFull)) !== null) {
+          const end = m.index + m[0].length;
+          const part = cleanFull.slice(lastIdx, end).trim();
+          if (part) {
+            if (purePunctRe.test(part) && punctSegments.length > 0) {
+              punctSegments[punctSegments.length - 1] += ` ${part}`;
+            } else {
+              punctSegments.push(part);
+            }
+          }
+          lastIdx = end;
+        }
+        const tail = cleanFull.slice(lastIdx).trim();
+        if (tail) punctSegments.push(tail);
+
+        const outLines = [];
+        for (const seg of punctSegments) {
+          const toks = attachLonely(seg.split(/\s+/));
+          let cur = [];
+          toks.forEach((tok, idx) => {
+            const bare = tok.replace(/^[,.;:!?\"'„“‚‘«»\(]+|[,.;:!?\"'„“‚‘«»\)]+$/g, '').toLowerCase();
+            if (idx > 0 && CLAUSE_STARTERS.has(bare) && cur.length > 0) {
+              outLines.push(cur.join(' '));
+              cur = [tok];
+            } else {
+              cur.push(tok);
+            }
+          });
+          if (cur.length > 0) outLines.push(cur.join(' '));
+        }
+        return outLines.join('\n');
+      }
+
+      function updateComposerLineCounter() {
+        if (!composerLinesEl || !inputDeEl) return;
+        const count = extractNonEmptyLines(inputDeEl.value).length;
+        composerLinesEl.textContent = `عدد المقاطع: ${count}`;
+      }
+
       function stopAllPlayback() {
         seqRunToken += 1;
         seqAbortFlag = true;
@@ -795,11 +989,9 @@
         const out = [];
         let cur = '';
         for (const p of parts) {
-          if (!cur) {
-            cur = p;
-          } else if (cur.length + 1 + p.length <= maxLen) {
-            cur += ' ' + p;
-          } else {
+          if (!cur) cur = p;
+          else if (cur.length + 1 + p.length <= maxLen) cur += ' ' + p;
+          else {
             out.push(cur);
             cur = p;
           }
@@ -820,9 +1012,7 @@
       function prefetchTts(text) {
         const clean = String(text || '').trim();
         if (!clean || clean.length > 480) return;
-        try {
-          fetch(buildTtsUrl(clean)).catch(() => {});
-        } catch (_) {}
+        try { fetch(buildTtsUrl(clean)).catch(() => {}); } catch (_) {}
       }
 
       function playSingleTtsSegment(text, tokenCheck) {
@@ -844,7 +1034,6 @@
           };
           audio.onended = () => finish(true);
           audio.onerror = () => {
-            // Fallback to browser SpeechSynthesis only if token is still current
             if (tokenCheck !== null && tokenCheck !== seqRunToken) {
               finish(false);
               return;
@@ -903,9 +1092,7 @@
               rowEl.classList.add('chunk-row-active');
               rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
-            if (idx + 1 < item.chunks.length) {
-              prefetchTts(item.chunks[idx + 1].de);
-            }
+            if (idx + 1 < item.chunks.length) prefetchTts(item.chunks[idx + 1].de);
             const segs = splitLongTextForTts(item.chunks[idx].de);
             for (const seg of segs) {
               if (seqAbortFlag || myToken !== seqRunToken) break;
@@ -917,9 +1104,7 @@
             }
           }
         } finally {
-          if (myToken === seqRunToken) {
-            stopAllPlayback();
-          }
+          if (myToken === seqRunToken) stopAllPlayback();
         }
       }
 
@@ -939,25 +1124,16 @@
 
       function buildSentenceCardHTML(item) {
         const sid = item.id;
-        const activeMode = item.default_split_mode || 'natural';
-        const loadingMode = loadingSplitMap.get(sid) || null;
         const chunks = Array.isArray(item.chunks) ? item.chunks : [];
         const glossary = Array.isArray(item.glossary) ? item.glossary : [];
         const isGlossaryOpen = openGlossaryIds.has(sid);
+        const isEditing = editingSentenceIds.has(sid);
+        const isSavingEdit = savingEditIds.has(sid);
         const isSeqPlaying = activeSeqSentenceId === sid;
-
-        const modePillsHTML = SPLIT_MODES.map(m => {
-          const isActive = m.id === activeMode;
-          const isLoading = loadingMode === m.id;
-          return `
-            <button
-              type="button"
-              data-switch-split="${sid}"
-              data-split-mode="${m.id}"
-              class="split-mode-pill${isActive ? ' active' : ''}"
-            >${isLoading ? '⏳ ' : ''}${escapeHTML(m.label)}</button>
-          `;
-        }).join('');
+        const draftText = editorDrafts.has(sid)
+          ? editorDrafts.get(sid)
+          : (chunks.map(c => c.de).filter(Boolean).join('\n') || item.manual_lines_text || item.text_de);
+        const draftCount = extractNonEmptyLines(draftText).length;
 
         const chunksHTML = chunks.map((ch, idx) => `
           <div class="chunk-row" data-chunk-idx="${idx}">
@@ -969,6 +1145,16 @@
                 data-speak-text="${escapeHTML(ch.de)}"
                 title="نطق المقطع"
               >🔊</button>
+              ${idx > 0 ? `
+                <button
+                  type="button"
+                  class="merge-up-btn"
+                  data-merge-up="${sid}"
+                  data-merge-idx="${idx}"
+                  ${isSavingEdit ? 'disabled' : ''}
+                  title="دمج هذا السطر مع السطر السابق"
+                >⤴ دمج</button>
+              ` : ''}
             </div>
             <div class="chunk-body">
               <div class="chunk-de font-de" dir="ltr">${escapeHTML(ch.de)}</div>
@@ -1006,6 +1192,7 @@
               <div class="card-action-btns">
                 <button type="button" class="util-btn" data-speak-text="${escapeHTML(item.text_de)}" title="استماع للجملة كاملة">🔊 استماع كامل</button>
                 <button type="button" class="util-btn btn-seq${isSeqPlaying ? ' playing' : ''}" data-play-seq="${sid}">${isSeqPlaying ? '⏹ إيقاف' : '▶ تشغيل المقاطع بالترتيب'}</button>
+                <button type="button" class="util-btn btn-edit${isEditing ? ' active' : ''}" data-toggle-edit="${sid}">✏️ تعديل وتقسيم</button>
                 <button type="button" class="util-btn btn-del" data-delete-sentence="${sid}" title="حذف الجملة">🗑 حذف</button>
               </div>
             </div>
@@ -1015,9 +1202,34 @@
               <div class="full-ar">${escapeHTML(item.full_translation_ar)}</div>
             </div>
 
-            <div class="split-modes-bar" role="group" aria-label="طريقة التقسيم">
-              ${modePillsHTML}
-            </div>
+            ${isEditing ? `
+              <div class="inline-editor-box" data-edit-panel="${sid}">
+                <div class="inline-editor-header">
+                  <span>✏️ عدّل النص أو قسّمه بالـ Enter و Backspace بحرية:</span>
+                  <span class="live-lines-pill" data-edit-line-count="${sid}">عدد المقاطع: ${draftCount}</span>
+                </div>
+                <div class="preset-helpers-bar">
+                  <button type="button" class="preset-btn" data-edit-preset="${sid}" data-preset-mode="natural">تعبئة بفواصل وروابط</button>
+                  <button type="button" class="preset-btn" data-edit-preset="${sid}" data-preset-mode="words_3">تعبئة كل 3 كلمات</button>
+                  <button type="button" class="preset-btn" data-edit-preset="${sid}" data-preset-mode="words_4">تعبئة كل 4 كلمات</button>
+                  <button type="button" class="preset-btn" data-edit-preset="${sid}" data-preset-mode="single_line">دمج الكل في سطر واحد</button>
+                </div>
+                <textarea
+                  class="inline-editor-textarea"
+                  data-edit-textarea="${sid}"
+                  dir="ltr"
+                >${escapeHTML(draftText)}</textarea>
+                <div class="inline-editor-footer">
+                  <span style="font-size:0.72rem;color:#78350f;font-weight:700;">السطور غير المعدّلة يحتفظ النظام بترجمتها فوراً (0ms)</span>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="util-btn" data-cancel-edit="${sid}" ${isSavingEdit ? 'disabled' : ''}>إلغاء</button>
+                    <button type="button" class="btn-primary" data-save-edit="${sid}" ${isSavingEdit ? 'disabled' : ''} style="height:30px;padding:0 12px;font-size:0.78rem;">
+                      ${isSavingEdit ? '⏳ جاري الحفظ...' : '💾 حفظ التقسيم الجديد'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
 
             <div class="chunks-list">
               ${chunksHTML}
@@ -1048,7 +1260,7 @@
           emptyEl.classList.remove('hidden');
           emptyEl.textContent = searchQuery.trim()
             ? 'لا توجد نتائج مطابقة لبحثك.'
-            : 'لا توجد جمل محفوظة بعد — الصق أول جملة ألمانية في المربع أعلاه واضغط «✨ تقسيم وحفظ».';
+            : 'لا توجد جمل محفوظة بعد — الصق أول جملة ألمانية في المربع أعلاه واضغط «✨ حفظ وتجهيز الصوت والترجمة».';
           return;
         }
         emptyEl.classList.add('hidden');
@@ -1067,23 +1279,22 @@
 
       async function handleSaveNewSentence() {
         const textDe = (inputDeEl.value || '').trim();
-        if (!textDe) {
-          showToast('⚠️ اكتب أو الصق الجملة الألمانية أولاً');
+        if (!extractNonEmptyLines(textDe).length) {
+          showToast('⚠️ اكتب أو الصق النص الألماني أولاً');
           inputDeEl.focus();
           return;
         }
-        const splitMode = inputModeEl.value || 'natural';
         const tag = (inputTagEl.value || '').trim();
 
         saveBtnEl.disabled = true;
-        saveBtnLabelEl.textContent = '⏳ جاري التقسيم والتحليل...';
+        saveBtnLabelEl.textContent = '⏳ جاري الحفظ والترجمة...';
         try {
           const res = await fetch('/api/memory-sentences', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               text_de: textDe,
-              split_mode: splitMode,
+              split_mode: 'manual',
               tag: tag
             })
           });
@@ -1095,57 +1306,67 @@
           savedSentences.unshift(created);
           inputDeEl.value = '';
           inputTagEl.value = '';
+          updateComposerLineCounter();
           renderSentencesList();
-          showToast('✅ تم تقسيم الجملة وحفظها بنجاح!');
+          showToast('✅ تم حفظ الجملة وتقسيمها بنجاح!');
         } catch (err) {
           showToast(`⚠️ ${(err && err.message) || 'تعذر حفظ الجملة'}`, 4000);
         } finally {
           saveBtnEl.disabled = false;
-          saveBtnLabelEl.textContent = '✨ تقسيم وحفظ';
+          saveBtnLabelEl.textContent = '✨ حفظ وتجهيز الصوت والترجمة';
         }
       }
 
-      async function handleSwitchSplitMode(sentenceId, mode) {
-        const item = savedSentences.find(s => Number(s.id) === Number(sentenceId));
-        if (!item) return;
-        if (activeSeqSentenceId === sentenceId) stopAllPlayback();
-
-        // Instant 0ms client switch if already cached in memory
-        if (item.splits && Array.isArray(item.splits[mode])) {
-          item.default_split_mode = mode;
-          item.chunks = item.splits[mode];
-          renderSentencesList();
-          fetch(`/api/memory-sentences/${sentenceId}/split`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ split_mode: mode })
-          }).catch(() => {});
+      async function submitEditRawText(sentenceId, rawTextDe, closeEditorAfter = true) {
+        const cleanLines = extractNonEmptyLines(rawTextDe);
+        if (cleanLines.length === 0) {
+          showToast('⚠️ يجب أن يحتوي النص على سطر واحد على الأقل');
           return;
         }
+        if (savingEditIds.has(sentenceId)) return;
+        if (activeSeqSentenceId === sentenceId) stopAllPlayback();
 
-        loadingSplitMap.set(sentenceId, mode);
+        savingEditIds.add(sentenceId);
         renderSentencesList();
         try {
-          const res = await fetch(`/api/memory-sentences/${sentenceId}/split`, {
-            method: 'POST',
+          const res = await fetch(`/api/memory-sentences/${sentenceId}/edit`, {
+            method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ split_mode: mode })
+            body: JSON.stringify({ raw_text_de: rawTextDe })
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.detail || `HTTP ${res.status}`);
           }
-          const data = await res.json();
-          if (!item.splits) item.splits = {};
-          item.splits[mode] = data.chunks || [];
-          item.default_split_mode = mode;
-          item.chunks = item.splits[mode];
+          const updated = await res.json();
+          const idx = savedSentences.findIndex(s => Number(s.id) === Number(sentenceId));
+          if (idx >= 0) savedSentences[idx] = updated;
+          if (closeEditorAfter) {
+            editingSentenceIds.delete(sentenceId);
+            editorDrafts.delete(sentenceId);
+          } else {
+            editorDrafts.set(sentenceId, updated.manual_lines_text || '');
+          }
+          showToast(updated.resplit_only ? '✅ تم تحديث التقسيم بنجاح!' : '✅ تم حفظ تعديل النص وتحديث الترجمة!');
         } catch (err) {
-          showToast(`⚠️ ${(err && err.message) || 'تعذر تبديل التقسيم'}`, 3500);
+          showToast(`⚠️ ${(err && err.message) || 'تعذر حفظ التعديل'}`, 4000);
         } finally {
-          loadingSplitMap.delete(sentenceId);
+          savingEditIds.delete(sentenceId);
           renderSentencesList();
         }
+      }
+
+      async function handleMergeLineUp(sentenceId, mergeIdx) {
+        const item = savedSentences.find(s => Number(s.id) === Number(sentenceId));
+        if (!item || !Array.isArray(item.chunks)) return;
+        const lines = item.chunks.map(c => c.de);
+        if (mergeIdx <= 0 || mergeIdx >= lines.length) return;
+        const merged = [
+          ...lines.slice(0, mergeIdx - 1),
+          `${lines[mergeIdx - 1]} ${lines[mergeIdx]}`,
+          ...lines.slice(mergeIdx + 1)
+        ];
+        await submitEditRawText(sentenceId, merged.join('\n'), false);
       }
 
       async function handleDeleteSentence(sentenceId) {
@@ -1156,6 +1377,8 @@
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           savedSentences = savedSentences.filter(s => Number(s.id) !== Number(sentenceId));
           openGlossaryIds.delete(sentenceId);
+          editingSentenceIds.delete(sentenceId);
+          editorDrafts.delete(sentenceId);
           renderSentencesList();
           showToast('🗑 تم حذف الجملة.');
         } catch (err) {
@@ -1163,7 +1386,21 @@
         }
       }
 
-      // Event Listeners
+      // Composer Events
+      inputDeEl.addEventListener('input', updateComposerLineCounter);
+      updateComposerLineCounter();
+      document.querySelectorAll('[data-composer-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const preset = btn.getAttribute('data-composer-preset');
+          const formatted = formatTextByPreset(inputDeEl.value, preset);
+          if (formatted) {
+            inputDeEl.value = formatted;
+            updateComposerLineCounter();
+            inputDeEl.focus();
+          }
+        });
+      });
+
       saveBtnEl.addEventListener('click', handleSaveNewSentence);
       inputDeEl.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -1184,6 +1421,17 @@
         renderSentencesList();
       });
 
+      // Card List Event Delegation
+      listEl.addEventListener('input', (e) => {
+        const ta = e.target.closest('[data-edit-textarea]');
+        if (!ta) return;
+        const sid = parseInt(ta.getAttribute('data-edit-textarea'), 10);
+        if (!Number.isFinite(sid)) return;
+        editorDrafts.set(sid, ta.value);
+        const cntEl = document.querySelector(`[data-edit-line-count="${sid}"]`);
+        if (cntEl) cntEl.textContent = `عدد المقاطع: ${extractNonEmptyLines(ta.value).length}`;
+      });
+
       listEl.addEventListener('click', (e) => {
         const speakBtn = e.target.closest('[data-speak-text]');
         if (speakBtn) {
@@ -1199,11 +1447,74 @@
           return;
         }
 
-        const splitBtn = e.target.closest('[data-switch-split]');
-        if (splitBtn) {
-          const sid = parseInt(splitBtn.getAttribute('data-switch-split'), 10);
-          const mode = splitBtn.getAttribute('data-split-mode');
-          if (Number.isFinite(sid) && mode) handleSwitchSplitMode(sid, mode);
+        const toggleEditBtn = e.target.closest('[data-toggle-edit]');
+        if (toggleEditBtn) {
+          const sid = parseInt(toggleEditBtn.getAttribute('data-toggle-edit'), 10);
+          if (!Number.isFinite(sid)) return;
+          if (editingSentenceIds.has(sid)) {
+            editingSentenceIds.delete(sid);
+            editorDrafts.delete(sid);
+          } else {
+            const item = savedSentences.find(s => Number(s.id) === sid);
+            const initText = item
+              ? ((item.chunks || []).map(c => c.de).filter(Boolean).join('\n') || item.manual_lines_text || item.text_de)
+              : '';
+            editorDrafts.set(sid, initText);
+            editingSentenceIds.add(sid);
+          }
+          renderSentencesList();
+          if (editingSentenceIds.has(sid)) {
+            const ta = document.querySelector(`[data-edit-textarea="${sid}"]`);
+            if (ta) setTimeout(() => ta.focus(), 20);
+          }
+          return;
+        }
+
+        const editPresetBtn = e.target.closest('[data-edit-preset]');
+        if (editPresetBtn) {
+          const sid = parseInt(editPresetBtn.getAttribute('data-edit-preset'), 10);
+          const preset = editPresetBtn.getAttribute('data-preset-mode');
+          const ta = document.querySelector(`[data-edit-textarea="${sid}"]`);
+          if (Number.isFinite(sid) && ta && preset) {
+            const formatted = formatTextByPreset(ta.value, preset);
+            if (formatted) {
+              ta.value = formatted;
+              editorDrafts.set(sid, formatted);
+              const cntEl = document.querySelector(`[data-edit-line-count="${sid}"]`);
+              if (cntEl) cntEl.textContent = `عدد المقاطع: ${extractNonEmptyLines(formatted).length}`;
+              ta.focus();
+            }
+          }
+          return;
+        }
+
+        const saveEditBtn = e.target.closest('[data-save-edit]');
+        if (saveEditBtn) {
+          const sid = parseInt(saveEditBtn.getAttribute('data-save-edit'), 10);
+          const ta = document.querySelector(`[data-edit-textarea="${sid}"]`);
+          const val = ta ? ta.value : (editorDrafts.get(sid) || '');
+          if (Number.isFinite(sid)) submitEditRawText(sid, val, true);
+          return;
+        }
+
+        const cancelEditBtn = e.target.closest('[data-cancel-edit]');
+        if (cancelEditBtn) {
+          const sid = parseInt(cancelEditBtn.getAttribute('data-cancel-edit'), 10);
+          if (Number.isFinite(sid)) {
+            editingSentenceIds.delete(sid);
+            editorDrafts.delete(sid);
+            renderSentencesList();
+          }
+          return;
+        }
+
+        const mergeUpBtn = e.target.closest('[data-merge-up]');
+        if (mergeUpBtn) {
+          const sid = parseInt(mergeUpBtn.getAttribute('data-merge-up'), 10);
+          const mIdx = parseInt(mergeUpBtn.getAttribute('data-merge-idx'), 10);
+          if (Number.isFinite(sid) && Number.isFinite(mIdx)) {
+            handleMergeLineUp(sid, mIdx);
+          }
           return;
         }
 
