@@ -11,7 +11,7 @@ import httpx
 from app.config import BASE_DIR, HOST, PORT, COACH_URL
 from app.db import init_db
 from app.services.seeder import seed_werkstatt_b2
-from app.routers import upload, documents, vocab, export, backup
+from app.routers import upload, documents, vocab, export, backup, memorizer
 
 logging.basicConfig(
     level=logging.INFO,
@@ -65,6 +65,7 @@ app.include_router(documents.router)
 app.include_router(vocab.router)
 app.include_router(export.router)
 app.include_router(backup.router)
+app.include_router(memorizer.router)
 
 # Static files
 STATIC_DIR = BASE_DIR / "app" / "static"
@@ -85,6 +86,22 @@ def serve_index():
             }
         )
     return {"message": "Vocab Tutor API is running. UI index.html not yet built."}
+
+
+@app.get("/sentences")
+@app.get("/sentences/")
+def serve_sentences_page():
+    sentences_file = STATIC_DIR / "sentences.html"
+    if sentences_file.exists():
+        return FileResponse(
+            sentences_file,
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+                "Expires": "0"
+            }
+        )
+    return {"message": "Sentence Memorizer UI not yet built."}
 
 
 async def forward_to_coach(request: Request, url: str):

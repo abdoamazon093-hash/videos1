@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>حفظ الجمل والمقاطع — Sentence Memorizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --teal: #0d9488;
+      --teal-dark: #0f766e;
+      --sky: #0284c7;
+      --amber: #d97706;
+      --rose: #e11d48;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .font-de {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    /* Sticky Top Chrome */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #0f172a;
+      color: #f8fafc;
+      border-bottom: 2px solid #14b8a6;
+      padding: 8px 14px;
+      box-shadow: 0 2px 10px rgba(2, 6, 23, 0.18);
+    }
+
+    .top-bar-inner {
+      max-width: 940px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 0.95rem;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+    }
+
+    .count-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: #14b8a6;
+      color: #042f2e;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      justify-content: flex-end;
+      min-width: 220px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      max-width: 280px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 30px;
+      padding: 0 28px 0 26px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: #14b8a6;
+    }
+
+    .search-icon {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.75rem;
+      color: #94a3b8;
+      pointer-events: none;
+    }
+
+    .clear-search {
+      position: absolute;
+      left: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: #334155;
+      color: #e2e8f0;
+      border-radius: 4px;
+      font-size: 10px;
+      padding: 1px 5px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .speed-select {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #5eead4;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 940px;
+      margin: 14px auto 40px;
+      padding: 0 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Composer Card */
+    .composer-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .composer-label {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .composer-textarea {
+      width: 100%;
+      min-height: 78px;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-family: 'Inter', 'Cairo', sans-serif;
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: #0f172a;
+      background: #f8fafc;
+      resize: vertical;
+      outline: none;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .composer-textarea:focus {
+      border-color: var(--teal);
+      background: #ffffff;
+    }
+
+    .composer-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tag-input {
+      flex: 1;
+      min-width: 150px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .tag-input:focus {
+      border-color: var(--teal);
+      background: #ffffff;
+    }
+
+    .mode-select {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 9px;
+      border: 1px solid var(--teal-dark);
+      background: linear-gradient(135deg, #0d9488, #0f766e);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+      transition: filter 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Saved Sentence Card */
+    .sentence-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .card-meta-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+    }
+
+    .pill-badge.tag-pill {
+      background: #ccfbf1;
+      border-color: #99f6e4;
+      color: #115e59;
+    }
+
+    .card-action-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .util-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.14s ease;
+    }
+
+    .util-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .util-btn.btn-seq {
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+      color: #0369a1;
+    }
+
+    .util-btn.btn-seq:hover {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+
+    .util-btn.btn-seq.playing {
+      background: #e11d48;
+      border-color: #be123c;
+      color: #ffffff;
+    }
+
+    .util-btn.btn-del {
+      color: #be123c;
+      border-color: #fecdd3;
+      background: #fff1f2;
+    }
+
+    .util-btn.btn-del:hover {
+      background: #e11d48;
+      color: #ffffff;
+    }
+
+    .full-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .full-de {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #0f172a;
+      direction: ltr;
+      text-align: left;
+      line-height: 1.55;
+    }
+
+    .full-ar {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #334155;
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 5px;
+    }
+
+    /* Split Mode Pills Bar */
+    .split-modes-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .split-mode-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .split-mode-pill:hover {
+      border-color: #14b8a6;
+      color: #0f766e;
+    }
+
+    .split-mode-pill.active {
+      background: #0d9488;
+      border-color: #0d9488;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.24);
+    }
+
+    /* Chunks List */
+    .chunks-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .chunk-row {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 8px 10px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .chunk-row.chunk-row-active {
+      background: #f0fdfa;
+      border-color: #14b8a6;
+      box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.25);
+    }
+
+    .chunk-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+      padding-top: 2px;
+    }
+
+    .chunk-num {
+      font-size: 0.7rem;
+      font-weight: 900;
+      color: #64748b;
+      min-width: 18px;
+      text-align: center;
+    }
+
+    .speak-btn {
+      width: 28px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      color: #0369a1;
+      font-size: 0.78rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.14s ease;
+    }
+
+    .speak-btn:hover {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+
+    .chunk-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .chunk-de {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #0f172a;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .chunk-ar {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #0f766e;
+    }
+
+    /* Collapsible Glossary */
+    .glossary-wrap {
+      border-top: 1px solid #f1f5f9;
+      padding-top: 6px;
+    }
+
+    .glossary-toggle {
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #fde68a;
+      background: #fffbeb;
+      color: #92400e;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: right;
+    }
+
+    .glossary-toggle:hover {
+      background: #fef3c7;
+    }
+
+    .glossary-list {
+      margin-top: 8px;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .glossary-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.82rem;
+      background: #ffffff;
+    }
+
+    .glossary-item:last-child {
+      border-bottom: none;
+    }
+
+    .glossary-de-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      direction: ltr;
+      min-width: 0;
+    }
+
+    .glossary-word {
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .glossary-lemma {
+      font-size: 0.75rem;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .glossary-ar {
+      font-weight: 700;
+      color: #1e293b;
+      text-align: right;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      background: var(--surface);
+      border: 1px dashed #cbd5e1;
+      border-radius: 14px;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      background: #0f172a;
+      color: #ffffff;
+      border: 1px solid #334155;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.35);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <div class="brand">
+        <span>📝</span>
+        <span class="brand-title">حفظ الجمل والمقاطع</span>
+        <span id="total-sentences-badge" class="count-badge">0 جملة</span>
+      </div>
+
+      <div class="top-controls">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input id="search-sentences-input" type="text" class="search-input" placeholder="ابحث في الجمل أو الترجمة أو التصنيف...">
+          <button id="clear-search-btn" type="button" class="clear-search" title="مسح البحث">✕</button>
+        </div>
+
+        <select id="playback-speed-select" class="speed-select" title="سرعة النطق">
+          <option value="0.8">السرعة: 0.8x</option>
+          <option value="0.9">السرعة: 0.9x</option>
+          <option value="1.0" selected>السرعة: 1.0x</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Input Composer -->
+    <section class="composer-card" aria-label="إضافة جملة أو فقرة جديدة">
+      <div class="composer-label">
+        <span>✨ أضف جملة أو فقرة ألمانية لتقسيمها وحفظها</span>
+        <span style="font-size:0.74rem; color:#64748b;">تقسيم فوري + ترجمة سياقية + معاني الكلمات</span>
+      </div>
+      <textarea
+        id="input-sentence-de"
+        class="composer-textarea"
+        placeholder="الصق الجملة أو الفقرة الألمانية هنا..."
+        dir="ltr"
+      ></textarea>
+      <div class="composer-actions">
+        <input id="input-sentence-tag" type="text" class="tag-input" maxlength="80" placeholder="تصنيف اختياري (مثلاً: عمل، دين، محادثة)">
+        <select id="input-split-mode" class="mode-select" aria-label="طريقة التقسيم">
+          <option value="natural" selected>فواصل وروابط (موصى به)</option>
+          <option value="punctuation">عند كل فاصلة</option>
+          <option value="conjunctions">عند الروابط (und / weil)</option>
+          <option value="words_3">كل 3 كلمات</option>
+          <option value="words_4">كل 4 كلمات</option>
+        </select>
+        <button id="btn-split-save" type="button" class="btn-primary">
+          <span id="btn-split-save-label">✨ تقسيم وحفظ</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Saved Cards Container -->
+    <section id="sentences-list" class="chunks-list" aria-live="polite"></section>
+    <div id="empty-state" class="empty-state hidden">
+      لا توجد جمل محفوظة بعد — الصق أول جملة ألمانية في المربع أعلاه واضغط «✨ تقسيم وحفظ».
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const SPLIT_MODES = [
+        { id: 'natural', label: 'فواصل + روابط' },
+        { id: 'punctuation', label: 'فواصل' },
+        { id: 'conjunctions', label: 'روابط' },
+        { id: 'words_3', label: '3 كلمات' },
+        { id: 'words_4', label: '4 كلمات' },
+      ];
+
+      const SPEED_KEY = 'sentences_playback_speed_v1';
+      let savedSentences = [];
+      let searchQuery = '';
+      let openGlossaryIds = new Set();
+      let loadingSplitMap = new Map(); // sentenceId -> mode
+      let activeSeqSentenceId = null;
+      let seqAbortFlag = false;
+      let seqRunToken = 0;
+      let activeAudio = null;
+      let toastTimer = null;
+
+      const listEl = document.getElementById('sentences-list');
+      const emptyEl = document.getElementById('empty-state');
+      const totalBadgeEl = document.getElementById('total-sentences-badge');
+      const searchInputEl = document.getElementById('search-sentences-input');
+      const clearSearchBtn = document.getElementById('clear-search-btn');
+      const speedSelectEl = document.getElementById('playback-speed-select');
+      const inputDeEl = document.getElementById('input-sentence-de');
+      const inputTagEl = document.getElementById('input-sentence-tag');
+      const inputModeEl = document.getElementById('input-split-mode');
+      const saveBtnEl = document.getElementById('btn-split-save');
+      const saveBtnLabelEl = document.getElementById('btn-split-save-label');
+      const toastEl = document.getElementById('toast');
+
+      function applyPageZoom(pct) {
+        const n = Math.max(70, Math.min(150, parseInt(pct, 10) || 100));
+        document.documentElement.style.zoom = String(n / 100);
+      }
+      try {
+        const z = localStorage.getItem('videos1_zoom_pct_v1');
+        if (z) applyPageZoom(z);
+      } catch (_) {}
+
+      let playbackSpeed = (() => {
+        try {
+          const val = parseFloat(localStorage.getItem(SPEED_KEY) || '1.0');
+          return [0.8, 0.9, 1.0].includes(val) ? val : 1.0;
+        } catch (_) {
+          return 1.0;
+        }
+      })();
+      if (speedSelectEl) {
+        speedSelectEl.value = playbackSpeed.toFixed(1);
+        speedSelectEl.addEventListener('change', () => {
+          const v = parseFloat(speedSelectEl.value);
+          playbackSpeed = [0.8, 0.9, 1.0].includes(v) ? v : 1.0;
+          try { localStorage.setItem(SPEED_KEY, String(playbackSpeed)); } catch (_) {}
+          if (activeAudio) {
+            try { activeAudio.playbackRate = playbackSpeed; } catch (_) {}
+          }
+        });
+      }
+
+      function showToast(msg, ms = 2600) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), ms);
+      }
+
+      function escapeHTML(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function stopAllPlayback() {
+        seqRunToken += 1;
+        seqAbortFlag = true;
+        activeSeqSentenceId = null;
+        if (activeAudio) {
+          try {
+            activeAudio.pause();
+            activeAudio.src = '';
+          } catch (_) {}
+          activeAudio = null;
+        }
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+        document.querySelectorAll('.chunk-row-active').forEach(el => el.classList.remove('chunk-row-active'));
+        document.querySelectorAll('[data-play-seq]').forEach(btn => {
+          btn.classList.remove('playing');
+          btn.textContent = '▶ تشغيل المقاطع بالترتيب';
+        });
+      }
+
+      function splitLongTextForTts(text, maxLen = 460) {
+        const clean = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return [];
+        if (clean.length <= maxLen) return [clean];
+        const parts = clean.split(/(?<=[.!?])\s+/);
+        const out = [];
+        let cur = '';
+        for (const p of parts) {
+          if (!cur) {
+            cur = p;
+          } else if (cur.length + 1 + p.length <= maxLen) {
+            cur += ' ' + p;
+          } else {
+            out.push(cur);
+            cur = p;
+          }
+        }
+        if (cur) out.push(cur);
+        return out;
+      }
+
+      function buildTtsUrl(text) {
+        const qs = new URLSearchParams({
+          text: String(text || '').trim(),
+          lang: 'de',
+          rate: '1.0'
+        });
+        return `/api/tts?${qs.toString()}`;
+      }
+
+      function prefetchTts(text) {
+        const clean = String(text || '').trim();
+        if (!clean || clean.length > 480) return;
+        try {
+          fetch(buildTtsUrl(clean)).catch(() => {});
+        } catch (_) {}
+      }
+
+      function playSingleTtsSegment(text, tokenCheck) {
+        return new Promise((resolve) => {
+          const clean = String(text || '').trim();
+          if (!clean || (tokenCheck !== null && tokenCheck !== seqRunToken)) {
+            resolve(false);
+            return;
+          }
+          const audio = new Audio(buildTtsUrl(clean));
+          audio.playbackRate = playbackSpeed;
+          activeAudio = audio;
+          let settled = false;
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            if (activeAudio === audio) activeAudio = null;
+            resolve(ok);
+          };
+          audio.onended = () => finish(true);
+          audio.onerror = () => {
+            // Fallback to browser SpeechSynthesis only if token is still current
+            if (tokenCheck !== null && tokenCheck !== seqRunToken) {
+              finish(false);
+              return;
+            }
+            if ('speechSynthesis' in window) {
+              try {
+                const u = new SpeechSynthesisUtterance(clean);
+                u.lang = 'de-DE';
+                u.rate = playbackSpeed;
+                u.onend = () => finish(true);
+                u.onerror = () => finish(false);
+                window.speechSynthesis.speak(u);
+                return;
+              } catch (_) {}
+            }
+            finish(false);
+          };
+          audio.play().catch(() => audio.onerror());
+        });
+      }
+
+      async function speakText(text) {
+        stopAllPlayback();
+        const myToken = seqRunToken;
+        seqAbortFlag = false;
+        const segments = splitLongTextForTts(text);
+        for (const seg of segments) {
+          if (seqAbortFlag || myToken !== seqRunToken) break;
+          await playSingleTtsSegment(seg, myToken);
+        }
+      }
+
+      async function playChunksSequentially(sentenceId) {
+        const wasPlayingThis = activeSeqSentenceId === sentenceId;
+        stopAllPlayback();
+        if (wasPlayingThis) return;
+
+        const item = savedSentences.find(s => Number(s.id) === Number(sentenceId));
+        if (!item || !Array.isArray(item.chunks) || item.chunks.length === 0) return;
+
+        const myToken = seqRunToken;
+        seqAbortFlag = false;
+        activeSeqSentenceId = sentenceId;
+        const seqBtn = document.querySelector(`[data-play-seq="${sentenceId}"]`);
+        if (seqBtn) {
+          seqBtn.classList.add('playing');
+          seqBtn.textContent = '⏹ إيقاف';
+        }
+
+        try {
+          for (let idx = 0; idx < item.chunks.length; idx++) {
+            if (seqAbortFlag || myToken !== seqRunToken) break;
+            document.querySelectorAll('.chunk-row-active').forEach(el => el.classList.remove('chunk-row-active'));
+            const rowEl = document.querySelector(`[data-sentence-card="${sentenceId}"] [data-chunk-idx="${idx}"]`);
+            if (rowEl) {
+              rowEl.classList.add('chunk-row-active');
+              rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            if (idx + 1 < item.chunks.length) {
+              prefetchTts(item.chunks[idx + 1].de);
+            }
+            const segs = splitLongTextForTts(item.chunks[idx].de);
+            for (const seg of segs) {
+              if (seqAbortFlag || myToken !== seqRunToken) break;
+              await playSingleTtsSegment(seg, myToken);
+            }
+            if (seqAbortFlag || myToken !== seqRunToken) break;
+            if (idx + 1 < item.chunks.length) {
+              await new Promise(r => setTimeout(r, 650));
+            }
+          }
+        } finally {
+          if (myToken === seqRunToken) {
+            stopAllPlayback();
+          }
+        }
+      }
+
+      function getFilteredSentences() {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return savedSentences;
+        return savedSentences.filter(it => {
+          const hay = [
+            it.text_de || '',
+            it.full_translation_ar || '',
+            it.tag || '',
+            ...(it.chunks || []).map(c => `${c.de || ''} ${c.ar || ''}`)
+          ].join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+      }
+
+      function buildSentenceCardHTML(item) {
+        const sid = item.id;
+        const activeMode = item.default_split_mode || 'natural';
+        const loadingMode = loadingSplitMap.get(sid) || null;
+        const chunks = Array.isArray(item.chunks) ? item.chunks : [];
+        const glossary = Array.isArray(item.glossary) ? item.glossary : [];
+        const isGlossaryOpen = openGlossaryIds.has(sid);
+        const isSeqPlaying = activeSeqSentenceId === sid;
+
+        const modePillsHTML = SPLIT_MODES.map(m => {
+          const isActive = m.id === activeMode;
+          const isLoading = loadingMode === m.id;
+          return `
+            <button
+              type="button"
+              data-switch-split="${sid}"
+              data-split-mode="${m.id}"
+              class="split-mode-pill${isActive ? ' active' : ''}"
+            >${isLoading ? '⏳ ' : ''}${escapeHTML(m.label)}</button>
+          `;
+        }).join('');
+
+        const chunksHTML = chunks.map((ch, idx) => `
+          <div class="chunk-row" data-chunk-idx="${idx}">
+            <div class="chunk-controls">
+              <span class="chunk-num">#${idx + 1}</span>
+              <button
+                type="button"
+                class="speak-btn"
+                data-speak-text="${escapeHTML(ch.de)}"
+                title="نطق المقطع"
+              >🔊</button>
+            </div>
+            <div class="chunk-body">
+              <div class="chunk-de font-de" dir="ltr">${escapeHTML(ch.de)}</div>
+              ${ch.ar ? `<div class="chunk-ar">${escapeHTML(ch.ar)}</div>` : ''}
+            </div>
+          </div>
+        `).join('');
+
+        const glossaryItemsHTML = glossary.map(g => {
+          const showLemma = g.lemma_de && g.lemma_de.toLowerCase() !== (g.word_de || '').toLowerCase();
+          return `
+            <div class="glossary-item">
+              <div class="glossary-de-group">
+                <button
+                  type="button"
+                  class="speak-btn"
+                  data-speak-text="${escapeHTML(g.word_de)}"
+                  title="نطق الكلمة"
+                >🔊</button>
+                <span class="glossary-word font-de">${escapeHTML(g.word_de)}</span>
+                ${showLemma ? `<span class="glossary-lemma font-de">(${escapeHTML(g.lemma_de)})</span>` : ''}
+              </div>
+              <div class="glossary-ar">${escapeHTML(g.meaning_ar)}</div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <article class="sentence-card" data-sentence-card="${sid}">
+            <div class="card-top-row">
+              <div class="card-meta-badges">
+                <span class="pill-badge">${chunks.length} مقاطع</span>
+                ${item.tag ? `<span class="pill-badge tag-pill"># ${escapeHTML(item.tag)}</span>` : ''}
+              </div>
+              <div class="card-action-btns">
+                <button type="button" class="util-btn" data-speak-text="${escapeHTML(item.text_de)}" title="استماع للجملة كاملة">🔊 استماع كامل</button>
+                <button type="button" class="util-btn btn-seq${isSeqPlaying ? ' playing' : ''}" data-play-seq="${sid}">${isSeqPlaying ? '⏹ إيقاف' : '▶ تشغيل المقاطع بالترتيب'}</button>
+                <button type="button" class="util-btn btn-del" data-delete-sentence="${sid}" title="حذف الجملة">🗑 حذف</button>
+              </div>
+            </div>
+
+            <div class="full-box">
+              <div class="full-de font-de" dir="ltr">${escapeHTML(item.text_de)}</div>
+              <div class="full-ar">${escapeHTML(item.full_translation_ar)}</div>
+            </div>
+
+            <div class="split-modes-bar" role="group" aria-label="طريقة التقسيم">
+              ${modePillsHTML}
+            </div>
+
+            <div class="chunks-list">
+              ${chunksHTML}
+            </div>
+
+            ${glossary.length > 0 ? `
+              <div class="glossary-wrap">
+                <button type="button" class="glossary-toggle" data-toggle-glossary="${sid}" aria-expanded="${isGlossaryOpen ? 'true' : 'false'}">
+                  <span>📖 معاني الكلمات في السياق (${glossary.length})</span>
+                  <span>${isGlossaryOpen ? '▴' : '▾'}</span>
+                </button>
+                <div class="glossary-list${isGlossaryOpen ? '' : ' hidden'}" data-glossary-panel="${sid}">
+                  ${glossaryItemsHTML}
+                </div>
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }
+
+      function renderSentencesList() {
+        const filtered = getFilteredSentences();
+        if (totalBadgeEl) {
+          totalBadgeEl.textContent = `${savedSentences.length} جملة`;
+        }
+        if (filtered.length === 0) {
+          listEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          emptyEl.textContent = searchQuery.trim()
+            ? 'لا توجد نتائج مطابقة لبحثك.'
+            : 'لا توجد جمل محفوظة بعد — الصق أول جملة ألمانية في المربع أعلاه واضغط «✨ تقسيم وحفظ».';
+          return;
+        }
+        emptyEl.classList.add('hidden');
+        listEl.innerHTML = filtered.map(buildSentenceCardHTML).join('');
+      }
+
+      async function loadSavedSentences() {
+        try {
+          const res = await fetch('/api/memory-sentences', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          savedSentences = Array.isArray(data.items) ? data.items : [];
+          renderSentencesList();
+        } catch (_) {}
+      }
+
+      async function handleSaveNewSentence() {
+        const textDe = (inputDeEl.value || '').trim();
+        if (!textDe) {
+          showToast('⚠️ اكتب أو الصق الجملة الألمانية أولاً');
+          inputDeEl.focus();
+          return;
+        }
+        const splitMode = inputModeEl.value || 'natural';
+        const tag = (inputTagEl.value || '').trim();
+
+        saveBtnEl.disabled = true;
+        saveBtnLabelEl.textContent = '⏳ جاري التقسيم والتحليل...';
+        try {
+          const res = await fetch('/api/memory-sentences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text_de: textDe,
+              split_mode: splitMode,
+              tag: tag
+            })
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+          }
+          const created = await res.json();
+          savedSentences.unshift(created);
+          inputDeEl.value = '';
+          inputTagEl.value = '';
+          renderSentencesList();
+          showToast('✅ تم تقسيم الجملة وحفظها بنجاح!');
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر حفظ الجملة'}`, 4000);
+        } finally {
+          saveBtnEl.disabled = false;
+          saveBtnLabelEl.textContent = '✨ تقسيم وحفظ';
+        }
+      }
+
+      async function handleSwitchSplitMode(sentenceId, mode) {
+        const item = savedSentences.find(s => Number(s.id) === Number(sentenceId));
+        if (!item) return;
+        if (activeSeqSentenceId === sentenceId) stopAllPlayback();
+
+        // Instant 0ms client switch if already cached in memory
+        if (item.splits && Array.isArray(item.splits[mode])) {
+          item.default_split_mode = mode;
+          item.chunks = item.splits[mode];
+          renderSentencesList();
+          fetch(`/api/memory-sentences/${sentenceId}/split`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ split_mode: mode })
+          }).catch(() => {});
+          return;
+        }
+
+        loadingSplitMap.set(sentenceId, mode);
+        renderSentencesList();
+        try {
+          const res = await fetch(`/api/memory-sentences/${sentenceId}/split`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ split_mode: mode })
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          if (!item.splits) item.splits = {};
+          item.splits[mode] = data.chunks || [];
+          item.default_split_mode = mode;
+          item.chunks = item.splits[mode];
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر تبديل التقسيم'}`, 3500);
+        } finally {
+          loadingSplitMap.delete(sentenceId);
+          renderSentencesList();
+        }
+      }
+
+      async function handleDeleteSentence(sentenceId) {
+        if (!window.confirm('هل تريد حذف هذه الجملة نهائياً؟')) return;
+        if (activeSeqSentenceId === sentenceId) stopAllPlayback();
+        try {
+          const res = await fetch(`/api/memory-sentences/${sentenceId}`, { method: 'DELETE' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          savedSentences = savedSentences.filter(s => Number(s.id) !== Number(sentenceId));
+          openGlossaryIds.delete(sentenceId);
+          renderSentencesList();
+          showToast('🗑 تم حذف الجملة.');
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر الحذف'}`);
+        }
+      }
+
+      // Event Listeners
+      saveBtnEl.addEventListener('click', handleSaveNewSentence);
+      inputDeEl.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          handleSaveNewSentence();
+        }
+      });
+
+      searchInputEl.addEventListener('input', () => {
+        searchQuery = searchInputEl.value || '';
+        clearSearchBtn.style.display = searchQuery ? 'block' : 'none';
+        renderSentencesList();
+      });
+      clearSearchBtn.addEventListener('click', () => {
+        searchQuery = '';
+        searchInputEl.value = '';
+        clearSearchBtn.style.display = 'none';
+        renderSentencesList();
+      });
+
+      listEl.addEventListener('click', (e) => {
+        const speakBtn = e.target.closest('[data-speak-text]');
+        if (speakBtn) {
+          const text = speakBtn.getAttribute('data-speak-text');
+          if (text) speakText(text);
+          return;
+        }
+
+        const seqBtn = e.target.closest('[data-play-seq]');
+        if (seqBtn) {
+          const sid = parseInt(seqBtn.getAttribute('data-play-seq'), 10);
+          if (Number.isFinite(sid)) playChunksSequentially(sid);
+          return;
+        }
+
+        const splitBtn = e.target.closest('[data-switch-split]');
+        if (splitBtn) {
+          const sid = parseInt(splitBtn.getAttribute('data-switch-split'), 10);
+          const mode = splitBtn.getAttribute('data-split-mode');
+          if (Number.isFinite(sid) && mode) handleSwitchSplitMode(sid, mode);
+          return;
+        }
+
+        const glBtn = e.target.closest('[data-toggle-glossary]');
+        if (glBtn) {
+          const sid = parseInt(glBtn.getAttribute('data-toggle-glossary'), 10);
+          if (!Number.isFinite(sid)) return;
+          if (openGlossaryIds.has(sid)) openGlossaryIds.delete(sid);
+          else openGlossaryIds.add(sid);
+          renderSentencesList();
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-delete-sentence]');
+        if (delBtn) {
+          const sid = parseInt(delBtn.getAttribute('data-delete-sentence'), 10);
+          if (Number.isFinite(sid)) handleDeleteSentence(sid);
+        }
+      });
+
+      window.addEventListener('message', (e) => {
+        if (!e.data) return;
+        if (e.data.type === 'portal-zoom') {
+          applyPageZoom(e.data.zoomPct);
+        } else if (e.data.type === 'portal-tab-hidden') {
+          stopAllPlayback();
+        }
+      });
+
+      loadSavedSentences();
+    })();
+  </script>
+</body>
+</html>

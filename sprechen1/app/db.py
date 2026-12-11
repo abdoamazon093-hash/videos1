@@ -175,6 +175,7 @@ def init_db() -> None:
             """
         )
         _ensure_clipboard_item_sentences_table(conn)
+        _ensure_memory_sentences_tables(conn)
 
         # Backfill grammatical_case for any existing vocabulary rows
         backfill_grammatical_cases(conn)
@@ -455,6 +456,33 @@ def save_clipboard_item_sentence(
                 (provider or "gemini").strip(),
             ),
         )
+
+
+def _ensure_memory_sentences_tables(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS memory_sentences (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            text_de TEXT NOT NULL,
+            full_translation_ar TEXT NOT NULL,
+            default_split_mode TEXT NOT NULL DEFAULT 'natural',
+            glossary_json TEXT NOT NULL,
+            tag TEXT DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS memory_sentence_splits (
+            sentence_id INTEGER NOT NULL REFERENCES memory_sentences(id) ON DELETE CASCADE,
+            split_mode TEXT NOT NULL,
+            chunks_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (sentence_id, split_mode)
+        )
+        """
+    )
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v63)</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v64)</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -211,6 +211,18 @@
       color: #ede9fe;
     }
 
+    /* Active Tab: Sentences */
+    .nav-tab-btn.active.tab-sentences {
+      background: #0d9488;
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(13, 148, 136, 0.35);
+      border-color: #2dd4bf;
+    }
+    .nav-tab-btn.active.tab-sentences .tab-badge {
+      background: #115e59;
+      color: #ccfbf1;
+    }
+
     /* Action Controls */
     .header-controls {
       display: flex;
@@ -342,6 +354,12 @@
       color: #ffffff;
     }
 
+    .mini-pill-btn.active.mini-sentences {
+      background: #0d9488;
+      border-color: #2dd4bf;
+      color: #ffffff;
+    }
+
     .mini-pill-btn.mini-toggle {
       width: 24px;
       padding: 0;
@@ -442,7 +460,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v63</span>
+        <span class="tab-badge" id="portal-version-badge">v64</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -461,6 +479,10 @@
       <button id="tab-btn-coach" class="nav-tab-btn tab-coach" title="مدرب المحادثة والنطق الصوتي الذكي (Alt+2)">
         <span id="tab-label-coach">🎙️ مدرب المحادثة والنطق</span>
         <span class="tab-badge" id="badge-coach">v56</span>
+      </button>
+
+      <button id="tab-btn-sentences" class="nav-tab-btn tab-sentences" title="حفظ الجمل والمقاطع (Alt+3)">
+        <span id="tab-label-sentences">📝 حفظ الجمل</span>
       </button>
     </nav>
 
@@ -497,10 +519,11 @@
     </div>
   </header>
 
-  <!-- Ultra-Minimal 28px Collapsed Top Strip (Only 2 Mini Buttons + ☰ + Zoom/Fullscreen) -->
+  <!-- Ultra-Minimal 28px Collapsed Top Strip (Only Mini Tab Buttons + ☰ + Zoom/Fullscreen) -->
   <div id="collapsed-mini-bar" role="navigation" aria-label="التبديل السريع">
     <button id="mini-tab-vocab" type="button" class="mini-pill-btn mini-vocab active" title="بنك المفردات (Alt+1)">📚 بنك المفردات</button>
     <button id="mini-tab-coach" type="button" class="mini-pill-btn mini-coach" title="مدرب المحادثة (Alt+2)">🎙️ مدرب المحادثة</button>
+    <button id="mini-tab-sentences" type="button" class="mini-pill-btn mini-sentences" title="حفظ الجمل (Alt+3)">📝 حفظ الجمل</button>
     <button id="mini-expand-btn" type="button" class="mini-pill-btn mini-toggle" title="فتح شريط المنصة" aria-label="فتح شريط المنصة" aria-expanded="false">☰</button>
     <div class="mini-zoom-group" role="group" aria-label="التكبير والشاشة الكاملة">
       <button id="mini-zoom-out" type="button" class="mini-pill-btn mini-util" title="تصغير العرض">−</button>
@@ -522,7 +545,7 @@
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      data-src="/vocab/?v=v63"
+      data-src="/vocab/?v=v64"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Vocab Tutor Platform"
     ></iframe>
@@ -531,16 +554,25 @@
     <iframe
       id="frame-coach"
       class="app-frame"
-      data-src="/coach/?v=v63"
+      data-src="/coach/?v=v64"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Speaking Coach"
+    ></iframe>
+
+    <!-- DE Frame 3: German Sentence Memorizer (lazy-initialized on tab switch) -->
+    <iframe
+      id="frame-sentences"
+      class="app-frame"
+      data-src="/sentences/?v=v64"
+      allow="microphone; autoplay; clipboard-read; clipboard-write"
+      title="German Sentence Memorizer"
     ></iframe>
 
     <!-- EN Frame 1: English Vocab Tutor (lazy-initialized) -->
     <iframe
       id="frame-en-vocab"
       class="app-frame"
-      data-src="/en/vocab/?v=v63"
+      data-src="/en/vocab/?v=v64"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Vocab Tutor Platform"
     ></iframe>
@@ -549,7 +581,7 @@
     <iframe
       id="frame-en-coach"
       class="app-frame"
-      data-src="/en/coach/?v=v63"
+      data-src="/en/coach/?v=v64"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Speaking Coach"
     ></iframe>
@@ -570,12 +602,14 @@
       const brandTitleText = document.getElementById('brand-title-text');
       const tabBtnVocab = document.getElementById('tab-btn-vocab');
       const tabBtnCoach = document.getElementById('tab-btn-coach');
+      const tabBtnSentences = document.getElementById('tab-btn-sentences');
       const tabLabelVocab = document.getElementById('tab-label-vocab');
       const tabLabelCoach = document.getElementById('tab-label-coach');
       const badgeVocab = document.getElementById('badge-vocab');
       const badgeCoach = document.getElementById('badge-coach');
       const frameDeVocab = document.getElementById('frame-vocab');
       const frameDeCoach = document.getElementById('frame-coach');
+      const frameDeSentences = document.getElementById('frame-sentences');
       const frameEnVocab = document.getElementById('frame-en-vocab');
       const frameEnCoach = document.getElementById('frame-en-coach');
       const btnReload = document.getElementById('btn-reload');
@@ -585,6 +619,7 @@
       const btnFullscreen = document.getElementById('btn-fullscreen');
       const miniTabVocab = document.getElementById('mini-tab-vocab');
       const miniTabCoach = document.getElementById('mini-tab-coach');
+      const miniTabSentences = document.getElementById('mini-tab-sentences');
       const miniExpandBtn = document.getElementById('mini-expand-btn');
 
       // Reset any stale expanded-header localStorage state so shell ALWAYS starts collapsed
@@ -594,7 +629,7 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v63',
+        current_tag: 'v64',
         vocab_tutor_version: 'v48',
         german_coach_version: 'v57',
         english_vocab_version: 'v51',
@@ -604,18 +639,21 @@
       let currentLang = localStorage.getItem('active_platform_lang') || 'de';
       if (currentLang !== 'de' && currentLang !== 'en') currentLang = 'de';
       let currentTab = localStorage.getItem(`active_tab_${currentLang}`) || localStorage.getItem('active_deutsch_tab') || 'vocab';
-      if (currentTab !== 'vocab' && currentTab !== 'coach') currentTab = 'vocab';
+      if (!['vocab', 'coach', 'sentences'].includes(currentTab)) currentTab = 'vocab';
+      if (currentLang === 'en' && currentTab === 'sentences') currentTab = 'vocab';
 
       function getActiveFrame() {
         if (currentLang === 'en') {
           return currentTab === 'vocab' ? frameEnVocab : frameEnCoach;
         }
-        return currentTab === 'vocab' ? frameDeVocab : frameDeCoach;
+        if (currentTab === 'coach') return frameDeCoach;
+        if (currentTab === 'sentences') return frameDeSentences;
+        return frameDeVocab;
       }
 
       function buildVersionedFrameUrl(baseUrl) {
         const clean = String(baseUrl || '').split('?')[0];
-        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v63');
+        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v64');
         return `${clean}?v=${tag}`;
       }
 
@@ -646,11 +684,15 @@
           badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v63';
+          portalVersionBadge.textContent = versionData.current_tag || 'v64';
         }
+        const showDeSentences = currentLang === 'de';
+        if (tabBtnSentences) tabBtnSentences.classList.toggle('hidden', !showDeSentences);
+        if (miniTabSentences) miniTabSentences.classList.toggle('hidden', !showDeSentences);
         if (miniTabVocab && miniTabCoach) {
           miniTabVocab.classList.toggle('active', currentTab === 'vocab');
           miniTabCoach.classList.toggle('active', currentTab === 'coach');
+          if (miniTabSentences) miniTabSentences.classList.toggle('active', showDeSentences && currentTab === 'sentences');
         }
         if (typeof updateFloatingSwitchLabel === 'function') {
           updateFloatingSwitchLabel();
@@ -659,7 +701,7 @@
 
       function renderActiveView() {
         const targetFrame = getActiveFrame();
-        [frameDeVocab, frameDeCoach, frameEnVocab, frameEnCoach].forEach((f) => {
+        [frameDeVocab, frameDeCoach, frameDeSentences, frameEnVocab, frameEnCoach].forEach((f) => {
           if (!f) return;
           const wasActive = f.classList.contains('active');
           f.classList.remove('active');
@@ -670,16 +712,19 @@
         ensureFrameLoaded(targetFrame);
         if (targetFrame) targetFrame.classList.add('active');
 
+        tabBtnVocab.classList.toggle('active', currentTab === 'vocab');
+        tabBtnCoach.classList.toggle('active', currentTab === 'coach');
+        if (tabBtnSentences) tabBtnSentences.classList.toggle('active', currentLang === 'de' && currentTab === 'sentences');
+
         if (currentTab === 'vocab') {
-          tabBtnVocab.classList.add('active');
-          tabBtnCoach.classList.remove('active');
           btnExternal.href = currentLang === 'en' ? '/en/vocab/' : '/vocab/';
           document.title = currentLang === 'en'
             ? `بنك المفردات الإنجليزي (${badgeVocab.textContent}) | Dual-Language Platform`
             : `بنك المفردات الألماني (${badgeVocab.textContent}) | Dual-Language Platform`;
+        } else if (currentTab === 'sentences' && currentLang === 'de') {
+          btnExternal.href = '/sentences/';
+          document.title = `حفظ الجمل (${portalVersionBadge.textContent}) | Dual-Language Platform`;
         } else {
-          tabBtnCoach.classList.add('active');
-          tabBtnVocab.classList.remove('active');
           btnExternal.href = currentLang === 'en' ? '/en/coach/' : '/coach/';
           document.title = currentLang === 'en'
             ? `مدرب المحادثة الإنجليزي (${badgeCoach.textContent}) | Dual-Language Platform`
@@ -692,12 +737,17 @@
         currentLang = lang === 'en' ? 'en' : 'de';
         localStorage.setItem('active_platform_lang', currentLang);
         currentTab = localStorage.getItem(`active_tab_${currentLang}`) || 'vocab';
+        if (currentLang === 'en' && currentTab === 'sentences') currentTab = 'vocab';
         renderActiveView();
         updateHealth();
       }
 
       function switchTab(target) {
-        currentTab = target === 'coach' ? 'coach' : 'vocab';
+        if (target === 'sentences' && currentLang === 'de') {
+          currentTab = 'sentences';
+        } else {
+          currentTab = target === 'coach' ? 'coach' : 'vocab';
+        }
         localStorage.setItem(`active_tab_${currentLang}`, currentTab);
         if (currentLang === 'de') {
           localStorage.setItem('active_deutsch_tab', currentTab);
@@ -709,8 +759,10 @@
       langBtnEn.addEventListener('click', () => switchLang('en'));
       tabBtnVocab.addEventListener('click', () => switchTab('vocab'));
       tabBtnCoach.addEventListener('click', () => switchTab('coach'));
+      if (tabBtnSentences) tabBtnSentences.addEventListener('click', () => switchTab('sentences'));
       if (miniTabVocab) miniTabVocab.addEventListener('click', () => switchTab('vocab'));
       if (miniTabCoach) miniTabCoach.addEventListener('click', () => switchTab('coach'));
+      if (miniTabSentences) miniTabSentences.addEventListener('click', () => switchTab('sentences'));
 
       btnReload.addEventListener('click', () => {
         const activeFrame = getActiveFrame();
@@ -743,6 +795,9 @@
         } else if ((e.altKey && e.key === '2') || (e.ctrlKey && e.key === '2')) {
           e.preventDefault();
           switchTab('coach');
+        } else if ((e.altKey && e.key === '3') || (e.ctrlKey && e.key === '3')) {
+          e.preventDefault();
+          switchTab('sentences');
         } else if (e.key === 'Escape' && !masterHeader.classList.contains('hidden')) {
           setMasterHeaderOpen(false);
         }
@@ -753,7 +808,7 @@
           const res = await fetch('/api/version', { cache: 'no-store' });
           if (res.ok) {
             versionData = await res.json();
-            [frameDeVocab, frameDeCoach, frameEnVocab, frameEnCoach].forEach((f) => {
+            [frameDeVocab, frameDeCoach, frameDeSentences, frameEnVocab, frameEnCoach].forEach((f) => {
               if (f && f.dataset.src) {
                 f.dataset.src = buildVersionedFrameUrl(f.dataset.src);
               }
@@ -1000,10 +1055,10 @@
         currentZoomPct = Math.max(70, Math.min(150, Math.round(pct / 10) * 10));
         try { localStorage.setItem(ZOOM_KEY, String(currentZoomPct)); } catch (_) {}
         if (miniZoomReset) miniZoomReset.textContent = `${currentZoomPct}%`;
-        [frameDeVocab, frameDeCoach, frameEnVocab, frameEnCoach].forEach(sendZoomToFrame);
+        [frameDeVocab, frameDeCoach, frameDeSentences, frameEnVocab, frameEnCoach].forEach(sendZoomToFrame);
       }
 
-      [frameDeVocab, frameDeCoach, frameEnVocab, frameEnCoach].forEach((f) => {
+      [frameDeVocab, frameDeCoach, frameDeSentences, frameEnVocab, frameEnCoach].forEach((f) => {
         if (f) f.addEventListener('load', () => sendZoomToFrame(f));
       });
 

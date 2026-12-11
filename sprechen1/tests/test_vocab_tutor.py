@@ -3110,6 +3110,153 @@ def test_rotation_pool_and_missing_clip_sentences(client, tmp_path, monkeypatch)
             conn.execute("DELETE FROM clipboard_item_sentences WHERE clip_key IN ('mittels', 'bezüglich')")
 
 
+def test_sentence_memorizer_splitter_and_api(client, monkeypatch):
+    """Tests all 5 deterministic splitter modes, SQLite persistence, cached mode switching (0 LLM calls), and deletion."""
+    from app.services import sentence_memorizer as sm
+
+    sample = (
+        "Wenn Eltern ihre Kinder zu etwas zwingen oder bedrohen, ist das völlig falsch – "
+        "und direkt gegen den Koran. Dort steht klar: Es gibt keinen Zwang im Glauben."
+    )
+
+    nat = sm.split_german_sentence(sample, "natural")
+    assert nat == [
+        "Wenn Eltern ihre Kinder zu etwas zwingen",
+        "oder bedrohen,",
+        "ist das völlig falsch –",
+        "und direkt gegen den Koran.",
+        "Dort steht klar:",
+        "Es gibt keinen Zwang im Glauben.",
+    ]
+
+    punc = sm.split_german_sentence(sample, "punctuation")
+    assert punc == [
+        "Wenn Eltern ihre Kinder zu etwas zwingen oder bedrohen,",
+        "ist das völlig falsch –",
+        "und direkt gegen den Koran.",
+        "Dort steht klar:",
+        "Es gibt keinen Zwang im Glauben.",
+    ]
+
+    conj = sm.split_german_sentence(sample, "conjunctions")
+    assert conj == [
+        "Wenn Eltern ihre Kinder zu etwas zwingen",
+        "oder bedrohen, ist das völlig falsch –",
+        "und direkt gegen den Koran.",
+        "Dort steht klar:",
+        "Es gibt keinen Zwang im Glauben.",
+    ]
+
+    w3 = sm.split_german_sentence(sample, "words_3")
+    assert len(w3) == 9
+    assert w3[0] == "Wenn Eltern ihre"
+    assert all(chunk != "–" for chunk in w3)
+
+    w4 = sm.split_german_sentence(sample, "words_4")
+    assert len(w4) == 7
+    assert w4[0] == "Wenn Eltern ihre Kinder"
+    assert w4[-1] == "Zwang im Glauben."
+
+    # Orphan trailing 1-word check in words_3 (4 words -> 1 single 4-word chunk, not [3, 1])
+    assert sm.split_german_sentence("Eins zwei drei vier.", "words_3") == ["Eins zwei drei vier."]
+
+    # Verify /sentences/ UI page loads cleanly with no-store headers & core controls
+    page_res = client.get("/sentences/")
+    assert page_res.status_code == 200
+    assert "no-store" in page_res.headers.get("cache-control", "")
+    for tok in ("input-sentence-de", "btn-split-save", "حفظ الجمل والمقاطع", "playChunksSequentially", "portal-zoom"):
+        assert tok in page_res.text
+
+    # Mock LLM calls (Groq-first) to verify create -> cache hit -> new split -> delete
+    llm_calls = []
+
+    def fake_groq(prompt, system_prompt):
+        llm_calls.append(prompt)
+        if '"full_translation_ar"' in system_prompt:
+            return {
+                "full_translation_ar": "إذا أجبر الآباء أطفالهم على شيء أو هددوهُم، فهذا خطأ تماماً – وضد القرآن مباشرةً. مكتوب هناك بوضوح: لا إكراه في الدين.",
+                "chunk_translations": [
+                    {"idx": 0, "ar": "إذا أجبر الآباء أطفالهم على شيء"},
+                    {"idx": 1, "ar": "أو هددوهُم،"},
+                    {"idx": 2, "ar": "فهذا خطأ تماماً –"},
+                    {"idx": 3, "ar": "وضد القرآن مباشرةً."},
+                    {"idx": 4, "ar": "مكتوب هناك بوضوح:"},
+                    {"idx": 5, "ar": "لا إكراه في الدين."},
+                ],
+                "glossary": [
+                    {"word_de": "zwingen", "lemma_de": "zwingen", "meaning_ar": "يجبر"},
+                    {"word_de": "steht", "lemma_de": "stehen", "meaning_ar": "مكتوب / وارد في النص"},
+                    {"word_de": "im Glauben", "lemma_de": "der Glaube", "meaning_ar": "في الدين"},
+                ],
+            }
+        return {
+            "chunk_translations": [
+                {"idx": i, "ar": f"ترجمة المقطع {i + 1}"}
+                for i in range(15)
+            ]
+        }
+
+    monkeypatch.setattr(sm, "_call_groq_json", fake_groq)
+
+    created_id = None
+    try:
+        r_create = client.post(
+            "/api/memory-sentences",
+            json={"text_de": sample, "split_mode": "natural", "tag": "دين"},
+        )
+        assert r_create.status_code == 200
+        cdata = r_create.json()
+        created_id = cdata["id"]
+        assert cdata["default_split_mode"] == "natural"
+        assert cdata["tag"] == "دين"
+        assert cdata["provider"] == "groq"
+        assert len(cdata["chunks"]) == 6
+        assert cdata["chunks"][4]["de"] == "Dort steht klar:"
+        assert cdata["chunks"][4]["ar"] == "مكتوب هناك بوضوح:"
+        assert len(cdata["glossary"]) == 3
+        assert len(llm_calls) == 1
+
+        # GET returns newest-first in 0ms (0 LLM calls)
+        r_list = client.get("/api/memory-sentences")
+        assert r_list.status_code == 200
+        items = r_list.json()["items"]
+        assert any(it["id"] == created_id for it in items)
+        assert len(llm_calls) == 1
+
+        # Switching to already-cached mode 'natural' makes ZERO LLM calls
+        r_cached = client.post(f"/api/memory-sentences/{created_id}/split", json={"split_mode": "natural"})
+        assert r_cached.status_code == 200
+        assert r_cached.json()["cached"] is True
+        assert r_cached.json()["provider"] == "cache"
+        assert len(llm_calls) == 1
+
+        # Switching to uncached 'words_3' makes 1 LLM call, caches it, then subsequent call hits cache
+        r_new = client.post(f"/api/memory-sentences/{created_id}/split", json={"split_mode": "words_3"})
+        assert r_new.status_code == 200
+        ndata = r_new.json()
+        assert ndata["cached"] is False
+        assert ndata["split_mode"] == "words_3"
+        assert len(ndata["chunks"]) == 9
+        assert len(llm_calls) == 2
+
+        r_new_cached = client.post(f"/api/memory-sentences/{created_id}/split", json={"split_mode": "words_3"})
+        assert r_new_cached.status_code == 200
+        assert r_new_cached.json()["cached"] is True
+        assert len(llm_calls) == 2
+
+        # Delete removes sentence & splits cleanly
+        r_del = client.delete(f"/api/memory-sentences/{created_id}")
+        assert r_del.status_code == 200
+        assert r_del.json()["deleted"] is True
+        created_id = None
+
+        r_after_del = client.post("/api/memory-sentences/999999/split", json={"split_mode": "natural"})
+        assert r_after_del.status_code == 404
+    finally:
+        if created_id is not None:
+            client.delete(f"/api/memory-sentences/{created_id}")
+
+
 
 
 
