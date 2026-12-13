@@ -873,6 +873,269 @@
       justify-content: space-between;
       gap: 8px;
     }
+
+    .wp-btn.wp-clip {
+      background: #fffbeb;
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    .wp-btn.wp-clip.saved {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #047857;
+    }
+
+    .wp-btn.wp-star {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #b45309;
+    }
+
+    .wp-btn.wp-star.saved {
+      background: #f59e0b;
+      border-color: #d97706;
+      color: #ffffff;
+    }
+
+    .wp-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .util-btn.btn-b2-extract {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+
+    .util-btn.btn-b2-extract:hover:not(:disabled) {
+      background: #059669;
+      border-color: #059669;
+      color: #ffffff;
+    }
+
+    /* B2 Extractor Modal inside Audio Trimmer */
+    .at-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9700;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      direction: rtl;
+    }
+
+    .at-modal {
+      width: min(760px, 100%);
+      max-height: 90vh;
+      background: #ffffff;
+      border-radius: 16px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 22px 48px rgba(2, 6, 23, 0.35);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .at-modal-head {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .at-modal-title {
+      font-size: 0.96rem;
+      font-weight: 900;
+      margin: 0;
+    }
+
+    .at-modal-sub {
+      font-size: 0.72rem;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    .at-modal-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .at-modal-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      flex-shrink: 0;
+    }
+
+    .at-b2-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-right: 2px;
+    }
+
+    .at-b2-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 9px 10px;
+      border-radius: 11px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+    }
+
+    .at-b2-row.is-checked {
+      border-color: #a5b4fc;
+      background: #f5f3ff;
+    }
+
+    .at-b2-cb {
+      margin-top: 4px;
+      width: 16px;
+      height: 16px;
+      accent-color: #4f46e5;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .at-b2-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .at-b2-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .at-b2-speak {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid #bae6fd;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 0.78rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .at-b2-speak.playing,
+    .at-b2-speak:hover {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+
+    .at-b2-word {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #0f172a;
+      direction: ltr;
+    }
+
+    .at-b2-meaning {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #1e293b;
+      margin-top: 3px;
+    }
+
+    .at-b2-sent {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.73rem;
+      color: #64748b;
+      margin-top: 2px;
+      direction: ltr;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .at-b2-row-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .at-b2-mini-btn {
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .at-b2-mini-btn:hover { background: #e2e8f0; }
+
+    .at-b2-mini-btn.clip-saved {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #047857;
+    }
+
+    .at-b2-mini-btn.star-saved {
+      background: #f59e0b;
+      border-color: #d97706;
+      color: #ffffff;
+    }
+
+    .at-modal-foot {
+      padding: 10px 14px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .at-b2-banner {
+      background: #ecfdf5;
+      border: 1px solid #6ee7b7;
+      color: #065f46;
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
   </style>
 </head>
 <body>
@@ -979,6 +1242,58 @@
   </main>
 
   <div id="word-popover" class="word-popover hidden" role="dialog" aria-label="نطق وترجمة الكلمة"></div>
+
+  <!-- B2 Vocabulary Extractor Checklist Modal -->
+  <div id="at-b2-modal" class="at-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="استخراج كلمات B2 من النص">
+    <div class="at-modal">
+      <div class="at-modal-head">
+        <div>
+          <h3 class="at-modal-title">📥 استخراج كلمات B2 من نص الملف الصوتي</h3>
+          <div class="at-modal-sub">راجع الكلمات، استمع للنطق، احفظ في الحافظة، أو أنشئ ملف مراجعة جديد في بنك المفردات</div>
+        </div>
+        <button id="at-b2-close" type="button" class="wp-close" style="background:#1e293b;color:#e2e8f0;" title="إغلاق">✕</button>
+      </div>
+
+      <div class="at-modal-body">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label for="at-b2-doc-title" style="font-size:0.78rem;font-weight:800;color:#0f172a;">اسم الملف الجديد:</label>
+          <input id="at-b2-doc-title" type="text" class="text-input" style="flex:1;min-width:210px;height:34px;" maxlength="160" placeholder="اسم قائمة المفردات...">
+          <label class="follow-toggle" title="تضمين كلمات C1 المهمة">
+            <input id="at-b2-inc-c1" type="checkbox">
+            <span>شمل C1</span>
+          </label>
+          <button id="at-b2-reextract" type="button" class="util-btn" title="إعادة الاستخراج بالخيار المحدد">🔄 تحديث</button>
+        </div>
+
+        <div class="at-modal-toolbar">
+          <span id="at-b2-summary" style="font-weight:800;color:#0f172a;">جاري التحليل...</span>
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <button id="at-b2-sel-new" type="button" class="util-btn" style="height:26px;background:#ecfdf5;border-color:#6ee7b7;color:#065f46;">الجديدة فقط</button>
+            <button id="at-b2-sel-all" type="button" class="util-btn" style="height:26px;">تحديد الكل</button>
+            <button id="at-b2-sel-none" type="button" class="util-btn" style="height:26px;">إلغاء التحديد</button>
+          </div>
+        </div>
+
+        <div id="at-b2-saved-banner" class="at-b2-banner hidden"></div>
+        <div id="at-b2-list" class="at-b2-list"></div>
+      </div>
+
+      <div class="at-modal-foot">
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.76rem;font-weight:800;color:#334155;cursor:pointer;">
+          <input id="at-b2-enrich-cb" type="checkbox" checked style="accent-color:#4f46e5;">
+          <span>تجهيز الأمثلة والمترادفات لكل كارت تلقائياً في بنك المفردات (دفعات من 5 كلمات)</span>
+        </label>
+        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+          <button id="at-b2-save-doc" type="button" class="btn-primary" style="flex:1;min-width:230px;height:38px;background:linear-gradient(135deg,#4f46e5,#4338ca);border-color:#3730a3;">
+            📚 حفظ المحدد كملف جديد في بنك المفردات (<span id="at-b2-sel-count">0</span>)
+          </button>
+          <button id="at-b2-export-csv" type="button" class="util-btn btn-dl" style="height:38px;padding:0 13px;">⬇️ تصدير CSV (Excel)</button>
+          <button id="at-b2-export-txt" type="button" class="util-btn" style="height:38px;padding:0 13px;background:#0f172a;color:#ffffff;border-color:#0f172a;">⬇️ تصدير TXT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <script>
@@ -1014,6 +1329,8 @@
       const transcribeBusyIds = new Set();
       const autoFollowByCard = new Map();
       const clientWordTrCache = new Map();
+      const savedClipsStatusMap = new Map(); // normalized lowercase text -> { saved: true, isSpecial: bool }
+      const b2ExtractBusyIds = new Set();
       let defaultRepeatChoice = '5';
       try {
         const savedRep = localStorage.getItem('audio_trimmer_repeat_v1');
@@ -1052,6 +1369,29 @@
       const emptyEl = document.getElementById('empty-state');
       const countBadgeEl = document.getElementById('items-count-badge');
       const toastEl = document.getElementById('toast');
+
+      const b2ModalEl = document.getElementById('at-b2-modal');
+      const b2CloseEl = document.getElementById('at-b2-close');
+      const b2TitleInputEl = document.getElementById('at-b2-doc-title');
+      const b2IncC1El = document.getElementById('at-b2-inc-c1');
+      const b2ReextractEl = document.getElementById('at-b2-reextract');
+      const b2SummaryEl = document.getElementById('at-b2-summary');
+      const b2BannerEl = document.getElementById('at-b2-saved-banner');
+      const b2ListEl = document.getElementById('at-b2-list');
+      const b2SelNewEl = document.getElementById('at-b2-sel-new');
+      const b2SelAllEl = document.getElementById('at-b2-sel-all');
+      const b2SelNoneEl = document.getElementById('at-b2-sel-none');
+      const b2EnrichCbEl = document.getElementById('at-b2-enrich-cb');
+      const b2SaveDocEl = document.getElementById('at-b2-save-doc');
+      const b2SelCountEl = document.getElementById('at-b2-sel-count');
+      const b2ExportCsvEl = document.getElementById('at-b2-export-csv');
+      const b2ExportTxtEl = document.getElementById('at-b2-export-txt');
+
+      let b2ModalSourceText = '';
+      let b2ExtractedItems = [];
+      let b2SelectedFlags = [];
+      let b2PreviewAudio = null;
+      let b2PreviewSeq = 0;
 
       const rangeMin = document.getElementById('range-min-silence');
       const numMin = document.getElementById('num-min-silence');
@@ -1275,11 +1615,15 @@
         }
 
         const isBusy = transcribeBusyIds.has(id);
+        const isB2Busy = b2ExtractBusyIds.has(id);
         return `
-          <div class="transcript-panel" data-transcript-panel="${id}">
+          <article class="transcript-panel" data-transcript-panel="${id}">
             <div class="transcript-toolbar">
               <span class="transcript-hint">💡 اضغط أي كلمة للنطق الطبيعي والترجمة • Shift+ضغط لتحديد عبارة</span>
               <div class="transcript-controls">
+                <button type="button" class="util-btn btn-b2-extract" data-extract-b2-id="${id}" ${isB2Busy ? 'disabled' : ''}>
+                  ${isB2Busy ? '⏳ جاري استخراج B2...' : '📥 استخراج كلمات B2 من النص'}
+                </button>
                 <label class="follow-toggle">
                   <input type="checkbox" data-follow-id="${id}" ${followOn ? 'checked' : ''}>
                   <span>تتبع تلقائي</span>
@@ -1292,7 +1636,7 @@
             <div class="transcript-box" data-transcript-box="${id}">
               ${bodyHTML || '<span style="color:#64748b;font-size:0.82rem;">لم يُعثر على كلام واضح في هذا الملف.</span>'}
             </div>
-          </div>
+          </article>
         `;
       }
 
@@ -1641,6 +1985,9 @@
               ? `🔁 ${activeRepeatState.currentRep} / ∞`
               : `🔁 ${activeRepeatState.currentRep} / ${activeRepeatState.totalReps}`)
           : '';
+        const clipKey = String(st.text || '').trim().toLowerCase();
+        const clipState = savedClipsStatusMap.get(clipKey) || { saved: false, isSpecial: false };
+        const isClipBusy = Boolean(st.clipBusy);
 
         wordPopoverEl.innerHTML = `
           <div class="wp-head">
@@ -1652,6 +1999,14 @@
             <button type="button" class="wp-btn wp-native" data-wp-play-word="1">🎙️ ${isPhrase ? 'العبارة' : 'كلمة'}</button>
             <button type="button" class="wp-btn wp-native" data-wp-play-seg="1">🗣️ الجملة</button>
             <button type="button" class="wp-btn wp-tts" data-wp-tts="1">🔊 نطق واضح</button>
+          </div>
+          <div class="wp-btn-row">
+            <button type="button" class="wp-btn wp-clip${clipState.saved ? ' saved' : ''}" data-wp-save-clip="0" ${isClipBusy ? 'disabled' : ''}>
+              ${clipState.saved ? '✓ في الحافظة' : '📋 للحافظة'}
+            </button>
+            <button type="button" class="wp-btn wp-star${clipState.isSpecial ? ' saved' : ''}" data-wp-save-clip="1" ${isClipBusy ? 'disabled' : ''}>
+              ${clipState.isSpecial ? '✓ مميز جداً' : '★ مميز جداً'}
+            </button>
           </div>
           <div class="wp-rep-bar">
             <div class="wp-rep-pills" role="group" aria-label="عدد التكرار">${repPillsHTML}</div>
@@ -1669,6 +2024,221 @@
         `;
         wordPopoverEl.classList.remove('hidden');
         positionWordPopover(st.anchorEl);
+      }
+
+      async function preloadCoachClipsStatus() {
+        try {
+          let res = await fetch('/api/clips', { cache: 'no-store' });
+          if (res.status === 404) res = await fetch('/coach/api/clips', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const list = Array.isArray(data && data.items) ? data.items : [];
+          list.forEach(c => {
+            const k = String(c && c.text || '').trim().toLowerCase();
+            if (k) savedClipsStatusMap.set(k, { saved: true, isSpecial: Boolean(c.is_special) });
+          });
+          if (popoverState) renderWordPopover();
+        } catch (_) {}
+      }
+
+      async function saveWordToCoachClips({ text, arabicMeaning = '', isSpecial = false, sourceLabel = 'صوتيات جوتة' }) {
+        const cleanText = String(text || '').trim();
+        if (!cleanText) return null;
+        const payload = {
+          text: cleanText,
+          arabic_meaning: String(arabicMeaning || '').trim(),
+          label: String(sourceLabel || 'صوتيات جوتة').slice(0, 60),
+          is_special: Boolean(isSpecial),
+        };
+        let res = await fetch('/api/clips', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.status === 404) {
+          res = await fetch('/coach/api/clips', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+        }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const saved = await res.json();
+        const k = String((saved && saved.text) || cleanText).trim().toLowerCase();
+        const finalSpecial = Boolean((saved && saved.is_special) || isSpecial);
+        savedClipsStatusMap.set(k, { saved: true, isSpecial: finalSpecial });
+        try { localStorage.setItem('german_clips_updated', String(Date.now())); } catch (_) {}
+        return { saved, isSpecial: finalSpecial };
+      }
+
+      function cleanB2WordForTts(rawWord) {
+        let w = String(rawWord || '').trim();
+        if (!w) return '';
+        w = w.replace(/^\d+[\.\)\-]\s*/, '');
+        w = w.replace(/\([^)]*\)/g, ' ');
+        w = w.replace(/\+\s*(AKK|DAT|GEN|NOM)\b\.?/gi, '');
+        w = w.replace(/\+/g, ' ');
+        w = w.replace(/,.*$/, '');
+        w = w.replace(/\//g, '');
+        w = w.replace(/-+$/, '');
+        return w.replace(/\s+/g, ' ').trim();
+      }
+
+      function stopB2PreviewAudio() {
+        b2PreviewSeq += 1;
+        if (b2PreviewAudio) {
+          try { b2PreviewAudio.pause(); b2PreviewAudio.src = ''; } catch (_) {}
+          b2PreviewAudio = null;
+        }
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+        if (b2ListEl) {
+          b2ListEl.querySelectorAll('[data-at-b2-speak]').forEach(b => {
+            b.textContent = '🔊';
+            b.classList.remove('playing');
+          });
+        }
+      }
+
+      function speakB2ItemWord(idx, btnEl) {
+        const it = b2ExtractedItems[idx];
+        if (!it) return;
+        const spoken = cleanB2WordForTts(it.word_de);
+        if (!spoken) return;
+        stopB2PreviewAudio();
+        const mySeq = b2PreviewSeq;
+        if (btnEl) {
+          btnEl.textContent = '🔈';
+          btnEl.classList.add('playing');
+        }
+        if (typeof Audio !== 'undefined') {
+          try {
+            const audio = new Audio(`/api/tts?text=${encodeURIComponent(spoken)}&lang=de`);
+            audio.playbackRate = 0.95;
+            b2PreviewAudio = audio;
+            const resetBtn = () => {
+              if (b2PreviewAudio === audio) b2PreviewAudio = null;
+              if (mySeq === b2PreviewSeq && btnEl) {
+                btnEl.textContent = '🔊';
+                btnEl.classList.remove('playing');
+              }
+            };
+            audio.onended = resetBtn;
+            audio.onerror = () => {
+              if (mySeq !== b2PreviewSeq) return;
+              if ('speechSynthesis' in window) {
+                try {
+                  const u = new SpeechSynthesisUtterance(spoken);
+                  u.lang = 'de-DE';
+                  u.rate = 0.95;
+                  u.onend = resetBtn;
+                  u.onerror = resetBtn;
+                  window.speechSynthesis.speak(u);
+                  return;
+                } catch (_) {}
+              }
+              resetBtn();
+            };
+            const p = audio.play();
+            if (p && typeof p.catch === 'function') p.catch(() => audio.onerror());
+            return;
+          } catch (_) {}
+        }
+      }
+
+      function updateB2SelectedCount() {
+        const cnt = b2SelectedFlags.filter(Boolean).length;
+        const el = document.getElementById('at-b2-sel-count');
+        if (el) el.textContent = String(cnt);
+      }
+
+      function renderB2ModalList() {
+        if (!b2ListEl) return;
+        if (b2ExtractedItems.length === 0) {
+          b2ListEl.innerHTML = '<div style="text-align:center;color:#64748b;padding:24px;font-weight:700;">لم يتم العثور على كلمات B2 في هذا النص.</div>';
+          updateB2SelectedCount();
+          return;
+        }
+        b2ListEl.innerHTML = b2ExtractedItems.map((it, idx) => {
+          const isDup = Boolean(it.already_in_db);
+          const checked = Boolean(b2SelectedFlags[idx]);
+          const k = String(it.word_de || '').trim().toLowerCase();
+          const clipState = savedClipsStatusMap.get(k) || { saved: false, isSpecial: false };
+          return `
+            <div class="at-b2-row${checked ? ' is-checked' : ''}">
+              <input type="checkbox" class="at-b2-cb" data-at-b2-cb="${idx}" ${checked ? 'checked' : ''}>
+              <div class="at-b2-main">
+                <div class="at-b2-top">
+                  <button type="button" class="at-b2-speak" data-at-b2-speak="${idx}" title="نطق الكلمة (TTS محلي)">🔊</button>
+                  <span class="at-b2-word">${escapeHTML(it.word_de)}</span>
+                  <span class="badge" style="font-size:0.65rem;">${escapeHTML(it.cefr_level || 'B2')}</span>
+                  ${it.perfekt ? `<span class="badge" style="direction:ltr;background:#f0fdfa;border-color:#99f6e4;color:#0f766e;font-size:0.65rem;">${escapeHTML(it.perfekt)}</span>` : ''}
+                  ${isDup
+                    ? `<span class="badge" style="background:#fef3c7;border-color:#fcd34d;color:#92400e;font-size:0.65rem;">موجودة في: ${escapeHTML(it.existing_doc_title || 'القاموس')}</span>`
+                    : `<span class="badge" style="background:#dcfce7;border-color:#86efac;color:#166534;font-size:0.65rem;">جديدة</span>`}
+                </div>
+                <div class="at-b2-meaning">${escapeHTML(it.meaning_ar)}</div>
+                ${it.source_sentence_de ? `<div class="at-b2-sent">${escapeHTML(it.source_sentence_de)}</div>` : ''}
+              </div>
+              <div class="at-b2-row-actions">
+                <button type="button" class="at-b2-mini-btn${clipState.saved ? ' clip-saved' : ''}" data-at-b2-clip="${idx}" data-special="0">
+                  ${clipState.saved ? '✓ في الحافظة' : '📋 للحافظة'}
+                </button>
+                <button type="button" class="at-b2-mini-btn${clipState.isSpecial ? ' star-saved' : ''}" data-at-b2-clip="${idx}" data-special="1">
+                  ${clipState.isSpecial ? '✓ مميز' : '★ مميز'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        updateB2SelectedCount();
+      }
+
+      function closeB2Modal() {
+        stopB2PreviewAudio();
+        if (b2ModalEl) b2ModalEl.classList.add('hidden');
+      }
+
+      async function extractB2FromTranscriptText(textDe, suggestedTitle = '') {
+        const cleanText = String(textDe || '').trim();
+        if (!cleanText) {
+          showToast('⚠️ النص المفرغ فارغ حالياً.');
+          return;
+        }
+        b2ModalSourceText = cleanText;
+        if (b2TitleInputEl && suggestedTitle) b2TitleInputEl.value = suggestedTitle;
+        if (b2BannerEl) {
+          b2BannerEl.classList.add('hidden');
+          b2BannerEl.textContent = '';
+        }
+        if (b2SummaryEl) b2SummaryEl.textContent = '⏳ جاري استخراج كلمات B2 وفحص قاموسك...';
+        if (b2ListEl) b2ListEl.innerHTML = '<div style="text-align:center;color:#64748b;padding:28px;font-weight:700;">⏳ جاري التحليل...</div>';
+        if (b2ModalEl) b2ModalEl.classList.remove('hidden');
+
+        const res = await fetch('/api/b2-extractor/extract', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text_de: cleanText,
+            include_b1_plus: false,
+            include_c1: Boolean(b2IncC1El && b2IncC1El.checked),
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        b2ExtractedItems = Array.isArray(data.items) ? data.items : [];
+        b2SelectedFlags = b2ExtractedItems.map(it => !Boolean(it.already_in_db));
+        if (b2SummaryEl) {
+          b2SummaryEl.textContent = `تم استخراج ${data.total_extracted || 0} كلمة B2 (جديدة: ${data.new_count || 0} | موجودة في قاموسك: ${data.duplicate_count || 0})`;
+        }
+        renderB2ModalList();
       }
 
       async function fetchContextualWordTranslation(stateSnapshot) {
@@ -1953,6 +2523,29 @@
           return;
         }
 
+        const extractB2Btn = e.target.closest('[data-extract-b2-id]');
+        if (extractB2Btn) {
+          const id = parseInt(extractB2Btn.getAttribute('data-extract-b2-id'), 10);
+          const tr = transcriptCache.get(id);
+          const item = savedItems.find(x => Number(x.id) === id);
+          if (!tr || !tr.full_text) {
+            showToast('⚠️ قم بتفريغ النص الصوتي أولاً.');
+            return;
+          }
+          b2ExtractBusyIds.add(id);
+          renderItemsList();
+          try {
+            await extractB2FromTranscriptText(tr.full_text, (item && item.title) || '');
+          } catch (err) {
+            closeB2Modal();
+            showToast(`⚠️ ${(err && err.message) || 'تعذر استخراج كلمات B2'}`, 4500);
+          } finally {
+            b2ExtractBusyIds.delete(id);
+            renderItemsList();
+          }
+          return;
+        }
+
         const trToggleBtn = e.target.closest('[data-transcript-toggle]');
         if (trToggleBtn) {
           const id = parseInt(trToggleBtn.getAttribute('data-transcript-toggle'), 10);
@@ -2072,12 +2665,37 @@
       });
 
       if (wordPopoverEl) {
-        wordPopoverEl.addEventListener('click', (e) => {
+        wordPopoverEl.addEventListener('click', async (e) => {
           if (e.target.closest('[data-wp-close]')) {
             closeWordPopover();
             return;
           }
           if (!popoverState) return;
+          const saveClipBtn = e.target.closest('[data-wp-save-clip]');
+          if (saveClipBtn) {
+            if (popoverState.clipBusy) return;
+            const isSpecial = saveClipBtn.getAttribute('data-wp-save-clip') === '1';
+            const stSnapshot = popoverState;
+            const meaning = (stSnapshot.trData && (stSnapshot.trData.context_meaning_ar || stSnapshot.trData.meaning_ar)) || '';
+            const cardItem = savedItems.find(x => Number(x.id) === stSnapshot.itemId);
+            stSnapshot.clipBusy = true;
+            renderWordPopover();
+            try {
+              await saveWordToCoachClips({
+                text: stSnapshot.text,
+                arabicMeaning: meaning,
+                isSpecial,
+                sourceLabel: (cardItem && cardItem.title) ? `صوتيات: ${cardItem.title}` : 'صوتيات جوتة',
+              });
+              showToast(isSpecial ? `★ تم حفظ "${stSnapshot.text}" في «مميز جداً» والحافظة!` : `📋 تم حفظ "${stSnapshot.text}" في الحافظة!`);
+            } catch (err) {
+              showToast(`⚠️ ${(err && err.message) || 'تعذر الحفظ في الحافظة'}`, 4000);
+            } finally {
+              stSnapshot.clipBusy = false;
+              if (popoverState === stSnapshot) renderWordPopover();
+            }
+            return;
+          }
           const repPill = e.target.closest('[data-wp-rep-choice]');
           if (repPill) {
             defaultRepeatChoice = repPill.getAttribute('data-wp-rep-choice') || '5';
@@ -2116,6 +2734,161 @@
         });
       }
 
+      if (b2CloseEl) b2CloseEl.addEventListener('click', closeB2Modal);
+      if (b2ModalEl) {
+        b2ModalEl.addEventListener('click', (e) => {
+          if (e.target === b2ModalEl) closeB2Modal();
+        });
+      }
+      if (b2ReextractEl) {
+        b2ReextractEl.addEventListener('click', async () => {
+          if (!b2ModalSourceText) return;
+          b2ReextractEl.disabled = true;
+          try {
+            await extractB2FromTranscriptText(b2ModalSourceText, b2TitleInputEl ? b2TitleInputEl.value : '');
+          } catch (err) {
+            showToast(`⚠️ ${(err && err.message) || 'تعذر التحديث'}`, 4500);
+          } finally {
+            b2ReextractEl.disabled = false;
+          }
+        });
+      }
+      if (b2SelNewEl) {
+        b2SelNewEl.addEventListener('click', () => {
+          b2SelectedFlags = b2ExtractedItems.map(it => !Boolean(it.already_in_db));
+          renderB2ModalList();
+        });
+      }
+      if (b2SelAllEl) {
+        b2SelAllEl.addEventListener('click', () => {
+          b2SelectedFlags = b2ExtractedItems.map(() => true);
+          renderB2ModalList();
+        });
+      }
+      if (b2SelNoneEl) {
+        b2SelNoneEl.addEventListener('click', () => {
+          b2SelectedFlags = b2ExtractedItems.map(() => false);
+          renderB2ModalList();
+        });
+      }
+      if (b2ListEl) {
+        b2ListEl.addEventListener('change', (e) => {
+          const cb = e.target.closest('[data-at-b2-cb]');
+          if (!cb) return;
+          const idx = parseInt(cb.getAttribute('data-at-b2-cb'), 10);
+          if (Number.isFinite(idx)) {
+            b2SelectedFlags[idx] = Boolean(cb.checked);
+            const row = cb.closest('.at-b2-row');
+            if (row) row.classList.toggle('is-checked', b2SelectedFlags[idx]);
+            updateB2SelectedCount();
+          }
+        });
+        b2ListEl.addEventListener('click', async (e) => {
+          const speakBtn = e.target.closest('[data-at-b2-speak]');
+          if (speakBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            const idx = parseInt(speakBtn.getAttribute('data-at-b2-speak'), 10);
+            if (Number.isFinite(idx)) speakB2ItemWord(idx, speakBtn);
+            return;
+          }
+          const clipBtn = e.target.closest('[data-at-b2-clip]');
+          if (clipBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            const idx = parseInt(clipBtn.getAttribute('data-at-b2-clip'), 10);
+            const it = b2ExtractedItems[idx];
+            if (!it) return;
+            const isSpecial = clipBtn.getAttribute('data-special') === '1';
+            clipBtn.disabled = true;
+            try {
+              await saveWordToCoachClips({
+                text: it.word_de,
+                arabicMeaning: it.meaning_ar || '',
+                isSpecial,
+                sourceLabel: (b2TitleInputEl && b2TitleInputEl.value) ? `صوتيات: ${b2TitleInputEl.value}` : 'صوتيات جوتة',
+              });
+              showToast(isSpecial ? `★ تم حفظ "${it.word_de}" في «مميز جداً» والحافظة!` : `📋 تم حفظ "${it.word_de}" في الحافظة!`);
+              renderB2ModalList();
+            } catch (err) {
+              showToast(`⚠️ ${(err && err.message) || 'تعذر الحفظ'}`);
+              clipBtn.disabled = false;
+            }
+          }
+        });
+      }
+
+      async function exportAtB2(format) {
+        const chosen = b2ExtractedItems.filter((_, i) => Boolean(b2SelectedFlags[i]));
+        if (chosen.length === 0) {
+          showToast('⚠️ حدد كلمة واحدة على الأقل للتصدير.');
+          return;
+        }
+        const docTitle = (b2TitleInputEl && b2TitleInputEl.value.trim()) || 'Goethe_B2_Words';
+        try {
+          const res = await fetch('/api/b2-extractor/export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: docTitle, format, items: chosen }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${docTitle}.${format}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر التصدير'}`);
+        }
+      }
+
+      if (b2ExportCsvEl) b2ExportCsvEl.addEventListener('click', () => exportAtB2('csv'));
+      if (b2ExportTxtEl) b2ExportTxtEl.addEventListener('click', () => exportAtB2('txt'));
+
+      if (b2SaveDocEl) {
+        b2SaveDocEl.addEventListener('click', async () => {
+          const chosen = b2ExtractedItems.filter((_, i) => Boolean(b2SelectedFlags[i]));
+          if (chosen.length === 0) {
+            showToast('⚠️ حدد كلمة واحدة على الأقل للحفظ.');
+            return;
+          }
+          const docTitle = (b2TitleInputEl && b2TitleInputEl.value.trim()) || `صوتيات B2 (${new Date().toLocaleDateString('ar-EG')})`;
+          b2SaveDocEl.disabled = true;
+          b2SaveDocEl.textContent = '⏳ جاري إنشاء الملف وتجهيز الكروت في بنك المفردات...';
+          try {
+            const res = await fetch('/api/b2-extractor/create-document', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                title: docTitle,
+                items: chosen,
+                enrich_cards: Boolean(b2EnrichCbEl && b2EnrichCbEl.checked),
+              }),
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || `HTTP ${res.status}`);
+            }
+            const created = await res.json();
+            try { localStorage.setItem('vocab_documents_updated', String(Date.now())); } catch (_) {}
+            if (b2BannerEl) {
+              b2BannerEl.textContent = `✅ تم حفظ "${created.title}" (${created.inserted_count} كلمة) — افتح تبويب «بنك المفردات» الآن للمذاكرة!`;
+              b2BannerEl.classList.remove('hidden');
+            }
+            showToast(`✅ تم حفظ "${created.title}" (${created.inserted_count} كلمة) في بنك المفردات!`, 4500);
+          } catch (err) {
+            showToast(`⚠️ ${(err && err.message) || 'تعذر حفظ الملف'}`, 4500);
+          } finally {
+            b2SaveDocEl.disabled = false;
+            b2SaveDocEl.innerHTML = `📚 حفظ المحدد كملف جديد في بنك المفردات (<span id="at-b2-sel-count">${chosen.length}</span>)`;
+          }
+        });
+      }
+
       document.addEventListener('click', (e) => {
         if (!popoverState) return;
         if (wordPopoverEl && wordPopoverEl.contains(e.target)) return;
@@ -2124,7 +2897,10 @@
       });
 
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeWordPopover();
+        if (e.key === 'Escape') {
+          if (b2ModalEl && !b2ModalEl.classList.contains('hidden')) closeB2Modal();
+          else closeWordPopover();
+        }
       });
 
       window.addEventListener('message', (e) => {
@@ -2136,6 +2912,7 @@
         }
       });
 
+      preloadCoachClipsStatus();
       loadItems();
     })();
   </script>

@@ -3812,7 +3812,7 @@ def test_audio_trimmer_transcript_chunking_cache_invalidation_and_ui(client, tmp
             leftover = conn.execute("SELECT 1 FROM trimmed_audio_transcripts WHERE audio_item_id = ?", (item_id,)).fetchone()
             assert leftover is None
 
-        # 6. Verify interactive transcript, karaoke, natural replay & repeat popover markup
+        # 6. Verify interactive transcript, karaoke, natural replay, popover clipboard/star & B2 extractor modal markup
         ui_html = client.get("/audio-trimmer/").text
         for tok in (
             "btn-transcribe",
@@ -3827,6 +3827,25 @@ def test_audio_trimmer_transcript_chunking_cache_invalidation_and_ui(client, tmp
             "×5",
             "×6",
             "∞",
+            'data-wp-save-clip="0"',
+            'data-wp-save-clip="1"',
+            "📋 للحافظة",
+            "★ مميز جداً",
+            "/api/clips",
+            "saveWordToCoachClips",
+            "german_clips_updated",
+            "data-extract-b2-id",
+            "📥 استخراج كلمات B2 من النص",
+            'id="at-b2-modal"',
+            "data-at-b2-cb",
+            "data-at-b2-speak",
+            "data-at-b2-clip",
+            "/api/b2-extractor/extract",
+            "/api/b2-extractor/create-document",
+            "/api/b2-extractor/export",
+            "تصدير CSV (Excel)",
+            "تصدير TXT",
+            "cleanB2WordForTts",
         ):
             assert tok in ui_html
     finally:

@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 6
-    assert "v69" in html
+    assert "v70" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v69"
+    assert client.get("/api/version").json()["current_tag"] == "v70"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,12 +213,12 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v69"',
-        'data-src="/coach/?v=v69"',
-        'data-src="/sentences/?v=v69"',
-        'data-src="/audio-trimmer/?v=v69"',
-        'data-src="/en/vocab/?v=v69"',
-        'data-src="/en/coach/?v=v69"',
+        'data-src="/vocab/?v=v70"',
+        'data-src="/coach/?v=v70"',
+        'data-src="/sentences/?v=v70"',
+        'data-src="/audio-trimmer/?v=v70"',
+        'data-src="/en/vocab/?v=v70"',
+        'data-src="/en/coach/?v=v70"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -242,8 +242,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v69"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v69"
+    assert launch_app.get_current_version() == "v70"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v70"
 
 
 def test_portal_draggable_fab_and_vocab_autoreview_ui(client):
@@ -363,4 +363,24 @@ def test_portal_rotation_pool_proxy_routes_and_no_cache(client):
         assert res_vq_tr.status_code == 200
         assert "no-store" in res_vq_tr.headers.get("cache-control", "")
         assert mock_fwd.await_args_list[12].kwargs["custom_path"] == "/api/translate/quick"
+
+        res_clips_direct = client.post("/api/clips", json={"text": "der Verdacht", "is_special": True})
+        assert res_clips_direct.status_code == 200
+        assert "no-store" in res_clips_direct.headers.get("cache-control", "")
+
+        res_clips_pref = client.post("/coach/api/clips", json={"text": "der Verdacht", "is_special": True})
+        assert res_clips_pref.status_code == 200
+        assert "no-store" in res_clips_pref.headers.get("cache-control", "")
+        assert mock_fwd.await_args_list[14].kwargs["custom_path"] == "/api/clips"
+
+        res_b2_vocab_ext = client.post("/vocab/api/b2-extractor/extract", json={"text_de": "Hallo Welt."})
+        assert res_b2_vocab_ext.status_code == 200
+        assert "no-store" in res_b2_vocab_ext.headers.get("cache-control", "")
+        assert mock_fwd.await_args_list[15].kwargs["custom_path"] == "/api/b2-extractor/extract"
+        assert mock_fwd.await_args_list[15].kwargs["timeout_sec"] == 180.0
+
+        res_b2_vocab_exp = client.post("/vocab/api/b2-extractor/export", json={"title": "T", "format": "csv", "items": []})
+        assert res_b2_vocab_exp.status_code == 200
+        assert "no-store" in res_b2_vocab_exp.headers.get("cache-control", "")
+        assert mock_fwd.await_args_list[16].kwargs["custom_path"] == "/api/b2-extractor/export"
 

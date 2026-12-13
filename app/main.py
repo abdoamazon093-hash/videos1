@@ -344,7 +344,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v69")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v70")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48"))
     de_coach_ver = _read_version_from_dir(COACH_DIR, "v57")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
@@ -509,9 +509,19 @@ async def proxy_turns(path: str, request: Request):
     return await forward_request(COACH_URL, request)
 
 
+def _strip_coach_prefix(request: Request) -> str:
+    p = request.url.path
+    return p[6:] if p.startswith("/coach/") else p
+
+
 @app.api_route("/api/clips{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
 async def proxy_clips(path: str, request: Request):
     return await forward_request(COACH_URL, request)
+
+
+@app.api_route("/coach/api/clips{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+async def proxy_coach_prefixed_clips(path: str, request: Request):
+    return await forward_request(COACH_URL, request, custom_path=_strip_coach_prefix(request))
 
 
 @app.api_route("/api/history", methods=["GET", "OPTIONS"])
