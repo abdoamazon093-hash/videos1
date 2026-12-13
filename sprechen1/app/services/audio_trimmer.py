@@ -742,6 +742,10 @@ def prepare_speech_audio_chunks(input_path: Path, temp_dir: Path) -> List[Tuple[
     return chunks
 
 
+def _create_whisper_http_client() -> httpx.Client:
+    return httpx.Client(timeout=httpx.Timeout(120.0, connect=10.0))
+
+
 def _call_groq_whisper_chunk(
     chunk_path: Path,
     api_key: str,
@@ -749,24 +753,25 @@ def _call_groq_whisper_chunk(
 ) -> Dict[str, Any]:
     chosen_model = model if model in ALLOWED_WHISPER_MODELS else DEFAULT_WHISPER_MODEL
     headers = {"Authorization": f"Bearer {api_key}"}
+    audio_bytes = chunk_path.read_bytes()
+    upload_filename = chunk_path.name if chunk_path.name.lower().endswith(".mp3") else "audio.mp3"
 
     def _post_once(target_model: str) -> httpx.Response:
-        form_data = [
-            ("model", target_model),
-            ("language", "de"),
-            ("response_format", "verbose_json"),
-            ("temperature", "0"),
-            ("timestamp_granularities[]", "word"),
-            ("timestamp_granularities[]", "segment"),
-        ]
-        with open(chunk_path, "rb") as audio_fh:
-            files = {"file": (chunk_path.name, audio_fh, "audio/mpeg")}
-            return httpx.post(
+        # httpx MultipartStream expects a dict where repeated keys map to a list of strings
+        form_data = {
+            "model": target_model,
+            "language": "de",
+            "response_format": "verbose_json",
+            "temperature": "0",
+            "timestamp_granularities[]": ["word", "segment"],
+        }
+        files = {"file": (upload_filename, audio_bytes, "audio/mpeg")}
+        with _create_whisper_http_client() as client:
+            return client.post(
                 GROQ_TRANSCRIPTION_URL,
                 headers=headers,
                 data=form_data,
                 files=files,
-                timeout=httpx.Timeout(120.0, connect=10.0),
             )
 
     try:

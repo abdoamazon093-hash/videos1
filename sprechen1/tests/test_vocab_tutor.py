@@ -3714,16 +3714,22 @@ def test_audio_trimmer_transcript_chunking_cache_invalidation_and_ui(client, tmp
         assert g0.json()["has_transcript"] is False
         assert g0.json()["words"] == []
 
-        # 2. Mock Groq Whisper call (0 real API calls) + verify repeated timestamp_granularities[]
+        # 2. Mock Groq Whisper via real httpx.MockTransport (exercises full multipart/form-data byte serialization)
         calls = []
         monkeypatch.setattr(at_mod, "_resolve_groq_api_key", lambda: "gsk_fake_test_key")
 
-        class FakeResp:
-            status_code = 200
-            text = ""
-
-            def json(self):
-                return {
+        def mock_whisper_handler(request: httpx.Request) -> httpx.Response:
+            body_bytes = request.content
+            calls.append(
+                {
+                    "url": str(request.url),
+                    "content_type": request.headers.get("content-type", ""),
+                    "body": body_bytes,
+                }
+            )
+            return httpx.Response(
+                200,
+                json={
                     "text": "Guten Tag. Wir beginnen jetzt.",
                     "segments": [
                         {"id": 0, "start": 0.10, "end": 1.40, "text": "Guten Tag."},
@@ -3736,22 +3742,29 @@ def test_audio_trimmer_transcript_chunking_cache_invalidation_and_ui(client, tmp
                         {"word": "beginnen", "start": 1.95, "end": 2.70},
                         {"word": "jetzt.", "start": 2.75, "end": 3.30},
                     ],
-                }
+                },
+            )
 
-        def fake_httpx_post(url, headers=None, data=None, files=None, timeout=None):
-            calls.append({"url": url, "data": data})
-            return FakeResp()
-
-        monkeypatch.setattr(httpx, "post", fake_httpx_post)
+        monkeypatch.setattr(
+            at_mod,
+            "_create_whisper_http_client",
+            lambda: httpx.Client(transport=httpx.MockTransport(mock_whisper_handler)),
+        )
 
         t_res = client.post(f"/api/audio-trimmer/items/{item_id}/transcribe", json={"force": False})
         assert t_res.status_code == 200
         td = t_res.json()
         assert td["has_transcript"] is True
         assert len(calls) == 1
-        assert ("timestamp_granularities[]", "word") in calls[0]["data"]
-        assert ("timestamp_granularities[]", "segment") in calls[0]["data"]
-        assert ("language", "de") in calls[0]["data"]
+        assert "multipart/form-data" in calls[0]["content_type"]
+        serialized_body = calls[0]["body"]
+        assert isinstance(serialized_body, (bytes, bytearray))
+        assert serialized_body.count(b'name="timestamp_granularities[]"') == 2
+        assert b"word" in serialized_body
+        assert b"segment" in serialized_body
+        assert b'name="file"' in serialized_body
+        assert b"audio/mpeg" in serialized_body
+        assert b'name="language"' in serialized_body
         assert len(td["segments"]) == 2
         assert len(td["words"]) == 5
         assert td["words"][0]["seg_idx"] == 0
