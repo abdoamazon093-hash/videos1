@@ -12,14 +12,17 @@ from pydantic import BaseModel
 
 from app.services.audio_trimmer import (
     ALLOWED_AUDIO_EXTENSIONS,
+    DEFAULT_WHISPER_MODEL,
     MAX_UPLOAD_BYTES,
     delete_trimmed_audio_item,
     get_audio_trimmer_dir,
+    get_cached_transcript,
     get_trimmed_audio_item,
     list_trimmed_audio_items,
     process_uploaded_audio,
     process_youtube_audio,
     reprocess_trimmed_audio,
+    transcribe_trimmed_audio,
 )
 
 router = APIRouter(prefix="/api/audio-trimmer", tags=["audio-trimmer"])
@@ -38,6 +41,11 @@ class ReprocessTrimRequest(BaseModel):
     min_silence_sec: float = 2.0
     keep_silence_sec: float = 0.7
     noise_db: int = -35
+
+
+class TranscribeRequest(BaseModel):
+    force: bool = False
+    model: str = DEFAULT_WHISPER_MODEL
 
 
 @router.get("/items")
@@ -177,3 +185,45 @@ def delete_audio_trimmer_item_endpoint(item_id: int):
     if not deleted:
         raise HTTPException(status_code=404, detail="الملف غير موجود.")
     return {"deleted": True, "id": item_id}
+
+
+@router.get("/items/{item_id}/transcript")
+def get_audio_transcript_endpoint(item_id: int):
+    """Returns permanently cached word-level German transcript from SQLite (0ms, zero API calls)."""
+    item = get_trimmed_audio_item(item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="الملف غير موجود.")
+    cached = get_cached_transcript(item_id)
+    if not cached:
+        return {
+            "has_transcript": False,
+            "audio_item_id": item_id,
+            "language": "de",
+            "full_text": "",
+            "segments": [],
+            "words": [],
+            "provider": "",
+            "created_at": "",
+        }
+    return cached
+
+
+@router.post("/items/{item_id}/transcribe")
+def transcribe_audio_item_endpoint(item_id: int, req: Optional[TranscribeRequest] = None):
+    """Generates and permanently caches word-level transcript for the trimmed audio via Groq Whisper."""
+    payload = req or TranscribeRequest()
+    try:
+        return transcribe_trimmed_audio(
+            item_id,
+            force=bool(payload.force),
+            model=payload.model or DEFAULT_WHISPER_MODEL,
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="الملف غير موجود.")
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except Exception as exc:
+        msg = str(exc)
+        status = 429 if ("الحد المؤقت" in msg or "429" in msg) else 503
+        logger.warning("Audio transcribe failed for id=%s: %s", item_id, msg)
+        raise HTTPException(status_code=status, detail=msg)

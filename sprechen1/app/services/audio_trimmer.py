@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -14,13 +15,25 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
+import httpx
+
 from app import config as app_config
-from app.db import _ensure_trimmed_audio_table, get_db
+from app.db import (
+    _ensure_trimmed_audio_table,
+    _ensure_trimmed_audio_transcripts_table,
+    get_db,
+)
+from app.services.review_generator import _resolve_groq_api_key
 
 logger = logging.getLogger("audio_trimmer")
 
 _WIN_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024  # 200 MB
+GROQ_TRANSCRIPTION_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
+DEFAULT_WHISPER_MODEL = "whisper-large-v3-turbo"
+ALLOWED_WHISPER_MODELS = {"whisper-large-v3-turbo", "whisper-large-v3"}
+MAX_GROQ_AUDIO_BYTES = 24 * 1024 * 1024  # 24 MB safe under Groq 25 MB limit
+TRANSCRIPT_CHUNK_SEC = 900.0  # 15-minute chunking for very long recordings
 
 ALLOWED_AUDIO_EXTENSIONS = {
     ".mp3",
@@ -592,6 +605,7 @@ def reprocess_trimmed_audio(
     )
     with get_db() as conn:
         _ensure_trimmed_audio_table(conn)
+        _ensure_trimmed_audio_transcripts_table(conn)
         conn.execute(
             """
             UPDATE trimmed_audio_files
@@ -613,6 +627,8 @@ def reprocess_trimmed_audio(
                 item_id,
             ),
         )
+        # Reprocessing shifts audio timestamps, so drop any stale word-level transcript
+        conn.execute("DELETE FROM trimmed_audio_transcripts WHERE audio_item_id = ?", (item_id,))
         row = conn.execute("SELECT * FROM trimmed_audio_files WHERE id = ?", (item_id,)).fetchone()
     return _serialize_audio_row(row)
 
@@ -630,5 +646,360 @@ def delete_trimmed_audio_item(item_id: int) -> bool:
                 pass
     with get_db() as conn:
         _ensure_trimmed_audio_table(conn)
+        _ensure_trimmed_audio_transcripts_table(conn)
+        conn.execute("DELETE FROM trimmed_audio_transcripts WHERE audio_item_id = ?", (item_id,))
         conn.execute("DELETE FROM trimmed_audio_files WHERE id = ?", (item_id,))
     return True
+
+
+def _serialize_transcript_row(row: Any) -> Dict[str, Any]:
+    segments = json.loads(row["segments_json"] or "[]")
+    words = json.loads(row["words_json"] or "[]")
+    return {
+        "has_transcript": True,
+        "audio_item_id": int(row["audio_item_id"]),
+        "language": str(row["language"] or "de"),
+        "full_text": str(row["full_text"] or ""),
+        "segments": segments,
+        "words": words,
+        "provider": str(row["provider"] or DEFAULT_WHISPER_MODEL),
+        "created_at": str(row["created_at"] or ""),
+    }
+
+
+def get_cached_transcript(item_id: int) -> Optional[Dict[str, Any]]:
+    with get_db() as conn:
+        _ensure_trimmed_audio_transcripts_table(conn)
+        row = conn.execute(
+            "SELECT * FROM trimmed_audio_transcripts WHERE audio_item_id = ?",
+            (item_id,),
+        ).fetchone()
+    return _serialize_transcript_row(row) if row else None
+
+
+def prepare_speech_audio_chunks(input_path: Path, temp_dir: Path) -> List[Tuple[Path, float]]:
+    """Compresses trimmed audio to speech-grade mono MP3 (<24 MB) and splits into 15m chunks only if needed."""
+    ffmpeg = _find_ffmpeg_exe()
+    speech_mp3 = temp_dir / "speech_full.mp3"
+    cmd = [
+        ffmpeg,
+        "-y",
+        "-i",
+        str(input_path),
+        "-vn",
+        "-ar",
+        "16000",
+        "-ac",
+        "1",
+        "-b:a",
+        "32k",
+        str(speech_mp3),
+    ]
+    res = _run_subprocess(cmd, timeout_sec=180)
+    if res.returncode != 0 or not speech_mp3.is_file():
+        raise RuntimeError(f"فشل ضغط الصوت للتفريغ: {(res.stderr or '')[-250:]}")
+
+    if speech_mp3.stat().st_size <= MAX_GROQ_AUDIO_BYTES:
+        return [(speech_mp3, 0.0)]
+
+    total_sec = probe_duration_sec(speech_mp3) or probe_duration_sec(input_path)
+    if total_sec <= 0:
+        raise RuntimeError("تعذر تحديد مدة الملف الصوتي لتقسيمه.")
+
+    chunks: List[Tuple[Path, float]] = []
+    offset = 0.0
+    idx = 0
+    while offset < total_sec - 0.05:
+        chunk_path = temp_dir / f"chunk_{idx:03d}.mp3"
+        c_cmd = [
+            ffmpeg,
+            "-y",
+            "-ss",
+            f"{offset:.3f}",
+            "-t",
+            f"{TRANSCRIPT_CHUNK_SEC:.3f}",
+            "-i",
+            str(speech_mp3),
+            "-vn",
+            "-ar",
+            "16000",
+            "-ac",
+            "1",
+            "-b:a",
+            "32k",
+            str(chunk_path),
+        ]
+        c_res = _run_subprocess(c_cmd, timeout_sec=180)
+        if c_res.returncode != 0 or not chunk_path.is_file():
+            raise RuntimeError(f"فشل تقسيم المقطع الصوتي ({idx + 1}).")
+        if chunk_path.stat().st_size > 0:
+            chunks.append((chunk_path, round(offset, 3)))
+        offset += TRANSCRIPT_CHUNK_SEC
+        idx += 1
+
+    if not chunks:
+        raise RuntimeError("لم يتم إنتاج أي مقاطع صوتية صالحة للتفريغ.")
+    return chunks
+
+
+def _call_groq_whisper_chunk(
+    chunk_path: Path,
+    api_key: str,
+    model: str = DEFAULT_WHISPER_MODEL,
+) -> Dict[str, Any]:
+    chosen_model = model if model in ALLOWED_WHISPER_MODELS else DEFAULT_WHISPER_MODEL
+    headers = {"Authorization": f"Bearer {api_key}"}
+
+    def _post_once(target_model: str) -> httpx.Response:
+        form_data = [
+            ("model", target_model),
+            ("language", "de"),
+            ("response_format", "verbose_json"),
+            ("temperature", "0"),
+            ("timestamp_granularities[]", "word"),
+            ("timestamp_granularities[]", "segment"),
+        ]
+        with open(chunk_path, "rb") as audio_fh:
+            files = {"file": (chunk_path.name, audio_fh, "audio/mpeg")}
+            return httpx.post(
+                GROQ_TRANSCRIPTION_URL,
+                headers=headers,
+                data=form_data,
+                files=files,
+                timeout=httpx.Timeout(120.0, connect=10.0),
+            )
+
+    try:
+        resp = _post_once(chosen_model)
+    except httpx.TimeoutException as exc:
+        raise RuntimeError("انتهت مهلة الاتصال بخدمة تفريغ الصوت Groq Whisper. جرّب مرة أخرى.") from exc
+    except Exception as exc:
+        raise RuntimeError(f"تعذر الاتصال بخدمة Groq Whisper: {str(exc)[:180]}") from exc
+
+    if resp.status_code in (400, 404) and chosen_model == "whisper-large-v3-turbo" and "model" in (resp.text or "").lower():
+        chosen_model = "whisper-large-v3"
+        try:
+            resp = _post_once(chosen_model)
+        except Exception as exc:
+            raise RuntimeError(f"تعذر الاتصال بخدمة Groq Whisper: {str(exc)[:180]}") from exc
+
+    if resp.status_code == 429:
+        raise RuntimeError("تم الوصول للحد المؤقت لخدمة تفريغ الصوت Groq Whisper — انتظر دقيقة ثم حاول مجدداً.")
+    if resp.status_code in (401, 403):
+        raise RuntimeError("مفتاح GROQ_API_KEY غير صالح أو غير مفعّل لخدمة تفريغ الصوت.")
+    if resp.status_code == 413:
+        raise RuntimeError("حجم المقطع الصوتي يتجاوز الحد المسموح (25 ميجابايت).")
+    if resp.status_code >= 400:
+        detail = (resp.text or "").strip()[:200]
+        raise RuntimeError(f"تعذر تفريغ الصوت من Groq ({resp.status_code}): {detail}")
+
+    try:
+        payload = resp.json()
+    except Exception as exc:
+        raise RuntimeError("استجابة غير صالحة من خدمة تفريغ الصوت.") from exc
+    if not isinstance(payload, dict):
+        raise RuntimeError("صيغة غير متوقعة لاستجابة تفريغ الصوت.")
+    payload["_used_model"] = chosen_model
+    return payload
+
+
+def _assign_word_segment(start_t: float, end_t: float, segments: List[Dict[str, Any]]) -> int:
+    if not segments:
+        return 0
+    mid = 0.5 * (start_t + end_t)
+    best_idx = 0
+    best_dist = float("inf")
+    for idx, seg in enumerate(segments):
+        s0 = float(seg["start"])
+        s1 = float(seg["end"])
+        if s0 - 0.05 <= mid <= s1 + 0.05:
+            return idx
+        dist = min(abs(mid - s0), abs(mid - s1))
+        if dist < best_dist:
+            best_dist = dist
+            best_idx = idx
+    return best_idx
+
+
+def _normalize_whisper_chunks(
+    chunk_results: List[Tuple[float, Dict[str, Any]]],
+    duration_sec: float,
+) -> Dict[str, Any]:
+    raw_segments: List[Dict[str, Any]] = []
+    raw_words: List[Dict[str, Any]] = []
+    max_t = max(0.0, float(duration_sec or 0.0))
+
+    def _clamp(val: Any) -> float:
+        try:
+            num = float(val)
+        except Exception:
+            num = 0.0
+        if num < 0.0:
+            num = 0.0
+        if max_t > 0.0 and num > max_t:
+            num = max_t
+        return round(num, 3)
+
+    for offset, payload in chunk_results:
+        segs = payload.get("segments") or []
+        words = payload.get("words") or []
+
+        for seg in segs:
+            if not isinstance(seg, dict):
+                continue
+            txt = " ".join(str(seg.get("text") or "").split())
+            if not txt:
+                continue
+            s_t = _clamp(offset + float(seg.get("start") or 0.0))
+            e_t = _clamp(offset + float(seg.get("end") or s_t))
+            if e_t < s_t:
+                e_t = s_t
+            raw_segments.append(
+                {
+                    "id": len(raw_segments),
+                    "start": s_t,
+                    "end": e_t,
+                    "text": txt,
+                }
+            )
+
+        for w in words:
+            if not isinstance(w, dict):
+                continue
+            token = " ".join(str(w.get("word") or "").split())
+            if not token:
+                continue
+            s_t = _clamp(offset + float(w.get("start") or 0.0))
+            e_t = _clamp(offset + float(w.get("end") or s_t))
+            if e_t < s_t:
+                e_t = s_t
+            raw_words.append({"word": token, "start": s_t, "end": e_t})
+
+    # Fallback: if Groq returned segments without word-level items, interpolate words per segment
+    if not raw_words and raw_segments:
+        for seg in raw_segments:
+            tokens = [tok for tok in seg["text"].split() if tok]
+            if not tokens:
+                continue
+            span = max(0.2, seg["end"] - seg["start"])
+            step = span / len(tokens)
+            for k, tok in enumerate(tokens):
+                ws = round(seg["start"] + k * step, 3)
+                we = round(seg["start"] + (k + 1) * step, 3)
+                raw_words.append({"word": tok, "start": ws, "end": max(ws, we)})
+
+    # If Groq returned words without segments, group them into clean sentence/phrase segments
+    if not raw_segments and raw_words:
+        cur_tokens: List[str] = []
+        seg_start = raw_words[0]["start"]
+        for idx, w in enumerate(raw_words):
+            cur_tokens.append(w["word"])
+            is_end_punct = bool(re.search(r"[.!?]$", w["word"]))
+            if is_end_punct or len(cur_tokens) >= 18 or idx == len(raw_words) - 1:
+                raw_segments.append(
+                    {
+                        "id": len(raw_segments),
+                        "start": seg_start,
+                        "end": w["end"],
+                        "text": " ".join(cur_tokens),
+                    }
+                )
+                cur_tokens = []
+                if idx + 1 < len(raw_words):
+                    seg_start = raw_words[idx + 1]["start"]
+
+    # Sort monotonically & assign sequential word indices and segment mapping
+    raw_segments.sort(key=lambda s: (s["start"], s["end"]))
+    for idx, seg in enumerate(raw_segments):
+        seg["id"] = idx
+
+    raw_words.sort(key=lambda w: (w["start"], w["end"]))
+    prev_start = 0.0
+    normalized_words: List[Dict[str, Any]] = []
+    for idx, w in enumerate(raw_words):
+        s_t = max(prev_start, w["start"])
+        e_t = max(s_t, w["end"])
+        prev_start = s_t
+        seg_idx = _assign_word_segment(s_t, e_t, raw_segments)
+        normalized_words.append(
+            {
+                "i": idx,
+                "word": w["word"],
+                "start": round(s_t, 3),
+                "end": round(e_t, 3),
+                "seg_idx": seg_idx,
+            }
+        )
+
+    full_text = " ".join(seg["text"] for seg in raw_segments).strip()
+    if not full_text and normalized_words:
+        full_text = " ".join(w["word"] for w in normalized_words).strip()
+
+    return {
+        "full_text": full_text,
+        "segments": raw_segments,
+        "words": normalized_words,
+    }
+
+
+def transcribe_trimmed_audio(
+    item_id: int,
+    *,
+    force: bool = False,
+    model: str = DEFAULT_WHISPER_MODEL,
+) -> Dict[str, Any]:
+    item = get_trimmed_audio_item(item_id)
+    if not item:
+        raise KeyError(f"Trimmed audio item {item_id} not found")
+
+    if not force:
+        cached = get_cached_transcript(item_id)
+        if cached:
+            return cached
+
+    out_path = get_audio_trimmer_dir() / item["output_filename"]
+    if not out_path.is_file():
+        raise FileNotFoundError("ملف MP3 المخرج غير موجود على القرص لتفريغ النص.")
+
+    api_key = _resolve_groq_api_key()
+    if not api_key:
+        raise RuntimeError("مفتاح GROQ_API_KEY غير مضبوط في .env — مطلوب لتفريغ الصوت.")
+
+    chosen_model = model if model in ALLOWED_WHISPER_MODELS else DEFAULT_WHISPER_MODEL
+    used_provider = chosen_model
+    chunk_results: List[Tuple[float, Dict[str, Any]]] = []
+
+    with tempfile.TemporaryDirectory(prefix="goethe_whisper_") as tmp_dir_str:
+        tmp_dir = Path(tmp_dir_str)
+        chunks = prepare_speech_audio_chunks(out_path, tmp_dir)
+        for chunk_path, offset_sec in chunks:
+            payload = _call_groq_whisper_chunk(chunk_path, api_key=api_key, model=chosen_model)
+            used_provider = str(payload.get("_used_model") or chosen_model)
+            chunk_results.append((offset_sec, payload))
+
+    normalized = _normalize_whisper_chunks(chunk_results, duration_sec=float(item.get("trimmed_duration_sec") or 0.0))
+    now_iso = _utc_now_iso()
+
+    with get_db() as conn:
+        _ensure_trimmed_audio_transcripts_table(conn)
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO trimmed_audio_transcripts (
+                audio_item_id, language, full_text, segments_json, words_json, provider, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                item_id,
+                "de",
+                normalized["full_text"],
+                json.dumps(normalized["segments"], ensure_ascii=False),
+                json.dumps(normalized["words"], ensure_ascii=False),
+                used_provider,
+                now_iso,
+            ),
+        )
+        row = conn.execute(
+            "SELECT * FROM trimmed_audio_transcripts WHERE audio_item_id = ?",
+            (item_id,),
+        ).fetchone()
+    return _serialize_transcript_row(row)

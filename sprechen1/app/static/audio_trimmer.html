@@ -519,6 +519,360 @@
       font-weight: 800;
       box-shadow: 0 8px 24px rgba(2, 6, 23, 0.35);
     }
+
+    /* Interactive Transcript & Karaoke Highlighter */
+    .util-btn.btn-transcribe {
+      background: #eef2ff;
+      border-color: #a5b4fc;
+      color: #3730a3;
+    }
+
+    .util-btn.btn-transcribe:hover:not(:disabled) {
+      background: #4f46e5;
+      border-color: #4f46e5;
+      color: #ffffff;
+    }
+
+    .util-btn.btn-transcribe.is-ready {
+      background: #ecfeff;
+      border-color: #67e8f9;
+      color: #0e7490;
+    }
+
+    .util-btn.btn-transcribe.is-ready.is-open {
+      background: #0e7490;
+      border-color: #0e7490;
+      color: #ffffff;
+    }
+
+    .util-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .transcript-panel {
+      margin-top: 2px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .transcript-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 7px;
+    }
+
+    .transcript-hint {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .transcript-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .follow-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #0f172a;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 3px 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .follow-toggle input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .transcript-box {
+      direction: ltr;
+      text-align: left;
+      font-family: 'Inter', system-ui, sans-serif;
+      max-height: 310px;
+      overflow-y: auto;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      line-height: 1.78;
+    }
+
+    .tw-seg {
+      padding: 6px 9px;
+      border-radius: 9px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .tw-seg.seg-active {
+      border-color: #38bdf8;
+      background: #f0f9ff;
+    }
+
+    .tw-seg-time {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #0e7490;
+      background: #e0f2fe;
+      border-radius: 5px;
+      padding: 0 5px;
+      margin-right: 6px;
+      cursor: pointer;
+      user-select: none;
+      vertical-align: middle;
+    }
+
+    .tw-seg-time:hover {
+      background: #0891b2;
+      color: #ffffff;
+    }
+
+    .tw-word {
+      display: inline-block;
+      padding: 1px 3px;
+      margin: 0 1px;
+      border-radius: 5px;
+      font-size: 0.93rem;
+      font-weight: 500;
+      color: #0f172a;
+      cursor: pointer;
+      transition: background 0.08s ease, color 0.08s ease;
+    }
+
+    .tw-word:hover {
+      background: #e2e8f0;
+    }
+
+    .tw-word.tw-has-tr {
+      text-decoration: underline;
+      text-decoration-style: dotted;
+      text-decoration-color: #0891b2;
+      text-underline-offset: 3px;
+    }
+
+    .tw-word.tw-selected {
+      background: #e0f2fe;
+      color: #0369a1;
+      box-shadow: inset 0 0 0 1px #7dd3fc;
+      font-weight: 700;
+    }
+
+    .tw-word.active {
+      background: #fef08a;
+      color: #0f172a;
+      font-weight: 800;
+      box-shadow: 0 1px 0 #eab308;
+    }
+
+    /* Word Contextual Popover */
+    .word-popover {
+      position: fixed;
+      z-index: 9500;
+      width: min(335px, calc(100vw - 20px));
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      border-radius: 13px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.24);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      direction: rtl;
+    }
+
+    .wp-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .wp-word-de {
+      direction: ltr;
+      text-align: left;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #0f172a;
+      word-break: break-word;
+    }
+
+    .wp-close {
+      border: none;
+      background: #f1f5f9;
+      color: #475569;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .wp-close:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .wp-tr-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .wp-tr-main-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .wp-tr-main {
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: #0e7490;
+    }
+
+    .wp-tr-tag {
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #ecfeff;
+      border: 1px solid #a5f3fc;
+      color: #0e7490;
+    }
+
+    .wp-tr-other {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    .wp-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .wp-btn {
+      height: 29px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .wp-btn:hover { background: #e2e8f0; }
+
+    .wp-btn.wp-native {
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+      color: #0369a1;
+    }
+
+    .wp-btn.wp-tts {
+      background: #f5f3ff;
+      border-color: #ddd6fe;
+      color: #5b21b6;
+    }
+
+    .wp-btn.wp-rep-go {
+      background: #0891b2;
+      border-color: #0e7490;
+      color: #ffffff;
+    }
+
+    .wp-btn.wp-rep-stop {
+      background: #ffe4e6;
+      border-color: #fda4af;
+      color: #be123c;
+    }
+
+    .wp-rep-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 7px;
+    }
+
+    .wp-rep-pills {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .wp-rep-pill {
+      height: 25px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.71rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .wp-rep-pill.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #22d3ee;
+    }
+
+    .wp-rep-status {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #047857;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 7px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
   </style>
 </head>
 <body>
@@ -624,6 +978,7 @@
     </div>
   </main>
 
+  <div id="word-popover" class="word-popover hidden" role="dialog" aria-label="نطق وترجمة الكلمة"></div>
   <div id="toast" class="toast hidden"></div>
 
   <script>
@@ -637,6 +992,12 @@
       };
 
       const SPEEDS = [0.8, 0.9, 1.0, 1.15, 1.25];
+      const REPEAT_OPTIONS = [
+        { val: '3', label: '×3' },
+        { val: '5', label: '×5' },
+        { val: '6', label: '×6' },
+        { val: 'inf', label: '∞' }
+      ];
       let activeSourceTab = 'upload';
       let selectedFile = null;
       let savedItems = [];
@@ -646,6 +1007,35 @@
       let cardSpeeds = new Map();
       let audioCacheTick = Date.now();
       let toastTimer = null;
+
+      // Interactive transcript & word replay state
+      const transcriptCache = new Map(); // itemId -> transcript payload
+      const openTranscriptIds = new Set();
+      const transcribeBusyIds = new Set();
+      const autoFollowByCard = new Map();
+      const clientWordTrCache = new Map();
+      let defaultRepeatChoice = '5';
+      try {
+        const savedRep = localStorage.getItem('audio_trimmer_repeat_v1');
+        if (savedRep && ['3', '5', '6', 'inf'].includes(savedRep)) defaultRepeatChoice = savedRep;
+        const savedTr = localStorage.getItem('audio_trimmer_word_tr_v1');
+        if (savedTr) {
+          const parsedTr = JSON.parse(savedTr);
+          if (parsedTr && typeof parsedTr === 'object') {
+            Object.entries(parsedTr).forEach(([k, v]) => clientWordTrCache.set(k, v));
+          }
+        }
+      } catch (_) {}
+
+      let karaokeRafId = null;
+      let activePlayingItemId = null;
+      let lastHighlightedWordEl = null;
+      let lastHighlightedSegEl = null;
+      let sliceStopRafId = null;
+      let activeRepeatState = null; // { timerId, cancelled, itemId, startSec, endSec, totalReps, currentRep, text }
+      let popoverState = null; // { itemId, segIdx, startIdx, endIdx, startSec, endSec, segStart, segEnd, text, segText, anchorEl, trStatus, trData }
+      let ttsAudioPlayer = null;
+      const wordPopoverEl = document.getElementById('word-popover');
 
       const tabUploadBtn = document.getElementById('src-tab-upload');
       const tabYtBtn = document.getElementById('src-tab-youtube');
@@ -792,10 +1182,118 @@
         }
       });
 
+      function stopRepeatLoop(silent = false) {
+        if (activeRepeatState) {
+          activeRepeatState.cancelled = true;
+          if (activeRepeatState.timerId) clearTimeout(activeRepeatState.timerId);
+          activeRepeatState = null;
+        }
+        if (sliceStopRafId) {
+          cancelAnimationFrame(sliceStopRafId);
+          sliceStopRafId = null;
+        }
+        if (!silent && popoverState) renderWordPopover();
+      }
+
       function stopAllAudioPlayers() {
+        stopRepeatLoop(true);
+        if (karaokeRafId) {
+          cancelAnimationFrame(karaokeRafId);
+          karaokeRafId = null;
+        }
+        activePlayingItemId = null;
         document.querySelectorAll('audio').forEach(a => {
           try { a.pause(); } catch (_) {}
         });
+        if (ttsAudioPlayer) {
+          try { ttsAudioPlayer.pause(); } catch (_) {}
+        }
+      }
+
+      function closeWordPopover() {
+        stopRepeatLoop(true);
+        popoverState = null;
+        if (wordPopoverEl) {
+          wordPopoverEl.classList.add('hidden');
+          wordPopoverEl.innerHTML = '';
+        }
+        document.querySelectorAll('.tw-word.tw-selected').forEach(el => el.classList.remove('tw-selected'));
+      }
+
+      function persistWordTrCache() {
+        try {
+          const entries = Array.from(clientWordTrCache.entries()).slice(-300);
+          localStorage.setItem('audio_trimmer_word_tr_v1', JSON.stringify(Object.fromEntries(entries)));
+        } catch (_) {}
+      }
+
+      function makeWordTrKey(itemId, segIdx, text) {
+        return `${itemId}:${segIdx}:${String(text || '').trim().toLowerCase()}`;
+      }
+
+      function buildTranscriptPanelHTML(id) {
+        if (!openTranscriptIds.has(id)) return '';
+        const tr = transcriptCache.get(id);
+        if (!tr || !tr.has_transcript) return '';
+
+        const followOn = autoFollowByCard.has(id) ? autoFollowByCard.get(id) : true;
+        const segments = Array.isArray(tr.segments) ? tr.segments : [];
+        const words = Array.isArray(tr.words) ? tr.words : [];
+
+        const bySeg = new Map();
+        words.forEach((w, idx) => {
+          const sIdx = Number.isFinite(Number(w.seg_idx)) ? Number(w.seg_idx) : 0;
+          if (!bySeg.has(sIdx)) bySeg.set(sIdx, []);
+          bySeg.get(sIdx).push({ ...w, _arrIdx: idx });
+        });
+
+        let bodyHTML = '';
+        if (segments.length > 0) {
+          bodyHTML = segments.map((seg, sIdx) => {
+            const segWords = bySeg.get(sIdx) || [];
+            const wordsHTML = segWords.length > 0
+              ? segWords.map(w => {
+                  const key = makeWordTrKey(id, sIdx, w.word);
+                  const cached = clientWordTrCache.get(key);
+                  const hasTrClass = cached ? ' tw-has-tr' : '';
+                  const titleAttr = cached && cached.context_meaning_ar
+                    ? ` title="${escapeHTML(cached.context_meaning_ar)}"`
+                    : '';
+                  return `<span class="tw-word${hasTrClass}" data-card-id="${id}" data-word-idx="${w._arrIdx}" data-start="${w.start}" data-end="${w.end}" data-seg="${sIdx}"${titleAttr}>${escapeHTML(w.word)}</span>`;
+                }).join(' ')
+              : `<span>${escapeHTML(seg.text || '')}</span>`;
+
+            return `
+              <div class="tw-seg" data-seg-card="${id}" data-seg-idx="${sIdx}">
+                <span class="tw-seg-time" data-play-seg-card="${id}" data-play-seg-idx="${sIdx}" title="تشغيل هذه الجملة بصوت المتحدث">${formatMMSS(seg.start)} ▶</span>
+                ${wordsHTML}
+              </div>
+            `;
+          }).join('');
+        } else {
+          bodyHTML = `<div class="tw-seg">${words.map((w, idx) => `<span class="tw-word" data-card-id="${id}" data-word-idx="${idx}" data-start="${w.start}" data-end="${w.end}" data-seg="0">${escapeHTML(w.word)}</span>`).join(' ')}</div>`;
+        }
+
+        const isBusy = transcribeBusyIds.has(id);
+        return `
+          <div class="transcript-panel" data-transcript-panel="${id}">
+            <div class="transcript-toolbar">
+              <span class="transcript-hint">💡 اضغط أي كلمة للنطق الطبيعي والترجمة • Shift+ضغط لتحديد عبارة</span>
+              <div class="transcript-controls">
+                <label class="follow-toggle">
+                  <input type="checkbox" data-follow-id="${id}" ${followOn ? 'checked' : ''}>
+                  <span>تتبع تلقائي</span>
+                </label>
+                <button type="button" class="util-btn" data-retranscribe-id="${id}" ${isBusy ? 'disabled' : ''} title="إعادة تفريغ الصوت بـ Whisper">
+                  ${isBusy ? '⏳ جاري التحديث...' : '🔄 إعادة التفريغ'}
+                </button>
+              </div>
+            </div>
+            <div class="transcript-box" data-transcript-box="${id}">
+              ${bodyHTML || '<span style="color:#64748b;font-size:0.82rem;">لم يُعثر على كلام واضح في هذا الملف.</span>'}
+            </div>
+          </div>
+        `;
       }
 
       function buildItemCardHTML(it) {
@@ -804,6 +1302,10 @@
         const isReprocOpen = openReprocessIds.has(id);
         const isReprocBusy = reprocessBusyIds.has(id);
         const curSpd = cardSpeeds.get(id) || 1.0;
+        const cachedTr = transcriptCache.get(id);
+        const hasTranscript = Boolean(cachedTr && cachedTr.has_transcript);
+        const isTrOpen = openTranscriptIds.has(id);
+        const isTrBusy = transcribeBusyIds.has(id);
 
         const speedPills = SPEEDS.map(spd => `
           <button
@@ -813,6 +1315,15 @@
             data-speed-val="${spd}"
           >${spd}x</button>
         `).join('');
+
+        let trBtnLabel = '📝 تفريغ النص بالهايلايتر (مرة واحدة)';
+        let trBtnClass = 'util-btn btn-transcribe';
+        if (isTrBusy) {
+          trBtnLabel = '⏳ جاري تفريغ النص بـ Whisper...';
+        } else if (hasTranscript) {
+          trBtnLabel = isTrOpen ? '📝 إخفاء النص التفاعلي' : '📝 إظهار النص التفاعلي';
+          trBtnClass += isTrOpen ? ' is-ready is-open' : ' is-ready';
+        }
 
         return `
           <article class="card" data-audio-card="${id}">
@@ -845,10 +1356,15 @@
             </div>
 
             <div class="item-actions">
+              <button type="button" class="${trBtnClass}" data-transcript-toggle="${id}" ${isTrBusy ? 'disabled' : ''}>
+                ${trBtnLabel}
+              </button>
               <a class="util-btn btn-dl" href="/api/audio-trimmer/items/${id}/audio?download=1" download>⬇️ تحميل MP3</a>
               <button type="button" class="util-btn" data-toggle-reproc="${id}">⚙️ إعادة القص بإعدادات تانية</button>
               <button type="button" class="util-btn btn-del" data-delete-id="${id}">🗑 حذف</button>
             </div>
+
+            ${buildTranscriptPanelHTML(id)}
 
             ${isReprocOpen ? `
               <div class="reprocess-panel" data-reproc-panel="${id}">
@@ -878,6 +1394,361 @@
         `;
       }
 
+      function clearWordHighlight() {
+        if (lastHighlightedWordEl) {
+          lastHighlightedWordEl.classList.remove('active');
+          lastHighlightedWordEl = null;
+        }
+        if (lastHighlightedSegEl) {
+          lastHighlightedSegEl.classList.remove('seg-active');
+          lastHighlightedSegEl = null;
+        }
+      }
+
+      function findWordIndexAtTime(words, t) {
+        if (!Array.isArray(words) || words.length === 0) return -1;
+        let lo = 0;
+        let hi = words.length - 1;
+        let candidate = -1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          const w = words[mid];
+          if (t < w.start - 0.04) {
+            hi = mid - 1;
+          } else {
+            candidate = mid;
+            lo = mid + 1;
+          }
+        }
+        if (candidate >= 0) {
+          const w = words[candidate];
+          if (t >= w.start - 0.04 && t <= w.end + 0.12) return candidate;
+          const next = words[candidate + 1];
+          if (next && Math.abs(t - next.start) <= 0.06) return candidate + 1;
+        }
+        return -1;
+      }
+
+      function syncKaraokeForItem(itemId, audioEl) {
+        const tr = transcriptCache.get(itemId);
+        if (!tr || !tr.has_transcript || !openTranscriptIds.has(itemId)) {
+          clearWordHighlight();
+          return;
+        }
+        const words = tr.words || [];
+        const t = Number(audioEl.currentTime || 0);
+        const wIdx = findWordIndexAtTime(words, t);
+        if (wIdx < 0) return;
+
+        const targetWordEl = itemsListEl.querySelector(`.tw-word[data-card-id="${itemId}"][data-word-idx="${wIdx}"]`);
+        if (targetWordEl && targetWordEl !== lastHighlightedWordEl) {
+          if (lastHighlightedWordEl) lastHighlightedWordEl.classList.remove('active');
+          targetWordEl.classList.add('active');
+          lastHighlightedWordEl = targetWordEl;
+
+          const segEl = targetWordEl.closest('.tw-seg');
+          if (segEl && segEl !== lastHighlightedSegEl) {
+            if (lastHighlightedSegEl) lastHighlightedSegEl.classList.remove('seg-active');
+            segEl.classList.add('seg-active');
+            lastHighlightedSegEl = segEl;
+          }
+
+          const followOn = autoFollowByCard.has(itemId) ? autoFollowByCard.get(itemId) : true;
+          const boxEl = itemsListEl.querySelector(`[data-transcript-box="${itemId}"]`);
+          if (followOn && boxEl) {
+            const wordTop = targetWordEl.offsetTop;
+            const boxTop = boxEl.scrollTop;
+            const boxBottom = boxTop + boxEl.clientHeight;
+            if (wordTop < boxTop + 26 || wordTop > boxBottom - 44) {
+              targetWordEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          }
+        }
+      }
+
+      function startKaraokeLoop(itemId) {
+        activePlayingItemId = itemId;
+        if (karaokeRafId) cancelAnimationFrame(karaokeRafId);
+        const tick = () => {
+          if (activePlayingItemId !== itemId) {
+            karaokeRafId = null;
+            return;
+          }
+          const audioEl = itemsListEl.querySelector(`audio[data-player-id="${itemId}"]`);
+          if (!audioEl || audioEl.paused || audioEl.ended) {
+            karaokeRafId = null;
+            return;
+          }
+          syncKaraokeForItem(itemId, audioEl);
+          karaokeRafId = requestAnimationFrame(tick);
+        };
+        karaokeRafId = requestAnimationFrame(tick);
+      }
+
+      function playAudioSlice(itemId, startSec, endSec, onDone) {
+        const audioEl = itemsListEl.querySelector(`audio[data-player-id="${itemId}"]`);
+        if (!audioEl) {
+          if (onDone) onDone(false);
+          return;
+        }
+        if (sliceStopRafId) {
+          cancelAnimationFrame(sliceStopRafId);
+          sliceStopRafId = null;
+        }
+        // Pause continuous playback and other audio elements first
+        document.querySelectorAll('audio').forEach(a => {
+          if (a !== audioEl) {
+            try { a.pause(); } catch (_) {}
+          }
+        });
+        try { audioEl.pause(); } catch (_) {}
+
+        const dur = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : (endSec + 1.0);
+        const seekTo = Math.max(0, Number(startSec || 0) - 0.08);
+        const stopAt = Math.min(dur, Math.max(seekTo + 0.14, Number(endSec || startSec || 0) + 0.12));
+
+        audioEl.playbackRate = cardSpeeds.get(itemId) || 1.0;
+
+        const beginWatch = () => {
+          const playPromise = audioEl.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {});
+          }
+          const watch = () => {
+            if (audioEl.paused || audioEl.ended || audioEl.currentTime >= stopAt) {
+              try { audioEl.pause(); } catch (_) {}
+              sliceStopRafId = null;
+              if (onDone) onDone(true);
+              return;
+            }
+            syncKaraokeForItem(itemId, audioEl);
+            sliceStopRafId = requestAnimationFrame(watch);
+          };
+          sliceStopRafId = requestAnimationFrame(watch);
+        };
+
+        try {
+          if (Math.abs((audioEl.currentTime || 0) - seekTo) < 0.015) {
+            beginWatch();
+          } else {
+            let started = false;
+            const onSeeked = () => {
+              if (started) return;
+              started = true;
+              audioEl.removeEventListener('seeked', onSeeked);
+              beginWatch();
+            };
+            audioEl.addEventListener('seeked', onSeeked, { once: true });
+            audioEl.currentTime = seekTo;
+            setTimeout(() => {
+              if (!started) {
+                audioEl.removeEventListener('seeked', onSeeked);
+                started = true;
+                beginWatch();
+              }
+            }, 140);
+          }
+        } catch (_) {
+          beginWatch();
+        }
+      }
+
+      function startNaturalRepeatLoop(useSentenceRange = false) {
+        if (!popoverState) return;
+        stopRepeatLoop(true);
+
+        const itemId = popoverState.itemId;
+        const startSec = useSentenceRange ? popoverState.segStart : popoverState.startSec;
+        const endSec = useSentenceRange ? popoverState.segEnd : popoverState.endSec;
+        const totalReps = defaultRepeatChoice === 'inf' ? Infinity : Math.max(1, parseInt(defaultRepeatChoice, 10) || 5);
+
+        const state = {
+          timerId: null,
+          cancelled: false,
+          itemId,
+          startSec,
+          endSec,
+          totalReps,
+          currentRep: 1,
+          useSentenceRange,
+        };
+        activeRepeatState = state;
+        renderWordPopover();
+
+        const runOne = () => {
+          if (state.cancelled || activeRepeatState !== state) return;
+          renderWordPopover();
+          playAudioSlice(itemId, startSec, endSec, (ok) => {
+            if (!ok || state.cancelled || activeRepeatState !== state) return;
+            if (state.currentRep >= state.totalReps) {
+              activeRepeatState = null;
+              renderWordPopover();
+              return;
+            }
+            state.currentRep += 1;
+            state.timerId = setTimeout(runOne, 400);
+          });
+        };
+        runOne();
+      }
+
+      function positionWordPopover(anchorEl) {
+        if (!wordPopoverEl || !anchorEl) return;
+        const rect = anchorEl.getBoundingClientRect();
+        const popW = Math.min(335, window.innerWidth - 20);
+        const popH = wordPopoverEl.offsetHeight || 220;
+        let left = rect.left + rect.width / 2 - popW / 2;
+        left = Math.max(10, Math.min(window.innerWidth - popW - 10, left));
+        let top = rect.bottom + 8;
+        if (top + popH > window.innerHeight - 10) {
+          top = Math.max(10, rect.top - popH - 8);
+        }
+        wordPopoverEl.style.left = `${Math.round(left)}px`;
+        wordPopoverEl.style.top = `${Math.round(top)}px`;
+      }
+
+      function renderWordPopover() {
+        if (!wordPopoverEl || !popoverState) return;
+        const st = popoverState;
+        const repPillsHTML = REPEAT_OPTIONS.map(opt => `
+          <button
+            type="button"
+            class="wp-rep-pill${defaultRepeatChoice === opt.val ? ' active' : ''}"
+            data-wp-rep-choice="${opt.val}"
+          >${opt.label}</button>
+        `).join('');
+
+        let trHTML = '<div class="wp-tr-main" style="color:#64748b;font-size:0.8rem;">⏳ جاري الترجمة بالسياق...</div>';
+        if (st.trStatus === 'done' && st.trData) {
+          const mainAr = st.trData.context_meaning_ar || st.trData.meaning_ar || '—';
+          const tagLabel = st.trData.is_contextual ? 'في السياق' : 'معنى عام';
+          const otherAr = (st.trData.other_meanings_ar || '').trim();
+          trHTML = `
+            <div class="wp-tr-main-row">
+              <span class="wp-tr-main">${escapeHTML(mainAr)}</span>
+              <span class="wp-tr-tag">${tagLabel}</span>
+            </div>
+            ${otherAr ? `<div class="wp-tr-other">معاني أخرى: ${escapeHTML(otherAr)}</div>` : ''}
+          `;
+        } else if (st.trStatus === 'error') {
+          trHTML = '<div class="wp-tr-main" style="color:#be123c;font-size:0.8rem;">تعذرت الترجمة حالياً</div>';
+        }
+
+        const isPhrase = st.endIdx > st.startIdx;
+        const isRepeating = Boolean(activeRepeatState && !activeRepeatState.cancelled && activeRepeatState.itemId === st.itemId);
+        const repLabel = isRepeating
+          ? (activeRepeatState.totalReps === Infinity
+              ? `🔁 ${activeRepeatState.currentRep} / ∞`
+              : `🔁 ${activeRepeatState.currentRep} / ${activeRepeatState.totalReps}`)
+          : '';
+
+        wordPopoverEl.innerHTML = `
+          <div class="wp-head">
+            <span class="wp-word-de">${escapeHTML(st.text)}</span>
+            <button type="button" class="wp-close" data-wp-close="1" title="إغلاق">✕</button>
+          </div>
+          <div class="wp-tr-box">${trHTML}</div>
+          <div class="wp-btn-row">
+            <button type="button" class="wp-btn wp-native" data-wp-play-word="1">🎙️ ${isPhrase ? 'العبارة' : 'كلمة'}</button>
+            <button type="button" class="wp-btn wp-native" data-wp-play-seg="1">🗣️ الجملة</button>
+            <button type="button" class="wp-btn wp-tts" data-wp-tts="1">🔊 نطق واضح</button>
+          </div>
+          <div class="wp-rep-bar">
+            <div class="wp-rep-pills" role="group" aria-label="عدد التكرار">${repPillsHTML}</div>
+            ${isRepeating
+              ? `<button type="button" class="wp-btn wp-rep-stop" data-wp-rep-stop="1">⏹ إيقاف</button>`
+              : `<button type="button" class="wp-btn wp-rep-go" data-wp-rep-go="1">🔁 تكرار</button>`
+            }
+          </div>
+          ${isRepeating ? `
+            <div class="wp-rep-status">
+              <span>${repLabel} (صوت المتحدث)</span>
+              <button type="button" class="wp-btn wp-rep-stop" style="height:22px;padding:0 7px;font-size:0.7rem;" data-wp-rep-stop="1">إيقاف</button>
+            </div>
+          ` : ''}
+        `;
+        wordPopoverEl.classList.remove('hidden');
+        positionWordPopover(st.anchorEl);
+      }
+
+      async function fetchContextualWordTranslation(stateSnapshot) {
+        const key = makeWordTrKey(stateSnapshot.itemId, stateSnapshot.segIdx, stateSnapshot.text);
+        const cached = clientWordTrCache.get(key);
+        if (cached) {
+          stateSnapshot.trStatus = 'done';
+          stateSnapshot.trData = cached;
+          if (popoverState === stateSnapshot) renderWordPopover();
+          return;
+        }
+        try {
+          const res = await fetch('/api/translate/quick', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: stateSnapshot.text,
+              source: 'de',
+              target: 'ar',
+              context_sentence: stateSnapshot.segText || stateSnapshot.text
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          clientWordTrCache.set(key, data);
+          persistWordTrCache();
+          // Annotate matching word spans in DOM for instant future hover tooltips
+          itemsListEl.querySelectorAll(`.tw-word[data-card-id="${stateSnapshot.itemId}"][data-seg="${stateSnapshot.segIdx}"]`).forEach(el => {
+            if (el.textContent.trim().toLowerCase() === stateSnapshot.text.trim().toLowerCase()) {
+              el.classList.add('tw-has-tr');
+              if (data.context_meaning_ar) el.setAttribute('title', data.context_meaning_ar);
+            }
+          });
+          stateSnapshot.trStatus = 'done';
+          stateSnapshot.trData = data;
+        } catch (_) {
+          stateSnapshot.trStatus = 'error';
+        }
+        if (popoverState === stateSnapshot) renderWordPopover();
+      }
+
+      async function preloadTranscriptForItem(id) {
+        if (transcriptCache.has(id)) return;
+        try {
+          const res = await fetch(`/api/audio-trimmer/items/${id}/transcript`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.has_transcript) {
+            transcriptCache.set(id, data);
+            renderItemsList();
+          }
+        } catch (_) {}
+      }
+
+      async function runTranscribeForItem(id, force = false) {
+        if (transcribeBusyIds.has(id)) return;
+        transcribeBusyIds.add(id);
+        renderItemsList();
+        try {
+          const res = await fetch(`/api/audio-trimmer/items/${id}/transcribe`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ force })
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          transcriptCache.set(id, data);
+          openTranscriptIds.add(id);
+          showToast(`✅ تم تفريغ ${(data.words || []).length} كلمة وتوقيتها بنجاح!`);
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر تفريغ النص الصوتي'}`, 5000);
+        } finally {
+          transcribeBusyIds.delete(id);
+          renderItemsList();
+        }
+      }
+
       function renderItemsList() {
         if (countBadgeEl) countBadgeEl.textContent = `${savedItems.length} ملف`;
         if (savedItems.length === 0) {
@@ -890,6 +1761,28 @@
         itemsListEl.querySelectorAll('audio[data-player-id]').forEach(a => {
           const id = parseInt(a.getAttribute('data-player-id'), 10);
           a.playbackRate = cardSpeeds.get(id) || 1.0;
+          a.addEventListener('play', () => {
+            document.querySelectorAll('audio[data-player-id]').forEach(other => {
+              if (other !== a && !other.paused) {
+                try { other.pause(); } catch (_) {}
+              }
+            });
+            startKaraokeLoop(id);
+          });
+          a.addEventListener('pause', () => {
+            if (activePlayingItemId === id) {
+              activePlayingItemId = null;
+              if (karaokeRafId) {
+                cancelAnimationFrame(karaokeRafId);
+                karaokeRafId = null;
+              }
+            }
+          });
+          a.addEventListener('seeked', () => syncKaraokeForItem(id, a));
+          a.addEventListener('ended', () => {
+            if (activePlayingItemId === id) activePlayingItemId = null;
+            clearWordHighlight();
+          });
         });
       }
 
@@ -900,6 +1793,7 @@
           const data = await res.json();
           savedItems = Array.isArray(data.items) ? data.items : [];
           renderItemsList();
+          savedItems.forEach(it => preloadTranscriptForItem(it.id));
         } catch (_) {}
       }
 
@@ -987,7 +1881,103 @@
 
       processBtnEl.addEventListener('click', handleProcessSubmit);
 
+      itemsListEl.addEventListener('change', (e) => {
+        const followChk = e.target.closest('[data-follow-id]');
+        if (followChk) {
+          const id = parseInt(followChk.getAttribute('data-follow-id'), 10);
+          if (Number.isFinite(id)) autoFollowByCard.set(id, Boolean(followChk.checked));
+        }
+      });
+
       itemsListEl.addEventListener('click', async (e) => {
+        const segTimeEl = e.target.closest('[data-play-seg-card]');
+        if (segTimeEl) {
+          const id = parseInt(segTimeEl.getAttribute('data-play-seg-card'), 10);
+          const sIdx = parseInt(segTimeEl.getAttribute('data-play-seg-idx'), 10);
+          const tr = transcriptCache.get(id);
+          if (tr && tr.segments && tr.segments[sIdx]) {
+            stopRepeatLoop();
+            const seg = tr.segments[sIdx];
+            playAudioSlice(id, seg.start, seg.end);
+          }
+          return;
+        }
+
+        const wordEl = e.target.closest('.tw-word');
+        if (wordEl) {
+          const id = parseInt(wordEl.getAttribute('data-card-id'), 10);
+          const wIdx = parseInt(wordEl.getAttribute('data-word-idx'), 10);
+          const segIdx = parseInt(wordEl.getAttribute('data-seg'), 10) || 0;
+          const tr = transcriptCache.get(id);
+          if (!tr || !Array.isArray(tr.words) || !tr.words[wIdx]) return;
+
+          stopRepeatLoop(true);
+
+          let startIdx = wIdx;
+          let endIdx = wIdx;
+          if (e.shiftKey && popoverState && popoverState.itemId === id) {
+            startIdx = Math.min(popoverState.startIdx, wIdx);
+            endIdx = Math.max(popoverState.endIdx, wIdx);
+          }
+
+          document.querySelectorAll('.tw-word.tw-selected').forEach(el => el.classList.remove('tw-selected'));
+          for (let k = startIdx; k <= endIdx; k += 1) {
+            const span = itemsListEl.querySelector(`.tw-word[data-card-id="${id}"][data-word-idx="${k}"]`);
+            if (span) span.classList.add('tw-selected');
+          }
+
+          const firstW = tr.words[startIdx];
+          const lastW = tr.words[endIdx];
+          const seg = (tr.segments && tr.segments[segIdx]) ? tr.segments[segIdx] : { start: firstW.start, end: lastW.end, text: '' };
+          const phraseText = tr.words.slice(startIdx, endIdx + 1).map(w => w.word).join(' ').trim();
+          const cleanLookupText = phraseText.replace(/^[\s"„“'‚‘(«]+|[\s"„“'‚‘.,!?;:)\-»]+$/g, '') || phraseText;
+
+          popoverState = {
+            itemId: id,
+            segIdx,
+            startIdx,
+            endIdx,
+            startSec: firstW.start,
+            endSec: lastW.end,
+            segStart: seg.start,
+            segEnd: seg.end,
+            text: cleanLookupText,
+            segText: seg.text || cleanLookupText,
+            anchorEl: wordEl,
+            trStatus: 'loading',
+            trData: null
+          };
+          renderWordPopover();
+          playAudioSlice(id, firstW.start, lastW.end);
+          fetchContextualWordTranslation(popoverState);
+          return;
+        }
+
+        const trToggleBtn = e.target.closest('[data-transcript-toggle]');
+        if (trToggleBtn) {
+          const id = parseInt(trToggleBtn.getAttribute('data-transcript-toggle'), 10);
+          if (!Number.isFinite(id)) return;
+          const cached = transcriptCache.get(id);
+          if (!cached || !cached.has_transcript) {
+            await runTranscribeForItem(id, false);
+          } else {
+            if (openTranscriptIds.has(id)) openTranscriptIds.delete(id);
+            else openTranscriptIds.add(id);
+            renderItemsList();
+          }
+          return;
+        }
+
+        const retranscribeBtn = e.target.closest('[data-retranscribe-id]');
+        if (retranscribeBtn) {
+          const id = parseInt(retranscribeBtn.getAttribute('data-retranscribe-id'), 10);
+          if (Number.isFinite(id)) {
+            closeWordPopover();
+            await runTranscribeForItem(id, true);
+          }
+          return;
+        }
+
         const speedBtn = e.target.closest('[data-speed-id]');
         if (speedBtn) {
           const id = parseInt(speedBtn.getAttribute('data-speed-id'), 10);
@@ -1039,6 +2029,9 @@
             }
             const updated = await res.json();
             audioCacheTick = Date.now();
+            transcriptCache.delete(id);
+            openTranscriptIds.delete(id);
+            closeWordPopover();
             const idx = savedItems.findIndex(x => Number(x.id) === id);
             if (idx >= 0) savedItems[idx] = updated;
             openReprocessIds.delete(id);
@@ -1067,6 +2060,9 @@
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             savedItems = savedItems.filter(x => Number(x.id) !== id);
             openReprocessIds.delete(id);
+            transcriptCache.delete(id);
+            openTranscriptIds.delete(id);
+            if (popoverState && popoverState.itemId === id) closeWordPopover();
             renderItemsList();
             showToast('🗑 تم حذف الملف الصوتي.');
           } catch (err) {
@@ -1075,10 +2071,69 @@
         }
       });
 
+      if (wordPopoverEl) {
+        wordPopoverEl.addEventListener('click', (e) => {
+          if (e.target.closest('[data-wp-close]')) {
+            closeWordPopover();
+            return;
+          }
+          if (!popoverState) return;
+          const repPill = e.target.closest('[data-wp-rep-choice]');
+          if (repPill) {
+            defaultRepeatChoice = repPill.getAttribute('data-wp-rep-choice') || '5';
+            try { localStorage.setItem('audio_trimmer_repeat_v1', defaultRepeatChoice); } catch (_) {}
+            renderWordPopover();
+            return;
+          }
+          if (e.target.closest('[data-wp-play-word]')) {
+            stopRepeatLoop();
+            playAudioSlice(popoverState.itemId, popoverState.startSec, popoverState.endSec);
+            return;
+          }
+          if (e.target.closest('[data-wp-play-seg]')) {
+            stopRepeatLoop();
+            playAudioSlice(popoverState.itemId, popoverState.segStart, popoverState.segEnd);
+            return;
+          }
+          if (e.target.closest('[data-wp-tts]')) {
+            stopRepeatLoop();
+            const url = `/api/tts?text=${encodeURIComponent(popoverState.text)}&lang=de`;
+            try {
+              if (!ttsAudioPlayer) ttsAudioPlayer = new Audio();
+              ttsAudioPlayer.pause();
+              ttsAudioPlayer.src = url;
+              ttsAudioPlayer.play().catch(() => {});
+            } catch (_) {}
+            return;
+          }
+          if (e.target.closest('[data-wp-rep-go]')) {
+            startNaturalRepeatLoop(false);
+            return;
+          }
+          if (e.target.closest('[data-wp-rep-stop]')) {
+            stopRepeatLoop();
+          }
+        });
+      }
+
+      document.addEventListener('click', (e) => {
+        if (!popoverState) return;
+        if (wordPopoverEl && wordPopoverEl.contains(e.target)) return;
+        if (e.target.closest('.tw-word')) return;
+        closeWordPopover();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeWordPopover();
+      });
+
       window.addEventListener('message', (e) => {
         if (!e.data) return;
         if (e.data.type === 'portal-zoom') applyPageZoom(e.data.zoomPct);
-        else if (e.data.type === 'portal-tab-hidden') stopAllAudioPlayers();
+        else if (e.data.type === 'portal-tab-hidden') {
+          stopAllAudioPlayers();
+          closeWordPopover();
+        }
       });
 
       loadItems();

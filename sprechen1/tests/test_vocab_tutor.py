@@ -3670,6 +3670,157 @@ def test_b2_vocabulary_extractor_chunking_dedup_create_and_export(client, monkey
             client.delete(f"/api/documents/{created_doc_id}")
 
 
+def test_audio_trimmer_transcript_chunking_cache_invalidation_and_ui(client, tmp_path, monkeypatch):
+    """Tests Groq Whisper word-level transcript, chunk offset merging, SQLite caching, reprocess/delete invalidation, and UI replay controls."""
+    import wave
+    import httpx
+    from app.services import audio_trimmer as at_mod
+
+    trimmer_dir = tmp_path / "trimmer_tr_store"
+    trimmer_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AUDIO_TRIMMER_DIR", str(trimmer_dir))
+
+    # Build synthetic German-like WAV (~1.5s speech + 2.5s silence + 1.5s speech)
+    import math
+    import struct
+
+    sr = 16000
+    wav_path = tmp_path / "whisper_test.wav"
+    tone_a = [int(9000 * math.sin(2 * math.pi * 440.0 * i / sr)) for i in range(int(sr * 1.5))]
+    silence = [0] * int(sr * 2.5)
+    tone_b = [int(8000 * math.sin(2 * math.pi * 330.0 * i / sr)) for i in range(int(sr * 1.5))]
+    pcm = tone_a + silence + tone_b
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(struct.pack("<" + "h" * len(pcm), *pcm))
+
+    created_ids = []
+    try:
+        with open(wav_path, "rb") as fh:
+            up_res = client.post(
+                "/api/audio-trimmer/process-upload",
+                files={"file": ("goethe_hoeren.wav", fh, "audio/wav")},
+                data={"title": "Goethe B2 Transcript Test", "min_silence_sec": "1.5", "keep_silence_sec": "0.6", "noise_db": "-35"},
+            )
+        assert up_res.status_code == 200
+        item_id = up_res.json()["id"]
+        created_ids.append(item_id)
+
+        # 1. Initially uncached -> GET /transcript returns has_transcript=False (0ms)
+        g0 = client.get(f"/api/audio-trimmer/items/{item_id}/transcript")
+        assert g0.status_code == 200
+        assert g0.json()["has_transcript"] is False
+        assert g0.json()["words"] == []
+
+        # 2. Mock Groq Whisper call (0 real API calls) + verify repeated timestamp_granularities[]
+        calls = []
+        monkeypatch.setattr(at_mod, "_resolve_groq_api_key", lambda: "gsk_fake_test_key")
+
+        class FakeResp:
+            status_code = 200
+            text = ""
+
+            def json(self):
+                return {
+                    "text": "Guten Tag. Wir beginnen jetzt.",
+                    "segments": [
+                        {"id": 0, "start": 0.10, "end": 1.40, "text": "Guten Tag."},
+                        {"id": 1, "start": 1.50, "end": 3.40, "text": "Wir beginnen jetzt."},
+                    ],
+                    "words": [
+                        {"word": "Guten", "start": 0.12, "end": 0.60},
+                        {"word": "Tag.", "start": 0.65, "end": 1.30},
+                        {"word": "Wir", "start": 1.55, "end": 1.90},
+                        {"word": "beginnen", "start": 1.95, "end": 2.70},
+                        {"word": "jetzt.", "start": 2.75, "end": 3.30},
+                    ],
+                }
+
+        def fake_httpx_post(url, headers=None, data=None, files=None, timeout=None):
+            calls.append({"url": url, "data": data})
+            return FakeResp()
+
+        monkeypatch.setattr(httpx, "post", fake_httpx_post)
+
+        t_res = client.post(f"/api/audio-trimmer/items/{item_id}/transcribe", json={"force": False})
+        assert t_res.status_code == 200
+        td = t_res.json()
+        assert td["has_transcript"] is True
+        assert len(calls) == 1
+        assert ("timestamp_granularities[]", "word") in calls[0]["data"]
+        assert ("timestamp_granularities[]", "segment") in calls[0]["data"]
+        assert ("language", "de") in calls[0]["data"]
+        assert len(td["segments"]) == 2
+        assert len(td["words"]) == 5
+        assert td["words"][0]["seg_idx"] == 0
+        assert td["words"][3]["word"] == "beginnen"
+        assert td["words"][3]["seg_idx"] == 1
+        # Clamped cleanly within trimmed_duration_sec
+        assert all(w["start"] <= w["end"] for w in td["words"])
+
+        # 3. Subsequent POST without force OR GET hits SQLite cache cleanly (ZERO additional Groq calls)
+        t_res2 = client.post(f"/api/audio-trimmer/items/{item_id}/transcribe", json={"force": False})
+        assert t_res2.status_code == 200
+        assert len(calls) == 1
+
+        g1 = client.get(f"/api/audio-trimmer/items/{item_id}/transcript")
+        assert g1.status_code == 200
+        assert g1.json()["has_transcript"] is True
+        assert g1.json()["full_text"] == "Guten Tag. Wir beginnen jetzt."
+
+        # 4. Chunk normalization offset check (>24MB multi-chunk merge)
+        merged = at_mod._normalize_whisper_chunks(
+            [
+                (0.0, {"segments": [{"start": 0.1, "end": 1.0, "text": "Teil eins."}], "words": [{"word": "Teil", "start": 0.1, "end": 0.5}, {"word": "eins.", "start": 0.6, "end": 1.0}]}),
+                (900.0, {"segments": [{"start": 0.2, "end": 1.5, "text": "Teil zwei."}], "words": [{"word": "Teil", "start": 0.2, "end": 0.7}, {"word": "zwei.", "start": 0.8, "end": 1.4}]}),
+            ],
+            duration_sec=1000.0,
+        )
+        assert merged["words"][2]["start"] == 900.2
+        assert merged["words"][3]["seg_idx"] == 1
+
+        # 5. Reprocessing invalidates stale transcript timestamps
+        rep = client.post(
+            f"/api/audio-trimmer/items/{item_id}/reprocess",
+            json={"min_silence_sec": 1.2, "keep_silence_sec": 0.4, "noise_db": -35},
+        )
+        assert rep.status_code == 200
+        g_after_rep = client.get(f"/api/audio-trimmer/items/{item_id}/transcript")
+        assert g_after_rep.status_code == 200
+        assert g_after_rep.json()["has_transcript"] is False
+
+        # Re-transcribe then verify DELETE removes transcript row too
+        client.post(f"/api/audio-trimmer/items/{item_id}/transcribe", json={"force": True})
+        assert client.delete(f"/api/audio-trimmer/items/{item_id}").status_code == 200
+        created_ids.remove(item_id)
+        with get_db() as conn:
+            leftover = conn.execute("SELECT 1 FROM trimmed_audio_transcripts WHERE audio_item_id = ?", (item_id,)).fetchone()
+            assert leftover is None
+
+        # 6. Verify interactive transcript, karaoke, natural replay & repeat popover markup
+        ui_html = client.get("/audio-trimmer/").text
+        for tok in (
+            "btn-transcribe",
+            "data-transcript-toggle",
+            "data-follow-id",
+            "findWordIndexAtTime",
+            "playAudioSlice",
+            "startNaturalRepeatLoop",
+            "/api/translate/quick",
+            "/api/tts?text=",
+            "×3",
+            "×5",
+            "×6",
+            "∞",
+        ):
+            assert tok in ui_html
+    finally:
+        for cid in list(created_ids):
+            client.delete(f"/api/audio-trimmer/items/{cid}")
+
+
 
 
 
