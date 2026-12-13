@@ -21,8 +21,10 @@ from app import config as app_config
 from app.db import (
     _ensure_trimmed_audio_table,
     _ensure_trimmed_audio_transcripts_table,
+    _ensure_trimmed_audio_vocab_table,
     get_db,
 )
+from app.services.b2_extractor import enrich_vocab_items_with_live_status, extract_b2_vocabulary
 from app.services.review_generator import _resolve_groq_api_key
 
 logger = logging.getLogger("audio_trimmer")
@@ -606,6 +608,7 @@ def reprocess_trimmed_audio(
     with get_db() as conn:
         _ensure_trimmed_audio_table(conn)
         _ensure_trimmed_audio_transcripts_table(conn)
+        _ensure_trimmed_audio_vocab_table(conn)
         conn.execute(
             """
             UPDATE trimmed_audio_files
@@ -627,8 +630,9 @@ def reprocess_trimmed_audio(
                 item_id,
             ),
         )
-        # Reprocessing shifts audio timestamps, so drop any stale word-level transcript
+        # Reprocessing shifts audio timestamps, so drop any stale word-level transcript & cached vocab
         conn.execute("DELETE FROM trimmed_audio_transcripts WHERE audio_item_id = ?", (item_id,))
+        conn.execute("DELETE FROM trimmed_audio_vocab WHERE audio_item_id = ?", (item_id,))
         row = conn.execute("SELECT * FROM trimmed_audio_files WHERE id = ?", (item_id,)).fetchone()
     return _serialize_audio_row(row)
 
@@ -647,6 +651,8 @@ def delete_trimmed_audio_item(item_id: int) -> bool:
     with get_db() as conn:
         _ensure_trimmed_audio_table(conn)
         _ensure_trimmed_audio_transcripts_table(conn)
+        _ensure_trimmed_audio_vocab_table(conn)
+        conn.execute("DELETE FROM trimmed_audio_vocab WHERE audio_item_id = ?", (item_id,))
         conn.execute("DELETE FROM trimmed_audio_transcripts WHERE audio_item_id = ?", (item_id,))
         conn.execute("DELETE FROM trimmed_audio_files WHERE id = ?", (item_id,))
     return True
@@ -987,6 +993,7 @@ def transcribe_trimmed_audio(
 
     with get_db() as conn:
         _ensure_trimmed_audio_transcripts_table(conn)
+        _ensure_trimmed_audio_vocab_table(conn)
         conn.execute(
             """
             INSERT OR REPLACE INTO trimmed_audio_transcripts (
@@ -1003,8 +1010,87 @@ def transcribe_trimmed_audio(
                 now_iso,
             ),
         )
+        if force:
+            conn.execute("DELETE FROM trimmed_audio_vocab WHERE audio_item_id = ?", (item_id,))
         row = conn.execute(
             "SELECT * FROM trimmed_audio_transcripts WHERE audio_item_id = ?",
             (item_id,),
         ).fetchone()
     return _serialize_transcript_row(row)
+
+
+def _serialize_audio_vocab_row(row: Any) -> Dict[str, Any]:
+    raw_items = json.loads(row["items_json"] or "[]")
+    live_items = enrich_vocab_items_with_live_status(raw_items if isinstance(raw_items, list) else [])
+    new_cnt = sum(1 for it in live_items if not it.get("already_in_db"))
+    return {
+        "has_vocab": True,
+        "audio_item_id": int(row["audio_item_id"]),
+        "items": live_items,
+        "total_extracted": len(live_items),
+        "new_count": new_cnt,
+        "duplicate_count": len(live_items) - new_cnt,
+        "provider": str(row["provider"] or "groq"),
+        "created_at": str(row["created_at"] or ""),
+    }
+
+
+def get_cached_audio_vocab(item_id: int) -> Optional[Dict[str, Any]]:
+    with get_db() as conn:
+        _ensure_trimmed_audio_vocab_table(conn)
+        row = conn.execute(
+            "SELECT * FROM trimmed_audio_vocab WHERE audio_item_id = ?",
+            (item_id,),
+        ).fetchone()
+    return _serialize_audio_vocab_row(row) if row else None
+
+
+def extract_vocab_for_trimmed_audio(
+    item_id: int,
+    *,
+    force: bool = False,
+    levels: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    item = get_trimmed_audio_item(item_id)
+    if not item:
+        raise KeyError(f"Trimmed audio item {item_id} not found")
+
+    if not force:
+        cached = get_cached_audio_vocab(item_id)
+        if cached:
+            return cached
+
+    tr = get_cached_transcript(item_id)
+    if not tr or not str(tr.get("full_text") or "").strip():
+        raise ValueError("يرجى تفريغ النص الصوتي أولاً قبل استخراج المفردات.")
+
+    extracted = extract_b2_vocabulary(
+        text_de=tr["full_text"],
+        include_b1_plus=True,
+        include_c1=True,
+        levels=levels,
+    )
+    items = extracted.get("items") or []
+    provider = str(extracted.get("provider") or "groq")
+    now_iso = _utc_now_iso()
+
+    with get_db() as conn:
+        _ensure_trimmed_audio_vocab_table(conn)
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO trimmed_audio_vocab (
+                audio_item_id, items_json, provider, created_at
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (
+                item_id,
+                json.dumps(items, ensure_ascii=False),
+                provider,
+                now_iso,
+            ),
+        )
+        row = conn.execute(
+            "SELECT * FROM trimmed_audio_vocab WHERE audio_item_id = ?",
+            (item_id,),
+        ).fetchone()
+    return _serialize_audio_vocab_row(row)

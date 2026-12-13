@@ -4,7 +4,7 @@ import logging
 import re
 import uuid
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
@@ -15,7 +15,9 @@ from app.services.audio_trimmer import (
     DEFAULT_WHISPER_MODEL,
     MAX_UPLOAD_BYTES,
     delete_trimmed_audio_item,
+    extract_vocab_for_trimmed_audio,
     get_audio_trimmer_dir,
+    get_cached_audio_vocab,
     get_cached_transcript,
     get_trimmed_audio_item,
     list_trimmed_audio_items,
@@ -24,6 +26,7 @@ from app.services.audio_trimmer import (
     reprocess_trimmed_audio,
     transcribe_trimmed_audio,
 )
+from app.services.gemini_keys import GeminiRateLimitError
 
 router = APIRouter(prefix="/api/audio-trimmer", tags=["audio-trimmer"])
 logger = logging.getLogger(__name__)
@@ -46,6 +49,11 @@ class ReprocessTrimRequest(BaseModel):
 class TranscribeRequest(BaseModel):
     force: bool = False
     model: str = DEFAULT_WHISPER_MODEL
+
+
+class ExtractAudioVocabRequest(BaseModel):
+    force: bool = False
+    levels: Optional[List[str]] = None
 
 
 @router.get("/items")
@@ -227,3 +235,45 @@ def transcribe_audio_item_endpoint(item_id: int, req: Optional[TranscribeRequest
         status = 429 if ("الحد المؤقت" in msg or "429" in msg) else 503
         logger.warning("Audio transcribe failed for id=%s: %s", item_id, msg)
         raise HTTPException(status_code=status, detail=msg)
+
+
+@router.get("/items/{item_id}/vocab")
+def get_audio_vocab_endpoint(item_id: int):
+    """Returns cached B1+/B2/C1 vocabulary for this audio item from SQLite in 0ms."""
+    item = get_trimmed_audio_item(item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="الملف غير موجود.")
+    cached = get_cached_audio_vocab(item_id)
+    if not cached:
+        return {
+            "has_vocab": False,
+            "audio_item_id": item_id,
+            "items": [],
+            "total_extracted": 0,
+            "new_count": 0,
+            "duplicate_count": 0,
+            "provider": "",
+            "created_at": "",
+        }
+    return cached
+
+
+@router.post("/items/{item_id}/extract-vocab")
+def extract_audio_vocab_endpoint(item_id: int, req: Optional[ExtractAudioVocabRequest] = None):
+    """Extracts and permanently caches high-level (C1/B2/B1+) vocabulary from the audio transcript."""
+    payload = req or ExtractAudioVocabRequest()
+    try:
+        return extract_vocab_for_trimmed_audio(
+            item_id,
+            force=bool(payload.force),
+            levels=payload.levels,
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="الملف غير موجود.")
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except GeminiRateLimitError as rle:
+        raise HTTPException(status_code=429, detail=str(rle))
+    except Exception as exc:
+        logger.warning("Audio vocab extract failed for id=%s: %s", item_id, exc)
+        raise HTTPException(status_code=503, detail=str(exc))

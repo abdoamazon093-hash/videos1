@@ -1547,6 +1547,16 @@ def _extract_existing_clip_sentence(
     return "", ""
 
 
+def _is_clip_already_full_sentence(word_de: str) -> bool:
+    txt = " ".join(str(word_de or "").split()).strip()
+    if not txt or not re.search(r"[A-Za-zÄÖÜäöüß]{2,}", txt):
+        return False
+    words = [w for w in txt.split(" ") if w]
+    if len(words) >= 4:
+        return True
+    return len(words) >= 2 and bool(re.search(r"[.?!]$", txt))
+
+
 def _fetch_clipboard_rotation_items(
     cached_clips_map: Optional[Dict[str, Dict[str, str]]] = None,
     coach_db_path: Optional[Path] = None,
@@ -1559,8 +1569,10 @@ def _fetch_clipboard_rotation_items(
     try:
         conn = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=2.0)
         conn.row_factory = sqlite3.Row
+        clip_cols = {r[1] for r in conn.execute("PRAGMA table_info(clips)").fetchall()}
+        special_expr = "COALESCE(is_special, 0) AS is_special" if "is_special" in clip_cols else "0 AS is_special"
         rows = conn.execute(
-            "SELECT id, text, arabic_meaning, examples_json, usage_meta_json FROM clips ORDER BY id ASC"
+            f"SELECT id, text, arabic_meaning, examples_json, usage_meta_json, {special_expr} FROM clips ORDER BY id ASC"
         ).fetchall()
     except Exception as exc:
         logger.warning("Could not read clipboard clips for rotation pool from %s: %s", db_path, exc)
@@ -1584,6 +1596,7 @@ def _fetch_clipboard_rotation_items(
         seen_keys.add(key)
 
         meaning_ar = " ".join(str(r["arabic_meaning"] or "").split())
+        is_special_clip = bool(r["is_special"])
         cached = cache.get(key)
         if cached and cached.get("sentence_de"):
             sent_de = str(cached["sentence_de"]).strip()
@@ -1595,7 +1608,12 @@ def _fetch_clipboard_rotation_items(
                 str(r["examples_json"] or ""),
                 word_de,
             )
-            needs_sentence = not bool(sent_de)
+            if not sent_de and _is_clip_already_full_sentence(word_de):
+                sent_de = word_de
+                sent_ar = meaning_ar
+                needs_sentence = False
+            else:
+                needs_sentence = not bool(sent_de)
 
         items.append(
             {
@@ -1603,6 +1621,7 @@ def _fetch_clipboard_rotation_items(
                 "clip_id": int(r["id"]),
                 "word_id": None,
                 "source": "clipboard",
+                "is_special": is_special_clip,
                 "word_de": word_de,
                 "meaning_ar": meaning_ar,
                 "sentence_de": sent_de,
@@ -1660,10 +1679,21 @@ def get_rotation_pool(
             }
         )
 
+    starred_clip_items = [dict(it, source="starred") for it in clip_items if it.get("is_special")]
+    combined_starred: List[Dict[str, Any]] = []
+    merged_star_keys: set[str] = set()
+    for st in starred_items:
+        merged_star_keys.add(st["key"])
+        combined_starred.append(st)
+    for sc in starred_clip_items:
+        if sc["key"] not in merged_star_keys:
+            merged_star_keys.add(sc["key"])
+            combined_starred.append(sc)
+
     if src == "clipboard":
         final_items = list(clip_items)
     elif src == "starred":
-        final_items = list(starred_items)
+        final_items = list(combined_starred)
     else:
         merged_by_key: Dict[str, int] = {}
         final_items = []
@@ -1693,7 +1723,7 @@ def get_rotation_pool(
             "clipboard": clipboard_in_list,
             "starred": starred_in_list,
             "total_clipboard": len(clip_items),
-            "total_starred": len(starred_items),
+            "total_starred": len(combined_starred),
             "missing_clip_sentences": missing_clip_sentences,
         },
     }

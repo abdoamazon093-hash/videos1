@@ -3794,7 +3794,72 @@ def test_audio_trimmer_transcript_chunking_cache_invalidation_and_ui(client, tmp
         assert merged["words"][2]["start"] == 900.2
         assert merged["words"][3]["seg_idx"] == 1
 
-        # 5. Reprocessing invalidates stale transcript timestamps
+        # 4b. Test per-video B1+/B2/C1 vocabulary extraction + SQLite caching (trimmed_audio_vocab)
+        from app.services import b2_extractor as b2_mod
+        vocab_calls = []
+
+        def fake_audio_b2_llm(prompt, system_prompt):
+            vocab_calls.append(prompt)
+            return {
+                "items": [
+                    {
+                        "word_de": "die Unabdingbarkeit",
+                        "lemma_key": "Unabdingbarkeit",
+                        "part_of_speech": "noun",
+                        "cefr_level": "C1",
+                        "perfekt": "",
+                        "meaning_ar": "الحتمية / الضرورة المطلقة",
+                        "source_sentence_de": "Wir beginnen jetzt.",
+                    },
+                    {
+                        "word_de": "ankommen auf + AKK",
+                        "lemma_key": "ankommen auf",
+                        "part_of_speech": "verb",
+                        "cefr_level": "B2",
+                        "perfekt": "ist angekommen",
+                        "meaning_ar": "يتوقف على / يعتمد على",
+                        "source_sentence_de": "Guten Tag.",
+                    },
+                    {
+                        "word_de": "sorgfältig",
+                        "lemma_key": "sorgfältig",
+                        "part_of_speech": "adjective",
+                        "cefr_level": "B1+",
+                        "perfekt": "",
+                        "meaning_ar": "بعناية / بدقة",
+                        "source_sentence_de": "Wir beginnen jetzt.",
+                    },
+                ]
+            }
+
+        monkeypatch.setattr(b2_mod, "_call_groq_b2_json", fake_audio_b2_llm)
+
+        gv0 = client.get(f"/api/audio-trimmer/items/{item_id}/vocab")
+        assert gv0.status_code == 200
+        assert gv0.json()["has_vocab"] is False
+
+        ev1 = client.post(f"/api/audio-trimmer/items/{item_id}/extract-vocab", json={"force": False})
+        assert ev1.status_code == 200
+        ev1_data = ev1.json()
+        assert ev1_data["has_vocab"] is True
+        assert ev1_data["total_extracted"] == 3
+        assert len(vocab_calls) == 1
+        assert [x["cefr_level"] for x in ev1_data["items"]] == ["C1", "B2", "B1+"]
+        assert [x["appearance_index"] for x in ev1_data["items"]] == [0, 1, 2]
+        assert "in_clipboard" in ev1_data["items"][0]
+        assert "is_super_starred" in ev1_data["items"][0]
+
+        # Second POST with force=False AND GET /vocab hit SQLite cache (0 LLM calls)
+        ev2 = client.post(f"/api/audio-trimmer/items/{item_id}/extract-vocab", json={"force": False})
+        assert ev2.status_code == 200
+        assert len(vocab_calls) == 1
+
+        gv1 = client.get(f"/api/audio-trimmer/items/{item_id}/vocab")
+        assert gv1.status_code == 200
+        assert gv1.json()["has_vocab"] is True
+        assert gv1.json()["total_extracted"] == 3
+
+        # 5. Reprocessing invalidates stale transcript AND stale cached audio vocab
         rep = client.post(
             f"/api/audio-trimmer/items/{item_id}/reprocess",
             json={"min_silence_sec": 1.2, "keep_silence_sec": 0.4, "noise_db": -35},
@@ -3803,16 +3868,22 @@ def test_audio_trimmer_transcript_chunking_cache_invalidation_and_ui(client, tmp
         g_after_rep = client.get(f"/api/audio-trimmer/items/{item_id}/transcript")
         assert g_after_rep.status_code == 200
         assert g_after_rep.json()["has_transcript"] is False
+        gv_after_rep = client.get(f"/api/audio-trimmer/items/{item_id}/vocab")
+        assert gv_after_rep.status_code == 200
+        assert gv_after_rep.json()["has_vocab"] is False
 
-        # Re-transcribe then verify DELETE removes transcript row too
+        # Re-transcribe & re-extract then verify DELETE removes transcript + vocab rows too
         client.post(f"/api/audio-trimmer/items/{item_id}/transcribe", json={"force": True})
+        client.post(f"/api/audio-trimmer/items/{item_id}/extract-vocab", json={"force": True})
         assert client.delete(f"/api/audio-trimmer/items/{item_id}").status_code == 200
         created_ids.remove(item_id)
         with get_db() as conn:
             leftover = conn.execute("SELECT 1 FROM trimmed_audio_transcripts WHERE audio_item_id = ?", (item_id,)).fetchone()
             assert leftover is None
+            leftover_vocab = conn.execute("SELECT 1 FROM trimmed_audio_vocab WHERE audio_item_id = ?", (item_id,)).fetchone()
+            assert leftover_vocab is None
 
-        # 6. Verify interactive transcript, karaoke, natural replay, popover clipboard/star & B2 extractor modal markup
+        # 6. Verify interactive transcript, drag selection, sentence save, cross-tab sync, level pills & B2+ modal markup
         ui_html = client.get("/audio-trimmer/").text
         for tok in (
             "btn-transcribe",
@@ -3821,6 +3892,12 @@ def test_audio_trimmer_transcript_chunking_cache_invalidation_and_ui(client, tmp
             "findWordIndexAtTime",
             "playAudioSlice",
             "startNaturalRepeatLoop",
+            "handleTranscriptDragSelection",
+            "data-save-seg-card",
+            "data-wp-save-sentence",
+            "saveFullSentenceToClips",
+            "de_coach_clips_updated",
+            "vocab_documents_updated",
             "/api/translate/quick",
             "/api/tts?text=",
             "×3",
@@ -3835,12 +3912,18 @@ def test_audio_trimmer_transcript_chunking_cache_invalidation_and_ui(client, tmp
             "saveWordToCoachClips",
             "german_clips_updated",
             "data-extract-b2-id",
-            "📥 استخراج كلمات B2 من النص",
+            "/vocab",
+            "/extract-vocab",
+            'data-at-lvl="all"',
+            'data-at-lvl="b2plus"',
+            'data-at-lvl="C1"',
+            'data-at-lvl="B2"',
+            'data-at-lvl="B1+"',
+            'id="at-b2-sort-toggle"',
             'id="at-b2-modal"',
             "data-at-b2-cb",
             "data-at-b2-speak",
             "data-at-b2-clip",
-            "/api/b2-extractor/extract",
             "/api/b2-extractor/create-document",
             "/api/b2-extractor/export",
             "تصدير CSV (Excel)",
@@ -3848,9 +3931,76 @@ def test_audio_trimmer_transcript_chunking_cache_invalidation_and_ui(client, tmp
             "cleanB2WordForTts",
         ):
             assert tok in ui_html
+
+        # 7. Also verify Vocab Tutor index.html has B1+/B2/C1 level filter pills, sort toggle, and per-word clips buttons
+        vocab_html = client.get("/").text
+        for vtok in (
+            'id="b2-level-filter-group"',
+            'data-b2-lvl-filter="b2plus"',
+            'id="b2-sort-toggle-btn"',
+            "data-b2-clip-idx",
+            "de_coach_clips_updated",
+        ):
+            assert vtok in vocab_html
     finally:
         for cid in list(created_ids):
             client.delete(f"/api/audio-trimmer/items/{cid}")
+
+
+def test_rotation_pool_includes_super_starred_and_full_sentence_clips(tmp_path):
+    """Tests that rotation-pool includes is_special=1 clips under source='starred' and recognizes full sentences with 0 API calls."""
+    import sqlite3
+    from app.services import review_generator as rg_mod
+
+    coach_db = tmp_path / "coach_sync.db"
+    c = sqlite3.connect(str(coach_db))
+    c.execute(
+        """
+        CREATE TABLE clips (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            text TEXT NOT NULL,
+            arabic_meaning TEXT DEFAULT '',
+            examples_json TEXT DEFAULT '[]',
+            usage_meta_json TEXT DEFAULT '{}',
+            is_special INTEGER DEFAULT 0
+        )
+        """
+    )
+    c.execute(
+        "INSERT INTO clips (text, arabic_meaning, is_special) VALUES (?, ?, ?)",
+        ("der Vorbehalt", "التحفظ", 1),
+    )
+    c.execute(
+        "INSERT INTO clips (text, arabic_meaning, is_special) VALUES (?, ?, ?)",
+        ("Wenn Eltern ihre Kinder zu etwas zwingen, ist das falsch.", "إذا أجبر الآباء أطفالهم على شيء فهذا خطأ.", 1),
+    )
+    c.execute(
+        "INSERT INTO clips (text, arabic_meaning, is_special) VALUES (?, ?, ?)",
+        ("das Vorbild", "القدوة", 0),
+    )
+    c.commit()
+    c.close()
+
+    with get_db() as conn:
+        first_doc = conn.execute("SELECT id FROM documents ORDER BY id ASC LIMIT 1").fetchone()
+    doc_id = int(first_doc["id"])
+
+    starred_pool = rg_mod.get_rotation_pool(doc_id=doc_id, source="starred", coach_db_path=coach_db)
+    by_word_star = {it["word_de"]: it for it in starred_pool["items"]}
+    assert "der Vorbehalt" in by_word_star
+    assert by_word_star["der Vorbehalt"]["needs_sentence"] is True
+    full_sent = "Wenn Eltern ihre Kinder zu etwas zwingen, ist das falsch."
+    assert full_sent in by_word_star
+    assert by_word_star[full_sent]["needs_sentence"] is False
+    assert by_word_star[full_sent]["sentence_de"] == full_sent
+    assert by_word_star[full_sent]["sentence_ar"] == "إذا أجبر الآباء أطفالهم على شيء فهذا خطأ."
+    # Non-starred clip must NOT appear in source='starred'
+    assert "das Vorbild" not in by_word_star
+
+    clip_pool = rg_mod.get_rotation_pool(doc_id=doc_id, source="clipboard", coach_db_path=coach_db)
+    by_word_clip = {it["word_de"]: it for it in clip_pool["items"]}
+    assert "das Vorbild" in by_word_clip
+    assert by_word_clip[full_sent]["needs_sentence"] is False
 
 
 

@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import re
+import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
@@ -27,6 +28,7 @@ from app.services.review_generator import (
     GROQ_CANDIDATE_MODELS,
     GROQ_CHAT_URL,
     _call_gemini_json,
+    _resolve_coach_db_path,
     _resolve_groq_api_key,
     _strip_think_and_fences,
 )
@@ -191,23 +193,116 @@ def _load_existing_vocab_lookup() -> Dict[str, str]:
     return lookup
 
 
-def _build_extract_prompts(chunk_text: str, include_b1_plus: bool, include_c1: bool) -> Tuple[str, str]:
-    levels = ["B2"]
-    if include_b1_plus:
-        levels.insert(0, "upper B1 (B1+)")
+def _load_clips_status_lookup(coach_db_path: Optional[Path] = None) -> Dict[str, Dict[str, bool]]:
+    """Reads german_coach.db clips strictly read-only to flag in_clipboard / is_super_starred."""
+    db_path = coach_db_path or _resolve_coach_db_path()
+    if not db_path.is_file():
+        return {}
+    status_map: Dict[str, Dict[str, bool]] = {}
+    conn = None
+    try:
+        conn = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=1.5)
+        conn.row_factory = sqlite3.Row
+        clip_cols = {r[1] for r in conn.execute("PRAGMA table_info(clips)").fetchall()}
+        special_expr = "COALESCE(is_special, 0) AS is_special" if "is_special" in clip_cols else "0 AS is_special"
+        rows = conn.execute(
+            f"SELECT text, {special_expr} FROM clips"
+        ).fetchall()
+        for r in rows:
+            raw_t = str(r["text"] or "").strip()
+            if not raw_t:
+                continue
+            sp = bool(r["is_special"])
+            for k in (raw_t.lower(), normalize_lemma_key(raw_t)):
+                if k:
+                    prev = status_map.get(k)
+                    status_map[k] = {
+                        "in_clipboard": True,
+                        "is_super_starred": bool((prev and prev["is_super_starred"]) or sp),
+                    }
+    except Exception as exc:
+        logger.debug("Could not read clips status lookup from %s: %s", db_path, exc)
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    return status_map
+
+
+def enrich_vocab_items_with_live_status(
+    items: List[Dict[str, Any]],
+    coach_db_path: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """Refreshes already_in_db, existing_doc_title, in_clipboard & is_super_starred on cached/extracted items (0ms)."""
+    existing_lookup = _load_existing_vocab_lookup()
+    clips_lookup = _load_clips_status_lookup(coach_db_path=coach_db_path)
+    out: List[Dict[str, Any]] = []
+    for idx, raw in enumerate(items):
+        it = dict(raw)
+        word_de = str(it.get("word_de") or "").strip()
+        norm_k = str(it.get("lemma_key") or "") or normalize_lemma_key(word_de)
+        existing_doc = existing_lookup.get(norm_k) or existing_lookup.get(normalize_lemma_key(word_de)) or ""
+        if not existing_doc and " " in norm_k:
+            head = norm_k.split(" ", 1)[0]
+            if len(head) >= 4:
+                existing_doc = existing_lookup.get(head, "")
+        clip_st = (
+            clips_lookup.get(word_de.lower())
+            or clips_lookup.get(norm_k)
+            or {"in_clipboard": False, "is_super_starred": False}
+        )
+        it["appearance_index"] = int(it["appearance_index"]) if "appearance_index" in it else idx
+        it["already_in_db"] = bool(existing_doc)
+        it["existing_doc_title"] = existing_doc
+        it["in_clipboard"] = bool(clip_st["in_clipboard"])
+        it["is_super_starred"] = bool(clip_st["is_super_starred"])
+        out.append(it)
+    return out
+
+
+def _normalize_target_levels(
+    levels: Optional[List[str]] = None,
+    include_b1_plus: bool = True,
+    include_c1: bool = True,
+) -> List[str]:
+    if levels:
+        cleaned = []
+        for lv in levels:
+            u = str(lv or "").strip().upper()
+            if u in ("C1", "B2", "B1+") and u not in cleaned:
+                cleaned.append(u)
+        if cleaned:
+            return cleaned
+    chosen = ["B2"]
     if include_c1:
-        levels.append("C1")
-    level_desc = ", ".join(levels)
+        chosen.insert(0, "C1")
+    if include_b1_plus:
+        chosen.append("B1+")
+    return chosen
+
+
+def _build_extract_prompts(
+    chunk_text: str,
+    include_b1_plus: bool = True,
+    include_c1: bool = True,
+    levels: Optional[List[str]] = None,
+) -> Tuple[str, str]:
+    target_levels = _normalize_target_levels(levels, include_b1_plus=include_b1_plus, include_c1=include_c1)
+    level_desc = ", ".join(target_levels)
 
     system_prompt = (
         "Du bist ein präziser Deutsch-als-Fremdsprache-Experte (Goethe-Institut CEFR-Prüfer).\n"
-        f"Extrahiere aus dem gegebenen deutschen Text NUR echte Vokabeln auf dem Niveau: {level_desc}.\n"
+        f"Extrahiere aus dem gegebenen deutschen Text anspruchsvolle Vokabeln und idiomatische Ausdrücke für die Niveaus: {level_desc} "
+        "(Schwerpunkt klar auf B2 und C1; plus nützliche gehobene B1+-Prüfungswörter und Verben mit Präposition).\n"
         "STRENGE REGELN:\n"
         "1. Nomen IMMER mit Artikel und Pluralendung angeben (z. B. 'der Abstand, \"-e', 'die Maßnahme, -n').\n"
         "2. Verben im Infinitiv (trennbare Verben optional mit '/', z. B. 'ab/brechen') PLUS 'perfekt' (z. B. 'hat abgebrochen'); Verben mit fester Präposition inkl. Kasus angeben (z. B. 'ankommen auf + Akk.').\n"
-        "3. Adjektive, Adverbien und B2-Ausdrücke/Redewendungen in Grundform.\n"
+        "3. Adjektive, Adverbien und gehobene Ausdrücke/Redewendungen in Grundform.\n"
         "4. SCHLIESSE STRIKT AUS: einfache A1/A2-Grundwörter (z. B. gehen, Haus, gut, haben, sein, weil, aber, groß, machen, Tag, Jahr) sowie Eigennamen (Personen, Städte, Länder).\n"
-        "5. Für jedes Wort gib die EXAKTE kontextpassende arabische Bedeutung ('meaning_ar') und den kurzen Originalsatz aus dem Text ('source_sentence_de') an.\n"
+        "5. Tagge jedes Wort exakt mit 'cefr_level': 'C1', 'B2' oder 'B1+'.\n"
+        "6. Für jedes Wort gib die EXAKTE kontextpassende arabische Bedeutung ('meaning_ar') und den kurzen Originalsatz aus dem Text ('source_sentence_de') an.\n"
         "Antworte AUSSCHLIESSLICH als gültiges JSON-Objekt:\n"
         '{"items": [{"word_de": "...", "lemma_key": "...", "part_of_speech": "noun|verb|adjective|adverb|expression", "cefr_level": "B2", "perfekt": "", "meaning_ar": "...", "source_sentence_de": "..."}]}'
     )
@@ -217,20 +312,26 @@ def _build_extract_prompts(chunk_text: str, include_b1_plus: bool, include_c1: b
 
 def extract_b2_vocabulary(
     text_de: str,
-    include_b1_plus: bool = False,
-    include_c1: bool = False,
+    include_b1_plus: bool = True,
+    include_c1: bool = True,
+    levels: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     chunks = _chunk_german_text(text_de)
     if not chunks:
         raise ValueError("يرجى لصق نص ألماني غير فارغ لاستخراج المفردات.")
 
-    existing_lookup = _load_existing_vocab_lookup()
+    allowed_levels = set(_normalize_target_levels(levels, include_b1_plus=include_b1_plus, include_c1=include_c1))
     extracted: List[Dict[str, Any]] = []
     seen_keys: set[str] = set()
     providers_used: List[str] = []
 
     for chunk in chunks:
-        prompt, sys_prompt = _build_extract_prompts(chunk, include_b1_plus=include_b1_plus, include_c1=include_c1)
+        prompt, sys_prompt = _build_extract_prompts(
+            chunk,
+            include_b1_plus=include_b1_plus,
+            include_c1=include_c1,
+            levels=levels,
+        )
         parsed, prov = _call_b2_llm_json(prompt, sys_prompt)
         if prov not in providers_used:
             providers_used.append(prov)
@@ -246,25 +347,25 @@ def extract_b2_vocabulary(
             norm_k = normalize_lemma_key(raw_lemma) or normalize_lemma_key(word_de)
             if not norm_k or norm_k in _DEFAULT_A1_A2_STOPWORDS or norm_k in seen_keys:
                 continue
-            seen_keys.add(norm_k)
 
             pos = str(entry.get("part_of_speech") or "other").strip().lower()
             if pos not in ("noun", "verb", "adjective", "adverb", "expression"):
                 pos = "expression" if " " in norm_k else "other"
             cefr = str(entry.get("cefr_level") or "B2").strip().upper()
-            if cefr not in ("B1+", "B1", "B2", "C1"):
+            if cefr == "B1":
+                cefr = "B1+"
+            if cefr not in ("B1+", "B2", "C1"):
                 cefr = "B2"
+            if cefr not in allowed_levels and levels:
+                continue
+
+            seen_keys.add(norm_k)
             perfekt = " ".join(str(entry.get("perfekt") or "").split())
             src_sent = " ".join(str(entry.get("source_sentence_de") or "").split())
 
-            existing_doc = existing_lookup.get(norm_k) or existing_lookup.get(normalize_lemma_key(word_de)) or ""
-            if not existing_doc and " " in norm_k:
-                head = norm_k.split(" ", 1)[0]
-                if len(head) >= 4:
-                    existing_doc = existing_lookup.get(head, "")
-
             extracted.append(
                 {
+                    "appearance_index": len(extracted),
                     "word_de": word_de,
                     "spoken_word": clean_for_tts(word_de) or word_de,
                     "lemma_key": norm_k,
@@ -273,16 +374,15 @@ def extract_b2_vocabulary(
                     "perfekt": perfekt,
                     "meaning_ar": meaning_ar,
                     "source_sentence_de": src_sent,
-                    "already_in_db": bool(existing_doc),
-                    "existing_doc_title": existing_doc,
                 }
             )
 
-    new_count = sum(1 for it in extracted if not it["already_in_db"])
-    dup_count = len(extracted) - new_count
+    enriched = enrich_vocab_items_with_live_status(extracted)
+    new_count = sum(1 for it in enriched if not it["already_in_db"])
+    dup_count = len(enriched) - new_count
     return {
-        "items": extracted,
-        "total_extracted": len(extracted),
+        "items": enriched,
+        "total_extracted": len(enriched),
         "new_count": new_count,
         "duplicate_count": dup_count,
         "chunks_processed": len(chunks),

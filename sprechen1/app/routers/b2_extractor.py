@@ -1,7 +1,7 @@
 """API router for B2 Vocabulary Extractor from arbitrary German text."""
 
 import logging
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
@@ -21,8 +21,9 @@ logger = logging.getLogger(__name__)
 
 class ExtractB2Request(BaseModel):
     text_de: str = Field(..., min_length=1, max_length=25000)
-    include_b1_plus: bool = False
-    include_c1: bool = False
+    include_b1_plus: bool = True
+    include_c1: bool = True
+    levels: Optional[List[str]] = None
 
 
 class CreateB2DocumentRequest(BaseModel):
@@ -45,6 +46,7 @@ def extract_b2_endpoint(req: ExtractB2Request):
             text_de=req.text_de,
             include_b1_plus=req.include_b1_plus,
             include_c1=req.include_c1,
+            levels=req.levels,
         )
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))

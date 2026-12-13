@@ -3176,6 +3176,11 @@
   // ============================================================================
   function broadcastClipsUpdate() {
     try { localStorage.setItem('german_clips_updated', String(Date.now())); } catch (_) {}
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'de_coach_clips_updated' }, window.location.origin);
+      }
+    } catch (_) {}
   }
 
   function cleanSpokenStreetAlt(raw) {
@@ -4951,6 +4956,8 @@
         if (state.isRecording) stopRecording(true);
       } else if (e.origin === window.location.origin && e.data && e.data.type === 'portal-zoom') {
         applyCoachZoom(e.data.zoomPct);
+      } else if (e.origin === window.location.origin && e.data && e.data.type === 'de_coach_clips_updated') {
+        loadClips();
       }
     });
   });

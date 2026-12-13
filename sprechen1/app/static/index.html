@@ -2002,10 +2002,10 @@
               id="b2-extractor-top-btn"
               type="button"
               class="h-7 px-2 text-[11px] font-extrabold rounded-md border border-indigo-400/70 bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
-              title="استخراج مفردات B2 من أي نص ألماني وإضافتها لملف جديد"
+              title="استخراج مفردات B1+ / B2 / C1 من أي نص ألماني وإضافتها لملف جديد"
             >
               <span>📥</span>
-              <span>استخراج B2 من نص</span>
+              <span>استخراج B2+ من نص</span>
             </button>
           </div>
 
@@ -2740,12 +2740,12 @@
 
         <div class="flex flex-wrap items-center gap-4 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
           <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-700">
-            <input id="b2-inc-b1p" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-            <span>شمل كلمات B1 العليا أيضاً (B1+)</span>
+            <input id="b2-inc-b1p" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+            <span>شمل كلمات B1 العليا (B1+)</span>
           </label>
           <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-700">
-            <input id="b2-inc-c1" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-            <span>شمل كلمات C1 المهمة أيضاً</span>
+            <input id="b2-inc-c1" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+            <span>شمل كلمات C1 المتقدمة (B2+ افتراضياً)</span>
           </label>
         </div>
 
@@ -2758,13 +2758,25 @@
 
       <!-- Step B: Review, Listen, Save & Export -->
       <div id="b2-step-preview" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden text-xs">
-        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <span id="b2-preview-summary" class="font-extrabold text-slate-800">تم استخراج 0 كلمة</span>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="b2-select-new-btn" type="button" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold cursor-pointer">تحديد الجديدة فقط</button>
-            <button id="b2-select-all-btn" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold cursor-pointer">تحديد الكل</button>
-            <button id="b2-select-none-btn" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold cursor-pointer">إلغاء التحديد</button>
-            <button id="b2-back-edit-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold cursor-pointer">← تعديل النص</button>
+        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 space-y-2 shrink-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="b2-preview-summary" class="font-extrabold text-slate-800">تم استخراج 0 كلمة</span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="b2-select-new-btn" type="button" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold cursor-pointer">تحديد الجديدة فقط</button>
+              <button id="b2-select-all-btn" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold cursor-pointer">تحديد الكل</button>
+              <button id="b2-select-none-btn" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold cursor-pointer">إلغاء التحديد</button>
+              <button id="b2-back-edit-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold cursor-pointer">← تعديل النص</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/80">
+            <div id="b2-level-filter-group" class="flex items-center gap-1 flex-wrap" role="group" aria-label="تصفية المستوى">
+              <button type="button" data-b2-lvl-filter="all" class="px-2 py-0.5 rounded-md font-extrabold border border-slate-800 bg-slate-900 text-cyan-300 cursor-pointer">الكل</button>
+              <button type="button" data-b2-lvl-filter="b2plus" class="px-2 py-0.5 rounded-md font-extrabold border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 cursor-pointer">B2+ (B2 &amp; C1)</button>
+              <button type="button" data-b2-lvl-filter="C1" class="px-2 py-0.5 rounded-md font-extrabold border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 cursor-pointer">C1</button>
+              <button type="button" data-b2-lvl-filter="B2" class="px-2 py-0.5 rounded-md font-extrabold border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50 cursor-pointer">B2</button>
+              <button type="button" data-b2-lvl-filter="B1+" class="px-2 py-0.5 rounded-md font-extrabold border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 cursor-pointer">B1+</button>
+            </div>
+            <button id="b2-sort-toggle-btn" type="button" class="px-2 py-0.5 rounded-md font-extrabold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer">⇅ الأعلى مستوى أولاً</button>
           </div>
         </div>
 
@@ -7209,6 +7221,11 @@
 
       function broadcastClipsSync() {
         try { localStorage.setItem('german_clips_updated', String(Date.now())); } catch (_) {}
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'de_coach_clips_updated' }, window.location.origin);
+          }
+        } catch (_) {}
       }
 
       function renderVocabClipsDrawer() {
@@ -8250,6 +8267,10 @@
       window.addEventListener('storage', (e) => {
         if (e.key === 'german_clips_updated') {
           loadVocabClips();
+          if (currentDocumentId) loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
+        } else if (e.key === 'vocab_documents_updated') {
+          documentsList = [];
+          ensureDocumentsLoaded();
         }
       });
 
@@ -8795,6 +8816,12 @@
             if (arState.playing) pauseAutoReview('⏸️ متوقف (تم تغيير التبويب)');
           } else if (e.data && e.data.type === 'portal-zoom') {
             applyVocabZoom(e.data.zoomPct);
+          } else if (e.data && e.data.type === 'de_coach_clips_updated') {
+            loadVocabClips();
+            if (currentDocumentId) loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
+          } else if (e.data && e.data.type === 'vocab_documents_updated') {
+            documentsList = [];
+            ensureDocumentsLoaded();
           }
         });
       }
@@ -8988,8 +9015,47 @@
 
         let extractedItems = [];
         let selectedFlags = [];
+        let b2LevelFilter = 'all';
+        let b2SortMode = 'level'; // 'level' | 'appearance'
         let previewAudio = null;
         let previewSeq = 0;
+
+        const levelGroupEl = document.getElementById('b2-level-filter-group');
+        const sortToggleBtn = document.getElementById('b2-sort-toggle-btn');
+
+        function cefrRank(lv) {
+          const u = String(lv || 'B2').toUpperCase();
+          if (u === 'C1') return 3;
+          if (u === 'B2') return 2;
+          return 1;
+        }
+
+        function cefrBadgeClasses(lv) {
+          const u = String(lv || 'B2').toUpperCase();
+          if (u === 'C1') return 'bg-rose-100 text-rose-900 border border-rose-300';
+          if (u === 'B1+') return 'bg-amber-100 text-amber-900 border border-amber-300';
+          return 'bg-indigo-100 text-indigo-900 border border-indigo-300';
+        }
+
+        function updateB2FilterAndSortUI() {
+          if (levelGroupEl) {
+            levelGroupEl.querySelectorAll('[data-b2-lvl-filter]').forEach(b => {
+              const active = b.getAttribute('data-b2-lvl-filter') === b2LevelFilter;
+              b.classList.toggle('bg-slate-900', active);
+              b.classList.toggle('text-cyan-300', active);
+              b.classList.toggle('border-slate-800', active);
+            });
+          }
+          if (sortToggleBtn) {
+            sortToggleBtn.textContent = b2SortMode === 'level' ? '⇅ الأعلى مستوى أولاً' : '⇅ حسب ترتيب النص';
+          }
+        }
+
+        function getClipStatusForB2Word(wordDe) {
+          const low = String(wordDe || '').trim().toLowerCase();
+          const hit = (cachedVocabClips || []).find(c => String(c.text || '').trim().toLowerCase() === low);
+          return hit ? { saved: true, isSpecial: Boolean(hit.is_special) } : { saved: false, isSpecial: false };
+        }
 
         function stopB2PreviewAudio() {
           previewSeq += 1;
@@ -9056,41 +9122,69 @@
 
         function updateSelectedCounter() {
           const cnt = selectedFlags.filter(Boolean).length;
-          if (selectedCountEl) selectedCountEl.textContent = String(cnt);
+          const el = document.getElementById('b2-selected-count');
+          if (el) el.textContent = String(cnt);
         }
 
         function renderPreviewItems() {
+          updateB2FilterAndSortUI();
           if (extractedItems.length === 0) {
-            previewListEl.innerHTML = '<div class="text-center text-slate-500 py-8 font-bold">لم يتم العثور على مفردات B2 في هذا النص.</div>';
+            previewListEl.innerHTML = '<div class="text-center text-slate-500 py-8 font-bold">لم يتم العثور على مفردات B2+ في هذا النص.</div>';
             updateSelectedCounter();
             return;
           }
-          previewListEl.innerHTML = extractedItems.map((it, idx) => {
+          let indexed = extractedItems.map((it, origIdx) => ({ it, origIdx }));
+          if (b2LevelFilter === 'b2plus') {
+            indexed = indexed.filter(({ it }) => ['C1', 'B2'].includes(String(it.cefr_level || 'B2').toUpperCase()));
+          } else if (b2LevelFilter !== 'all') {
+            indexed = indexed.filter(({ it }) => String(it.cefr_level || 'B2').toUpperCase() === b2LevelFilter);
+          }
+          if (b2SortMode === 'level') {
+            indexed.sort((a, b) => (cefrRank(b.it.cefr_level) - cefrRank(a.it.cefr_level)) || ((a.it.appearance_index ?? a.origIdx) - (b.it.appearance_index ?? b.origIdx)));
+          } else {
+            indexed.sort((a, b) => ((a.it.appearance_index ?? a.origIdx) - (b.it.appearance_index ?? b.origIdx)));
+          }
+
+          if (indexed.length === 0) {
+            previewListEl.innerHTML = '<div class="text-center text-slate-500 py-8 font-bold">لا توجد كلمات ضمن هذا المستوى في النتائج الحالية.</div>';
+            updateSelectedCounter();
+            return;
+          }
+
+          previewListEl.innerHTML = indexed.map(({ it, origIdx }) => {
             const isDup = Boolean(it.already_in_db);
-            const checked = Boolean(selectedFlags[idx]);
+            const checked = Boolean(selectedFlags[origIdx]);
+            const clipSt = getClipStatusForB2Word(it.word_de);
+            const clipSaved = clipSt.saved || Boolean(it.in_clipboard);
+            const starSaved = clipSt.isSpecial || Boolean(it.is_super_starred);
+            const lv = String(it.cefr_level || 'B2').toUpperCase();
             return `
               <div class="flex items-start gap-2.5 p-2.5 rounded-xl border ${checked ? 'border-indigo-300 bg-indigo-50/40' : 'border-slate-200 bg-white'}">
                 <input
                   type="checkbox"
                   class="b2-item-cb mt-1 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
-                  data-b2-idx="${idx}"
+                  data-b2-idx="${origIdx}"
                   ${checked ? 'checked' : ''}
                 >
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <button
                       type="button"
-                      data-b2-speak-idx="${idx}"
+                      data-b2-speak-idx="${origIdx}"
                       class="w-6 h-6 rounded-md bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200 text-xs font-bold inline-flex items-center justify-center shrink-0 cursor-pointer transition"
                       title="استماع للنطق الألماني (بدون Gemini)"
                     >🔊</button>
                     <span class="font-german font-extrabold text-sm text-slate-900" dir="ltr">${escapeHTML(it.word_de)}</span>
-                    <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-200 text-slate-800">${escapeHTML(it.cefr_level || 'B2')}</span>
+                    <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${cefrBadgeClasses(lv)}">${escapeHTML(lv)}</span>
                     ${it.perfekt ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 font-german" dir="ltr">${escapeHTML(it.perfekt)}</span>` : ''}
                     ${isDup ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">موجودة في: ${escapeHTML(it.existing_doc_title || 'القاموس')}</span>` : '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">جديدة</span>'}
                   </div>
                   <div class="text-xs font-bold text-slate-800 mt-0.5">${escapeHTML(it.meaning_ar)}</div>
                   ${it.source_sentence_de ? `<div class="text-[11px] font-german text-slate-500 mt-0.5 truncate" dir="ltr">${escapeHTML(it.source_sentence_de)}</div>` : ''}
+                </div>
+                <div class="flex flex-col gap-1 shrink-0">
+                  <button type="button" data-b2-clip-idx="${origIdx}" data-b2-special="0" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border cursor-pointer ${clipSaved ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-300'}">${clipSaved ? '✓ في الحافظة' : '📋 للحافظة'}</button>
+                  <button type="button" data-b2-clip-idx="${origIdx}" data-b2-special="1" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border cursor-pointer ${starSaved ? 'bg-amber-500 text-white border-amber-600' : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'}">${starSaved ? '✓ مميز جداً' : '★ مميز جداً'}</button>
                 </div>
               </div>
             `;
@@ -9100,6 +9194,8 @@
 
         function openModal() {
           stopB2PreviewAudio();
+          b2LevelFilter = 'all';
+          b2SortMode = 'level';
           modal.classList.remove('hidden');
           stepInput.classList.remove('hidden');
           stepPreview.classList.add('hidden');
@@ -9167,13 +9263,62 @@
           });
         }
 
-        previewListEl.addEventListener('click', (e) => {
+        if (levelGroupEl) {
+          levelGroupEl.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-b2-lvl-filter]');
+            if (!btn) return;
+            b2LevelFilter = btn.getAttribute('data-b2-lvl-filter') || 'all';
+            renderPreviewItems();
+          });
+        }
+        if (sortToggleBtn) {
+          sortToggleBtn.addEventListener('click', () => {
+            b2SortMode = b2SortMode === 'level' ? 'appearance' : 'level';
+            renderPreviewItems();
+          });
+        }
+
+        previewListEl.addEventListener('click', async (e) => {
           const speakBtn = e.target.closest('[data-b2-speak-idx]');
           if (speakBtn) {
             e.preventDefault();
             e.stopPropagation();
             const idx = parseInt(speakBtn.getAttribute('data-b2-speak-idx'), 10);
             if (Number.isFinite(idx)) speakB2PreviewWord(idx, speakBtn);
+            return;
+          }
+          const clipBtn = e.target.closest('[data-b2-clip-idx]');
+          if (clipBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            const idx = parseInt(clipBtn.getAttribute('data-b2-clip-idx'), 10);
+            const it = extractedItems[idx];
+            if (!it) return;
+            const isSpecial = clipBtn.getAttribute('data-b2-special') === '1';
+            clipBtn.disabled = true;
+            try {
+              const res = await fetch('/api/clips', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  text: it.word_de,
+                  arabic_meaning: it.meaning_ar || '',
+                  label: (titleInput && titleInput.value.trim()) ? `نص: ${titleInput.value.trim()}` : 'استخراج B2+',
+                  is_special: Boolean(isSpecial),
+                })
+              });
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              it.in_clipboard = true;
+              if (isSpecial) it.is_super_starred = true;
+              await loadVocabClips();
+              broadcastClipsSync();
+              if (currentDocumentId) loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
+              showToast(isSpecial ? `★ تم حفظ "${it.word_de}" في «مميز جداً» والحافظة!` : `📋 تم حفظ "${it.word_de}" في الحافظة!`);
+              renderPreviewItems();
+            } catch (err) {
+              clipBtn.disabled = false;
+              showToast(`⚠️ ${(err && err.message) || 'تعذر الحفظ'}`);
+            }
           }
         });
 
@@ -9275,6 +9420,12 @@
               const created = await res.json();
               documentsList = [];
               await ensureDocumentsLoaded();
+              try { localStorage.setItem('vocab_documents_updated', String(Date.now())); } catch (_) {}
+              try {
+                if (window.parent && window.parent !== window) {
+                  window.parent.postMessage({ type: 'vocab_documents_updated' }, window.location.origin);
+                }
+              } catch (_) {}
               closeModal();
               textArea.value = '';
               titleInput.value = '';
