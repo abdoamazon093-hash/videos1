@@ -1,0 +1,179 @@
+"""API router for Goethe Audio Silence Trimmer (`صوتيات جوتة`)."""
+
+import logging
+import re
+import uuid
+from pathlib import Path
+from typing import Optional
+
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from app.services.audio_trimmer import (
+    ALLOWED_AUDIO_EXTENSIONS,
+    MAX_UPLOAD_BYTES,
+    delete_trimmed_audio_item,
+    get_audio_trimmer_dir,
+    get_trimmed_audio_item,
+    list_trimmed_audio_items,
+    process_uploaded_audio,
+    process_youtube_audio,
+    reprocess_trimmed_audio,
+)
+
+router = APIRouter(prefix="/api/audio-trimmer", tags=["audio-trimmer"])
+logger = logging.getLogger(__name__)
+
+
+class YouTubeTrimRequest(BaseModel):
+    url: str
+    title: Optional[str] = ""
+    min_silence_sec: float = 2.0
+    keep_silence_sec: float = 0.7
+    noise_db: int = -35
+
+
+class ReprocessTrimRequest(BaseModel):
+    min_silence_sec: float = 2.0
+    keep_silence_sec: float = 0.7
+    noise_db: int = -35
+
+
+@router.get("/items")
+def list_audio_trimmer_items_endpoint():
+    """Lists all processed Goethe audio items newest-first (0ms)."""
+    items = list_trimmed_audio_items()
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/process-upload")
+async def process_audio_upload_endpoint(
+    file: UploadFile = File(...),
+    title: Optional[str] = Form(default=""),
+    min_silence_sec: float = Form(default=2.0),
+    keep_silence_sec: float = Form(default=0.7),
+    noise_db: int = Form(default=-35),
+):
+    """Receives audio/video upload (up to 200MB), trims long silences via FFmpeg, and saves to library."""
+    orig_name = file.filename or "audio.mp3"
+    ext = Path(orig_name).suffix.lower()
+    if ext not in ALLOWED_AUDIO_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"صيغة الملف غير مدعومة ({ext}). الصيغ المدعومة: MP3, WAV, M4A, OGG, AAC, MP4, WEBM, MKV",
+        )
+
+    storage_dir = get_audio_trimmer_dir()
+    temp_path = storage_dir / f"tmp_{uuid.uuid4().hex[:10]}{ext}"
+    total_read = 0
+    try:
+        with open(temp_path, "wb") as out_f:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total_read += len(chunk)
+                if total_read > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="حجم الملف أكبر من الحد الأقصى المسموح (200 ميجابايت).")
+                out_f.write(chunk)
+        if total_read == 0:
+            raise HTTPException(status_code=400, detail="الملف المرفوع فارغ.")
+
+        return process_uploaded_audio(
+            raw_file_path=temp_path,
+            original_name=orig_name,
+            title=title or "",
+            min_silence_sec=min_silence_sec,
+            keep_silence_sec=keep_silence_sec,
+            noise_db=noise_db,
+        )
+    except HTTPException:
+        temp_path.unlink(missing_ok=True)
+        raise
+    except Exception as exc:
+        temp_path.unlink(missing_ok=True)
+        logger.warning("Audio upload trim failed: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc))
+    finally:
+        try:
+            await file.close()
+        except Exception:
+            pass
+
+
+@router.post("/process-youtube")
+def process_youtube_audio_endpoint(req: YouTubeTrimRequest):
+    """Downloads best audio stream from YouTube via yt-dlp, trims long silences via FFmpeg, and saves."""
+    try:
+        return process_youtube_audio(
+            url=req.url,
+            title=req.title or "",
+            min_silence_sec=req.min_silence_sec,
+            keep_silence_sec=req.keep_silence_sec,
+            noise_db=req.noise_db,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as exc:
+        logger.warning("YouTube audio trim failed: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/items/{item_id}/reprocess")
+def reprocess_audio_item_endpoint(item_id: int, req: ReprocessTrimRequest):
+    """Re-trims the saved original audio file with updated silence settings (no re-upload/download needed)."""
+    try:
+        return reprocess_trimmed_audio(
+            item_id,
+            min_silence_sec=req.min_silence_sec,
+            keep_silence_sec=req.keep_silence_sec,
+            noise_db=req.noise_db,
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="الملف غير موجود.")
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except Exception as exc:
+        logger.warning("Audio reprocess failed for id=%s: %s", item_id, exc)
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/items/{item_id}/audio")
+def stream_trimmed_audio_endpoint(
+    item_id: int,
+    download: int = Query(default=0),
+):
+    """Streams trimmed MP3 with Byte Range seeking support (200/206) or triggers MP3 download."""
+    item = get_trimmed_audio_item(item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="الملف غير موجود.")
+    out_path = get_audio_trimmer_dir() / item["output_filename"]
+    if not out_path.is_file():
+        raise HTTPException(status_code=404, detail="ملف MP3 المخرج غير موجود على القرص.")
+
+    safe_name = re.sub(r'[\\/:*?"<>|]+', "_", item["title"]).strip() or f"goethe_audio_{item_id}"
+    if not safe_name.lower().endswith(".mp3"):
+        safe_name += ".mp3"
+
+    if download:
+        return FileResponse(
+            path=str(out_path),
+            media_type="audio/mpeg",
+            filename=safe_name,
+            headers={"Cache-Control": "no-store"},
+        )
+    return FileResponse(
+        path=str(out_path),
+        media_type="audio/mpeg",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.delete("/items/{item_id}")
+def delete_audio_trimmer_item_endpoint(item_id: int):
+    """Deletes DB record and both original & trimmed files from local disk."""
+    deleted = delete_trimmed_audio_item(item_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="الملف غير موجود.")
+    return {"deleted": True, "id": item_id}

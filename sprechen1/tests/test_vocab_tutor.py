@@ -3393,6 +3393,132 @@ def test_manual_line_splitting_and_unlimited_resplit_edit(client, monkeypatch):
             client.delete(f"/api/memory-sentences/{sid}")
 
 
+def test_goethe_audio_silence_trimmer_end_to_end(client, tmp_path, monkeypatch):
+    """Tests FFmpeg silence shortening on a synthetic 6.0s WAV (1s tone + 4s silence + 1s tone -> ~2.7s MP3), Range streaming, reprocess, mocked YouTube, and cleanup."""
+    import math
+    import struct
+    import wave
+    from pathlib import Path
+    from app.services import audio_trimmer as at_mod
+
+    trimmer_dir = tmp_path / "audio_trimmer"
+    monkeypatch.setenv("AUDIO_TRIMMER_DIR", str(trimmer_dir))
+
+    def make_wav(path: Path, sr: int = 16000) -> bytes:
+        def tone(dur_s: float) -> list[int]:
+            n = int(sr * dur_s)
+            return [int(12000 * math.sin(2 * math.pi * 440.0 * i / sr)) for i in range(n)]
+
+        samples = tone(1.0) + ([0] * int(sr * 4.0)) + tone(1.0)
+        with wave.open(str(path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            wf.writeframes(struct.pack("<" + "h" * len(samples), *samples))
+        return path.read_bytes()
+
+    wav_path = tmp_path / "synthetic_6s.wav"
+    wav_bytes = make_wav(wav_path)
+
+    # Verify /audio-trimmer/ UI loads with no-store headers
+    ui_res = client.get("/audio-trimmer/")
+    assert ui_res.status_code == 200
+    assert "no-store" in ui_res.headers.get("cache-control", "")
+    for tok in ("btn-process-audio", "src-tab-upload", "src-tab-youtube", "صوتيات جوتة"):
+        assert tok in ui_res.text
+
+    created_ids = []
+    try:
+        # 1. Upload synthetic 6.0s WAV and run real FFmpeg trimmer
+        up_res = client.post(
+            "/api/audio-trimmer/process-upload",
+            files={"file": ("goethe_sample.wav", wav_bytes, "audio/wav")},
+            data={
+                "title": "Goethe Synthetic 6s",
+                "min_silence_sec": "2.0",
+                "keep_silence_sec": "0.7",
+                "noise_db": "-35",
+            },
+        )
+        assert up_res.status_code == 200
+        d = up_res.json()
+        item_id = d["id"]
+        created_ids.append(item_id)
+        assert d["source_type"] == "upload"
+        assert d["title"] == "Goethe Synthetic 6s"
+        assert 5.8 <= d["original_duration_sec"] <= 6.2
+        assert d["removed_pauses_count"] == 1
+        assert 2.0 < d["trimmed_duration_sec"] < 3.5
+        assert d["saved_duration_sec"] > 2.5
+
+        out_mp3 = trimmer_dir / d["output_filename"]
+        orig_file = trimmer_dir / d["original_filename"]
+        assert out_mp3.is_file() and out_mp3.stat().st_size > 1000
+        assert orig_file.is_file()
+
+        # 2. List items returns newest-first
+        list_res = client.get("/api/audio-trimmer/items")
+        assert list_res.status_code == 200
+        assert any(it["id"] == item_id for it in list_res.json()["items"])
+
+        # 3. Audio streaming (200 OK, Range 206 Partial Content, download attachment)
+        full_audio = client.get(f"/api/audio-trimmer/items/{item_id}/audio")
+        assert full_audio.status_code == 200
+        assert "audio/mpeg" in full_audio.headers.get("content-type", "")
+
+        range_audio = client.get(f"/api/audio-trimmer/items/{item_id}/audio", headers={"Range": "bytes=0-127"})
+        assert range_audio.status_code == 206
+        assert len(range_audio.content) == 128
+
+        dl_audio = client.get(f"/api/audio-trimmer/items/{item_id}/audio?download=1")
+        assert dl_audio.status_code == 200
+        assert "attachment" in dl_audio.headers.get("content-disposition", "").lower()
+
+        # 4. Reprocess same original file with tighter pause (keep=0.4s)
+        rep_res = client.post(
+            f"/api/audio-trimmer/items/{item_id}/reprocess",
+            json={"min_silence_sec": 1.2, "keep_silence_sec": 0.4, "noise_db": -35},
+        )
+        assert rep_res.status_code == 200
+        rd = rep_res.json()
+        assert rd["removed_pauses_count"] == 1
+        assert 2.0 < rd["trimmed_duration_sec"] < d["trimmed_duration_sec"]
+
+        # 5. Mocked YouTube download (ZERO network requests)
+        def fake_yt_dl(url, dest_dir, file_stem):
+            p = dest_dir / f"{file_stem}.wav"
+            p.write_bytes(wav_bytes)
+            return p, "Mocked Goethe Listening"
+
+        monkeypatch.setattr(at_mod, "download_youtube_audio", fake_yt_dl)
+        yt_res = client.post(
+            "/api/audio-trimmer/process-youtube",
+            json={"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "min_silence_sec": 2.0, "keep_silence_sec": 0.7, "noise_db": -35},
+        )
+        assert yt_res.status_code == 200
+        yd = yt_res.json()
+        created_ids.append(yd["id"])
+        assert yd["source_type"] == "youtube"
+        assert yd["title"] == "Mocked Goethe Listening"
+        assert yd["removed_pauses_count"] == 1
+
+        # Invalid URL rejected cleanly with 400
+        bad_yt = client.post("/api/audio-trimmer/process-youtube", json={"url": "https://example.com/not-youtube"})
+        assert bad_yt.status_code == 400
+
+        # 6. Delete removes DB record AND both original/trimmed files from disk
+        del_res = client.delete(f"/api/audio-trimmer/items/{item_id}")
+        assert del_res.status_code == 200
+        assert del_res.json()["deleted"] is True
+        created_ids.remove(item_id)
+        assert not out_mp3.exists()
+        assert not orig_file.exists()
+        assert client.get(f"/api/audio-trimmer/items/{item_id}/audio").status_code == 404
+    finally:
+        for cid in list(created_ids):
+            client.delete(f"/api/audio-trimmer/items/{cid}")
+
+
 
 
 

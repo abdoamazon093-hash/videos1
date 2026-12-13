@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎧 صوتيات جوتة — إزالة الصمت ولحم الصوت</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0891b2;
+      --accent-dark: #0e7490;
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .font-ltr {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      direction: ltr;
+    }
+
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #0f172a;
+      color: #f8fafc;
+      border-bottom: 2px solid #06b6d4;
+      padding: 9px 14px;
+      box-shadow: 0 2px 10px rgba(2, 6, 23, 0.18);
+    }
+
+    .top-bar-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 0.96rem;
+      font-weight: 900;
+    }
+
+    .count-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: #22d3ee;
+      color: #083344;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 14px auto 44px;
+      padding: 0 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Input Tabs */
+    .source-tabs {
+      display: flex;
+      gap: 8px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .source-tab-btn {
+      flex: 1;
+      height: 36px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .source-tab-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      background: #f8fafc;
+      padding: 22px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: #ecfeff;
+    }
+
+    .dropzone-main {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .dropzone-sub {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .selected-file-pill {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #0e7490;
+      background: #cffafe;
+      border: 1px solid #67e8f9;
+      padding: 3px 10px;
+      border-radius: 999px;
+      direction: ltr;
+    }
+
+    .text-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+      background: #ffffff;
+    }
+
+    /* Presets & Settings */
+    .presets-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent-dark);
+    }
+
+    .preset-btn.active {
+      background: #0891b2;
+      border-color: #0891b2;
+      color: #ffffff;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .setting-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .setting-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: #1e293b;
+    }
+
+    .setting-val {
+      font-size: 0.75rem;
+      font-weight: 900;
+      color: #0e7490;
+      direction: ltr;
+    }
+
+    .setting-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .setting-controls input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .setting-num {
+      width: 64px;
+      height: 28px;
+      padding: 0 6px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-align: center;
+      direction: ltr;
+    }
+
+    .helper-note {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #92400e;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    .btn-primary {
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 10px;
+      border: 1px solid var(--accent-dark);
+      background: linear-gradient(135deg, #0891b2, #0e7490);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 3px 8px rgba(8, 145, 178, 0.25);
+      transition: filter 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Item Cards */
+    .items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .item-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .item-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .item-title {
+      font-size: 0.96rem;
+      font-weight: 900;
+      color: #0f172a;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+    }
+
+    .badge.src-upload {
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+      color: #0369a1;
+    }
+
+    .badge.src-yt {
+      background: #ffe4e6;
+      border-color: #fda4af;
+      color: #be123c;
+    }
+
+    .stats-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #166534;
+    }
+
+    .stats-sep {
+      color: #86efac;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .player-row audio {
+      flex: 1;
+      min-width: 240px;
+      height: 38px;
+    }
+
+    .speed-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .speed-pill {
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .speed-pill.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #22d3ee;
+    }
+
+    .item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .util-btn {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+    }
+
+    .util-btn:hover { background: #e2e8f0; }
+
+    .util-btn.btn-dl {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #047857;
+    }
+
+    .util-btn.btn-dl:hover {
+      background: #059669;
+      border-color: #059669;
+      color: #ffffff;
+    }
+
+    .util-btn.btn-del {
+      background: #fff1f2;
+      border-color: #fecdd3;
+      color: #be123c;
+    }
+
+    .util-btn.btn-del:hover {
+      background: #e11d48;
+      border-color: #e11d48;
+      color: #ffffff;
+    }
+
+    .reprocess-panel {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .reprocess-inputs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      background: var(--surface);
+      border: 1px dashed #cbd5e1;
+      border-radius: 14px;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .hidden { display: none !important; }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      background: #0f172a;
+      color: #ffffff;
+      border: 1px solid #334155;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      box-shadow: 0 8px 24px rgba(2, 6, 23, 0.35);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <div class="brand">
+        <span>🎧</span>
+        <span class="brand-title">صوتيات جوتة — قص الصمت التلقائي</span>
+        <span id="items-count-badge" class="count-badge">0 ملف</span>
+      </div>
+      <span style="font-size:0.74rem;color:#94a3b8;font-weight:700;">معالجة محلية بـ FFmpeg بدون استهلاك API</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Input Card -->
+    <section class="card" aria-label="معالجة ملف صوتي جديد">
+      <div class="source-tabs" role="tablist">
+        <button id="src-tab-upload" type="button" class="source-tab-btn active">📁 رفع ملف صوت / فيديو</button>
+        <button id="src-tab-youtube" type="button" class="source-tab-btn">▶️ رابط يوتيوب</button>
+      </div>
+
+      <!-- Panel A: File Upload -->
+      <div id="panel-upload">
+        <input id="file-input" type="file" accept=".mp3,.wav,.m4a,.ogg,.aac,.flac,.opus,.mp4,.webm,.mkv,.mov" class="hidden">
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="اختر أو اسحب ملف صوتي أو فيديو">
+          <div style="font-size:1.7rem;">🎙️</div>
+          <div class="dropzone-main">اضغط لاختيار ملف أو اسحبه هنا</div>
+          <div class="dropzone-sub">يدعم MP3, WAV, M4A, OGG, AAC, MP4, WEBM (حتى 200MB)</div>
+          <div id="selected-file-pill" class="selected-file-pill hidden"></div>
+        </div>
+      </div>
+
+      <!-- Panel B: YouTube URL -->
+      <div id="panel-youtube" class="hidden">
+        <input
+          id="youtube-url-input"
+          type="url"
+          class="text-input font-ltr"
+          placeholder="https://www.youtube.com/watch?v=..."
+        >
+      </div>
+
+      <input id="custom-title-input" type="text" class="text-input" maxlength="150" placeholder="اسم مخصص اختياري للملف (مثلاً: Goethe B2 Hören Teil 1)">
+
+      <!-- 1-Click Presets -->
+      <div class="presets-row" role="group" aria-label="إعدادات جاهزة">
+        <button type="button" class="preset-btn active" data-preset="goethe">امتحان جوتة (موصى به)</button>
+        <button type="button" class="preset-btn" data-preset="compact">سريع ومضغوط</button>
+        <button type="button" class="preset-btn" data-preset="hiss">تسجيل فيه وش خفيف</button>
+      </div>
+
+      <!-- Fine Controls -->
+      <div class="settings-grid">
+        <div class="setting-item">
+          <div class="setting-label">
+            <span>الحد الأدنى للصمت (ثانية)</span>
+            <span id="lbl-min-silence" class="setting-val">2.0s</span>
+          </div>
+          <div class="setting-controls">
+            <input id="range-min-silence" type="range" min="0.5" max="10.0" step="0.1" value="2.0">
+            <input id="num-min-silence" type="number" class="setting-num" min="0.5" max="10.0" step="0.1" value="2.0">
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-label">
+            <span>الوقفة المتروكة (ثانية)</span>
+            <span id="lbl-keep-silence" class="setting-val">0.7s</span>
+          </div>
+          <div class="setting-controls">
+            <input id="range-keep-silence" type="range" min="0.1" max="2.0" step="0.1" value="0.7">
+            <input id="num-keep-silence" type="number" class="setting-num" min="0.1" max="2.0" step="0.1" value="0.7">
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-label">
+            <span>حساسية الصمت (dB)</span>
+            <span id="lbl-noise-db" class="setting-val">-35dB</span>
+          </div>
+          <div class="setting-controls">
+            <input id="range-noise-db" type="range" min="-55" max="-20" step="1" value="-35">
+            <input id="num-noise-db" type="number" class="setting-num" min="-55" max="-20" step="1" value="-35">
+          </div>
+        </div>
+      </div>
+
+      <div class="helper-note">
+        💡 <strong>تنبيه:</strong> السكتات القصيرة الطبيعية (&lt; الحد الأدنى) لا تُمس للحفاظ على نطق الكلام، وموسيقى الانتظار في الخلفية لا يزيلها كاشف الصمت.
+      </div>
+
+      <button id="btn-process-audio" type="button" class="btn-primary">
+        <span id="btn-process-label">✂️ إزالة الفواصل ولحم الصوت</span>
+      </button>
+    </section>
+
+    <!-- Processed Library List -->
+    <section id="items-list" class="items-list" aria-live="polite"></section>
+    <div id="empty-state" class="empty-state hidden">
+      لا توجد ملفات صوتية معالجة بعد — ارفع ملف امتحان أو الصق رابط يوتيوب أعلاه.
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const PRESETS = {
+        goethe: { min: 2.0, keep: 0.7, db: -35 },
+        compact: { min: 1.2, keep: 0.4, db: -35 },
+        hiss: { min: 2.0, keep: 0.7, db: -28 },
+      };
+
+      const SPEEDS = [0.8, 0.9, 1.0, 1.15, 1.25];
+      let activeSourceTab = 'upload';
+      let selectedFile = null;
+      let savedItems = [];
+      let openReprocessIds = new Set();
+      let processingBusy = false;
+      let reprocessBusyIds = new Set();
+      let cardSpeeds = new Map();
+      let audioCacheTick = Date.now();
+      let toastTimer = null;
+
+      const tabUploadBtn = document.getElementById('src-tab-upload');
+      const tabYtBtn = document.getElementById('src-tab-youtube');
+      const panelUpload = document.getElementById('panel-upload');
+      const panelYt = document.getElementById('panel-youtube');
+      const fileInputEl = document.getElementById('file-input');
+      const dropzoneEl = document.getElementById('dropzone');
+      const selectedFilePillEl = document.getElementById('selected-file-pill');
+      const ytUrlInputEl = document.getElementById('youtube-url-input');
+      const titleInputEl = document.getElementById('custom-title-input');
+      const processBtnEl = document.getElementById('btn-process-audio');
+      const processLabelEl = document.getElementById('btn-process-label');
+      const itemsListEl = document.getElementById('items-list');
+      const emptyEl = document.getElementById('empty-state');
+      const countBadgeEl = document.getElementById('items-count-badge');
+      const toastEl = document.getElementById('toast');
+
+      const rangeMin = document.getElementById('range-min-silence');
+      const numMin = document.getElementById('num-min-silence');
+      const lblMin = document.getElementById('lbl-min-silence');
+      const rangeKeep = document.getElementById('range-keep-silence');
+      const numKeep = document.getElementById('num-keep-silence');
+      const lblKeep = document.getElementById('lbl-keep-silence');
+      const rangeDb = document.getElementById('range-noise-db');
+      const numDb = document.getElementById('num-noise-db');
+      const lblDb = document.getElementById('lbl-noise-db');
+
+      function applyPageZoom(pct) {
+        const n = Math.max(70, Math.min(150, parseInt(pct, 10) || 100));
+        document.documentElement.style.zoom = String(n / 100);
+      }
+      try {
+        const z = localStorage.getItem('videos1_zoom_pct_v1');
+        if (z) applyPageZoom(z);
+      } catch (_) {}
+
+      function showToast(msg, ms = 3200) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), ms);
+      }
+
+      function escapeHTML(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatMMSS(secVal) {
+        const total = Math.max(0, Math.round(Number(secVal || 0)));
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        const mm = String(m).padStart(2, '0');
+        const ss = String(s).padStart(2, '0');
+        return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+      }
+
+      function syncSettingInputs(minVal, keepVal, dbVal) {
+        const mn = Math.max(0.5, Math.min(10.0, Number(minVal) || 2.0));
+        const kp = Math.max(0.1, Math.min(2.0, Number(keepVal) || 0.7));
+        const db = Math.max(-55, Math.min(-20, Math.round(Number(dbVal) || -35)));
+        rangeMin.value = mn.toFixed(1);
+        numMin.value = mn.toFixed(1);
+        lblMin.textContent = `${mn.toFixed(1)}s`;
+        rangeKeep.value = kp.toFixed(1);
+        numKeep.value = kp.toFixed(1);
+        lblKeep.textContent = `${kp.toFixed(1)}s`;
+        rangeDb.value = String(db);
+        numDb.value = String(db);
+        lblDb.textContent = `${db}dB`;
+      }
+
+      function clearActivePreset() {
+        document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('active'));
+      }
+
+      [[rangeMin, numMin, lblMin, 's'], [rangeKeep, numKeep, lblKeep, 's'], [rangeDb, numDb, lblDb, 'dB']].forEach(([rng, num, lbl, unit]) => {
+        rng.addEventListener('input', () => {
+          num.value = rng.value;
+          lbl.textContent = `${rng.value}${unit}`;
+          clearActivePreset();
+        });
+        num.addEventListener('change', () => {
+          rng.value = num.value;
+          lbl.textContent = `${rng.value}${unit}`;
+          clearActivePreset();
+        });
+      });
+
+      document.querySelectorAll('[data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[btn.getAttribute('data-preset')];
+          if (!p) return;
+          syncSettingInputs(p.min, p.keep, p.db);
+          document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      function setSourceTab(tab) {
+        activeSourceTab = tab === 'youtube' ? 'youtube' : 'upload';
+        tabUploadBtn.classList.toggle('active', activeSourceTab === 'upload');
+        tabYtBtn.classList.toggle('active', activeSourceTab === 'youtube');
+        panelUpload.classList.toggle('hidden', activeSourceTab !== 'upload');
+        panelYt.classList.toggle('hidden', activeSourceTab !== 'youtube');
+      }
+
+      tabUploadBtn.addEventListener('click', () => setSourceTab('upload'));
+      tabYtBtn.addEventListener('click', () => setSourceTab('youtube'));
+
+      function handleChosenFile(file) {
+        if (!file) return;
+        selectedFile = file;
+        const mb = (file.size / (1024 * 1024)).toFixed(1);
+        selectedFilePillEl.textContent = `${file.name} (${mb} MB)`;
+        selectedFilePillEl.classList.remove('hidden');
+      }
+
+      dropzoneEl.addEventListener('click', () => fileInputEl.click());
+      dropzoneEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInputEl.click();
+        }
+      });
+      fileInputEl.addEventListener('change', () => {
+        if (fileInputEl.files && fileInputEl.files[0]) handleChosenFile(fileInputEl.files[0]);
+      });
+      dropzoneEl.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzoneEl.classList.add('dragover');
+      });
+      dropzoneEl.addEventListener('dragleave', () => dropzoneEl.classList.remove('dragover'));
+      dropzoneEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzoneEl.classList.remove('dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleChosenFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      function stopAllAudioPlayers() {
+        document.querySelectorAll('audio').forEach(a => {
+          try { a.pause(); } catch (_) {}
+        });
+      }
+
+      function buildItemCardHTML(it) {
+        const id = it.id;
+        const isYt = it.source_type === 'youtube';
+        const isReprocOpen = openReprocessIds.has(id);
+        const isReprocBusy = reprocessBusyIds.has(id);
+        const curSpd = cardSpeeds.get(id) || 1.0;
+
+        const speedPills = SPEEDS.map(spd => `
+          <button
+            type="button"
+            class="speed-pill${spd === curSpd ? ' active' : ''}"
+            data-speed-id="${id}"
+            data-speed-val="${spd}"
+          >${spd}x</button>
+        `).join('');
+
+        return `
+          <article class="card" data-audio-card="${id}">
+            <div class="item-header">
+              <div class="item-title-row">
+                <span class="badge ${isYt ? 'src-yt' : 'src-upload'}">${isYt ? '▶️ يوتيوب' : '📁 ملف'}</span>
+                <span class="item-title">${escapeHTML(it.title)}</span>
+              </div>
+              <span class="badge" style="direction:ltr;">&gt;${it.min_silence_sec}s → ${it.keep_silence_sec}s | ${it.noise_db}dB</span>
+            </div>
+
+            <div class="stats-strip">
+              <span>قبل: ${formatMMSS(it.original_duration_sec)}</span>
+              <span class="stats-sep">•</span>
+              <span>بعد: ${formatMMSS(it.trimmed_duration_sec)}</span>
+              <span class="stats-sep">•</span>
+              <span>تم توفير: ${formatMMSS(it.saved_duration_sec)} (${it.removed_pauses_count} فاصل محذوف)</span>
+            </div>
+
+            <div class="player-row">
+              <audio
+                controls
+                preload="metadata"
+                data-player-id="${id}"
+                src="/api/audio-trimmer/items/${id}/audio?v=${audioCacheTick}"
+              ></audio>
+              <div class="speed-pills" role="group" aria-label="سرعة التشغيل">
+                ${speedPills}
+              </div>
+            </div>
+
+            <div class="item-actions">
+              <a class="util-btn btn-dl" href="/api/audio-trimmer/items/${id}/audio?download=1" download>⬇️ تحميل MP3</a>
+              <button type="button" class="util-btn" data-toggle-reproc="${id}">⚙️ إعادة القص بإعدادات تانية</button>
+              <button type="button" class="util-btn btn-del" data-delete-id="${id}">🗑 حذف</button>
+            </div>
+
+            ${isReprocOpen ? `
+              <div class="reprocess-panel" data-reproc-panel="${id}">
+                <div class="reprocess-inputs">
+                  <div class="setting-item">
+                    <span class="setting-label">الحد الأدنى للصمت (ثانية)</span>
+                    <input type="number" class="setting-num" style="width:100%;" data-reproc-min="${id}" min="0.5" max="10.0" step="0.1" value="${it.min_silence_sec}">
+                  </div>
+                  <div class="setting-item">
+                    <span class="setting-label">الوقفة المتروكة (ثانية)</span>
+                    <input type="number" class="setting-num" style="width:100%;" data-reproc-keep="${id}" min="0.1" max="2.0" step="0.1" value="${it.keep_silence_sec}">
+                  </div>
+                  <div class="setting-item">
+                    <span class="setting-label">حساسية الصمت (dB)</span>
+                    <input type="number" class="setting-num" style="width:100%;" data-reproc-db="${id}" min="-55" max="-20" step="1" value="${it.noise_db}">
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:6px;">
+                  <button type="button" class="util-btn" data-toggle-reproc="${id}" ${isReprocBusy ? 'disabled' : ''}>إلغاء</button>
+                  <button type="button" class="btn-primary" style="height:32px;padding:0 12px;font-size:0.78rem;" data-run-reproc="${id}" ${isReprocBusy ? 'disabled' : ''}>
+                    ${isReprocBusy ? '⏳ جاري إعادة القص...' : '✂️ تطبيق وإعادة القص'}
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }
+
+      function renderItemsList() {
+        if (countBadgeEl) countBadgeEl.textContent = `${savedItems.length} ملف`;
+        if (savedItems.length === 0) {
+          itemsListEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+        itemsListEl.innerHTML = savedItems.map(buildItemCardHTML).join('');
+        itemsListEl.querySelectorAll('audio[data-player-id]').forEach(a => {
+          const id = parseInt(a.getAttribute('data-player-id'), 10);
+          a.playbackRate = cardSpeeds.get(id) || 1.0;
+        });
+      }
+
+      async function loadItems() {
+        try {
+          const res = await fetch('/api/audio-trimmer/items', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          savedItems = Array.isArray(data.items) ? data.items : [];
+          renderItemsList();
+        } catch (_) {}
+      }
+
+      async function handleProcessSubmit() {
+        if (processingBusy) return;
+        const minS = parseFloat(numMin.value || '2.0');
+        const keepS = parseFloat(numKeep.value || '0.7');
+        const db = parseInt(numDb.value || '-35', 10);
+        const title = (titleInputEl.value || '').trim();
+
+        if (activeSourceTab === 'upload') {
+          if (!selectedFile) {
+            showToast('⚠️ اختر ملف صوت أو فيديو أولاً');
+            return;
+          }
+        } else {
+          const url = (ytUrlInputEl.value || '').trim();
+          if (!url) {
+            showToast('⚠️ الصق رابط يوتيوب أولاً');
+            ytUrlInputEl.focus();
+            return;
+          }
+        }
+
+        processingBusy = true;
+        processBtnEl.disabled = true;
+        processLabelEl.textContent = activeSourceTab === 'youtube'
+          ? '⏳ جاري تحميل الصوت من يوتيوب وقص الفواصل...'
+          : '⏳ جاري معالجة وقص الفواصل بـ FFmpeg...';
+
+        try {
+          let res;
+          if (activeSourceTab === 'upload') {
+            const fd = new FormData();
+            fd.append('file', selectedFile);
+            fd.append('title', title);
+            fd.append('min_silence_sec', String(minS));
+            fd.append('keep_silence_sec', String(keepS));
+            fd.append('noise_db', String(db));
+            res = await fetch('/api/audio-trimmer/process-upload', {
+              method: 'POST',
+              body: fd
+            });
+          } else {
+            res = await fetch('/api/audio-trimmer/process-youtube', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                url: (ytUrlInputEl.value || '').trim(),
+                title: title,
+                min_silence_sec: minS,
+                keep_silence_sec: keepS,
+                noise_db: db
+              })
+            });
+          }
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+          }
+          const created = await res.json();
+          audioCacheTick = Date.now();
+          savedItems.unshift(created);
+          selectedFile = null;
+          fileInputEl.value = '';
+          selectedFilePillEl.classList.add('hidden');
+          ytUrlInputEl.value = '';
+          titleInputEl.value = '';
+          renderItemsList();
+
+          if (created.removed_pauses_count === 0) {
+            showToast('ℹ️ تم الحفظ، لكن لم يُعثر على فواصل صمت بهذه الحساسية — جرّب رفع الحساسية إلى -28dB عبر «إعادة القص».', 5000);
+          } else {
+            showToast(`✅ تم حذف ${created.removed_pauses_count} فاصل وتوفير ${formatMMSS(created.saved_duration_sec)}!`);
+          }
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر معالجة الصوت'}`, 5000);
+        } finally {
+          processingBusy = false;
+          processBtnEl.disabled = false;
+          processLabelEl.textContent = '✂️ إزالة الفواصل ولحم الصوت';
+        }
+      }
+
+      processBtnEl.addEventListener('click', handleProcessSubmit);
+
+      itemsListEl.addEventListener('click', async (e) => {
+        const speedBtn = e.target.closest('[data-speed-id]');
+        if (speedBtn) {
+          const id = parseInt(speedBtn.getAttribute('data-speed-id'), 10);
+          const spd = parseFloat(speedBtn.getAttribute('data-speed-val'));
+          if (Number.isFinite(id) && Number.isFinite(spd)) {
+            cardSpeeds.set(id, spd);
+            const player = document.querySelector(`audio[data-player-id="${id}"]`);
+            if (player) player.playbackRate = spd;
+            document.querySelectorAll(`[data-speed-id="${id}"]`).forEach(b => {
+              b.classList.toggle('active', parseFloat(b.getAttribute('data-speed-val')) === spd);
+            });
+          }
+          return;
+        }
+
+        const toggleReproc = e.target.closest('[data-toggle-reproc]');
+        if (toggleReproc) {
+          const id = parseInt(toggleReproc.getAttribute('data-toggle-reproc'), 10);
+          if (Number.isFinite(id)) {
+            if (openReprocessIds.has(id)) openReprocessIds.delete(id);
+            else openReprocessIds.add(id);
+            renderItemsList();
+          }
+          return;
+        }
+
+        const runReproc = e.target.closest('[data-run-reproc]');
+        if (runReproc) {
+          const id = parseInt(runReproc.getAttribute('data-run-reproc'), 10);
+          if (!Number.isFinite(id) || reprocessBusyIds.has(id)) return;
+          const minEl = document.querySelector(`[data-reproc-min="${id}"]`);
+          const keepEl = document.querySelector(`[data-reproc-keep="${id}"]`);
+          const dbEl = document.querySelector(`[data-reproc-db="${id}"]`);
+          reprocessBusyIds.add(id);
+          renderItemsList();
+          try {
+            const res = await fetch(`/api/audio-trimmer/items/${id}/reprocess`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                min_silence_sec: parseFloat(minEl ? minEl.value : '2.0'),
+                keep_silence_sec: parseFloat(keepEl ? keepEl.value : '0.7'),
+                noise_db: parseInt(dbEl ? dbEl.value : '-35', 10)
+              })
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || `HTTP ${res.status}`);
+            }
+            const updated = await res.json();
+            audioCacheTick = Date.now();
+            const idx = savedItems.findIndex(x => Number(x.id) === id);
+            if (idx >= 0) savedItems[idx] = updated;
+            openReprocessIds.delete(id);
+            if (updated.removed_pauses_count === 0) {
+              showToast('ℹ️ لم يُعثر على فواصل صمت بهذه الإعدادات — جرّب رفع الحساسية (مثلاً -28dB).', 4500);
+            } else {
+              showToast(`✅ تمت إعادة القص (${updated.removed_pauses_count} فاصل محذوف، توفير ${formatMMSS(updated.saved_duration_sec)})`);
+            }
+          } catch (err) {
+            showToast(`⚠️ ${(err && err.message) || 'تعذر إعادة القص'}`, 4500);
+          } finally {
+            reprocessBusyIds.delete(id);
+            renderItemsList();
+          }
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-delete-id]');
+        if (delBtn) {
+          const id = parseInt(delBtn.getAttribute('data-delete-id'), 10);
+          if (!Number.isFinite(id)) return;
+          if (!window.confirm('هل تريد حذف هذا الملف الصوتي نهائياً؟')) return;
+          stopAllAudioPlayers();
+          try {
+            const res = await fetch(`/api/audio-trimmer/items/${id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            savedItems = savedItems.filter(x => Number(x.id) !== id);
+            openReprocessIds.delete(id);
+            renderItemsList();
+            showToast('🗑 تم حذف الملف الصوتي.');
+          } catch (err) {
+            showToast(`⚠️ ${(err && err.message) || 'تعذر الحذف'}`);
+          }
+        }
+      });
+
+      window.addEventListener('message', (e) => {
+        if (!e.data) return;
+        if (e.data.type === 'portal-zoom') applyPageZoom(e.data.zoomPct);
+        else if (e.data.type === 'portal-tab-hidden') stopAllAudioPlayers();
+      });
+
+      loadItems();
+    })();
+  </script>
+</body>
+</html>

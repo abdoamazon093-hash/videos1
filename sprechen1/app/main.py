@@ -11,7 +11,7 @@ import httpx
 from app.config import BASE_DIR, HOST, PORT, COACH_URL
 from app.db import init_db
 from app.services.seeder import seed_werkstatt_b2
-from app.routers import upload, documents, vocab, export, backup, memorizer
+from app.routers import upload, documents, vocab, export, backup, memorizer, audio_trimmer
 
 logging.basicConfig(
     level=logging.INFO,
@@ -66,6 +66,7 @@ app.include_router(vocab.router)
 app.include_router(export.router)
 app.include_router(backup.router)
 app.include_router(memorizer.router)
+app.include_router(audio_trimmer.router)
 
 # Static files
 STATIC_DIR = BASE_DIR / "app" / "static"
@@ -102,6 +103,22 @@ def serve_sentences_page():
             }
         )
     return {"message": "Sentence Memorizer UI not yet built."}
+
+
+@app.get("/audio-trimmer")
+@app.get("/audio-trimmer/")
+def serve_audio_trimmer_page():
+    trimmer_file = STATIC_DIR / "audio_trimmer.html"
+    if trimmer_file.exists():
+        return FileResponse(
+            trimmer_file,
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+                "Expires": "0"
+            }
+        )
+    return {"message": "Goethe Audio Silence Trimmer UI not yet built."}
 
 
 async def forward_to_coach(request: Request, url: str):

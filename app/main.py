@@ -126,7 +126,12 @@ async def enforce_no_cache_headers(request: Request, call_next):
     return response
 
 
-async def forward_request(target_base: str, request: Request, custom_path: Optional[str] = None) -> Response:
+async def forward_request(
+    target_base: str,
+    request: Request,
+    custom_path: Optional[str] = None,
+    timeout_sec: Optional[float] = None,
+) -> Response:
     global http_client
     try:
         loop = asyncio.get_running_loop()
@@ -149,12 +154,15 @@ async def forward_request(target_base: str, request: Request, custom_path: Optio
 
     try:
         body = await request.body()
-        resp = await http_client.request(
-            method=request.method,
-            url=url,
-            headers=headers,
-            content=body,
-        )
+        req_kwargs: Dict[str, Any] = {
+            "method": request.method,
+            "url": url,
+            "headers": headers,
+            "content": body,
+        }
+        if timeout_sec is not None:
+            req_kwargs["timeout"] = timeout_sec
+        resp = await http_client.request(**req_kwargs)
 
         response_headers = dict(resp.headers)
         response_headers.pop("content-length", None)
@@ -241,6 +249,12 @@ def serve_vocab():
 @app.api_route("/sentences/", methods=["GET", "HEAD"], response_class=FileResponse)
 def serve_sentences():
     return _no_cache_file(SPRECHEN_DIR / "app" / "static" / "sentences.html", not_found_msg="Sentence Memorizer sentences.html not found.")
+
+
+@app.api_route("/audio-trimmer", methods=["GET", "HEAD"], response_class=FileResponse)
+@app.api_route("/audio-trimmer/", methods=["GET", "HEAD"], response_class=FileResponse)
+def serve_audio_trimmer():
+    return _no_cache_file(SPRECHEN_DIR / "app" / "static" / "audio_trimmer.html", not_found_msg="Goethe Audio Silence Trimmer audio_trimmer.html not found.")
 
 
 @app.api_route("/coach", methods=["GET", "HEAD"], response_class=FileResponse)
@@ -330,7 +344,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v65")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v66")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48"))
     de_coach_ver = _read_version_from_dir(COACH_DIR, "v57")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
@@ -382,6 +396,16 @@ async def proxy_memory_sentences(path: str, request: Request):
 @app.api_route("/vocab/api/memory-sentences{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
 async def proxy_vocab_prefixed_memory_sentences(path: str, request: Request):
     return await forward_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request))
+
+
+@app.api_route("/api/audio-trimmer{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
+async def proxy_audio_trimmer(path: str, request: Request):
+    return await forward_request(VOCAB_URL, request, timeout_sec=320.0)
+
+
+@app.api_route("/vocab/api/audio-trimmer{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
+async def proxy_vocab_prefixed_audio_trimmer(path: str, request: Request):
+    return await forward_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request), timeout_sec=320.0)
 
 
 @app.api_route("/api/words{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])

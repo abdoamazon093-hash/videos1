@@ -176,6 +176,7 @@ def init_db() -> None:
         )
         _ensure_clipboard_item_sentences_table(conn)
         _ensure_memory_sentences_tables(conn)
+        _ensure_trimmed_audio_table(conn)
 
         # Backfill grammatical_case for any existing vocabulary rows
         backfill_grammatical_cases(conn)
@@ -500,6 +501,28 @@ def _ensure_memory_sentences_tables(conn: sqlite3.Connection) -> None:
             translation_ar TEXT NOT NULL,
             created_at TEXT NOT NULL,
             PRIMARY KEY (sentence_hash, chunk_de)
+        )
+        """
+    )
+
+
+def _ensure_trimmed_audio_table(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS trimmed_audio_files (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            source_type TEXT NOT NULL,
+            source_url TEXT DEFAULT '',
+            original_filename TEXT NOT NULL,
+            output_filename TEXT NOT NULL,
+            original_duration_sec REAL NOT NULL,
+            trimmed_duration_sec REAL NOT NULL,
+            removed_pauses_count INTEGER NOT NULL,
+            min_silence_sec REAL NOT NULL,
+            keep_silence_sec REAL NOT NULL,
+            noise_db INTEGER NOT NULL,
+            created_at TEXT NOT NULL
         )
         """
     )

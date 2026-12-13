@@ -41,6 +41,8 @@ self.addEventListener('fetch', (event) => {
     p.startsWith('/coach/') ||
     p === '/sentences' ||
     p.startsWith('/sentences/') ||
+    p === '/audio-trimmer' ||
+    p.startsWith('/audio-trimmer/') ||
     p === '/en/vocab' ||
     p.startsWith('/en/vocab/') ||
     p === '/en/coach' ||
