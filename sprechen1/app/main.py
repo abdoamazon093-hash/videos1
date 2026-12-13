@@ -11,7 +11,7 @@ import httpx
 from app.config import BASE_DIR, HOST, PORT, COACH_URL
 from app.db import init_db
 from app.services.seeder import seed_werkstatt_b2
-from app.routers import upload, documents, vocab, export, backup, memorizer, audio_trimmer
+from app.routers import upload, documents, vocab, export, backup, memorizer, audio_trimmer, b2_extractor
 
 logging.basicConfig(
     level=logging.INFO,
@@ -67,6 +67,7 @@ app.include_router(export.router)
 app.include_router(backup.router)
 app.include_router(memorizer.router)
 app.include_router(audio_trimmer.router)
+app.include_router(b2_extractor.router)
 
 # Static files
 STATIC_DIR = BASE_DIR / "app" / "static"

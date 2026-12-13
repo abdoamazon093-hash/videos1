@@ -3519,6 +3519,157 @@ def test_goethe_audio_silence_trimmer_end_to_end(client, tmp_path, monkeypatch):
             client.delete(f"/api/audio-trimmer/items/{cid}")
 
 
+def test_b2_vocabulary_extractor_chunking_dedup_create_and_export(client, monkeypatch):
+    """Tests B2 extractor chunking, DB duplicate detection, document creation/enrichment, CSV(BOM)/TXT export, and per-word TTS modal markup."""
+    from app.services import b2_extractor as b2_mod
+
+    # 1. Chunking check for > 2500 chars
+    long_para = " ".join(["Die Digitalisierung verändert unsere Arbeitswelt nachhaltig."] * 60)
+    chunks = b2_mod._chunk_german_text(long_para + "\n\n" + long_para, max_chars=2500, max_chunks=8)
+    assert len(chunks) >= 2
+    assert all(len(c) <= 2500 for c in chunks)
+
+    # 2. Verify UI contains B2 Extractor modal & per-word Edge TTS preview button with stopPropagation
+    html = client.get("/").text
+    for tok in (
+        'id="b2-extractor-top-btn"',
+        'id="lib-b2-extract-shortcut-btn"',
+        'id="b2-extractor-modal"',
+        "data-b2-speak-idx",
+        "cleanB2WordForTts",
+        "/api/tts?text=",
+        "e.stopPropagation()",
+        'id="b2-save-doc-btn"',
+        'id="b2-export-csv-btn"',
+        'id="b2-export-txt-btn"',
+    ):
+        assert tok in html
+
+    # 3. Extract with mocked Groq (finds 1 existing word + 2 new B2 words)
+    with get_db() as conn:
+        sample_existing = conn.execute("SELECT word FROM vocabulary_words WHERE document_id = 1 ORDER BY id ASC LIMIT 1").fetchone()
+    existing_word = sample_existing["word"]
+
+    def fake_b2_groq(prompt, system_prompt):
+        if "Extrahiere aus dem gegebenen deutschen Text" in system_prompt:
+            return {
+                "items": [
+                    {
+                        "word_de": existing_word,
+                        "lemma_key": existing_word,
+                        "part_of_speech": "verb",
+                        "cefr_level": "B2",
+                        "perfekt": "",
+                        "meaning_ar": "كلمة موجودة مسبقاً",
+                        "source_sentence_de": f"Wir müssen {existing_word}.",
+                    },
+                    {
+                        "word_de": 'der Zukunftsausblick, "-e',
+                        "lemma_key": "Zukunftsausblick",
+                        "part_of_speech": "noun",
+                        "cefr_level": "B2",
+                        "perfekt": "",
+                        "meaning_ar": "نظرة مستقبلية",
+                        "source_sentence_de": "Der Zukunftsausblick für die Wirtschaft bleibt positiv.",
+                    },
+                    {
+                        "word_de": "entgegen/wirken + DAT",
+                        "lemma_key": "entgegenwirken",
+                        "part_of_speech": "verb",
+                        "cefr_level": "B2",
+                        "perfekt": "hat entgegengewirkt",
+                        "meaning_ar": "يتصدى لـ / يواجه",
+                        "source_sentence_de": "Man muss diesem Trend frühzeitig entgegenwirken.",
+                    },
+                ]
+            }
+        return {
+            "items": [
+                {
+                    "idx": 0,
+                    "frequency": "medium",
+                    "context": "work",
+                    "headword_usage_pct": 88,
+                    "spoken_note": "كلمة رسمية واضحة",
+                    "quick_example": "Unser Zukunftsausblick ist sehr vielversprechend.",
+                    "quick_example_ar": "نظرتنا المستقبلية واعدة جداً.",
+                    "synonyms": [
+                        {
+                            "synonym": "die Perspektive",
+                            "meaning_ar": "المنظور / الأفق",
+                            "match_pct": 85,
+                            "register": "work",
+                            "fits_here": True,
+                            "example_de": "Unsere Perspektive ist sehr vielversprechend.",
+                            "example_ar": "منظورنا واعد جداً.",
+                        }
+                    ],
+                },
+                {
+                    "idx": 1,
+                    "frequency": "medium",
+                    "context": "work",
+                    "headword_usage_pct": 82,
+                    "spoken_note": "فعل مهم يأخذ داتيف",
+                    "quick_example": "Wir müssen diesem Problem entgegenwirken.",
+                    "quick_example_ar": "يجب أن نتصدى لهذه المشكلة.",
+                    "synonyms": [],
+                },
+            ]
+        }
+
+    monkeypatch.setattr(b2_mod, "_call_groq_b2_json", fake_b2_groq)
+
+    ext_res = client.post(
+        "/api/b2-extractor/extract",
+        json={"text_de": "Der Zukunftsausblick zeigt, dass wir dem Trend entgegenwirken müssen."},
+    )
+    assert ext_res.status_code == 200
+    edata = ext_res.json()
+    assert edata["total_extracted"] == 3
+    assert edata["duplicate_count"] >= 1
+    assert edata["items"][0]["already_in_db"] is True
+    assert edata["items"][0]["existing_doc_title"]
+    assert edata["items"][1]["already_in_db"] is False
+
+    # 4. Export UTF-8-BOM CSV & TXT
+    new_items = [it for it in edata["items"] if not it["already_in_db"]]
+    csv_res = client.post("/api/b2-extractor/export", json={"title": "Test_B2", "format": "csv", "items": new_items})
+    assert csv_res.status_code == 200
+    assert csv_res.content.startswith(b"\xef\xbb\xbf")
+    assert "Word (DE),Level,Perfekt,Meaning (AR),Context Sentence (DE)" in csv_res.content.decode("utf-8-sig")
+    assert "نظرة مستقبلية" in csv_res.content.decode("utf-8-sig")
+
+    txt_res = client.post("/api/b2-extractor/export", json={"title": "Test_B2", "format": "txt", "items": new_items})
+    assert txt_res.status_code == 200
+    assert "entgegen/wirken + DAT" in txt_res.text
+
+    # 5. Create document + verify schema + cleanup
+    created_doc_id = None
+    try:
+        cd_res = client.post(
+            "/api/b2-extractor/create-document",
+            json={"title": "Goethe B2 Test Extract", "items": new_items, "enrich_cards": True},
+        )
+        assert cd_res.status_code == 200
+        cd = cd_res.json()
+        created_doc_id = cd["doc_id"]
+        assert cd["inserted_count"] == 2
+        assert cd["enriched_count"] == 2
+
+        words_res = client.get(f"/api/documents/{created_doc_id}/words")
+        assert words_res.status_code == 200
+        wlist = words_res.json()["words"]
+        assert len(wlist) == 2
+        by_word = {w["word"]: w for w in wlist}
+        assert by_word['der Zukunftsausblick, "-e']["usage_meta"]["quick_example"] == "Unser Zukunftsausblick ist sehr vielversprechend."
+        assert by_word["entgegen/wirken + DAT"]["perfekt"] == "hat entgegengewirkt"
+        assert by_word["entgegen/wirken + DAT"]["grammatical_case"] == "dat"
+    finally:
+        if created_doc_id is not None:
+            client.delete(f"/api/documents/{created_doc_id}")
+
+
 
 
 
