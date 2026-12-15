@@ -1225,6 +1225,214 @@
       font-size: 0.78rem;
       font-weight: 800;
     }
+
+    .badge.pending-badge {
+      background: #fef3c7;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .util-btn.btn-front-vocab {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+
+    .util-btn.btn-front-vocab:hover:not(:disabled) {
+      background: #059669;
+      border-color: #059669;
+      color: #ffffff;
+    }
+
+    .util-btn.btn-front-vocab.is-ready {
+      background: #d1fae5;
+      border-color: #34d399;
+      color: #065f46;
+    }
+
+    /* Playlist Import & Live Queue */
+    .playlist-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .playlist-url-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .playlist-url-row .text-input {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .playlist-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .playlist-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .playlist-list {
+      max-height: 250px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .playlist-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+    }
+
+    .playlist-row.is-disabled {
+      opacity: 0.62;
+      background: #f1f5f9;
+    }
+
+    .playlist-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .playlist-row-title {
+      flex: 1;
+      font-weight: 700;
+      color: #0f172a;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .playlist-checks {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 7px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+
+    .playlist-chk-lbl {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.77rem;
+      font-weight: 800;
+      color: #1e293b;
+      cursor: pointer;
+    }
+
+    .playlist-chk-lbl.disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .playlist-chk-lbl input {
+      accent-color: var(--accent);
+    }
+
+    .job-banner {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+    }
+
+    .job-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .job-progress-bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+    }
+
+    .job-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #06b6d4, #22c55e);
+      transition: width 0.25s ease;
+    }
+
+    .job-items-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      max-height: 110px;
+      overflow-y: auto;
+    }
+
+    .job-chip {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .job-chip.st-done { background: #064e3b; border-color: #10b981; color: #a7f3d0; }
+    .job-chip.st-active { background: #164e63; border-color: #22d3ee; color: #cffafe; }
+    .job-chip.st-pending { background: #78350f; border-color: #f59e0b; color: #fde68a; }
+    .job-chip.st-fail { background: #881337; border-color: #f43f5e; color: #fecdd3; }
+
+    .pending-resume-banner {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
   </style>
 </head>
 <body>
@@ -1245,7 +1453,8 @@
     <section class="card" aria-label="معالجة ملف صوتي جديد">
       <div class="source-tabs" role="tablist">
         <button id="src-tab-upload" type="button" class="source-tab-btn active">📁 رفع ملف صوت / فيديو</button>
-        <button id="src-tab-youtube" type="button" class="source-tab-btn">▶️ رابط يوتيوب</button>
+        <button id="src-tab-youtube" type="button" class="source-tab-btn">▶️ رابط فيديو يوتيوب</button>
+        <button id="src-tab-playlist" type="button" class="source-tab-btn">📑 قائمة تشغيل يوتيوب (Playlist)</button>
       </div>
 
       <!-- Panel A: File Upload -->
@@ -1259,7 +1468,7 @@
         </div>
       </div>
 
-      <!-- Panel B: YouTube URL -->
+      <!-- Panel B: Single YouTube URL -->
       <div id="panel-youtube" class="hidden">
         <input
           id="youtube-url-input"
@@ -1267,6 +1476,60 @@
           class="text-input font-ltr"
           placeholder="https://www.youtube.com/watch?v=..."
         >
+      </div>
+
+      <!-- Panel C: YouTube Playlist Batch Pipeline -->
+      <div id="panel-playlist" class="playlist-panel hidden">
+        <div class="playlist-url-row">
+          <input
+            id="playlist-url-input"
+            type="url"
+            class="text-input font-ltr"
+            placeholder="https://www.youtube.com/playlist?list=..."
+          >
+          <button id="btn-preview-playlist" type="button" class="btn-primary" style="height:38px;">
+            🔍 عرض فيديوهات القائمة
+          </button>
+        </div>
+
+        <div id="playlist-preview-wrap" class="playlist-box hidden">
+          <div class="playlist-head">
+            <div>
+              <strong id="playlist-preview-title" style="font-size:0.88rem;color:#0f172a;">قائمة التشغيل</strong>
+              <span id="playlist-preview-count" class="badge" style="margin-right:6px;">0 فيديو</span>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button id="pl-sel-new" type="button" class="util-btn" style="height:26px;background:#ecfdf5;border-color:#6ee7b7;color:#065f46;">تحديد الجديدة فقط</button>
+              <button id="pl-sel-all" type="button" class="util-btn" style="height:26px;">تحديد الكل</button>
+              <button id="pl-sel-none" type="button" class="util-btn" style="height:26px;">إلغاء التحديد</button>
+            </div>
+          </div>
+
+          <div id="playlist-preview-list" class="playlist-list"></div>
+
+          <div class="playlist-checks">
+            <label class="playlist-chk-lbl disabled" title="مطلوب لاستيراد فيديوهات القائمة">
+              <input id="pl-chk-trim" type="checkbox" checked disabled>
+              <span>✂️ تحميل وقص الصمت</span>
+            </label>
+            <label class="playlist-chk-lbl">
+              <input id="pl-chk-transcribe" type="checkbox" checked>
+              <span>📝 تفريغ النص بالهايلايتر (Groq)</span>
+            </label>
+            <label id="pl-chk-vocab-lbl" class="playlist-chk-lbl">
+              <input id="pl-chk-vocab" type="checkbox" checked>
+              <span>📥 استخراج كلمات B2+ والمستويات</span>
+            </label>
+            <label class="playlist-chk-lbl">
+              <input id="pl-chk-delete-raw" type="checkbox" checked>
+              <span>🗑 مسح النسخة الخام بعد نجاح القص لتوفير المساحة</span>
+            </label>
+          </div>
+
+          <button id="btn-start-playlist-job" type="button" class="btn-primary">
+            🚀 بدء معالجة الفيديوهات المحددة (<span id="pl-selected-count">0</span>)
+          </button>
+        </div>
       </div>
 
       <input id="custom-title-input" type="text" class="text-input" maxlength="150" placeholder="اسم مخصص اختياري للملف (مثلاً: Goethe B2 Hören Teil 1)">
@@ -1320,6 +1583,15 @@
 
       <button id="btn-process-audio" type="button" class="btn-primary">
         <span id="btn-process-label">✂️ إزالة الفواصل ولحم الصوت</span>
+      </button>
+    </section>
+
+    <!-- Live Playlist Job Progress & Pending Resume Banner -->
+    <section id="playlist-job-banner" class="job-banner hidden" aria-live="polite"></section>
+    <section id="pending-resume-banner" class="pending-resume-banner hidden">
+      <span id="pending-resume-text">⏸ توجد ملفات بانتظار استكمال التفريغ والكلمات</span>
+      <button id="btn-resume-pending" type="button" class="util-btn" style="background:#f59e0b;border-color:#d97706;color:#ffffff;">
+        ▶ استكمال التفريغ والكلمات للملفات المعلقة
       </button>
     </section>
 
@@ -1428,6 +1700,7 @@
       const clientWordTrCache = new Map();
       const savedClipsStatusMap = new Map(); // normalized lowercase text -> { saved: true, isSpecial: bool }
       const b2ExtractBusyIds = new Set();
+      const cardAutoStatusMap = new Map();
       const audioVocabCache = new Map(); // itemId -> cached B1+/B2/C1 payload
       let lastDragHandledAt = 0;
       let defaultRepeatChoice = '5';
@@ -1455,12 +1728,32 @@
 
       const tabUploadBtn = document.getElementById('src-tab-upload');
       const tabYtBtn = document.getElementById('src-tab-youtube');
+      const tabPlaylistBtn = document.getElementById('src-tab-playlist');
       const panelUpload = document.getElementById('panel-upload');
       const panelYt = document.getElementById('panel-youtube');
+      const panelPlaylist = document.getElementById('panel-playlist');
       const fileInputEl = document.getElementById('file-input');
       const dropzoneEl = document.getElementById('dropzone');
       const selectedFilePillEl = document.getElementById('selected-file-pill');
       const ytUrlInputEl = document.getElementById('youtube-url-input');
+      const playlistUrlEl = document.getElementById('playlist-url-input');
+      const btnPreviewPlaylistEl = document.getElementById('btn-preview-playlist');
+      const playlistPreviewWrapEl = document.getElementById('playlist-preview-wrap');
+      const playlistPreviewTitleEl = document.getElementById('playlist-preview-title');
+      const playlistPreviewCountEl = document.getElementById('playlist-preview-count');
+      const playlistPreviewListEl = document.getElementById('playlist-preview-list');
+      const plSelNewEl = document.getElementById('pl-sel-new');
+      const plSelAllEl = document.getElementById('pl-sel-all');
+      const plSelNoneEl = document.getElementById('pl-sel-none');
+      const plChkTranscribeEl = document.getElementById('pl-chk-transcribe');
+      const plChkVocabEl = document.getElementById('pl-chk-vocab');
+      const plChkVocabLblEl = document.getElementById('pl-chk-vocab-lbl');
+      const plChkDeleteRawEl = document.getElementById('pl-chk-delete-raw');
+      const btnStartPlaylistJobEl = document.getElementById('btn-start-playlist-job');
+      const playlistJobBannerEl = document.getElementById('playlist-job-banner');
+      const pendingResumeBannerEl = document.getElementById('pending-resume-banner');
+      const pendingResumeTextEl = document.getElementById('pending-resume-text');
+      const btnResumePendingEl = document.getElementById('btn-resume-pending');
       const titleInputEl = document.getElementById('custom-title-input');
       const processBtnEl = document.getElementById('btn-process-audio');
       const processLabelEl = document.getElementById('btn-process-label');
@@ -1495,6 +1788,12 @@
       let b2SortMode = 'level'; // 'level' | 'appearance'
       let b2PreviewAudio = null;
       let b2PreviewSeq = 0;
+
+      let playlistPreviewData = null;
+      let playlistSelectedMap = [];
+      let activeJobData = null;
+      let playlistPollTimer = null;
+      let lastKnownJobCounterKey = '';
 
       const rangeMin = document.getElementById('range-min-silence');
       const numMin = document.getElementById('num-min-silence');
@@ -1584,15 +1883,22 @@
       });
 
       function setSourceTab(tab) {
-        activeSourceTab = tab === 'youtube' ? 'youtube' : 'upload';
+        if (tab === 'playlist') activeSourceTab = 'playlist';
+        else if (tab === 'youtube') activeSourceTab = 'youtube';
+        else activeSourceTab = 'upload';
         tabUploadBtn.classList.toggle('active', activeSourceTab === 'upload');
         tabYtBtn.classList.toggle('active', activeSourceTab === 'youtube');
+        if (tabPlaylistBtn) tabPlaylistBtn.classList.toggle('active', activeSourceTab === 'playlist');
         panelUpload.classList.toggle('hidden', activeSourceTab !== 'upload');
         panelYt.classList.toggle('hidden', activeSourceTab !== 'youtube');
+        if (panelPlaylist) panelPlaylist.classList.toggle('hidden', activeSourceTab !== 'playlist');
+        if (titleInputEl) titleInputEl.classList.toggle('hidden', activeSourceTab === 'playlist');
+        if (processBtnEl) processBtnEl.classList.toggle('hidden', activeSourceTab === 'playlist');
       }
 
       tabUploadBtn.addEventListener('click', () => setSourceTab('upload'));
       tabYtBtn.addEventListener('click', () => setSourceTab('youtube'));
+      if (tabPlaylistBtn) tabPlaylistBtn.addEventListener('click', () => setSourceTab('playlist'));
 
       function handleChosenFile(file) {
         if (!file) return;
@@ -1762,9 +2068,16 @@
         const isReprocBusy = reprocessBusyIds.has(id);
         const curSpd = cardSpeeds.get(id) || 1.0;
         const cachedTr = transcriptCache.get(id);
-        const hasTranscript = Boolean(cachedTr && cachedTr.has_transcript);
+        const hasTranscript = Boolean((cachedTr && cachedTr.has_transcript) || it.has_transcript);
         const isTrOpen = openTranscriptIds.has(id);
         const isTrBusy = transcribeBusyIds.has(id);
+        const cachedVoc = audioVocabCache.get(id);
+        const hasVocab = Boolean((cachedVoc && cachedVoc.has_vocab) || it.has_vocab);
+        const vocabCnt = cachedVoc ? (cachedVoc.total_extracted || (cachedVoc.items || []).length) : Number(it.vocab_count || 0);
+        const isB2Busy = b2ExtractBusyIds.has(id);
+        const autoStatusMsg = cardAutoStatusMap.get(id) || '';
+        const hasRaw = it.has_raw_file !== false;
+        const pendingStage = String(it.pending_stage || '');
 
         const speedPills = SPEEDS.map(spd => `
           <button
@@ -1784,12 +2097,17 @@
           trBtnClass += isTrOpen ? ' is-ready is-open' : ' is-ready';
         }
 
+        let frontVocabLabel = hasVocab ? `📥 كلمات B2+ (${vocabCnt})` : '📥 كلمات B2+ والمستويات';
+        if (isB2Busy) frontVocabLabel = `⏳ ${autoStatusMsg || 'جاري فرز الكلمات...'}`;
+        const frontVocabClass = `util-btn btn-front-vocab${hasVocab ? ' is-ready' : ''}`;
+
         return `
           <article class="card" data-audio-card="${id}">
             <div class="item-header">
               <div class="item-title-row">
                 <span class="badge ${isYt ? 'src-yt' : 'src-upload'}">${isYt ? '▶️ يوتيوب' : '📁 ملف'}</span>
                 <span class="item-title">${escapeHTML(it.title)}</span>
+                ${pendingStage ? `<span class="badge pending-badge" title="تم حفظ الصوت المقصوص، متوقف عند حد Groq المؤقت">⏸ جاهز للتفريغ لاحقاً</span>` : ''}
               </div>
               <span class="badge" style="direction:ltr;">&gt;${it.min_silence_sec}s → ${it.keep_silence_sec}s | ${it.noise_db}dB</span>
             </div>
@@ -1818,14 +2136,19 @@
               <button type="button" class="${trBtnClass}" data-transcript-toggle="${id}" ${isTrBusy ? 'disabled' : ''}>
                 ${trBtnLabel}
               </button>
+              <button type="button" class="${frontVocabClass}" data-card-vocab-btn="${id}" ${isB2Busy || isTrBusy ? 'disabled' : ''}>
+                ${frontVocabLabel}
+              </button>
               <a class="util-btn btn-dl" href="/api/audio-trimmer/items/${id}/audio?download=1" download>⬇️ تحميل MP3</a>
-              <button type="button" class="util-btn" data-toggle-reproc="${id}">⚙️ إعادة القص بإعدادات تانية</button>
+              <button type="button" class="util-btn" data-toggle-reproc="${id}" ${!hasRaw ? 'disabled title="تم حذف الملف الخام لتوفير المساحة"' : ''}>
+                ${hasRaw ? '⚙️ إعادة القص بإعدادات تانية' : '⚙️ إعادة القص (حُذف الخام)'}
+              </button>
               <button type="button" class="util-btn btn-del" data-delete-id="${id}">🗑 حذف</button>
             </div>
 
             ${buildTranscriptPanelHTML(id)}
 
-            ${isReprocOpen ? `
+            ${isReprocOpen && hasRaw ? `
               <div class="reprocess-panel" data-reproc-panel="${id}">
                 <div class="reprocess-inputs">
                   <div class="setting-item">
@@ -2559,8 +2882,185 @@
         }
       }
 
+      async function openVocabWithAutoPipeline(id) {
+        const item = savedItems.find(x => Number(x.id) === id);
+        const title = (item && item.title) || '';
+        const cachedVoc = audioVocabCache.get(id);
+        if (cachedVoc && cachedVoc.has_vocab) {
+          b2ModalItemId = id;
+          const tr0 = transcriptCache.get(id);
+          b2ModalSourceText = (tr0 && tr0.full_text) || '';
+          openB2DataInModal(cachedVoc, title);
+          return;
+        }
+        if (b2ExtractBusyIds.has(id)) return;
+        b2ExtractBusyIds.add(id);
+        try {
+          // Ensure transcript exists first; auto-run transcribe if missing!
+          let tr = transcriptCache.get(id);
+          if (!tr || !tr.has_transcript) {
+            cardAutoStatusMap.set(id, 'جاري تفريغ النص أولاً ثم فرز الكلمات...');
+            renderItemsList();
+            const trGetRes = await fetch(`/api/audio-trimmer/items/${id}/transcript`, { cache: 'no-store' });
+            const trGet = trGetRes.ok ? await trGetRes.json() : null;
+            if (trGet && trGet.has_transcript) {
+              tr = trGet;
+              transcriptCache.set(id, tr);
+            } else {
+              const trPostRes = await fetch(`/api/audio-trimmer/items/${id}/transcribe`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ force: false })
+              });
+              if (!trPostRes.ok) {
+                const err = await trPostRes.json().catch(() => ({}));
+                throw new Error(err.detail || `HTTP ${trPostRes.status}`);
+              }
+              tr = await trPostRes.json();
+              transcriptCache.set(id, tr);
+              openTranscriptIds.add(id);
+            }
+          }
+          cardAutoStatusMap.set(id, 'جاري فرز كلمات B2+ والمستويات...');
+          renderItemsList();
+          await extractVocabForAudioItem(id, (tr && tr.full_text) || '', title, false);
+        } catch (err) {
+          closeB2Modal();
+          showToast(`⚠️ ${(err && err.message) || 'تعذر تحضير كلمات B2+'}`, 5000);
+        } finally {
+          b2ExtractBusyIds.delete(id);
+          cardAutoStatusMap.delete(id);
+          renderItemsList();
+        }
+      }
+
+      function renderPendingResumeBanner() {
+        if (!pendingResumeBannerEl) return;
+        const pendingItems = savedItems.filter(it => Boolean(it.pending_stage));
+        if (pendingItems.length === 0 || (activeJobData && activeJobData.status === 'running')) {
+          pendingResumeBannerEl.classList.add('hidden');
+          return;
+        }
+        if (pendingResumeTextEl) {
+          pendingResumeTextEl.textContent = `⏸ يوجد ${pendingItems.length} ملف مقصوص بانتظار استكمال التفريغ والكلمات (بعد تجدد حد Groq)`;
+        }
+        pendingResumeBannerEl.classList.remove('hidden');
+      }
+
+      function renderPlaylistPreviewList() {
+        if (!playlistPreviewData || !playlistPreviewListEl) return;
+        const entries = playlistPreviewData.entries || [];
+        if (playlistPreviewTitleEl) playlistPreviewTitleEl.textContent = playlistPreviewData.playlist_title || 'قائمة التشغيل';
+        if (playlistPreviewCountEl) {
+          playlistPreviewCountEl.textContent = `${entries.length} فيديو${playlistPreviewData.capped_at_100 ? ' (حد أقصى 100)' : ''}`;
+        }
+        playlistPreviewListEl.innerHTML = entries.map((ent, idx) => {
+          const checked = Boolean(playlistSelectedMap[idx]);
+          const disabled = !ent.selectable;
+          return `
+            <label class="playlist-row${disabled ? ' is-disabled' : ''}">
+              <input type="checkbox" data-pl-idx="${idx}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+              <span class="playlist-row-title" title="${escapeHTML(ent.title)}">${escapeHTML(ent.title)}</span>
+              ${ent.duration_text ? `<span class="badge" style="direction:ltr;">${escapeHTML(ent.duration_text)}</span>` : ''}
+              ${!ent.selectable
+                ? `<span class="badge" style="background:#ffe4e6;border-color:#fda4af;color:#be123c;">${escapeHTML(ent.unavailable_reason || 'غير متاح')}</span>`
+                : (ent.already_in_library
+                    ? `<span class="badge pending-badge">موجود في مكتبتك</span>`
+                    : `<span class="badge" style="background:#dcfce7;border-color:#86efac;color:#166534;">جديد</span>`)}
+            </label>
+          `;
+        }).join('');
+        const selEl = document.getElementById('pl-selected-count');
+        if (selEl) selEl.textContent = String(playlistSelectedMap.filter(Boolean).length);
+      }
+
+      function renderPlaylistJobBanner() {
+        if (!playlistJobBannerEl) return;
+        if (!activeJobData) {
+          playlistJobBannerEl.classList.add('hidden');
+          playlistJobBannerEl.innerHTML = '';
+          return;
+        }
+        const job = activeJobData;
+        const total = Math.max(1, Number(job.total_count || 1));
+        const processed = Number(job.completed_count || 0) + Number(job.pending_count || 0) + Number(job.failed_count || 0);
+        const pct = Math.min(100, Math.round((processed / total) * 100));
+        const isRunning = job.status === 'running';
+        const chipsHTML = (job.items || []).map(it => {
+          let cls = '';
+          if (it.status === 'completed') cls = 'st-done';
+          else if (['trimming', 'transcribing', 'extracting'].includes(it.status)) cls = 'st-active';
+          else if (it.status === 'rate_limited_pending') cls = 'st-pending';
+          else if (it.status === 'failed' || it.status === 'cancelled') cls = 'st-fail';
+          return `<span class="job-chip ${cls}" title="${escapeHTML(it.error_message || it.stage_label)}">${escapeHTML(it.title)} • ${escapeHTML(it.stage_label || it.status)}</span>`;
+        }).join('');
+
+        playlistJobBannerEl.innerHTML = `
+          <div class="job-top">
+            <div>
+              <strong style="font-size:0.9rem;">📑 ${escapeHTML(job.playlist_title)}</strong>
+              <span class="badge" style="margin-right:6px;background:#1e293b;color:#22d3ee;border-color:#334155;">${processed} / ${total}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              ${isRunning
+                ? `<button type="button" id="btn-cancel-job" class="util-btn btn-del" ${job.cancel_requested ? 'disabled' : ''}>${job.cancel_requested ? '⏳ جاري الإيقاف...' : '⏹ إيقاف آمن'}</button>`
+                : `<button type="button" id="btn-dismiss-job" class="util-btn">✕ إخفاء</button>`}
+            </div>
+          </div>
+          <div style="font-size:0.78rem;color:#cbd5e1;font-weight:700;">
+            ${job.current_video_title ? `${escapeHTML(job.current_stage)} — ${escapeHTML(job.current_video_title)}` : escapeHTML(job.current_stage)}
+          </div>
+          <div class="job-progress-bar"><div class="job-progress-fill" style="width:${pct}%"></div></div>
+          <div class="job-items-grid">${chipsHTML}</div>
+        `;
+        playlistJobBannerEl.classList.remove('hidden');
+      }
+
+      function schedulePlaylistJobPoll(jobId) {
+        clearTimeout(playlistPollTimer);
+        if (!jobId) return;
+        playlistPollTimer = setTimeout(async () => {
+          try {
+            const res = await fetch(`/api/audio-trimmer/playlist-jobs/${jobId}`, { cache: 'no-store' });
+            if (!res.ok) return;
+            const job = await res.json();
+            activeJobData = job;
+            const key = `${job.completed_count}:${job.pending_count}:${job.failed_count}:${job.status}`;
+            if (key !== lastKnownJobCounterKey) {
+              lastKnownJobCounterKey = key;
+              await loadItems();
+            }
+            renderPlaylistJobBanner();
+            renderPendingResumeBanner();
+            if (job.status === 'running') {
+              schedulePlaylistJobPoll(job.id);
+            }
+          } catch (_) {
+            schedulePlaylistJobPoll(jobId);
+          }
+        }, 2000);
+      }
+
+      async function checkActivePlaylistJob() {
+        try {
+          const res = await fetch('/api/audio-trimmer/playlist-jobs/active', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.job && (data.has_active || data.job.status === 'running')) {
+            activeJobData = data.job;
+            lastKnownJobCounterKey = `${data.job.completed_count}:${data.job.pending_count}:${data.job.failed_count}:${data.job.status}`;
+            renderPlaylistJobBanner();
+            renderPendingResumeBanner();
+            schedulePlaylistJobPoll(data.job.id);
+          } else {
+            renderPendingResumeBanner();
+          }
+        } catch (_) {}
+      }
+
       function renderItemsList() {
         if (countBadgeEl) countBadgeEl.textContent = `${savedItems.length} ملف`;
+        renderPendingResumeBanner();
         if (savedItems.length === 0) {
           itemsListEl.innerHTML = '';
           emptyEl.classList.remove('hidden');
@@ -2877,26 +3377,17 @@
           return;
         }
 
+        const frontVocabBtn = e.target.closest('[data-card-vocab-btn]');
+        if (frontVocabBtn) {
+          const id = parseInt(frontVocabBtn.getAttribute('data-card-vocab-btn'), 10);
+          if (Number.isFinite(id)) await openVocabWithAutoPipeline(id);
+          return;
+        }
+
         const extractB2Btn = e.target.closest('[data-extract-b2-id]');
         if (extractB2Btn) {
           const id = parseInt(extractB2Btn.getAttribute('data-extract-b2-id'), 10);
-          const tr = transcriptCache.get(id);
-          const item = savedItems.find(x => Number(x.id) === id);
-          if (!tr || !tr.full_text) {
-            showToast('⚠️ قم بتفريغ النص الصوتي أولاً.');
-            return;
-          }
-          b2ExtractBusyIds.add(id);
-          renderItemsList();
-          try {
-            await extractVocabForAudioItem(id, tr.full_text, (item && item.title) || '', false);
-          } catch (err) {
-            closeB2Modal();
-            showToast(`⚠️ ${(err && err.message) || 'تعذر فرز كلمات B2+'}`, 4500);
-          } finally {
-            b2ExtractBusyIds.delete(id);
-            renderItemsList();
-          }
+          if (Number.isFinite(id)) await openVocabWithAutoPipeline(id);
           return;
         }
 
@@ -3312,8 +3803,169 @@
         }
       });
 
+      if (plChkTranscribeEl && plChkVocabEl) {
+        plChkTranscribeEl.addEventListener('change', () => {
+          const on = Boolean(plChkTranscribeEl.checked);
+          plChkVocabEl.disabled = !on;
+          if (!on) plChkVocabEl.checked = false;
+          if (plChkVocabLblEl) plChkVocabLblEl.classList.toggle('disabled', !on);
+        });
+      }
+
+      if (btnPreviewPlaylistEl) {
+        btnPreviewPlaylistEl.addEventListener('click', async () => {
+          const url = (playlistUrlEl && playlistUrlEl.value.trim()) || '';
+          if (!url) {
+            showToast('⚠️ الصق رابط قائمة تشغيل يوتيوب أولاً');
+            if (playlistUrlEl) playlistUrlEl.focus();
+            return;
+          }
+          btnPreviewPlaylistEl.disabled = true;
+          btnPreviewPlaylistEl.textContent = '⏳ جاري جلب القائمة...';
+          try {
+            const res = await fetch('/api/audio-trimmer/playlist-preview', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ url }),
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || `HTTP ${res.status}`);
+            }
+            playlistPreviewData = await res.json();
+            playlistSelectedMap = (playlistPreviewData.entries || []).map(e => Boolean(e.selectable && !e.already_in_library));
+            if (playlistPreviewWrapEl) playlistPreviewWrapEl.classList.remove('hidden');
+            renderPlaylistPreviewList();
+          } catch (err) {
+            showToast(`⚠️ ${(err && err.message) || 'تعذر معاينة القائمة'}`, 5000);
+          } finally {
+            btnPreviewPlaylistEl.disabled = false;
+            btnPreviewPlaylistEl.textContent = '🔍 عرض فيديوهات القائمة';
+          }
+        });
+      }
+
+      if (playlistPreviewListEl) {
+        playlistPreviewListEl.addEventListener('change', (e) => {
+          const cb = e.target.closest('[data-pl-idx]');
+          if (!cb) return;
+          const idx = parseInt(cb.getAttribute('data-pl-idx'), 10);
+          if (Number.isFinite(idx)) {
+            playlistSelectedMap[idx] = Boolean(cb.checked);
+            const selEl = document.getElementById('pl-selected-count');
+            if (selEl) selEl.textContent = String(playlistSelectedMap.filter(Boolean).length);
+          }
+        });
+      }
+      if (plSelNewEl) {
+        plSelNewEl.addEventListener('click', () => {
+          if (!playlistPreviewData) return;
+          playlistSelectedMap = (playlistPreviewData.entries || []).map(e => Boolean(e.selectable && !e.already_in_library));
+          renderPlaylistPreviewList();
+        });
+      }
+      if (plSelAllEl) {
+        plSelAllEl.addEventListener('click', () => {
+          if (!playlistPreviewData) return;
+          playlistSelectedMap = (playlistPreviewData.entries || []).map(e => Boolean(e.selectable));
+          renderPlaylistPreviewList();
+        });
+      }
+      if (plSelNoneEl) {
+        plSelNoneEl.addEventListener('click', () => {
+          if (!playlistPreviewData) return;
+          playlistSelectedMap = (playlistPreviewData.entries || []).map(() => false);
+          renderPlaylistPreviewList();
+        });
+      }
+
+      if (btnStartPlaylistJobEl) {
+        btnStartPlaylistJobEl.addEventListener('click', async () => {
+          if (!playlistPreviewData) return;
+          const chosen = (playlistPreviewData.entries || []).filter((e, i) => Boolean(e.selectable && playlistSelectedMap[i]));
+          if (chosen.length === 0) {
+            showToast('⚠️ اختر فيديو واحداً على الأقل للبدء.');
+            return;
+          }
+          btnStartPlaylistJobEl.disabled = true;
+          try {
+            const res = await fetch('/api/audio-trimmer/playlist-jobs', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                playlist_title: playlistPreviewData.playlist_title || 'قائمة تشغيل يوتيوب',
+                videos: chosen.map(v => ({ video_id: v.video_id, url: v.url, title: v.title })),
+                run_trim: true,
+                run_transcribe: Boolean(plChkTranscribeEl && plChkTranscribeEl.checked),
+                run_extract_vocab: Boolean(plChkVocabEl && plChkVocabEl.checked),
+                delete_raw_after_trim: Boolean(plChkDeleteRawEl && plChkDeleteRawEl.checked),
+                min_silence_sec: parseFloat(numMin.value || '2.0'),
+                keep_silence_sec: parseFloat(numKeep.value || '0.7'),
+                noise_db: parseInt(numDb.value || '-35', 10),
+              }),
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || `HTTP ${res.status}`);
+            }
+            activeJobData = await res.json();
+            lastKnownJobCounterKey = '';
+            renderPlaylistJobBanner();
+            renderPendingResumeBanner();
+            schedulePlaylistJobPoll(activeJobData.id);
+            showToast(`🚀 بدأت معالجة ${chosen.length} فيديو بالتتابع في الخلفية.`);
+          } catch (err) {
+            showToast(`⚠️ ${(err && err.message) || 'تعذر بدء المهمة'}`, 5000);
+          } finally {
+            btnStartPlaylistJobEl.disabled = false;
+          }
+        });
+      }
+
+      if (playlistJobBannerEl) {
+        playlistJobBannerEl.addEventListener('click', async (e) => {
+          if (e.target.closest('#btn-cancel-job') && activeJobData) {
+            try {
+              const res = await fetch(`/api/audio-trimmer/playlist-jobs/${activeJobData.id}/cancel`, { method: 'POST' });
+              if (res.ok) {
+                activeJobData = await res.json();
+                renderPlaylistJobBanner();
+                showToast('⏳ جاري الإيقاف الآمن بعد المقطع الحالي...');
+              }
+            } catch (_) {}
+          } else if (e.target.closest('#btn-dismiss-job')) {
+            activeJobData = null;
+            renderPlaylistJobBanner();
+          }
+        });
+      }
+
+      if (btnResumePendingEl) {
+        btnResumePendingEl.addEventListener('click', async () => {
+          btnResumePendingEl.disabled = true;
+          try {
+            const res = await fetch('/api/audio-trimmer/items/resume-pending', { method: 'POST' });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err.detail || `HTTP ${res.status}`);
+            }
+            activeJobData = await res.json();
+            lastKnownJobCounterKey = '';
+            renderPlaylistJobBanner();
+            renderPendingResumeBanner();
+            schedulePlaylistJobPoll(activeJobData.id);
+            showToast('▶ تم استكمال معالجة الملفات المعلقة في الخلفية.');
+          } catch (err) {
+            showToast(`⚠️ ${(err && err.message) || 'تعذر الاستكمال'}`, 4500);
+          } finally {
+            btnResumePendingEl.disabled = false;
+          }
+        });
+      }
+
       preloadCoachClipsStatus();
       loadItems();
+      checkActivePlaylistJob();
     })();
   </script>
 </body>

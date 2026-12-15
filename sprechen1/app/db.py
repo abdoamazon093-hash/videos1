@@ -179,6 +179,7 @@ def init_db() -> None:
         _ensure_trimmed_audio_table(conn)
         _ensure_trimmed_audio_transcripts_table(conn)
         _ensure_trimmed_audio_vocab_table(conn)
+        _ensure_playlist_jobs_tables(conn)
 
         # Backfill grammatical_case for any existing vocabulary rows
         backfill_grammatical_cases(conn)
@@ -524,10 +525,17 @@ def _ensure_trimmed_audio_table(conn: sqlite3.Connection) -> None:
             min_silence_sec REAL NOT NULL,
             keep_silence_sec REAL NOT NULL,
             noise_db INTEGER NOT NULL,
+            has_raw_file INTEGER NOT NULL DEFAULT 1,
+            pending_stage TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         )
         """
     )
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(trimmed_audio_files)").fetchall()}
+    if "has_raw_file" not in cols:
+        conn.execute("ALTER TABLE trimmed_audio_files ADD COLUMN has_raw_file INTEGER NOT NULL DEFAULT 1")
+    if "pending_stage" not in cols:
+        conn.execute("ALTER TABLE trimmed_audio_files ADD COLUMN pending_stage TEXT NOT NULL DEFAULT ''")
 
 
 def _ensure_trimmed_audio_transcripts_table(conn: sqlite3.Connection) -> None:
@@ -554,6 +562,51 @@ def _ensure_trimmed_audio_vocab_table(conn: sqlite3.Connection) -> None:
             items_json TEXT NOT NULL,
             provider TEXT NOT NULL,
             created_at TEXT NOT NULL
+        )
+        """
+    )
+
+
+def _ensure_playlist_jobs_tables(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS playlist_jobs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            playlist_title TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'running',
+            total_count INTEGER NOT NULL DEFAULT 0,
+            completed_count INTEGER NOT NULL DEFAULT 0,
+            failed_count INTEGER NOT NULL DEFAULT 0,
+            pending_count INTEGER NOT NULL DEFAULT 0,
+            run_trim INTEGER NOT NULL DEFAULT 1,
+            run_transcribe INTEGER NOT NULL DEFAULT 1,
+            run_extract_vocab INTEGER NOT NULL DEFAULT 1,
+            delete_raw_after_trim INTEGER NOT NULL DEFAULT 1,
+            min_silence_sec REAL NOT NULL DEFAULT 2.0,
+            keep_silence_sec REAL NOT NULL DEFAULT 0.7,
+            noise_db INTEGER NOT NULL DEFAULT -35,
+            current_video_title TEXT DEFAULT '',
+            current_stage TEXT DEFAULT '',
+            cancel_requested INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS playlist_job_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id INTEGER NOT NULL,
+            position INTEGER NOT NULL,
+            video_id TEXT NOT NULL,
+            url TEXT NOT NULL,
+            title TEXT NOT NULL,
+            audio_item_id INTEGER DEFAULT NULL,
+            status TEXT NOT NULL DEFAULT 'queued',
+            stage_label TEXT DEFAULT '',
+            error_message TEXT DEFAULT '',
+            updated_at TEXT NOT NULL
         )
         """
     )

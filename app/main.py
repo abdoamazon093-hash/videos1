@@ -167,6 +167,8 @@ async def forward_request(
         response_headers = dict(resp.headers)
         response_headers.pop("content-length", None)
         response_headers.pop("content-encoding", None)
+        if path.startswith("/api/audio-trimmer"):
+            response_headers["cache-control"] = "no-store, no-cache, must-revalidate, max-age=0"
 
         return Response(
             content=resp.content,
@@ -344,7 +346,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v71")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v72")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48"))
     de_coach_ver = _read_version_from_dir(COACH_DIR, "v57")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)

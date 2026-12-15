@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 6
-    assert "v71" in html
+    assert "v72" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v71"
+    assert client.get("/api/version").json()["current_tag"] == "v72"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,12 +213,12 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v71"',
-        'data-src="/coach/?v=v71"',
-        'data-src="/sentences/?v=v71"',
-        'data-src="/audio-trimmer/?v=v71"',
-        'data-src="/en/vocab/?v=v71"',
-        'data-src="/en/coach/?v=v71"',
+        'data-src="/vocab/?v=v72"',
+        'data-src="/coach/?v=v72"',
+        'data-src="/sentences/?v=v72"',
+        'data-src="/audio-trimmer/?v=v72"',
+        'data-src="/en/vocab/?v=v72"',
+        'data-src="/en/coach/?v=v72"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -242,8 +242,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v71"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v71"
+    assert launch_app.get_current_version() == "v72"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v72"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -396,4 +396,25 @@ def test_portal_rotation_pool_proxy_routes_and_no_cache(client):
         assert "no-store" in res_at_vpost.headers.get("cache-control", "")
         assert mock_fwd.await_args_list[18].kwargs["custom_path"] == "/api/audio-trimmer/items/1/extract-vocab"
         assert mock_fwd.await_args_list[18].kwargs["timeout_sec"] == 320.0
+
+        res_pl_prev = client.post("/vocab/api/audio-trimmer/playlist-preview", json={"url": "https://www.youtube.com/playlist?list=PL123456"})
+        assert res_pl_prev.status_code == 200
+        assert "no-store" in res_pl_prev.headers.get("cache-control", "")
+        assert mock_fwd.await_args_list[19].kwargs["custom_path"] == "/api/audio-trimmer/playlist-preview"
+
+        res_pl_start = client.post("/api/audio-trimmer/playlist-jobs", json={"videos": []})
+        assert res_pl_start.status_code == 200
+        assert "no-store" in res_pl_start.headers.get("cache-control", "")
+
+        res_pl_act = client.get("/vocab/api/audio-trimmer/playlist-jobs/active")
+        assert res_pl_act.status_code == 200
+        assert "no-store" in res_pl_act.headers.get("cache-control", "")
+
+        res_pl_can = client.post("/vocab/api/audio-trimmer/playlist-jobs/1/cancel")
+        assert res_pl_can.status_code == 200
+        assert "no-store" in res_pl_can.headers.get("cache-control", "")
+
+        res_pl_res = client.post("/vocab/api/audio-trimmer/items/resume-pending")
+        assert res_pl_res.status_code == 200
+        assert "no-store" in res_pl_res.headers.get("cache-control", "")
 

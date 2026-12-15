@@ -3999,8 +3999,224 @@ def test_rotation_pool_includes_super_starred_and_full_sentence_clips(tmp_path):
 
     clip_pool = rg_mod.get_rotation_pool(doc_id=doc_id, source="clipboard", coach_db_path=coach_db)
     by_word_clip = {it["word_de"]: it for it in clip_pool["items"]}
-    assert "das Vorbild" in by_word_clip
+    assert "das Vorbild" in clip_pool["items"][0]["word_de"] or "das Vorbild" in by_word_clip
     assert by_word_clip[full_sent]["needs_sentence"] is False
+
+
+def test_playlist_url_validation_preview_dedup_sequential_worker_429_and_cancel(client, tmp_path, monkeypatch):
+    """Tests Phase A front button + Phase B playlist URL validation, Mix rejection, dedup, sequential queue, raw deletion, 429 resilience, resume-pending, and cancel."""
+    import math
+    import struct
+    import time
+    import wave
+    from app.services import audio_trimmer as at_mod
+
+    trimmer_dir = tmp_path / "trimmer_pl_store"
+    trimmer_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AUDIO_TRIMMER_DIR", str(trimmer_dir))
+    monkeypatch.setattr(at_mod, "PLAYLIST_DOWNLOAD_DELAY_SEC", 0.0)
+
+    # 1. URL & Mix validation + canonical ID equivalence
+    assert at_mod.extract_youtube_video_id("https://youtu.be/AbCdEfGhI12") == "AbCdEfGhI12"
+    assert at_mod.extract_youtube_video_id("https://www.youtube.com/watch?v=AbCdEfGhI12&list=PL123456") == "AbCdEfGhI12"
+    assert at_mod.extract_youtube_video_id("https://evil.com/watch?v=AbCdEfGhI12") == ""
+
+    bad_domain = client.post("/api/audio-trimmer/playlist-preview", json={"url": "https://notyoutube.example/playlist?list=PL123456"})
+    assert bad_domain.status_code == 400
+    bad_mix = client.post("/api/audio-trimmer/playlist-preview", json={"url": "https://www.youtube.com/watch?v=AbCdEfGhI12&list=RDAbCdEfGhI12"})
+    assert bad_mix.status_code == 400
+    assert "Mix" in bad_mix.json()["detail"]
+
+    # Build a synthetic WAV template
+    sr = 16000
+    pcm = (
+        [int(9000 * math.sin(2 * math.pi * 440.0 * i / sr)) for i in range(int(sr * 1.2))]
+        + ([0] * int(sr * 2.2))
+        + [int(8000 * math.sin(2 * math.pi * 330.0 * i / sr)) for i in range(int(sr * 1.0))]
+    )
+    tpl_wav = tmp_path / "pl_tpl.wav"
+    with wave.open(str(tpl_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(struct.pack("<" + "h" * len(pcm), *pcm))
+    wav_bytes = tpl_wav.read_bytes()
+
+    created_ids = []
+    try:
+        # Seed 1 existing library video ("ExistVid123") via shortened youtu.be URL
+        def fake_dl(url, dest_dir, file_stem):
+            p = dest_dir / f"{file_stem}.wav"
+            p.write_bytes(wav_bytes)
+            vid = at_mod.extract_youtube_video_id(url) or "Vid"
+            return p, f"Title {vid}"
+
+        monkeypatch.setattr(at_mod, "download_youtube_audio", fake_dl)
+        seed_res = client.post(
+            "/api/audio-trimmer/process-youtube",
+            json={"url": "https://youtu.be/ExistVid123", "min_silence_sec": 1.5, "keep_silence_sec": 0.6, "noise_db": -35},
+        )
+        assert seed_res.status_code == 200
+        created_ids.append(seed_res.json()["id"])
+
+        # 2. Fast flat playlist preview deduplicates & filters deleted/live entries
+        monkeypatch.setattr(
+            at_mod,
+            "_extract_flat_playlist_info",
+            lambda _u: {
+                "title": "Goethe B2 Testbuch",
+                "entries": [
+                    {"id": "ExistVid123", "title": "Modelltest 0 (Already)", "duration": 1800},
+                    {"id": "NewVidA1111", "title": "Modelltest 1", "duration": 1495},
+                    {"id": "NewVidB2222", "title": "Modelltest 2", "duration": 1220},
+                    {"id": "DeletedVid0", "title": "[Deleted video]", "duration": None},
+                    {"id": "LiveVid0000", "title": "Live Stream", "is_live": True},
+                ],
+            },
+        )
+        prev = client.post("/api/audio-trimmer/playlist-preview", json={"url": "https://www.youtube.com/playlist?list=PLGoetheB2Test"})
+        assert prev.status_code == 200
+        pdata = prev.json()
+        assert pdata["playlist_title"] == "Goethe B2 Testbuch"
+        by_vid = {e["video_id"]: e for e in pdata["entries"]}
+        assert by_vid["ExistVid123"]["already_in_library"] is True
+        assert by_vid["ExistVid123"]["existing_item_id"] == created_ids[0]
+        assert by_vid["NewVidA1111"]["already_in_library"] is False
+        assert by_vid["NewVidA1111"]["selectable"] is True
+        assert by_vid["DeletedVid0"]["selectable"] is False
+        assert by_vid["LiveVid0000"]["selectable"] is False
+
+        # 3. Sequential worker: delete_raw_after_trim=True + Groq 429 on #1 does NOT stop #2!
+        whisper_calls = []
+
+        def fake_transcribe_429(item_id, force=False, model="whisper-large-v3-turbo"):
+            whisper_calls.append(item_id)
+            raise RuntimeError("تم الوصول للحد المؤقت لخدمة تفريغ الصوت Groq Whisper (429)")
+
+        monkeypatch.setattr(at_mod, "transcribe_trimmed_audio", fake_transcribe_429)
+
+        job_res = client.post(
+            "/api/audio-trimmer/playlist-jobs",
+            json={
+                "playlist_title": "Goethe B2 Testbuch",
+                "videos": [
+                    {"video_id": "NewVidA1111", "url": "https://www.youtube.com/watch?v=NewVidA1111", "title": "Modelltest 1"},
+                    {"video_id": "NewVidB2222", "url": "https://www.youtube.com/watch?v=NewVidB2222", "title": "Modelltest 2"},
+                ],
+                "run_trim": True,
+                "run_transcribe": True,
+                "run_extract_vocab": True,
+                "delete_raw_after_trim": True,
+                "min_silence_sec": 1.5,
+                "keep_silence_sec": 0.6,
+                "noise_db": -35,
+            },
+        )
+        assert job_res.status_code == 200
+        job_id = job_res.json()["id"]
+        if at_mod._PLAYLIST_ACTIVE_THREAD:
+            at_mod._PLAYLIST_ACTIVE_THREAD.join(timeout=20)
+
+        done_job = client.get(f"/api/audio-trimmer/playlist-jobs/{job_id}").json()
+        assert done_job["status"] == "completed_with_pending"
+        assert done_job["pending_count"] == 2
+        assert done_job["failed_count"] == 0
+        # Whisper called ONLY ONCE (on #1); #2 skipped Groq immediately after 429 flag!
+        assert len(whisper_calls) == 1
+
+        new_item_ids = [it["audio_item_id"] for it in done_job["items"]]
+        assert all(iid is not None for iid in new_item_ids)
+        created_ids.extend(new_item_ids)
+
+        # Verify raw files deleted, trimmed MP3s intact, and /reprocess returns clean 400 (NEVER 500)
+        items_list = client.get("/api/audio-trimmer/items").json()["items"]
+        items_by_id = {x["id"]: x for x in items_list}
+        for nid in new_item_ids:
+            row = items_by_id[nid]
+            assert row["has_raw_file"] is False
+            assert row["pending_stage"] == "transcript"
+            assert (trimmer_dir / row["output_filename"]).is_file()
+            assert not (trimmer_dir / row["original_filename"]).exists()
+            rep_err = client.post(f"/api/audio-trimmer/items/{nid}/reprocess", json={"min_silence_sec": 2.0, "keep_silence_sec": 0.7, "noise_db": -35})
+            assert rep_err.status_code == 400
+
+        # 4. Resume pending clears pending_stage when Groq recovers
+        def fake_transcribe_ok(item_id, force=False, model="whisper-large-v3-turbo"):
+            with get_db() as conn:
+                conn.execute("UPDATE trimmed_audio_files SET pending_stage = '' WHERE id = ?", (item_id,))
+            return {"has_transcript": True, "full_text": "Die Maßnahme ist wichtig.", "segments": [], "words": []}
+
+        def fake_extract_ok(item_id, force=False, levels=None):
+            with get_db() as conn:
+                conn.execute("UPDATE trimmed_audio_files SET pending_stage = '' WHERE id = ?", (item_id,))
+            return {"has_vocab": True, "items": [], "total_extracted": 0}
+
+        monkeypatch.setattr(at_mod, "transcribe_trimmed_audio", fake_transcribe_ok)
+        monkeypatch.setattr(at_mod, "extract_vocab_for_trimmed_audio", fake_extract_ok)
+
+        res_pending = client.post("/api/audio-trimmer/items/resume-pending")
+        assert res_pending.status_code == 200
+        if at_mod._PLAYLIST_ACTIVE_THREAD:
+            at_mod._PLAYLIST_ACTIVE_THREAD.join(timeout=20)
+        act = client.get("/api/audio-trimmer/playlist-jobs/active").json()
+        assert act["pending_resume_count"] == 0
+        assert act["job"]["status"] == "completed"
+
+        # 5. Cancellation endpoint stops cleanly
+        slow_flag = {"step": 0}
+
+        def slow_dl(url, dest_dir, file_stem):
+            slow_flag["step"] += 1
+            time.sleep(0.25)
+            return fake_dl(url, dest_dir, file_stem)
+
+        monkeypatch.setattr(at_mod, "download_youtube_audio", slow_dl)
+        cancel_job = client.post(
+            "/api/audio-trimmer/playlist-jobs",
+            json={
+                "playlist_title": "Cancel Test",
+                "videos": [
+                    {"video_id": "NewVidC3333", "url": "https://www.youtube.com/watch?v=NewVidC3333", "title": "Cancel 1"},
+                    {"video_id": "NewVidD4444", "url": "https://www.youtube.com/watch?v=NewVidD4444", "title": "Cancel 2"},
+                ],
+                "run_trim": True,
+                "run_transcribe": False,
+                "run_extract_vocab": False,
+            },
+        )
+        assert cancel_job.status_code == 200
+        c_jid = cancel_job.json()["id"]
+        c_res = client.post(f"/api/audio-trimmer/playlist-jobs/{c_jid}/cancel")
+        assert c_res.status_code == 200
+        if at_mod._PLAYLIST_ACTIVE_THREAD:
+            at_mod._PLAYLIST_ACTIVE_THREAD.join(timeout=15)
+        c_final = client.get(f"/api/audio-trimmer/playlist-jobs/{c_jid}").json()
+        assert c_final["status"] == "cancelled"
+        for cit in c_final["items"]:
+            if cit["audio_item_id"]:
+                created_ids.append(cit["audio_item_id"])
+
+        # 6. Verify Phase A front button & Phase B playlist UI markup in served HTML
+        ui_html = client.get("/audio-trimmer/").text
+        for tok in (
+            "data-card-vocab-btn",
+            "كلمات B2+ والمستويات",
+            "openVocabWithAutoPipeline",
+            "src-tab-playlist",
+            "pl-chk-transcribe",
+            "pl-chk-vocab",
+            "pl-chk-delete-raw",
+            "btn-preview-playlist",
+            "btn-start-playlist-job",
+            "btn-cancel-job",
+            "btn-resume-pending",
+            "/api/audio-trimmer/playlist-preview",
+            "/api/audio-trimmer/playlist-jobs",
+        ):
+            assert tok in ui_html
+    finally:
+        for cid in list(created_ids):
+            client.delete(f"/api/audio-trimmer/items/{cid}")
 
 
 

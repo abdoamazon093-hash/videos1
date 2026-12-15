@@ -9,22 +9,26 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 
 from app import config as app_config
 from app.db import (
+    _ensure_playlist_jobs_tables,
     _ensure_trimmed_audio_table,
     _ensure_trimmed_audio_transcripts_table,
     _ensure_trimmed_audio_vocab_table,
     get_db,
 )
 from app.services.b2_extractor import enrich_vocab_items_with_live_status, extract_b2_vocabulary
+from app.services.gemini_keys import GeminiRateLimitError
 from app.services.review_generator import _resolve_groq_api_key
 
 logger = logging.getLogger("audio_trimmer")
@@ -36,6 +40,12 @@ DEFAULT_WHISPER_MODEL = "whisper-large-v3-turbo"
 ALLOWED_WHISPER_MODELS = {"whisper-large-v3-turbo", "whisper-large-v3"}
 MAX_GROQ_AUDIO_BYTES = 24 * 1024 * 1024  # 24 MB safe under Groq 25 MB limit
 TRANSCRIPT_CHUNK_SEC = 900.0  # 15-minute chunking for very long recordings
+PLAYLIST_DOWNLOAD_DELAY_SEC = 4.0
+MAX_PLAYLIST_PREVIEW_ITEMS = 100
+_DISALLOWED_PLAYLIST_PREFIXES = ("RD", "LL", "WL", "FL")
+
+_PLAYLIST_JOB_LOCK = threading.Lock()
+_PLAYLIST_ACTIVE_THREAD: Optional[threading.Thread] = None
 
 ALLOWED_AUDIO_EXTENSIONS = {
     ".mp3",
@@ -370,6 +380,174 @@ def is_valid_youtube_url(url: str) -> bool:
         return False
 
 
+def extract_youtube_video_id(url: str) -> str:
+    raw = str(url or "").strip()
+    if not raw or not is_valid_youtube_url(raw):
+        return ""
+    try:
+        parsed = urlparse(raw)
+        host = (parsed.hostname or "").lower()
+        path = parsed.path or ""
+        if "youtu.be" in host:
+            seg = path.strip("/").split("/")[0] if path.strip("/") else ""
+            if re.fullmatch(r"[A-Za-z0-9_-]{11}", seg):
+                return seg
+        qs = parse_qs(parsed.query or "")
+        v_list = qs.get("v") or []
+        if v_list and re.fullmatch(r"[A-Za-z0-9_-]{11}", v_list[0].strip()):
+            return v_list[0].strip()
+        m = re.match(r"^/(?:shorts|live|embed|v)/([A-Za-z0-9_-]{11})(?:[/?#]|$)", path)
+        if m:
+            return m.group(1)
+    except Exception:
+        return ""
+    return ""
+
+
+def validate_youtube_playlist_url(url: str) -> str:
+    clean = str(url or "").strip()
+    if not is_valid_youtube_url(clean):
+        raise ValueError("رابط يوتيوب غير صالح. استخدم رابطاً رسمياً من youtube.com أو youtu.be")
+    parsed = urlparse(clean)
+    qs = parse_qs(parsed.query or "")
+    list_vals = qs.get("list") or []
+    list_id = str(list_vals[0] if list_vals else "").strip()
+    if not list_id:
+        raise ValueError("هذا الرابط لا يحتوي على معرّف قائمة تشغيل (list=...). استخدم رابط قائمة تشغيل من يوتيوب.")
+    upper_id = list_id.upper()
+    if any(upper_id.startswith(pref) for pref in _DISALLOWED_PLAYLIST_PREFIXES) or len(list_id) < 6:
+        raise ValueError("لا يمكن استيراد قوائم Mix التلقائية اللانهائية؛ استخدم رابط قائمة تشغيل حقيقية.")
+    return f"https://www.youtube.com/playlist?list={list_id}"
+
+
+def _format_duration_text(sec_val: Any) -> str:
+    try:
+        total = max(0, int(round(float(sec_val or 0))))
+    except Exception:
+        return ""
+    if total <= 0:
+        return ""
+    h = total // 3600
+    m = (total % 3600) // 60
+    s = total % 60
+    if h > 0:
+        return f"{h}:{m:02d}:{s:02d}"
+    return f"{m:02d}:{s:02d}"
+
+
+def _extract_flat_playlist_info(playlist_url: str) -> Dict[str, Any]:
+    try:
+        import yt_dlp  # type: ignore
+    except ImportError as exc:
+        raise RuntimeError("مكتبة yt-dlp غير مثبتة في البيئة الحالية.") from exc
+
+    ydl_opts = {
+        "extract_flat": "in_playlist",
+        "quiet": True,
+        "no_warnings": True,
+        "noprogress": True,
+        "playlistend": MAX_PLAYLIST_PREVIEW_ITEMS,
+        "socket_timeout": 25,
+        "retries": 1,
+    }
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(playlist_url, download=False)
+    if not isinstance(info, dict):
+        raise RuntimeError("تعذر قراءة بيانات قائمة التشغيل من يوتيوب.")
+    return info
+
+
+def preview_youtube_playlist(url: str) -> Dict[str, Any]:
+    normalized_url = validate_youtube_playlist_url(url)
+    try:
+        info = _extract_flat_playlist_info(normalized_url)
+    except ValueError:
+        raise
+    except Exception as exc:
+        msg = str(exc)
+        low = msg.lower()
+        if "private" in low or "unavailable" in low or "not exist" in low:
+            raise RuntimeError("قائمة التشغيل غير متاحة أو خاصة.") from exc
+        raise RuntimeError(f"تعذر معاينة قائمة التشغيل: {msg[:180]}") from exc
+
+    raw_entries = list(info.get("entries") or [])
+    playlist_title = " ".join(str(info.get("title") or "").split()) or "قائمة تشغيل يوتيوب"
+
+    existing_by_vid: Dict[str, int] = {}
+    with get_db() as conn:
+        _ensure_trimmed_audio_table(conn)
+        rows = conn.execute("SELECT id, source_url FROM trimmed_audio_files ORDER BY id DESC").fetchall()
+        for r in rows:
+            vid = extract_youtube_video_id(str(r["source_url"] or ""))
+            if vid and vid not in existing_by_vid:
+                existing_by_vid[vid] = int(r["id"])
+
+    seen_vids: set[str] = set()
+    entries: List[Dict[str, Any]] = []
+    for entry in raw_entries[:MAX_PLAYLIST_PREVIEW_ITEMS]:
+        if not isinstance(entry, dict):
+            continue
+        raw_url = str(entry.get("webpage_url") or entry.get("url") or "").strip()
+        vid = str(entry.get("id") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", vid):
+            vid = extract_youtube_video_id(raw_url)
+        if not vid and raw_url and re.fullmatch(r"[A-Za-z0-9_-]{11}", raw_url):
+            vid = raw_url
+        if not vid or vid in seen_vids:
+            continue
+        seen_vids.add(vid)
+
+        canonical_url = f"https://www.youtube.com/watch?v={vid}"
+        title = " ".join(str(entry.get("title") or "").split()) or f"Video {vid}"
+        low_title = title.lower()
+        avail = str(entry.get("availability") or "").lower()
+        live_status = str(entry.get("live_status") or "").lower()
+        is_live = bool(entry.get("is_live")) or live_status == "is_live"
+
+        selectable = True
+        unavailable_reason = ""
+        if (
+            "[deleted" in low_title
+            or "[private" in low_title
+            or "[unavailable" in low_title
+            or avail in ("private", "needs_auth", "subscriber_only", "unavailable")
+        ):
+            selectable = False
+            unavailable_reason = "فيديو محذوف أو خاص"
+        elif is_live:
+            selectable = False
+            unavailable_reason = "بث مباشر"
+
+        dur_raw = entry.get("duration")
+        try:
+            dur_sec = int(round(float(dur_raw))) if dur_raw is not None else 0
+        except Exception:
+            dur_sec = 0
+
+        existing_id = existing_by_vid.get(vid)
+        entries.append(
+            {
+                "video_id": vid,
+                "url": canonical_url,
+                "title": title,
+                "duration_sec": dur_sec,
+                "duration_text": _format_duration_text(dur_sec),
+                "selectable": selectable,
+                "unavailable_reason": unavailable_reason,
+                "already_in_library": existing_id is not None,
+                "existing_item_id": existing_id,
+            }
+        )
+
+    return {
+        "playlist_title": playlist_title,
+        "playlist_url": normalized_url,
+        "total_found": len(entries),
+        "capped_at_100": len(raw_entries) >= MAX_PLAYLIST_PREVIEW_ITEMS,
+        "entries": entries,
+    }
+
+
 def download_youtube_audio(url: str, dest_dir: Path, file_stem: str) -> Tuple[Path, str]:
     clean_url = str(url or "").strip()
     if not is_valid_youtube_url(clean_url):
@@ -413,16 +591,30 @@ def download_youtube_audio(url: str, dest_dir: Path, file_stem: str) -> Tuple[Pa
         raise RuntimeError(f"تعذر تحميل الصوت من يوتيوب: {msg[:180]}") from exc
 
 
-def _serialize_audio_row(row: Any) -> Dict[str, Any]:
+def _serialize_audio_row(
+    row: Any,
+    *,
+    has_transcript: bool = False,
+    has_vocab: bool = False,
+    vocab_count: int = 0,
+    storage_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
     orig_sec = float(row["original_duration_sec"])
     trim_sec = float(row["trimmed_duration_sec"])
     saved_sec = round(max(0.0, orig_sec - trim_sec), 2)
+    keys = row.keys() if hasattr(row, "keys") else ()
+    raw_flag = bool(row["has_raw_file"]) if "has_raw_file" in keys else True
+    orig_name = str(row["original_filename"] or "")
+    if raw_flag and storage_dir is not None and orig_name:
+        if not (storage_dir / orig_name).is_file():
+            raw_flag = False
+    pending_stage = str(row["pending_stage"] or "") if "pending_stage" in keys else ""
     return {
         "id": int(row["id"]),
         "title": str(row["title"]),
         "source_type": str(row["source_type"]),
         "source_url": str(row["source_url"] or ""),
-        "original_filename": str(row["original_filename"]),
+        "original_filename": orig_name,
         "output_filename": str(row["output_filename"]),
         "original_duration_sec": orig_sec,
         "trimmed_duration_sec": trim_sec,
@@ -431,30 +623,79 @@ def _serialize_audio_row(row: Any) -> Dict[str, Any]:
         "min_silence_sec": float(row["min_silence_sec"]),
         "keep_silence_sec": float(row["keep_silence_sec"]),
         "noise_db": int(row["noise_db"]),
+        "has_raw_file": raw_flag,
+        "pending_stage": pending_stage,
+        "has_transcript": bool(has_transcript),
+        "has_vocab": bool(has_vocab),
+        "vocab_count": int(vocab_count),
         "created_at": str(row["created_at"]),
     }
 
 
 def list_trimmed_audio_items() -> List[Dict[str, Any]]:
+    storage_dir = get_audio_trimmer_dir()
     with get_db() as conn:
         _ensure_trimmed_audio_table(conn)
+        _ensure_trimmed_audio_transcripts_table(conn)
+        _ensure_trimmed_audio_vocab_table(conn)
         rows = conn.execute(
             """
             SELECT * FROM trimmed_audio_files
             ORDER BY id DESC
             """
         ).fetchall()
-    return [_serialize_audio_row(r) for r in rows]
+        tr_ids = {
+            int(r[0])
+            for r in conn.execute("SELECT audio_item_id FROM trimmed_audio_transcripts").fetchall()
+        }
+        vocab_counts: Dict[int, int] = {}
+        for vr in conn.execute("SELECT audio_item_id, items_json FROM trimmed_audio_vocab").fetchall():
+            try:
+                vocab_counts[int(vr[0])] = len(json.loads(vr[1] or "[]"))
+            except Exception:
+                vocab_counts[int(vr[0])] = 0
+    return [
+        _serialize_audio_row(
+            r,
+            has_transcript=(int(r["id"]) in tr_ids),
+            has_vocab=(int(r["id"]) in vocab_counts),
+            vocab_count=vocab_counts.get(int(r["id"]), 0),
+            storage_dir=storage_dir,
+        )
+        for r in rows
+    ]
 
 
 def get_trimmed_audio_item(item_id: int) -> Optional[Dict[str, Any]]:
+    storage_dir = get_audio_trimmer_dir()
     with get_db() as conn:
         _ensure_trimmed_audio_table(conn)
+        _ensure_trimmed_audio_transcripts_table(conn)
+        _ensure_trimmed_audio_vocab_table(conn)
         row = conn.execute(
             "SELECT * FROM trimmed_audio_files WHERE id = ?",
             (item_id,),
         ).fetchone()
-    return _serialize_audio_row(row) if row else None
+        if not row:
+            return None
+        has_tr = bool(
+            conn.execute(
+                "SELECT 1 FROM trimmed_audio_transcripts WHERE audio_item_id = ?",
+                (item_id,),
+            ).fetchone()
+        )
+        vrow = conn.execute(
+            "SELECT items_json FROM trimmed_audio_vocab WHERE audio_item_id = ?",
+            (item_id,),
+        ).fetchone()
+        vcount = len(json.loads(vrow["items_json"] or "[]")) if vrow else 0
+    return _serialize_audio_row(
+        row,
+        has_transcript=has_tr,
+        has_vocab=(vrow is not None),
+        vocab_count=vcount,
+        storage_dir=storage_dir,
+    )
 
 
 def save_trimmed_audio_record(
@@ -591,6 +832,8 @@ def reprocess_trimmed_audio(
     existing = get_trimmed_audio_item(item_id)
     if not existing:
         raise KeyError(f"Trimmed audio item {item_id} not found")
+    if not existing.get("has_raw_file"):
+        raise ValueError("تم حذف الملف الخام لتوفير المساحة، لا يمكن إعادة القص لهذا الملف.")
 
     storage_dir = get_audio_trimmer_dir()
     orig_path = storage_dir / existing["original_filename"]
@@ -1012,6 +1255,7 @@ def transcribe_trimmed_audio(
         )
         if force:
             conn.execute("DELETE FROM trimmed_audio_vocab WHERE audio_item_id = ?", (item_id,))
+        conn.execute("UPDATE trimmed_audio_files SET pending_stage = '' WHERE id = ?", (item_id,))
         row = conn.execute(
             "SELECT * FROM trimmed_audio_transcripts WHERE audio_item_id = ?",
             (item_id,),
@@ -1089,8 +1333,594 @@ def extract_vocab_for_trimmed_audio(
                 now_iso,
             ),
         )
+        conn.execute("UPDATE trimmed_audio_files SET pending_stage = '' WHERE id = ?", (item_id,))
         row = conn.execute(
             "SELECT * FROM trimmed_audio_vocab WHERE audio_item_id = ?",
             (item_id,),
         ).fetchone()
     return _serialize_audio_vocab_row(row)
+
+
+# ============================================================================
+# Sequential Background Playlist Job Queue & Graceful 429 Resilience
+# ============================================================================
+
+def _is_rate_limit_msg(msg: str) -> bool:
+    low = str(msg or "").lower()
+    return "429" in low or "rate limit" in low or "rate_limit" in low or "الحد المؤقت" in msg
+
+
+def _count_pending_resume_items() -> int:
+    with get_db() as conn:
+        _ensure_trimmed_audio_table(conn)
+        row = conn.execute(
+            "SELECT COUNT(*) FROM trimmed_audio_files WHERE pending_stage IN ('transcript', 'vocab')"
+        ).fetchone()
+    return int(row[0] if row else 0)
+
+
+def _serialize_playlist_job(conn: Any, job_row: Any) -> Dict[str, Any]:
+    items_rows = conn.execute(
+        "SELECT * FROM playlist_job_items WHERE job_id = ? ORDER BY position ASC, id ASC",
+        (int(job_row["id"]),),
+    ).fetchall()
+    return {
+        "id": int(job_row["id"]),
+        "playlist_title": str(job_row["playlist_title"]),
+        "status": str(job_row["status"]),
+        "total_count": int(job_row["total_count"]),
+        "completed_count": int(job_row["completed_count"]),
+        "failed_count": int(job_row["failed_count"]),
+        "pending_count": int(job_row["pending_count"]),
+        "run_trim": bool(job_row["run_trim"]),
+        "run_transcribe": bool(job_row["run_transcribe"]),
+        "run_extract_vocab": bool(job_row["run_extract_vocab"]),
+        "delete_raw_after_trim": bool(job_row["delete_raw_after_trim"]),
+        "min_silence_sec": float(job_row["min_silence_sec"]),
+        "keep_silence_sec": float(job_row["keep_silence_sec"]),
+        "noise_db": int(job_row["noise_db"]),
+        "current_video_title": str(job_row["current_video_title"] or ""),
+        "current_stage": str(job_row["current_stage"] or ""),
+        "cancel_requested": bool(job_row["cancel_requested"]),
+        "created_at": str(job_row["created_at"]),
+        "updated_at": str(job_row["updated_at"]),
+        "items": [
+            {
+                "id": int(r["id"]),
+                "position": int(r["position"]),
+                "video_id": str(r["video_id"]),
+                "url": str(r["url"]),
+                "title": str(r["title"]),
+                "audio_item_id": int(r["audio_item_id"]) if r["audio_item_id"] is not None else None,
+                "status": str(r["status"]),
+                "stage_label": str(r["stage_label"] or ""),
+                "error_message": str(r["error_message"] or ""),
+                "updated_at": str(r["updated_at"]),
+            }
+            for r in items_rows
+        ],
+    }
+
+
+def _recover_stale_jobs_if_worker_dead(conn: Any) -> None:
+    global _PLAYLIST_ACTIVE_THREAD
+    if _PLAYLIST_ACTIVE_THREAD is not None and _PLAYLIST_ACTIVE_THREAD.is_alive():
+        return
+    running = conn.execute("SELECT id FROM playlist_jobs WHERE status = 'running'").fetchall()
+    if running:
+        now_iso = _utc_now_iso()
+        for jr in running:
+            jid = int(jr[0])
+            conn.execute(
+                "UPDATE playlist_jobs SET status = 'cancelled', current_stage = 'تم الإيقاف', updated_at = ? WHERE id = ?",
+                (now_iso, jid),
+            )
+            conn.execute(
+                "UPDATE playlist_job_items SET status = 'cancelled', stage_label = 'متوقف', updated_at = ? WHERE job_id = ? AND status IN ('queued', 'trimming', 'transcribing', 'extracting')",
+                (now_iso, jid),
+            )
+
+
+def get_playlist_job(job_id: int) -> Optional[Dict[str, Any]]:
+    with get_db() as conn:
+        _ensure_playlist_jobs_tables(conn)
+        row = conn.execute("SELECT * FROM playlist_jobs WHERE id = ?", (job_id,)).fetchone()
+        if not row:
+            return None
+        return _serialize_playlist_job(conn, row)
+
+
+def get_active_playlist_job_state() -> Dict[str, Any]:
+    with get_db() as conn:
+        _ensure_playlist_jobs_tables(conn)
+        _recover_stale_jobs_if_worker_dead(conn)
+        running_row = conn.execute(
+            "SELECT * FROM playlist_jobs WHERE status = 'running' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        target_row = running_row or conn.execute(
+            "SELECT * FROM playlist_jobs ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        job_data = _serialize_playlist_job(conn, target_row) if target_row else None
+    return {
+        "has_active": running_row is not None,
+        "job": job_data,
+        "pending_resume_count": _count_pending_resume_items(),
+    }
+
+
+def cancel_playlist_job(job_id: int) -> Dict[str, Any]:
+    with get_db() as conn:
+        _ensure_playlist_jobs_tables(conn)
+        row = conn.execute("SELECT * FROM playlist_jobs WHERE id = ?", (job_id,)).fetchone()
+        if not row:
+            raise KeyError(f"Playlist job {job_id} not found")
+        now_iso = _utc_now_iso()
+        conn.execute(
+            "UPDATE playlist_jobs SET cancel_requested = 1, current_stage = 'جاري الإيقاف الآمن...', updated_at = ? WHERE id = ?",
+            (now_iso, job_id),
+        )
+        updated = conn.execute("SELECT * FROM playlist_jobs WHERE id = ?", (job_id,)).fetchone()
+        return _serialize_playlist_job(conn, updated)
+
+
+def _is_job_cancelled(job_id: int) -> bool:
+    with get_db() as conn:
+        row = conn.execute("SELECT cancel_requested FROM playlist_jobs WHERE id = ?", (job_id,)).fetchone()
+        return bool(row and row["cancel_requested"])
+
+
+def _update_job_and_item(
+    job_id: int,
+    *,
+    job_fields: Optional[Dict[str, Any]] = None,
+    item_id: Optional[int] = None,
+    item_fields: Optional[Dict[str, Any]] = None,
+) -> None:
+    now_iso = _utc_now_iso()
+    with get_db() as conn:
+        if job_fields:
+            fields = dict(job_fields)
+            fields["updated_at"] = now_iso
+            assign = ", ".join(f"{k} = ?" for k in fields)
+            conn.execute(f"UPDATE playlist_jobs SET {assign} WHERE id = ?", [*fields.values(), job_id])
+        if item_id is not None and item_fields:
+            ifields = dict(item_fields)
+            ifields["updated_at"] = now_iso
+            assign = ", ".join(f"{k} = ?" for k in ifields)
+            conn.execute(f"UPDATE playlist_job_items SET {assign} WHERE id = ?", [*ifields.values(), item_id])
+
+
+def _run_playlist_job_worker(job_id: int) -> None:
+    try:
+        with get_db() as conn:
+            job_row = conn.execute("SELECT * FROM playlist_jobs WHERE id = ?", (job_id,)).fetchone()
+            if not job_row:
+                return
+            job_cfg = dict(job_row)
+            items = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT * FROM playlist_job_items WHERE job_id = ? ORDER BY position ASC, id ASC",
+                    (job_id,),
+                ).fetchall()
+            ]
+
+        run_trim = bool(job_cfg["run_trim"])
+        run_transcribe = bool(job_cfg["run_transcribe"])
+        run_extract_vocab = bool(job_cfg["run_extract_vocab"]) and run_transcribe
+        delete_raw = bool(job_cfg["delete_raw_after_trim"])
+        min_s = float(job_cfg["min_silence_sec"])
+        keep_s = float(job_cfg["keep_silence_sec"])
+        noise_db = int(job_cfg["noise_db"])
+
+        completed_cnt = 0
+        failed_cnt = 0
+        pending_cnt = 0
+        whisper_rate_limited = False
+        vocab_rate_limited = False
+        downloaded_any = False
+
+        for item in items:
+            item_row_id = int(item["id"])
+            title = str(item["title"])
+            url = str(item["url"])
+            audio_item_id = int(item["audio_item_id"]) if item["audio_item_id"] is not None else None
+
+            if _is_job_cancelled(job_id):
+                _update_job_and_item(
+                    job_id,
+                    item_id=item_row_id,
+                    item_fields={"status": "cancelled", "stage_label": "ملغي"},
+                )
+                continue
+
+            # Stage 1: Download & FFmpeg Silence Trim
+            if run_trim and audio_item_id is None:
+                if downloaded_any and PLAYLIST_DOWNLOAD_DELAY_SEC > 0:
+                    _update_job_and_item(
+                        job_id,
+                        job_fields={"current_video_title": title, "current_stage": "انتظار قصير لحماية التحميل..."},
+                        item_id=item_row_id,
+                        item_fields={"status": "trimming", "stage_label": "انتظار التحميل"},
+                    )
+                    waited = 0.0
+                    while waited < PLAYLIST_DOWNLOAD_DELAY_SEC:
+                        if _is_job_cancelled(job_id):
+                            break
+                        step = min(0.25, PLAYLIST_DOWNLOAD_DELAY_SEC - waited)
+                        time.sleep(step)
+                        waited += step
+                    if _is_job_cancelled(job_id):
+                        _update_job_and_item(
+                            job_id,
+                            item_id=item_row_id,
+                            item_fields={"status": "cancelled", "stage_label": "ملغي"},
+                        )
+                        continue
+
+                _update_job_and_item(
+                    job_id,
+                    job_fields={"current_video_title": title, "current_stage": "جاري التحميل وقص الصمت"},
+                    item_id=item_row_id,
+                    item_fields={"status": "trimming", "stage_label": "جاري القص"},
+                )
+                downloaded_any = True
+                try:
+                    created = process_youtube_audio(
+                        url=url,
+                        title=title,
+                        min_silence_sec=min_s,
+                        keep_silence_sec=keep_s,
+                        noise_db=noise_db,
+                    )
+                    audio_item_id = int(created["id"])
+                    if delete_raw:
+                        sdir = get_audio_trimmer_dir()
+                        out_p = sdir / created["output_filename"]
+                        raw_p = sdir / created["original_filename"]
+                        if out_p.is_file() and out_p.stat().st_size > 0:
+                            try:
+                                raw_p.unlink(missing_ok=True)
+                            except Exception:
+                                pass
+                            with get_db() as conn:
+                                conn.execute(
+                                    "UPDATE trimmed_audio_files SET has_raw_file = 0 WHERE id = ?",
+                                    (audio_item_id,),
+                                )
+                    _update_job_and_item(
+                        job_id,
+                        item_id=item_row_id,
+                        item_fields={"audio_item_id": audio_item_id},
+                    )
+                except Exception as exc:
+                    failed_cnt += 1
+                    _update_job_and_item(
+                        job_id,
+                        job_fields={"failed_count": failed_cnt},
+                        item_id=item_row_id,
+                        item_fields={"status": "failed", "stage_label": "خطأ في التحميل/القص", "error_message": str(exc)[:220]},
+                    )
+                    continue
+
+            if audio_item_id is None:
+                failed_cnt += 1
+                _update_job_and_item(
+                    job_id,
+                    job_fields={"failed_count": failed_cnt},
+                    item_id=item_row_id,
+                    item_fields={"status": "failed", "stage_label": "غير متاح", "error_message": "لم يتم إنشاء الملف الصوتي."},
+                )
+                continue
+
+            if _is_job_cancelled(job_id):
+                _update_job_and_item(
+                    job_id,
+                    item_id=item_row_id,
+                    item_fields={"status": "cancelled", "stage_label": "تم القص وأُلغيت المراحل التالية"},
+                )
+                continue
+
+            # Determine which stages this item still needs
+            need_transcribe = run_transcribe
+            need_vocab = run_extract_vocab
+            existing_tr = get_cached_transcript(audio_item_id) if need_transcribe else None
+            if existing_tr:
+                need_transcribe = False
+
+            # Stage 2: Groq Whisper Word-Level Transcript
+            if need_transcribe:
+                if whisper_rate_limited:
+                    pending_cnt += 1
+                    with get_db() as conn:
+                        conn.execute(
+                            "UPDATE trimmed_audio_files SET pending_stage = 'transcript' WHERE id = ?",
+                            (audio_item_id,),
+                        )
+                    _update_job_and_item(
+                        job_id,
+                        job_fields={"pending_count": pending_cnt},
+                        item_id=item_row_id,
+                        item_fields={
+                            "status": "rate_limited_pending",
+                            "stage_label": "جاهز للتفريغ لاحقاً",
+                            "error_message": "تم تجاوز حد Groq المؤقت — تم حفظ الصوت المقصوص واستمر التحميل.",
+                        },
+                    )
+                    continue
+
+                _update_job_and_item(
+                    job_id,
+                    job_fields={"current_video_title": title, "current_stage": "جاري تفريغ النص بالهايلايتر"},
+                    item_id=item_row_id,
+                    item_fields={"status": "transcribing", "stage_label": "جاري التفريغ"},
+                )
+                try:
+                    transcribe_trimmed_audio(audio_item_id, force=False)
+                except Exception as exc:
+                    msg = str(exc)
+                    if _is_rate_limit_msg(msg):
+                        whisper_rate_limited = True
+                        pending_cnt += 1
+                        with get_db() as conn:
+                            conn.execute(
+                                "UPDATE trimmed_audio_files SET pending_stage = 'transcript' WHERE id = ?",
+                                (audio_item_id,),
+                            )
+                        _update_job_and_item(
+                            job_id,
+                            job_fields={"pending_count": pending_cnt},
+                            item_id=item_row_id,
+                            item_fields={
+                                "status": "rate_limited_pending",
+                                "stage_label": "جاهز للتفريغ لاحقاً",
+                                "error_message": msg[:220],
+                            },
+                        )
+                    else:
+                        failed_cnt += 1
+                        _update_job_and_item(
+                            job_id,
+                            job_fields={"failed_count": failed_cnt},
+                            item_id=item_row_id,
+                            item_fields={"status": "failed", "stage_label": "خطأ في التفريغ", "error_message": msg[:220]},
+                        )
+                    continue
+
+            if _is_job_cancelled(job_id):
+                _update_job_and_item(
+                    job_id,
+                    item_id=item_row_id,
+                    item_fields={"status": "cancelled", "stage_label": "ملغي قبل استخراج الكلمات"},
+                )
+                continue
+
+            # Stage 3: High-Level Vocabulary Extraction (B1+/B2/C1)
+            if need_vocab:
+                existing_voc = get_cached_audio_vocab(audio_item_id)
+                if not existing_voc:
+                    if vocab_rate_limited:
+                        pending_cnt += 1
+                        with get_db() as conn:
+                            conn.execute(
+                                "UPDATE trimmed_audio_files SET pending_stage = 'vocab' WHERE id = ?",
+                                (audio_item_id,),
+                            )
+                        _update_job_and_item(
+                            job_id,
+                            job_fields={"pending_count": pending_cnt},
+                            item_id=item_row_id,
+                            item_fields={
+                                "status": "rate_limited_pending",
+                                "stage_label": "جاهز لاستخراج الكلمات لاحقاً",
+                                "error_message": "تم الوصول للحد المؤقت لاستخراج الكلمات.",
+                            },
+                        )
+                        continue
+
+                    _update_job_and_item(
+                        job_id,
+                        job_fields={"current_video_title": title, "current_stage": "جاري فرز كلمات B2+ والمستويات"},
+                        item_id=item_row_id,
+                        item_fields={"status": "extracting", "stage_label": "فرز الكلمات"},
+                    )
+                    try:
+                        extract_vocab_for_trimmed_audio(audio_item_id, force=False)
+                    except Exception as exc:
+                        msg = str(exc)
+                        if _is_rate_limit_msg(msg):
+                            vocab_rate_limited = True
+                            pending_cnt += 1
+                            with get_db() as conn:
+                                conn.execute(
+                                    "UPDATE trimmed_audio_files SET pending_stage = 'vocab' WHERE id = ?",
+                                    (audio_item_id,),
+                                )
+                            _update_job_and_item(
+                                job_id,
+                                job_fields={"pending_count": pending_cnt},
+                                item_id=item_row_id,
+                                item_fields={
+                                    "status": "rate_limited_pending",
+                                    "stage_label": "جاهز لاستخراج الكلمات لاحقاً",
+                                    "error_message": msg[:220],
+                                },
+                            )
+                        else:
+                            failed_cnt += 1
+                            _update_job_and_item(
+                                job_id,
+                                job_fields={"failed_count": failed_cnt},
+                                item_id=item_row_id,
+                                item_fields={"status": "failed", "stage_label": "خطأ في فرز الكلمات", "error_message": msg[:220]},
+                            )
+                        continue
+
+            completed_cnt += 1
+            _update_job_and_item(
+                job_id,
+                job_fields={"completed_count": completed_cnt},
+                item_id=item_row_id,
+                item_fields={"status": "completed", "stage_label": "مكتمل ✓"},
+            )
+
+        was_cancelled = _is_job_cancelled(job_id)
+        if was_cancelled:
+            final_status = "cancelled"
+            final_stage = "تم الإيقاف الآمن"
+        elif pending_cnt > 0:
+            final_status = "completed_with_pending"
+            final_stage = f"اكتمل القص مع {pending_cnt} ملف بانتظار الاستكمال"
+        else:
+            final_status = "completed"
+            final_stage = "اكتملت المعالجة ✓"
+
+        _update_job_and_item(
+            job_id,
+            job_fields={
+                "status": final_status,
+                "completed_count": completed_cnt,
+                "failed_count": failed_cnt,
+                "pending_count": pending_cnt,
+                "current_video_title": "",
+                "current_stage": final_stage,
+            },
+        )
+    except Exception as exc:
+        logger.exception("Playlist job %s crashed unexpectedly: %s", job_id, exc)
+        _update_job_and_item(
+            job_id,
+            job_fields={"status": "failed", "current_stage": f"خطأ غير متوقع: {str(exc)[:150]}"},
+        )
+
+
+def start_playlist_job(
+    *,
+    playlist_title: str,
+    videos: List[Dict[str, Any]],
+    run_trim: bool = True,
+    run_transcribe: bool = True,
+    run_extract_vocab: bool = True,
+    delete_raw_after_trim: bool = True,
+    min_silence_sec: float = 2.0,
+    keep_silence_sec: float = 0.7,
+    noise_db: int = -35,
+) -> Dict[str, Any]:
+    global _PLAYLIST_ACTIVE_THREAD
+    if not videos:
+        raise ValueError("يرجى اختيار فيديو واحد على الأقل من القائمة.")
+
+    clean_videos: List[Dict[str, Any]] = []
+    for idx, raw in enumerate(videos):
+        url = str((raw or {}).get("url") or "").strip()
+        if not is_valid_youtube_url(url):
+            raise ValueError(f"رابط غير صالح في القائمة: {url[:80]}")
+        vid = str((raw or {}).get("video_id") or "").strip() or extract_youtube_video_id(url) or f"v{idx}"
+        title = " ".join(str((raw or {}).get("title") or "").split()) or f"YouTube {vid}"
+        clean_videos.append(
+            {
+                "video_id": vid,
+                "url": url,
+                "title": title[:160],
+                "audio_item_id": raw.get("audio_item_id"),
+            }
+        )
+
+    min_s, keep_s, db = clamp_trim_params(min_silence_sec, keep_silence_sec, noise_db)
+    eff_transcribe = bool(run_transcribe)
+    eff_vocab = bool(run_extract_vocab) and eff_transcribe
+    clean_title = " ".join(str(playlist_title or "").split()) or "قائمة تشغيل يوتيوب"
+    now_iso = _utc_now_iso()
+
+    with _PLAYLIST_JOB_LOCK:
+        with get_db() as conn:
+            _ensure_playlist_jobs_tables(conn)
+            _recover_stale_jobs_if_worker_dead(conn)
+            active = conn.execute("SELECT id FROM playlist_jobs WHERE status = 'running' LIMIT 1").fetchone()
+            if active:
+                raise RuntimeError("توجد مهمة معالجة قائمة تشغيل قيد التنفيذ حالياً. انتظر انتهاءها أو أوقفها أولاً.")
+
+            cur = conn.execute(
+                """
+                INSERT INTO playlist_jobs (
+                    playlist_title, status, total_count, completed_count, failed_count, pending_count,
+                    run_trim, run_transcribe, run_extract_vocab, delete_raw_after_trim,
+                    min_silence_sec, keep_silence_sec, noise_db,
+                    current_video_title, current_stage, cancel_requested, created_at, updated_at
+                ) VALUES (?, 'running', ?, 0, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+                """,
+                (
+                    clean_title[:160],
+                    len(clean_videos),
+                    1 if run_trim else 0,
+                    1 if eff_transcribe else 0,
+                    1 if eff_vocab else 0,
+                    1 if delete_raw_after_trim else 0,
+                    min_s,
+                    keep_s,
+                    db,
+                    clean_videos[0]["title"],
+                    "بدء المهمة...",
+                    now_iso,
+                    now_iso,
+                ),
+            )
+            job_id = int(cur.lastrowid)
+            for pos, v in enumerate(clean_videos):
+                conn.execute(
+                    """
+                    INSERT INTO playlist_job_items (
+                        job_id, position, video_id, url, title, audio_item_id,
+                        status, stage_label, error_message, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'queued', 'في الانتظار', '', ?)
+                    """,
+                    (job_id, pos, v["video_id"], v["url"], v["title"], v.get("audio_item_id"), now_iso),
+                )
+            job_row = conn.execute("SELECT * FROM playlist_jobs WHERE id = ?", (job_id,)).fetchone()
+            job_snapshot = _serialize_playlist_job(conn, job_row)
+
+        t = threading.Thread(target=_run_playlist_job_worker, args=(job_id,), daemon=True, name=f"playlist-job-{job_id}")
+        _PLAYLIST_ACTIVE_THREAD = t
+        t.start()
+
+    return job_snapshot
+
+
+def start_resume_pending_job() -> Dict[str, Any]:
+    with get_db() as conn:
+        _ensure_trimmed_audio_table(conn)
+        rows = conn.execute(
+            """
+            SELECT id, title, source_url, pending_stage
+            FROM trimmed_audio_files
+            WHERE pending_stage IN ('transcript', 'vocab')
+            ORDER BY id ASC
+            """
+        ).fetchall()
+
+    if not rows:
+        raise ValueError("لا توجد ملفات معلقة لاستكمال التفريغ أو استخراج الكلمات.")
+
+    videos = []
+    for r in rows:
+        src_url = str(r["source_url"] or "").strip()
+        if not is_valid_youtube_url(src_url):
+            src_url = f"https://www.youtube.com/watch?v=local{int(r['id']):06d}"
+        vid = extract_youtube_video_id(src_url) or f"item{int(r['id'])}"
+        videos.append(
+            {
+                "video_id": vid,
+                "url": src_url,
+                "title": str(r["title"]),
+                "audio_item_id": int(r["id"]),
+            }
+        )
+
+    return start_playlist_job(
+        playlist_title="استكمال التفريغ والكلمات للملفات المعلقة",
+        videos=videos,
+        run_trim=False,
+        run_transcribe=True,
+        run_extract_vocab=True,
+        delete_raw_after_trim=False,
+    )

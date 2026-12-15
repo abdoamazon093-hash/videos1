@@ -4,7 +4,7 @@ import logging
 import re
 import uuid
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
@@ -14,16 +14,22 @@ from app.services.audio_trimmer import (
     ALLOWED_AUDIO_EXTENSIONS,
     DEFAULT_WHISPER_MODEL,
     MAX_UPLOAD_BYTES,
+    cancel_playlist_job,
     delete_trimmed_audio_item,
     extract_vocab_for_trimmed_audio,
+    get_active_playlist_job_state,
     get_audio_trimmer_dir,
     get_cached_audio_vocab,
     get_cached_transcript,
+    get_playlist_job,
     get_trimmed_audio_item,
     list_trimmed_audio_items,
+    preview_youtube_playlist,
     process_uploaded_audio,
     process_youtube_audio,
     reprocess_trimmed_audio,
+    start_playlist_job,
+    start_resume_pending_job,
     transcribe_trimmed_audio,
 )
 from app.services.gemini_keys import GeminiRateLimitError
@@ -54,6 +60,22 @@ class TranscribeRequest(BaseModel):
 class ExtractAudioVocabRequest(BaseModel):
     force: bool = False
     levels: Optional[List[str]] = None
+
+
+class PlaylistPreviewRequest(BaseModel):
+    url: str
+
+
+class PlaylistStartJobRequest(BaseModel):
+    playlist_title: Optional[str] = "قائمة تشغيل يوتيوب"
+    videos: List[Dict[str, Any]]
+    run_trim: bool = True
+    run_transcribe: bool = True
+    run_extract_vocab: bool = True
+    delete_raw_after_trim: bool = True
+    min_silence_sec: float = 2.0
+    keep_silence_sec: float = 0.7
+    noise_db: int = -35
 
 
 @router.get("/items")
@@ -277,3 +299,77 @@ def extract_audio_vocab_endpoint(item_id: int, req: Optional[ExtractAudioVocabRe
     except Exception as exc:
         logger.warning("Audio vocab extract failed for id=%s: %s", item_id, exc)
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/playlist-preview")
+def preview_youtube_playlist_endpoint(req: PlaylistPreviewRequest):
+    """Fast flat preview of a real YouTube playlist (capped at 100, rejects Mix playlists, deduplicates vs library)."""
+    try:
+        return preview_youtube_playlist(req.url)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as exc:
+        logger.warning("Playlist preview failed: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/playlist-jobs")
+def start_playlist_job_endpoint(req: PlaylistStartJobRequest):
+    """Starts a single sequential background batch job for selected playlist videos."""
+    try:
+        return start_playlist_job(
+            playlist_title=req.playlist_title or "قائمة تشغيل يوتيوب",
+            videos=req.videos,
+            run_trim=req.run_trim,
+            run_transcribe=req.run_transcribe,
+            run_extract_vocab=req.run_extract_vocab,
+            delete_raw_after_trim=req.delete_raw_after_trim,
+            min_silence_sec=req.min_silence_sec,
+            keep_silence_sec=req.keep_silence_sec,
+            noise_db=req.noise_db,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as conflict_exc:
+        raise HTTPException(status_code=409, detail=str(conflict_exc))
+    except Exception as exc:
+        logger.warning("Playlist job start failed: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@router.get("/playlist-jobs/active")
+def get_active_playlist_job_endpoint():
+    """Returns currently running (or most recent) playlist job and pending-resume count."""
+    return get_active_playlist_job_state()
+
+
+@router.get("/playlist-jobs/{job_id}")
+def get_playlist_job_endpoint(job_id: int):
+    """Returns live progress and per-video status for a specific playlist job."""
+    job = get_playlist_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="المهمة غير موجودة.")
+    return job
+
+
+@router.post("/playlist-jobs/{job_id}/cancel")
+def cancel_playlist_job_endpoint(job_id: int):
+    """Requests safe cancellation of an active playlist job after/before current step."""
+    try:
+        return cancel_playlist_job(job_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="المهمة غير موجودة.")
+
+
+@router.post("/items/resume-pending")
+def resume_pending_audio_items_endpoint():
+    """Queues all library items marked rate_limited_pending for sequential transcript/vocab completion."""
+    try:
+        return start_resume_pending_job()
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as conflict_exc:
+        raise HTTPException(status_code=409, detail=str(conflict_exc))
+    except Exception as exc:
+        logger.warning("Resume pending failed: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
