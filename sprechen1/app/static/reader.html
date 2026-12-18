@@ -1,0 +1,3093 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📖 القراءة والكتب — Interactive PDF &amp; Word Reader</title>
+  <link rel="stylesheet" href="/static/vendor/pdfjs/pdf_viewer.css">
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --indigo: #4f46e5;
+      --indigo-dark: #4338ca;
+      --sky: #0284c7;
+      --emerald: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --hl-yellow: rgba(254, 240, 138, 0.72);
+      --hl-green: rgba(134, 239, 172, 0.68);
+      --hl-pink: rgba(249, 168, 212, 0.68);
+      --hl-blue: rgba(147, 197, 253, 0.68);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    .font-ltr {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Layout Shell */
+    .reader-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+    }
+
+    /* Top Toolbar */
+    .reader-toolbar {
+      background: #0f172a;
+      color: #f8fafc;
+      border-bottom: 2px solid #6366f1;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      z-index: 60;
+      box-shadow: 0 2px 10px rgba(2, 6, 23, 0.22);
+      flex-shrink: 0;
+    }
+
+    .tb-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tb-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .tb-btn:hover:not(:disabled) {
+      background: #334155;
+      border-color: #64748b;
+      color: #ffffff;
+    }
+
+    .tb-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .tb-btn.active {
+      background: var(--indigo);
+      border-color: #818cf8;
+      color: #ffffff;
+    }
+
+    .tb-btn.tb-primary {
+      background: var(--indigo);
+      border-color: #818cf8;
+      color: #ffffff;
+    }
+
+    .tb-btn.tb-primary:hover:not(:disabled) {
+      background: var(--indigo-dark);
+    }
+
+    .book-title-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 240px;
+      padding: 3px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid #334155;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .book-title-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .type-badge {
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .type-badge.pdf { background: #ef4444; color: #fff; }
+    .type-badge.docx { background: #2563eb; color: #fff; }
+
+    .page-jump-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 0 7px;
+      height: 30px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .page-jump-input {
+      width: 54px;
+      height: 22px;
+      border: 1px solid #475569;
+      border-radius: 5px;
+      background: #0f172a;
+      color: #f8fafc;
+      text-align: center;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      outline: none;
+    }
+    .page-jump-input:focus { border-color: #818cf8; }
+
+    .pen-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 2px 6px;
+      height: 30px;
+    }
+
+    .pen-dot-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      padding: 0;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .pen-dot-btn:hover { transform: scale(1.1); }
+    .pen-dot-btn.active { border-color: #ffffff; box-shadow: 0 0 0 2px #818cf8; }
+    .pen-dot-none { background: #334155; color: #e2e8f0; width: auto; padding: 0 7px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; font-family: inherit; }
+    .pen-dot-yellow { background: #fde047; }
+    .pen-dot-green { background: #4ade80; }
+    .pen-dot-pink { background: #f472b6; }
+    .pen-dot-blue { background: #60a5fa; }
+
+    .hl-count-pill {
+      background: #fbbf24;
+      color: #0f172a;
+      font-size: 0.68rem;
+      font-weight: 900;
+      padding: 0 6px;
+      border-radius: 999px;
+    }
+
+    /* Main Workspace Body */
+    .reader-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Side Drawers (TOC & Highlights) */
+    .side-drawer {
+      width: 295px;
+      max-width: 85vw;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      z-index: 40;
+      flex-shrink: 0;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+    }
+
+    @media (max-width: 900px) {
+      .side-drawer {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        z-index: 75;
+      }
+      .side-drawer.drawer-left {
+        right: auto;
+        left: 0;
+      }
+    }
+
+    .drawer-header {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-soft);
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 0.84rem;
+    }
+
+    .drawer-close {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 6px;
+      width: 26px;
+      height: 26px;
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .drawer-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px;
+    }
+
+    /* TOC Items */
+    .toc-item-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      direction: ltr;
+      background: transparent;
+      border: none;
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-family: 'Inter', -apple-system, sans-serif;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #1e293b;
+      cursor: pointer;
+      line-height: 1.35;
+    }
+    .toc-item-btn:hover { background: #eef2ff; color: var(--indigo); }
+
+    /* Highlight Drawer Cards */
+    .hl-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-soft);
+      flex-wrap: wrap;
+    }
+    .hl-filter-pill {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hl-filter-pill.active {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+
+    .hl-page-group-hdr {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--indigo);
+      margin: 8px 0 5px;
+      padding-bottom: 3px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .hl-drawer-card {
+      background: #fff;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 7px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+      border-right: 4px solid #eab308;
+    }
+    .hl-drawer-card.color-yellow { border-right-color: #eab308; }
+    .hl-drawer-card.color-green { border-right-color: #22c55e; }
+    .hl-drawer-card.color-pink { border-right-color: #ec4899; }
+    .hl-drawer-card.color-blue { border-right-color: #3b82f6; }
+    .hl-drawer-card:hover {
+      border-color: var(--indigo);
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.12);
+    }
+
+    .hl-drawer-quote {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #0f172a;
+      line-height: 1.4;
+      margin-bottom: 6px;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .hl-drawer-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .mini-icon-btn {
+      border: 1px solid var(--border-soft);
+      background: var(--surface-alt);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-icon-btn:hover { background: #e2e8f0; }
+
+    /* Center Reading Viewport */
+    .reader-viewport {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      position: relative;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .scanned-notice {
+      max-width: 820px;
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* PDF Stage */
+    #pdf-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+
+    .pdfViewer .page {
+      margin: 0 auto 18px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16);
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      position: relative;
+    }
+
+    .pdfViewer .page .canvasWrapper {
+      position: relative;
+      z-index: 1;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+    }
+
+    .pdfViewer .page canvas {
+      display: block;
+    }
+
+    .pdfViewer .page .highlight-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+    }
+
+    .pdfViewer .page .textLayer {
+      z-index: 3 !important;
+    }
+
+    .hl-rect {
+      position: absolute;
+      border-radius: 3px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .hl-rect.hl-yellow { background: var(--hl-yellow); }
+    .hl-rect.hl-green { background: var(--hl-green); }
+    .hl-rect.hl-pink { background: var(--hl-pink); }
+    .hl-rect.hl-blue { background: var(--hl-blue); }
+
+    .hl-flash {
+      animation: hlPulse 1.5s ease-out;
+    }
+    @keyframes hlPulse {
+      0% { box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.75); }
+      100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+    }
+
+    /* DOCX Stage */
+    #docx-stage {
+      width: 100%;
+      max-width: 840px;
+      margin: 0 auto 30px;
+    }
+
+    .docx-paper {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.1);
+      padding: 34px 40px;
+      direction: ltr;
+      text-align: left;
+      font-family: 'Inter', 'Georgia', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 17px;
+      line-height: 1.72;
+      color: #1e293b;
+      user-select: text;
+      -webkit-user-select: text;
+      overflow-wrap: break-word;
+    }
+    @media (max-width: 640px) {
+      .docx-paper { padding: 20px 18px; }
+    }
+    .docx-paper h1, .docx-paper h2, .docx-paper h3, .docx-paper h4 {
+      color: #0f172a;
+      margin-top: 1.3em;
+      margin-bottom: 0.45em;
+      line-height: 1.3;
+    }
+    .docx-paper p { margin: 0 0 0.85em; }
+    .docx-paper ul, .docx-paper ol { padding-left: 1.5em; margin: 0 0 0.9em; }
+    .docx-paper table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1em 0;
+      font-size: 0.94em;
+    }
+    .docx-paper th, .docx-paper td {
+      border: 1px solid #cbd5e1;
+      padding: 7px 10px;
+      vertical-align: top;
+    }
+    .docx-paper th { background: #f1f5f9; font-weight: 700; }
+    .docx-paper img { max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0; }
+    .docx-paper blockquote {
+      margin: 0.9em 0;
+      padding: 8px 14px;
+      border-left: 4px solid #6366f1;
+      background: #f8fafc;
+    }
+
+    mark.docx-hl {
+      border-radius: 3px;
+      padding: 0 1px;
+      color: inherit;
+      cursor: pointer;
+    }
+    mark.docx-hl.hl-yellow { background: var(--hl-yellow); }
+    mark.docx-hl.hl-green { background: var(--hl-green); }
+    mark.docx-hl.hl-pink { background: var(--hl-pink); }
+    mark.docx-hl.hl-blue { background: var(--hl-blue); }
+
+    /* Library & Upload Overlay / Start Screen */
+    .library-overlay {
+      position: absolute;
+      inset: 0;
+      background: var(--bg);
+      z-index: 55;
+      overflow-y: auto;
+      padding: 20px 14px 50px;
+    }
+
+    .library-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .lib-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    .dropzone {
+      border: 2px dashed #818cf8;
+      border-radius: 12px;
+      background: #eef2ff;
+      padding: 22px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .dropzone.dragover {
+      background: #e0e7ff;
+      border-color: var(--indigo);
+    }
+
+    .upload-form-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .title-input {
+      flex: 1;
+      min-width: 200px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      outline: none;
+    }
+    .title-input:focus { border-color: var(--indigo); }
+
+    .upload-progress-wrap {
+      margin-top: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      height: 12px;
+      overflow: hidden;
+    }
+    .upload-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4f46e5, #06b6d4);
+      transition: width 0.15s ease;
+    }
+
+    .books-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 12px;
+    }
+
+    .book-card {
+      background: #fff;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .book-card.active-book {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+    }
+
+    .book-card-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: #0f172a;
+      word-break: break-word;
+    }
+    .book-card-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 600;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .book-card-actions {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .btn-solid {
+      border: none;
+      border-radius: 8px;
+      height: 33px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn-indigo { background: var(--indigo); color: #fff; }
+    .btn-indigo:hover { background: var(--indigo-dark); }
+    .btn-danger-soft { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+    .btn-danger-soft:hover { background: #ffe4e6; }
+
+    /* Floating Interactive Popover */
+    .reader-popover {
+      position: fixed;
+      z-index: 950;
+      width: 345px;
+      max-width: calc(100vw - 20px);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 18px 42px rgba(2, 6, 23, 0.48);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      direction: rtl;
+    }
+
+    .pop-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 7px;
+    }
+    .pop-word {
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: #f8fafc;
+      word-break: break-word;
+    }
+    .pop-snippet {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      max-height: 54px;
+      overflow: hidden;
+      line-height: 1.35;
+    }
+    .pop-close {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      width: 24px;
+      height: 24px;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-weight: 800;
+    }
+
+    .pop-meaning-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+    .pop-meaning-main {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: #38bdf8;
+    }
+    .pop-meaning-sub {
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      margin-top: 4px;
+    }
+    .pop-provider-tag {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.25);
+      color: #c7d2fe;
+    }
+
+    .pop-hl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 9px;
+      padding: 5px 9px;
+    }
+    .pop-hl-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .pop-color-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .pop-color-dot:hover { transform: scale(1.14); border-color: #ffffff; }
+    .pop-color-dot.active { border-color: #ffffff; box-shadow: 0 0 0 2px #818cf8; }
+
+    .pop-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pop-btn {
+      flex: 1 1 auto;
+      min-height: 31px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .pop-btn:hover:not(:disabled) { background: #334155; }
+    .pop-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .pop-btn.btn-tts { background: #0284c7; border-color: #38bdf8; }
+    .pop-btn.btn-translate { background: #4f46e5; border-color: #818cf8; }
+    .pop-btn.btn-clip { background: #0f766e; border-color: #14b8a6; }
+    .pop-btn.btn-special { background: #b45309; border-color: #f59e0b; }
+    .pop-btn.btn-delete { background: #9f1239; border-color: #fb7185; }
+    .pop-btn.is-saved { background: #065f46; border-color: #34d399; }
+
+    /* Toast */
+    .reader-toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1100;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #818cf8;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      box-shadow: 0 10px 26px rgba(2, 6, 23, 0.35);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="reader-shell">
+    <!-- Top Reader Toolbar -->
+    <header class="reader-toolbar">
+      <div class="tb-group">
+        <button id="btn-open-library" type="button" class="tb-btn tb-primary" title="مكتبتي ورفع ملف جديد">📚 مكتبتي</button>
+        <div id="active-book-pill" class="book-title-pill hidden">
+          <span id="active-book-type" class="type-badge pdf">PDF</span>
+          <span id="active-book-title" class="book-title-text">كتاب</span>
+        </div>
+        <button id="btn-toggle-toc" type="button" class="tb-btn hidden" title="فهرس الكتاب">☰ الفهرس</button>
+      </div>
+
+      <div id="pdf-nav-group" class="tb-group hidden">
+        <button id="btn-prev-page" type="button" class="tb-btn" title="الصفحة السابقة (ArrowLeft)">◀ السابقة</button>
+        <div class="page-jump-wrap">
+          <span>صفحة</span>
+          <input id="page-jump-input" class="page-jump-input" type="number" min="1" value="1" aria-label="رقم الصفحة">
+          <span id="page-total-label">/ 1</span>
+        </div>
+        <button id="btn-next-page" type="button" class="tb-btn" title="الصفحة التالية (ArrowRight)">التالية ▶</button>
+      </div>
+
+      <div id="reader-tools-group" class="tb-group hidden">
+        <div class="tb-group" style="gap:3px;">
+          <button id="btn-zoom-out" type="button" class="tb-btn" title="تصغير">−</button>
+          <span id="zoom-pct-label" class="tb-btn" style="cursor:default; min-width:54px;">100%</span>
+          <button id="btn-zoom-in" type="button" class="tb-btn" title="تكبير">+</button>
+          <button id="btn-fit-width" type="button" class="tb-btn" title="ملائمة عرض الصفحة">ملائمة العرض</button>
+        </div>
+
+        <div class="pen-bar" title="وضع التظليل الفوري عند تحديد النص">
+          <span style="font-size:0.7rem; color:#94a3b8; font-weight:700;">🖍️</span>
+          <button type="button" class="pen-dot-btn pen-dot-none active" data-pen-mode="" title="وضع التحديد العادي (فتح نافذة الترجمة والتظليل)">تحديد</button>
+          <button type="button" class="pen-dot-btn pen-dot-yellow" data-pen-mode="yellow" title="تظليل أصفر فوري عند السحب"></button>
+          <button type="button" class="pen-dot-btn pen-dot-green" data-pen-mode="green" title="تظليل أخضر فوري عند السحب"></button>
+          <button type="button" class="pen-dot-btn pen-dot-pink" data-pen-mode="pink" title="تظليل وردي فوري عند السحب"></button>
+          <button type="button" class="pen-dot-btn pen-dot-blue" data-pen-mode="blue" title="تظليل أزرق فوري عند السحب"></button>
+        </div>
+
+        <button id="btn-auto-tts" type="button" class="tb-btn" title="نطق تلقائي للكلمة عند الضغط عليها">🔊 تلقائي</button>
+        <button id="btn-toggle-highlights" type="button" class="tb-btn" title="عرض كل التظليلات المحفوظة في الكتاب">
+          🖍️ الهايلايتر <span id="highlights-count-badge" class="hl-count-pill">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <div class="reader-body">
+      <!-- TOC / Outline Drawer -->
+      <aside id="toc-drawer" class="side-drawer hidden" aria-label="فهرس الكتاب">
+        <div class="drawer-header">
+          <span>☰ فهرس الكتاب</span>
+          <button id="btn-close-toc" type="button" class="drawer-close" aria-label="إغلاق الفهرس">✕</button>
+        </div>
+        <div id="toc-list" class="drawer-scroll"></div>
+      </aside>
+
+      <!-- Document Reading Viewport -->
+      <main id="reader-viewport" class="reader-viewport">
+        <div id="scanned-page-banner" class="scanned-notice hidden">
+          ⚠️ هذه الصفحة صورة بدون طبقة نصية (اسكانر) — التحديد والترجمة تعمل على الصفحات النصية فقط.
+        </div>
+
+        <div id="pdf-stage" class="hidden">
+          <div id="pdf-viewer-root" class="pdfViewer">
+            <div id="pdf-page-box" class="page">
+              <div class="canvasWrapper">
+                <canvas id="pdf-canvas"></canvas>
+              </div>
+              <div id="pdf-highlight-layer" class="highlight-layer"></div>
+              <div id="pdf-text-layer" class="textLayer"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="docx-stage" class="hidden">
+          <article id="docx-content" class="docx-paper"></article>
+        </div>
+      </main>
+
+      <!-- Highlights Drawer -->
+      <aside id="highlights-drawer" class="side-drawer drawer-left hidden" aria-label="التظليلات المحفوظة">
+        <div class="drawer-header">
+          <span>🖍️ التظليلات (<span id="hl-drawer-total">0</span>)</span>
+          <button id="btn-close-highlights" type="button" class="drawer-close" aria-label="إغلاق التظليلات">✕</button>
+        </div>
+        <div class="hl-filter-row" id="hl-color-filters">
+          <button type="button" class="hl-filter-pill active" data-hl-filter="all">الكل</button>
+          <button type="button" class="hl-filter-pill" data-hl-filter="yellow">🟡</button>
+          <button type="button" class="hl-filter-pill" data-hl-filter="green">🟢</button>
+          <button type="button" class="hl-filter-pill" data-hl-filter="pink">🩷</button>
+          <button type="button" class="hl-filter-pill" data-hl-filter="blue">🔵</button>
+        </div>
+        <div id="hl-drawer-list" class="drawer-scroll"></div>
+      </aside>
+
+      <!-- Library & Upload Start Screen / Overlay -->
+      <section id="library-overlay" class="library-overlay">
+        <div class="library-inner">
+          <div class="lib-card">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <div>
+                <h2 style="margin:0; font-size:1.05rem; font-weight:900;">📖 مكتبة الكتب والمستندات التفاعلية (PDF &amp; Word .docx)</h2>
+                <div style="font-size:0.78rem; color:var(--muted); font-weight:600;">
+                  تصفح الكتب الكبيرة (1,500+ صفحة) بسرعة فائقة • ضغطة على أي كلمة للترجمة والنطق • تظليل دائم متعدد الألوان • ترجمة فورية للفقرات • مزامنة مع الحافظة
+                </div>
+              </div>
+              <button id="btn-close-library" type="button" class="tb-btn tb-primary hidden">📖 العودة للكتاب المفتوح</button>
+            </div>
+
+            <div id="upload-dropzone" class="dropzone">
+              <div style="font-size:1.5rem; margin-bottom:4px;">📄 ➕ 📚</div>
+              <div style="font-weight:800; font-size:0.9rem; color:#1e1b4b;">اسحب وأفلت ملف PDF أو Word (.docx) هنا — أو اضغط لاختيار ملف</div>
+              <div style="font-size:0.75rem; color:#4338ca; font-weight:600; margin-top:3px;">يدعم الكتب الكبيرة حتى 500 ميجابايت مع تحميل الصفحات عند الطلب</div>
+              <input id="file-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden">
+            </div>
+
+            <div class="upload-form-row">
+              <input id="upload-title-input" type="text" class="title-input" placeholder="عنوان اختياري للكتاب (اكتبه هنا قبل اختيار الملف)">
+              <button id="btn-choose-file" type="button" class="btn-solid btn-indigo">📤 اختيار ورفع ملف</button>
+            </div>
+
+            <div id="upload-progress-box" class="hidden">
+              <div class="upload-progress-wrap">
+                <div id="upload-progress-bar" class="upload-progress-bar"></div>
+              </div>
+              <div id="upload-progress-text" style="font-size:0.76rem; font-weight:700; color:#4338ca; margin-top:5px;">جاري الرفع...</div>
+            </div>
+          </div>
+
+          <div class="lib-card">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+              <h3 style="margin:0; font-size:0.94rem; font-weight:900;">📚 الكتب والملفات المحفوظة (<span id="books-total-count">0</span>)</h3>
+              <button id="btn-refresh-library" type="button" class="mini-icon-btn">🔄 تحديث</button>
+            </div>
+            <div id="books-list-container" class="books-grid"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Interactive Floating Popover -->
+  <div id="reader-popover" class="reader-popover hidden" role="dialog" aria-live="polite"></div>
+
+  <!-- Toast -->
+  <div id="reader-toast" class="reader-toast hidden"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const LAST_DOC_STORAGE_KEY = 'reader_last_doc_id_v1';
+      const AUTO_TTS_STORAGE_KEY = 'reader_auto_tts_v1';
+
+      // DOM References
+      const btnOpenLibrary = document.getElementById('btn-open-library');
+      const btnCloseLibrary = document.getElementById('btn-close-library');
+      const libraryOverlay = document.getElementById('library-overlay');
+      const uploadDropzone = document.getElementById('upload-dropzone');
+      const fileInput = document.getElementById('file-input');
+      const uploadTitleInput = document.getElementById('upload-title-input');
+      const btnChooseFile = document.getElementById('btn-choose-file');
+      const uploadProgressBox = document.getElementById('upload-progress-box');
+      const uploadProgressBar = document.getElementById('upload-progress-bar');
+      const uploadProgressText = document.getElementById('upload-progress-text');
+      const booksListContainer = document.getElementById('books-list-container');
+      const booksTotalCount = document.getElementById('books-total-count');
+      const btnRefreshLibrary = document.getElementById('btn-refresh-library');
+
+      const activeBookPill = document.getElementById('active-book-pill');
+      const activeBookType = document.getElementById('active-book-type');
+      const activeBookTitle = document.getElementById('active-book-title');
+      const btnToggleToc = document.getElementById('btn-toggle-toc');
+      const btnCloseToc = document.getElementById('btn-close-toc');
+      const tocDrawer = document.getElementById('toc-drawer');
+      const tocListEl = document.getElementById('toc-list');
+
+      const pdfNavGroup = document.getElementById('pdf-nav-group');
+      const btnPrevPage = document.getElementById('btn-prev-page');
+      const btnNextPage = document.getElementById('btn-next-page');
+      const pageJumpInput = document.getElementById('page-jump-input');
+      const pageTotalLabel = document.getElementById('page-total-label');
+
+      const readerToolsGroup = document.getElementById('reader-tools-group');
+      const btnZoomOut = document.getElementById('btn-zoom-out');
+      const zoomPctLabel = document.getElementById('zoom-pct-label');
+      const btnZoomIn = document.getElementById('btn-zoom-in');
+      const btnFitWidth = document.getElementById('btn-fit-width');
+      const btnAutoTts = document.getElementById('btn-auto-tts');
+      const btnToggleHighlights = document.getElementById('btn-toggle-highlights');
+      const highlightsCountBadge = document.getElementById('highlights-count-badge');
+
+      const highlightsDrawer = document.getElementById('highlights-drawer');
+      const btnCloseHighlights = document.getElementById('btn-close-highlights');
+      const hlDrawerTotal = document.getElementById('hl-drawer-total');
+      const hlColorFilters = document.getElementById('hl-color-filters');
+      const hlDrawerList = document.getElementById('hl-drawer-list');
+
+      const readerViewport = document.getElementById('reader-viewport');
+      const scannedPageBanner = document.getElementById('scanned-page-banner');
+      const pdfStage = document.getElementById('pdf-stage');
+      const pdfPageBox = document.getElementById('pdf-page-box');
+      const pdfCanvas = document.getElementById('pdf-canvas');
+      const pdfHighlightLayer = document.getElementById('pdf-highlight-layer');
+      const pdfTextLayer = document.getElementById('pdf-text-layer');
+      const docxStage = document.getElementById('docx-stage');
+      const docxContent = document.getElementById('docx-content');
+
+      const readerPopover = document.getElementById('reader-popover');
+      const readerToast = document.getElementById('reader-toast');
+
+      // State
+      let pdfjsLib = null;
+      let booksList = [];
+      let currentDoc = null;
+      let pdfDocProxy = null;
+      let pdfOutlineItems = [];
+      let currentPage = 1;
+      let currentZoom = 1.0;
+      let fitWidthActive = true;
+      let activePenColor = '';
+      let autoTtsEnabled = false;
+      try { autoTtsEnabled = localStorage.getItem(AUTO_TTS_STORAGE_KEY) === '1'; } catch (_) {}
+
+      let highlightsList = [];
+      let hlFilterColor = 'all';
+      let currentPagePlainText = '';
+      let renderGeneration = 0;
+      let activeRenderTask = null;
+      let activeTextLayerTask = null;
+      let stateSaveTimer = null;
+      let toastTimer = null;
+      let lastSelectionHandledAt = 0;
+
+      let popoverState = null;
+      const wordTranslationCache = new Map();
+      const passageTranslationCache = new Map();
+      const savedClipsStatusMap = new Map();
+
+      let activeAudio = null;
+      let audioSeqToken = 0;
+
+      function escHtml(val) {
+        return String(val ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg, durationMs = 2600) {
+        if (!readerToast) return;
+        readerToast.textContent = String(msg || '');
+        readerToast.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          readerToast.classList.add('hidden');
+        }, durationMs);
+      }
+
+      function formatBytes(bytes) {
+        const b = Number(bytes || 0);
+        if (b < 1024) return `${b} B`;
+        if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+        return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+      }
+
+      let portalZoomScale = 1.0;
+
+      function applyPortalZoom(pct) {
+        const clamped = Math.max(70, Math.min(150, parseInt(pct, 10) || 100));
+        portalZoomScale = clamped / 100;
+        document.documentElement.style.zoom = String(portalZoomScale);
+      }
+      try {
+        const savedPortalZoom = localStorage.getItem('videos1_zoom_pct_v1');
+        if (savedPortalZoom) applyPortalZoom(savedPortalZoom);
+      } catch (_) {}
+
+      function syncAutoTtsUI() {
+        if (btnAutoTts) btnAutoTts.classList.toggle('active', autoTtsEnabled);
+      }
+      syncAutoTtsUI();
+
+      // ======================================================================
+      // Audio / Local Disk-Cached TTS (ZERO LLM calls)
+      // ======================================================================
+
+      function stopAllAudio() {
+        audioSeqToken += 1;
+        if (activeAudio) {
+          try { activeAudio.pause(); activeAudio.src = ''; } catch (_) {}
+          activeAudio = null;
+        }
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+        if (popoverState && popoverState.ttsPlaying) {
+          popoverState.ttsPlaying = false;
+          renderPopover();
+        }
+      }
+
+      function splitTextForTts(text, maxLen = 400) {
+        const clean = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return [];
+        if (clean.length <= maxLen) return [clean];
+        const parts = clean.split(/(?<=[.!?؛;])\s+/);
+        const out = [];
+        let buf = '';
+        for (const p of parts) {
+          if (!p) continue;
+          if (p.length > maxLen) {
+            for (const w of p.split(' ')) {
+              const cand = buf ? `${buf} ${w}` : w;
+              if (cand.length <= maxLen) buf = cand;
+              else {
+                if (buf) out.push(buf);
+                buf = w.slice(0, maxLen);
+              }
+            }
+          } else {
+            const cand = buf ? `${buf} ${p}` : p;
+            if (cand.length <= maxLen) buf = cand;
+            else {
+              if (buf) out.push(buf);
+              buf = p;
+            }
+          }
+        }
+        if (buf) out.push(buf);
+        return out;
+      }
+
+      function playSingleTtsSegment(text, myToken) {
+        return new Promise((resolve) => {
+          const clean = String(text || '').trim();
+          if (!clean || myToken !== audioSeqToken) {
+            resolve(false);
+            return;
+          }
+          const url = `/api/tts?text=${encodeURIComponent(clean)}&lang=de`;
+          const audio = new Audio(url);
+          activeAudio = audio;
+          let settled = false;
+          const done = (ok) => {
+            if (settled) return;
+            settled = true;
+            if (activeAudio === audio) activeAudio = null;
+            resolve(ok);
+          };
+          audio.onended = () => done(true);
+          audio.onerror = () => {
+            if (myToken !== audioSeqToken) { done(false); return; }
+            if ('speechSynthesis' in window) {
+              try {
+                const u = new SpeechSynthesisUtterance(clean);
+                u.lang = 'de-DE';
+                u.rate = 0.96;
+                u.onend = () => done(true);
+                u.onerror = () => done(false);
+                window.speechSynthesis.speak(u);
+                return;
+              } catch (_) {}
+            }
+            done(false);
+          };
+          audio.play().catch(() => {
+            audio.onerror();
+          });
+        });
+      }
+
+      async function speakGermanText(text, stateSnap = null) {
+        const chunks = splitTextForTts(text, 400);
+        if (chunks.length === 0) return;
+        stopAllAudio();
+        const myToken = ++audioSeqToken;
+        if (stateSnap && popoverState === stateSnap) {
+          stateSnap.ttsPlaying = true;
+          renderPopover();
+        }
+        for (const ch of chunks) {
+          if (myToken !== audioSeqToken) break;
+          await playSingleTtsSegment(ch, myToken);
+        }
+        if (myToken === audioSeqToken && stateSnap && popoverState === stateSnap) {
+          stateSnap.ttsPlaying = false;
+          renderPopover();
+        }
+      }
+
+      // ======================================================================
+      // Clipboard & Special Sync with german_coach & Vocab Tutor
+      // ======================================================================
+
+      async function preloadCoachClipsStatus() {
+        try {
+          let res = await fetch('/api/clips', { cache: 'no-store' });
+          if (res.status === 404) res = await fetch('/coach/api/clips', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const list = Array.isArray(data && data.items) ? data.items : [];
+          savedClipsStatusMap.clear();
+          list.forEach((c) => {
+            const k = String((c && c.text) || '').trim().toLowerCase();
+            if (k) savedClipsStatusMap.set(k, { saved: true, isSpecial: Boolean(c.is_special) });
+          });
+          if (popoverState) renderPopover();
+        } catch (_) {}
+      }
+
+      async function saveToCoachClips({ text, arabicMeaning = '', isSpecial = false }) {
+        const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!cleanText) return null;
+        let finalMeaning = String(arabicMeaning || '').trim();
+        if (!finalMeaning) {
+          const wordCount = cleanText.split(' ').filter(Boolean).length;
+          if (wordCount <= 5) {
+            try {
+              const r = await fetch('/api/translate/quick', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  text: cleanText,
+                  source: 'de',
+                  target: 'ar',
+                  context_sentence: (popoverState && popoverState.contextSentence) || cleanText,
+                }),
+              });
+              if (r.ok) {
+                const d = await r.json();
+                finalMeaning = String(d.context_meaning_ar || d.meaning_ar || '').trim();
+              }
+            } catch (_) {}
+          } else {
+            try {
+              const r = await fetch('/api/reader/translate-passage', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  text_de: cleanText.slice(0, 2000),
+                  context_de: (popoverState && popoverState.contextSentence) || '',
+                }),
+              });
+              if (r.ok) {
+                const d = await r.json();
+                finalMeaning = String(d.translation_ar || '').trim();
+              }
+            } catch (_) {}
+          }
+        }
+
+        const label = currentDoc && currentDoc.title
+          ? `القراءة: ${currentDoc.title}`.slice(0, 60)
+          : 'القراءة والكتب';
+        const payload = {
+          text: cleanText,
+          arabic_meaning: finalMeaning,
+          label,
+          is_special: Boolean(isSpecial),
+        };
+        let res = await fetch('/api/clips', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.status === 404) {
+          res = await fetch('/coach/api/clips', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+        }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const saved = await res.json();
+        const k = String((saved && saved.text) || cleanText).trim().toLowerCase();
+        const finalSpecial = Boolean((saved && saved.is_special) || isSpecial);
+        savedClipsStatusMap.set(k, { saved: true, isSpecial: finalSpecial });
+        try { localStorage.setItem('german_clips_updated', String(Date.now())); } catch (_) {}
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'de_coach_clips_updated' }, window.location.origin);
+          }
+        } catch (_) {}
+        return { saved, isSpecial: finalSpecial };
+      }
+
+      // ======================================================================
+      // PDF.js Lazy Loader (100% Local Offline)
+      // ======================================================================
+
+      async function ensurePdfJsLoaded() {
+        if (pdfjsLib) return pdfjsLib;
+        const mod = await import('/static/vendor/pdfjs/pdf.min.mjs');
+        mod.GlobalWorkerOptions.workerSrc = '/static/vendor/pdfjs/pdf.worker.min.mjs';
+        pdfjsLib = mod;
+        return pdfjsLib;
+      }
+
+      // ======================================================================
+      // Library & Upload Management
+      // ======================================================================
+
+      async function loadDocumentsList() {
+        try {
+          const res = await fetch('/api/reader/documents', { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          booksList = Array.isArray(data.items) ? data.items : [];
+          renderBooksList();
+        } catch (err) {
+          booksListContainer.innerHTML = `<div style="color:#be123c; font-weight:700;">تعذر تحميل قائمة الكتب: ${escHtml(err.message)}</div>`;
+        }
+      }
+
+      function renderBooksList() {
+        booksTotalCount.textContent = String(booksList.length);
+        if (btnCloseLibrary) {
+          btnCloseLibrary.classList.toggle('hidden', !currentDoc);
+        }
+        if (booksList.length === 0) {
+          booksListContainer.innerHTML = `
+            <div style="grid-column:1/-1; text-align:center; padding:24px; color:var(--muted); font-weight:700;">
+              لا توجد كتب أو مستندات مرفوعة بعد. ارفع أول كتاب PDF أو Word (.docx) بالأعلى!
+            </div>
+          `;
+          return;
+        }
+        booksListContainer.innerHTML = booksList.map((b) => {
+          const isActive = currentDoc && Number(currentDoc.id) === Number(b.id);
+          const isPdf = b.file_type === 'pdf';
+          const progressText = isPdf
+            ? `صفحة ${b.last_page || 1} / ${b.page_count || 1}`
+            : 'مستند Word';
+          return `
+            <div class="book-card ${isActive ? 'active-book' : ''}" data-book-id="${b.id}">
+              <div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px;">
+                  <span class="type-badge ${isPdf ? 'pdf' : 'docx'}">${isPdf ? 'PDF' : 'Word'}</span>
+                  <span style="font-size:0.74rem; font-weight:800; color:#4338ca;">🖍️ ${b.highlights_count || 0}</span>
+                </div>
+                <div class="book-card-title">${escHtml(b.title)}</div>
+                <div class="book-card-meta" style="margin-top:4px;">
+                  <span>${escHtml(formatBytes(b.file_size_bytes))}</span>
+                  <span>•</span>
+                  <span>${escHtml(progressText)}</span>
+                </div>
+              </div>
+              <div class="book-card-actions">
+                <button type="button" class="btn-solid btn-indigo" style="flex:1;" data-open-doc="${b.id}">📖 فتح للقراءة</button>
+                <button type="button" class="btn-solid btn-danger-soft" data-del-doc="${b.id}" title="حذف الكتاب">🗑</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function uploadFileWithProgress(file) {
+        if (!file) return;
+        const lowName = (file.name || '').toLowerCase();
+        if (!lowName.endsWith('.pdf') && !lowName.endsWith('.docx')) {
+          showToast('⚠️ يرجى رفع ملف PDF أو Word بصيغة .docx فقط', 4000);
+          return;
+        }
+        const formData = new FormData();
+        formData.append('file', file);
+        const customTitle = (uploadTitleInput && uploadTitleInput.value.trim()) || '';
+        if (customTitle) formData.append('title', customTitle);
+
+        uploadProgressBox.classList.remove('hidden');
+        uploadProgressBar.style.width = '0%';
+        uploadProgressText.textContent = `جاري رفع "${file.name}" (${formatBytes(file.size)})...`;
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/reader/documents');
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            const pct = Math.round((ev.loaded / ev.total) * 100);
+            uploadProgressBar.style.width = `${pct}%`;
+            uploadProgressText.textContent = pct < 100
+              ? `جاري الرفع... ${pct}% (${formatBytes(ev.loaded)} / ${formatBytes(ev.total)})`
+              : '⏳ جاري حفظ وتجهيز الملف...';
+          }
+        };
+        xhr.onload = async () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            let created = null;
+            try { created = JSON.parse(xhr.responseText); } catch (_) {}
+            uploadProgressBox.classList.add('hidden');
+            if (uploadTitleInput) uploadTitleInput.value = '';
+            fileInput.value = '';
+            showToast(`✅ تم رفع "${(created && created.title) || file.name}" بنجاح!`);
+            await loadDocumentsList();
+            if (created && created.id) {
+              openDocument(created.id);
+            }
+          } else {
+            let detail = `HTTP ${xhr.status}`;
+            try { detail = JSON.parse(xhr.responseText).detail || detail; } catch (_) {}
+            uploadProgressBox.classList.add('hidden');
+            showToast(`⚠️ ${detail}`, 4500);
+          }
+        };
+        xhr.onerror = () => {
+          uploadProgressBox.classList.add('hidden');
+          showToast('⚠️ تعذر الاتصال بالخادم أثناء الرفع.', 4500);
+        };
+        xhr.send(formData);
+      }
+
+      function showLibraryOverlay(show) {
+        libraryOverlay.classList.toggle('hidden', !show);
+        if (show) {
+          closePopover();
+          loadDocumentsList();
+        }
+      }
+
+      // ======================================================================
+      // Document Opening, PDF Range Streaming, & DOCX Rendering
+      // ======================================================================
+
+      function scheduleSaveDocState() {
+        if (!currentDoc) return;
+        if (stateSaveTimer) clearTimeout(stateSaveTimer);
+        const docId = currentDoc.id;
+        const payload = {
+          last_page: currentPage,
+          last_zoom: Number(currentZoom.toFixed(3)),
+        };
+        stateSaveTimer = setTimeout(() => {
+          fetch(`/api/reader/documents/${docId}/state`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          }).catch(() => {});
+        }, 420);
+      }
+
+      async function cleanupActivePdf() {
+        renderGeneration += 1;
+        if (activeRenderTask) {
+          try { activeRenderTask.cancel(); } catch (_) {}
+          activeRenderTask = null;
+        }
+        if (activeTextLayerTask) {
+          try { activeTextLayerTask.cancel(); } catch (_) {}
+          activeTextLayerTask = null;
+        }
+        if (pdfDocProxy) {
+          try { await pdfDocProxy.destroy(); } catch (_) {}
+          pdfDocProxy = null;
+        }
+        pdfOutlineItems = [];
+        pdfHighlightLayer.innerHTML = '';
+        pdfTextLayer.innerHTML = '';
+      }
+
+      async function openDocument(docId) {
+        closePopover();
+        stopAllAudio();
+        try {
+          const res = await fetch(`/api/reader/documents/${docId}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const doc = await res.json();
+
+          await cleanupActivePdf();
+
+          currentDoc = doc;
+          highlightsList = Array.isArray(doc.highlights) ? doc.highlights : [];
+          currentPage = Math.max(1, Math.min(doc.page_count || 1, doc.last_page || 1));
+          currentZoom = Number(doc.last_zoom || 1.0) || 1.0;
+          fitWidthActive = Math.abs(currentZoom - 1.0) < 0.001;
+
+          try { localStorage.setItem(LAST_DOC_STORAGE_KEY, String(doc.id)); } catch (_) {}
+
+          activeBookPill.classList.remove('hidden');
+          activeBookType.textContent = doc.file_type === 'pdf' ? 'PDF' : 'Word';
+          activeBookType.className = `type-badge ${doc.file_type === 'pdf' ? 'pdf' : 'docx'}`;
+          activeBookTitle.textContent = doc.title;
+
+          readerToolsGroup.classList.remove('hidden');
+          btnToggleToc.classList.remove('hidden');
+          showLibraryOverlay(false);
+
+          if (doc.file_type === 'pdf') {
+            docxStage.classList.add('hidden');
+            pdfStage.classList.remove('hidden');
+            pdfNavGroup.classList.remove('hidden');
+            btnFitWidth.classList.remove('hidden');
+            pageTotalLabel.textContent = `/ ${doc.page_count || 1}`;
+            pageJumpInput.max = String(doc.page_count || 1);
+            pageJumpInput.value = String(currentPage);
+
+            const lib = await ensurePdfJsLoaded();
+            const fileUrl = `/api/reader/documents/${doc.id}/file?v=${encodeURIComponent(doc.updated_at || '')}`;
+            const loadingTask = lib.getDocument({
+              url: fileUrl,
+              cMapUrl: '/static/vendor/pdfjs/cmaps/',
+              cMapPacked: true,
+              standardFontDataUrl: '/static/vendor/pdfjs/standard_fonts/',
+              wasmUrl: '/static/vendor/pdfjs/wasm/',
+              rangeChunkSize: 65536,
+              disableAutoFetch: true,
+              disableStream: false,
+              disableRange: false,
+            });
+            pdfDocProxy = await loadingTask.promise;
+            const actualPages = pdfDocProxy.numPages || doc.page_count || 1;
+            currentDoc.page_count = actualPages;
+            pageTotalLabel.textContent = `/ ${actualPages}`;
+            pageJumpInput.max = String(actualPages);
+            currentPage = Math.max(1, Math.min(actualPages, currentPage));
+            pageJumpInput.value = String(currentPage);
+
+            await renderActivePdfPage();
+            loadPdfOutlineAsync();
+          } else {
+            pdfStage.classList.add('hidden');
+            pdfNavGroup.classList.add('hidden');
+            scannedPageBanner.classList.add('hidden');
+            btnFitWidth.classList.add('hidden');
+            docxStage.classList.remove('hidden');
+            renderDocxDocument();
+            buildDocxOutline();
+          }
+
+          updateHighlightsUI();
+          renderBooksList();
+        } catch (err) {
+          showToast(`⚠️ تعذر فتح المستند: ${err.message}`, 4500);
+        }
+      }
+
+      async function loadPdfOutlineAsync() {
+        if (!pdfDocProxy) return;
+        try {
+          const outline = await pdfDocProxy.getOutline();
+          pdfOutlineItems = Array.isArray(outline) ? outline : [];
+          renderTocList();
+        } catch (_) {
+          pdfOutlineItems = [];
+          renderTocList();
+        }
+      }
+
+      function renderTocList() {
+        if (!currentDoc) {
+          tocListEl.innerHTML = '';
+          return;
+        }
+        if (currentDoc.file_type === 'docx') {
+          const headings = Array.from(docxContent.querySelectorAll('h1, h2, h3'));
+          if (headings.length === 0) {
+            tocListEl.innerHTML = '<div style="color:var(--muted); font-size:0.8rem; padding:12px;">لا توجد عناوين (Headings) في هذا المستند.</div>';
+            return;
+          }
+          tocListEl.innerHTML = headings.map((h, idx) => {
+            const level = parseInt(h.tagName.slice(1), 10) || 1;
+            const pad = Math.max(8, (level - 1) * 14 + 8);
+            return `<button type="button" class="toc-item-btn" style="padding-left:${pad}px;" data-docx-heading-idx="${idx}">${escHtml(h.textContent.trim())}</button>`;
+          }).join('');
+          return;
+        }
+
+        if (!pdfOutlineItems || pdfOutlineItems.length === 0) {
+          tocListEl.innerHTML = '<div style="color:var(--muted); font-size:0.8rem; padding:12px;">هذا الكتاب لا يحتوي على فهرس مدمج (Bookmarks).</div>';
+          return;
+        }
+        const flat = [];
+        function walk(items, depth) {
+          for (const it of items) {
+            const idx = flat.length;
+            flat.push({ item: it, depth });
+            if (Array.isArray(it.items) && it.items.length > 0 && flat.length < 2500) {
+              walk(it.items, depth + 1);
+            }
+          }
+        }
+        walk(pdfOutlineItems, 0);
+        window.__pdfFlatOutline = flat;
+        tocListEl.innerHTML = flat.map((entry, idx) => {
+          const pad = Math.min(56, entry.depth * 14 + 8);
+          return `<button type="button" class="toc-item-btn" style="padding-left:${pad}px;" data-pdf-outline-idx="${idx}">${escHtml(entry.item.title || 'Section')}</button>`;
+        }).join('');
+      }
+
+      function computePdfScaleForPage(baseViewport) {
+        if (!fitWidthActive) {
+          return Math.max(0.4, Math.min(3.0, currentZoom));
+        }
+        const availW = Math.max(320, (readerViewport.clientWidth || 820) - 44);
+        const fitScale = Math.min(2.2, Math.max(0.5, availW / Math.max(1, baseViewport.width)));
+        return Math.round(fitScale * 100) / 100;
+      }
+
+      function updateZoomUI() {
+        zoomPctLabel.textContent = `${Math.round(currentZoom * 100)}%`;
+        btnFitWidth.classList.toggle('active', fitWidthActive);
+        if (currentDoc && currentDoc.file_type === 'docx') {
+          docxContent.style.fontSize = `${Math.round(17 * currentZoom)}px`;
+        }
+      }
+
+      async function renderActivePdfPage() {
+        if (!pdfDocProxy || !currentDoc || currentDoc.file_type !== 'pdf') return;
+        const myGen = ++renderGeneration;
+        if (activeRenderTask) {
+          try { activeRenderTask.cancel(); } catch (_) {}
+          activeRenderTask = null;
+        }
+        if (activeTextLayerTask) {
+          try { activeTextLayerTask.cancel(); } catch (_) {}
+          activeTextLayerTask = null;
+        }
+
+        try {
+          const page = await pdfDocProxy.getPage(currentPage);
+          if (myGen !== renderGeneration) return;
+
+          const baseViewport = page.getViewport({ scale: 1.0 });
+          const scale = computePdfScaleForPage(baseViewport);
+          currentZoom = scale;
+          updateZoomUI();
+
+          const viewport = page.getViewport({ scale });
+          const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+          pdfPageBox.style.width = `${viewport.width}px`;
+          pdfPageBox.style.height = `${viewport.height}px`;
+          pdfPageBox.style.setProperty('--scale-factor', String(viewport.scale));
+
+          pdfCanvas.width = Math.floor(viewport.width * dpr);
+          pdfCanvas.height = Math.floor(viewport.height * dpr);
+          pdfCanvas.style.width = `${viewport.width}px`;
+          pdfCanvas.style.height = `${viewport.height}px`;
+
+          const ctx = pdfCanvas.getContext('2d', { alpha: false });
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+
+          const renderTask = page.render({
+            canvasContext: ctx,
+            viewport,
+            transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+          });
+          activeRenderTask = renderTask;
+          await renderTask.promise;
+          if (myGen !== renderGeneration) return;
+          activeRenderTask = null;
+
+          // Build TextLayer & extract normalized page text for sentence context
+          const textContent = await page.getTextContent();
+          if (myGen !== renderGeneration) return;
+
+          const textItems = Array.isArray(textContent.items) ? textContent.items : [];
+          const hasText = textItems.some((it) => it && typeof it.str === 'string' && it.str.trim().length > 0);
+          scannedPageBanner.classList.toggle('hidden', hasText);
+
+          // Build clean page plain text preserving spacing/line breaks
+          const parts = [];
+          for (const it of textItems) {
+            if (!it || typeof it.str !== 'string') continue;
+            parts.push(it.str);
+            parts.push(it.hasEOL ? '\n' : ' ');
+          }
+          currentPagePlainText = parts.join('').replace(/[ \t]+/g, ' ').replace(/\n+/g, '\n').trim();
+
+          pdfTextLayer.innerHTML = '';
+          const lib = await ensurePdfJsLoaded();
+          const tlTask = new lib.TextLayer({
+            textContentSource: textContent,
+            container: pdfTextLayer,
+            viewport,
+          });
+          activeTextLayerTask = tlTask;
+          await tlTask.render();
+          if (myGen !== renderGeneration) return;
+          activeTextLayerTask = null;
+
+          renderPdfPageHighlights();
+          pageJumpInput.value = String(currentPage);
+          btnPrevPage.disabled = currentPage <= 1;
+          btnNextPage.disabled = currentPage >= (currentDoc.page_count || 1);
+          readerViewport.scrollTop = 0;
+        } catch (err) {
+          if (err && (err.name === 'RenderingCancelledException' || err.name === 'AbortException')) return;
+          console.warn('PDF page render error:', err);
+        }
+      }
+
+      async function goToPdfPage(targetPage) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+        const maxP = currentDoc.page_count || 1;
+        const clamped = Math.max(1, Math.min(maxP, parseInt(targetPage, 10) || 1));
+        currentPage = clamped;
+        closePopover();
+        await renderActivePdfPage();
+        scheduleSaveDocState();
+      }
+
+      // ======================================================================
+      // DOCX Block Indexing & Highlight Anchoring
+      // ======================================================================
+
+      function indexDocxBlocks() {
+        const selector = 'p, h1, h2, h3, h4, h5, h6, li, td, th, blockquote, pre';
+        const candidates = Array.from(docxContent.querySelectorAll(selector));
+        const leafBlocks = candidates.filter((el) => !el.querySelector(selector));
+        leafBlocks.forEach((el, idx) => {
+          el.setAttribute('data-block-idx', String(idx));
+        });
+        return leafBlocks;
+      }
+
+      function buildDocxOutline() {
+        renderTocList();
+      }
+
+      function wrapBlockRangeWithMark(blockEl, startOffset, endOffset, hl) {
+        if (!blockEl || endOffset <= startOffset) return false;
+        const walker = document.createTreeWalker(blockEl, NodeFilter.SHOW_TEXT, null);
+        const segments = [];
+        let cursor = 0;
+        let node;
+        while ((node = walker.nextNode())) {
+          const len = node.nodeValue ? node.nodeValue.length : 0;
+          if (len === 0) continue;
+          const nodeStart = cursor;
+          const nodeEnd = cursor + len;
+          cursor = nodeEnd;
+          const ovStart = Math.max(startOffset, nodeStart);
+          const ovEnd = Math.min(endOffset, nodeEnd);
+          if (ovEnd > ovStart) {
+            segments.push({ node, localStart: ovStart - nodeStart, localEnd: ovEnd - nodeStart });
+          }
+        }
+        if (segments.length === 0) return false;
+        for (let i = segments.length - 1; i >= 0; i--) {
+          const seg = segments[i];
+          const r = document.createRange();
+          r.setStart(seg.node, seg.localStart);
+          r.setEnd(seg.node, seg.localEnd);
+          const mark = document.createElement('mark');
+          mark.className = `docx-hl hl-${hl.color || 'yellow'}`;
+          mark.setAttribute('data-hl-id', String(hl.id));
+          try {
+            r.surroundContents(mark);
+          } catch (_) {
+            const frag = r.extractContents();
+            mark.appendChild(frag);
+            r.insertNode(mark);
+          }
+        }
+        return true;
+      }
+
+      function applyDocxHighlights() {
+        if (!currentDoc || currentDoc.file_type !== 'docx') return;
+        docxContent.innerHTML = currentDoc.html_content || '<p style="color:#64748b;">المستند فارغ.</p>';
+        const blocks = indexDocxBlocks();
+        updateZoomUI();
+
+        for (const hl of highlightsList) {
+          let anchor = hl.rects;
+          if (!anchor || Array.isArray(anchor)) {
+            try { anchor = JSON.parse(hl.rects_json || '{}'); } catch (_) { anchor = {}; }
+          }
+          let applied = false;
+          if (anchor && Array.isArray(anchor.ranges) && anchor.ranges.length > 0) {
+            let anyOk = false;
+            for (const rg of anchor.ranges) {
+              const blk = blocks[Number(rg.block_index)];
+              if (blk && wrapBlockRangeWithMark(blk, Number(rg.start_offset), Number(rg.end_offset), hl)) {
+                anyOk = true;
+              }
+            }
+            applied = anyOk;
+          } else if (anchor && Number.isFinite(Number(anchor.block_index))) {
+            const blk = blocks[Number(anchor.block_index)];
+            if (blk) {
+              const st = Number(anchor.start_offset || 0);
+              const en = Number(anchor.end_offset || 0);
+              const blkText = blk.textContent || '';
+              const sliceNorm = blkText.slice(st, en).replace(/\s+/g, ' ').trim();
+              const quoteNorm = String(anchor.quote || hl.selected_text || '').replace(/\s+/g, ' ').trim();
+              if (en > st && (!quoteNorm || sliceNorm === quoteNorm || sliceNorm.includes(quoteNorm.slice(0, 12)))) {
+                applied = wrapBlockRangeWithMark(blk, st, en, hl);
+              }
+            }
+          }
+          // Exact quote fallback across blocks
+          if (!applied && hl.selected_text) {
+            const q = hl.selected_text.trim();
+            for (const blk of blocks) {
+              const txt = blk.textContent || '';
+              const pos = txt.indexOf(q);
+              if (pos >= 0) {
+                applied = wrapBlockRangeWithMark(blk, pos, pos + q.length, hl);
+                if (applied) break;
+              }
+            }
+          }
+        }
+      }
+
+      function renderDocxDocument() {
+        applyDocxHighlights();
+        readerViewport.scrollTop = 0;
+      }
+
+      // ======================================================================
+      // PDF Highlights Rendering & Normalized Coords
+      // ======================================================================
+
+      function renderPdfPageHighlights(flashId = null) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+        pdfHighlightLayer.innerHTML = '';
+        const pageHls = highlightsList.filter((h) => Number(h.page_num) === Number(currentPage));
+        for (const hl of pageHls) {
+          const rects = Array.isArray(hl.rects) ? hl.rects : [];
+          for (const r of rects) {
+            if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
+            const div = document.createElement('div');
+            div.className = `hl-rect hl-${hl.color || 'yellow'}${flashId && Number(hl.id) === Number(flashId) ? ' hl-flash' : ''}`;
+            div.setAttribute('data-hl-id', String(hl.id));
+            div.style.left = `${(r.x * 100).toFixed(4)}%`;
+            div.style.top = `${(r.y * 100).toFixed(4)}%`;
+            div.style.width = `${(r.w * 100).toFixed(4)}%`;
+            div.style.height = `${(r.h * 100).toFixed(4)}%`;
+            pdfHighlightLayer.appendChild(div);
+          }
+        }
+      }
+
+      function mergeLineRects(normRects) {
+        if (normRects.length <= 1) return normRects;
+        const sorted = [...normRects].sort((a, b) => (a.y - b.y) || (a.x - b.x));
+        const merged = [];
+        for (const cur of sorted) {
+          const prev = merged[merged.length - 1];
+          if (prev) {
+            const vOverlap = Math.min(prev.y + prev.h, cur.y + cur.h) - Math.max(prev.y, cur.y);
+            const minH = Math.min(prev.h, cur.h);
+            const sameLine = minH > 0 && (vOverlap / minH) > 0.55;
+            const closeHoriz = cur.x <= (prev.x + prev.w + 0.015);
+            if (sameLine && closeHoriz) {
+              const nx = Math.min(prev.x, cur.x);
+              const ny = Math.min(prev.y, cur.y);
+              const nr = Math.max(prev.x + prev.w, cur.x + cur.w);
+              const nb = Math.max(prev.y + prev.h, cur.y + cur.h);
+              prev.x = nx;
+              prev.y = ny;
+              prev.w = nr - nx;
+              prev.h = nb - ny;
+              continue;
+            }
+          }
+          merged.push({ ...cur });
+        }
+        return merged.map((r) => ({
+          x: Number(Math.max(0, Math.min(1, r.x)).toFixed(5)),
+          y: Number(Math.max(0, Math.min(1, r.y)).toFixed(5)),
+          w: Number(Math.max(0.002, Math.min(1, r.w)).toFixed(5)),
+          h: Number(Math.max(0.002, Math.min(1, r.h)).toFixed(5)),
+        }));
+      }
+
+      function extractNormalizedPdfRectsFromRange(range) {
+        const boxRect = pdfPageBox.getBoundingClientRect();
+        if (!boxRect || boxRect.width <= 0 || boxRect.height <= 0) return [];
+        const rawRects = Array.from(range.getClientRects());
+        const norm = [];
+        for (const cr of rawRects) {
+          if (cr.width < 2 || cr.height < 2) continue;
+          const left = Math.max(boxRect.left, Math.min(boxRect.right, cr.left));
+          const right = Math.max(boxRect.left, Math.min(boxRect.right, cr.right));
+          const top = Math.max(boxRect.top, Math.min(boxRect.bottom, cr.top));
+          const bottom = Math.max(boxRect.top, Math.min(boxRect.bottom, cr.bottom));
+          if (right - left < 2 || bottom - top < 2) continue;
+          norm.push({
+            x: (left - boxRect.left) / boxRect.width,
+            y: (top - boxRect.top) / boxRect.height,
+            w: (right - left) / boxRect.width,
+            h: (bottom - top) / boxRect.height,
+          });
+        }
+        return mergeLineRects(norm);
+      }
+
+      function getOffsetInsideBlock(blockEl, container, offset) {
+        const walker = document.createTreeWalker(blockEl, NodeFilter.SHOW_TEXT, null);
+        let total = 0;
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node === container) {
+            return total + offset;
+          }
+          total += node.nodeValue ? node.nodeValue.length : 0;
+        }
+        return total;
+      }
+
+      function extractDocxAnchorFromRange(range, selectedText) {
+        const startEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+        const endEl = range.endContainer.nodeType === 3 ? range.endContainer.parentElement : range.endContainer;
+        const startBlk = startEl && startEl.closest('[data-block-idx]');
+        const endBlk = endEl && endEl.closest('[data-block-idx]');
+        if (!startBlk || !endBlk) {
+          return { type: 'docx', quote: selectedText };
+        }
+        const sIdx = parseInt(startBlk.getAttribute('data-block-idx'), 10);
+        const eIdx = parseInt(endBlk.getAttribute('data-block-idx'), 10);
+        const sOff = getOffsetInsideBlock(startBlk, range.startContainer, range.startOffset);
+        const eOff = getOffsetInsideBlock(endBlk, range.endContainer, range.endOffset);
+        if (sIdx === eIdx) {
+          return {
+            type: 'docx',
+            block_index: sIdx,
+            start_offset: Math.min(sOff, eOff),
+            end_offset: Math.max(sOff, eOff),
+            quote: selectedText,
+          };
+        }
+        const minIdx = Math.min(sIdx, eIdx);
+        const maxIdx = Math.max(sIdx, eIdx);
+        const ranges = [];
+        for (let bi = minIdx; bi <= maxIdx; bi++) {
+          const blk = docxContent.querySelector(`[data-block-idx="${bi}"]`);
+          if (!blk) continue;
+          const fullLen = (blk.textContent || '').length;
+          const st = bi === sIdx ? sOff : 0;
+          const en = bi === eIdx ? eOff : fullLen;
+          if (en > st) ranges.push({ block_index: bi, start_offset: st, end_offset: en });
+        }
+        return {
+          type: 'docx',
+          block_index: minIdx,
+          start_offset: sOff,
+          end_block_index: maxIdx,
+          end_offset: eOff,
+          ranges,
+          quote: selectedText,
+        };
+      }
+
+      // ======================================================================
+      // Highlights Drawer & CRUD
+      // ======================================================================
+
+      function updateHighlightsUI() {
+        const total = highlightsList.length;
+        highlightsCountBadge.textContent = String(total);
+        hlDrawerTotal.textContent = String(total);
+        renderHighlightsDrawer();
+      }
+
+      function renderHighlightsDrawer() {
+        const filtered = hlFilterColor === 'all'
+          ? highlightsList
+          : highlightsList.filter((h) => h.color === hlFilterColor);
+
+        if (filtered.length === 0) {
+          hlDrawerList.innerHTML = '<div style="color:var(--muted); font-size:0.8rem; text-align:center; padding:18px;">لا توجد تظليلات محفوظة بهذا الفلتر بعد. حدد أي جملة لتظليلها!</div>';
+          return;
+        }
+
+        const groups = new Map();
+        for (const h of filtered) {
+          const p = Number(h.page_num || 1);
+          if (!groups.has(p)) groups.set(p, []);
+          groups.get(p).push(h);
+        }
+        const sortedPages = Array.from(groups.keys()).sort((a, b) => a - b);
+
+        let html = '';
+        for (const pg of sortedPages) {
+          const items = groups.get(pg);
+          if (currentDoc && currentDoc.file_type === 'pdf') {
+            html += `<div class="hl-page-group-hdr">📄 صفحة ${pg} (${items.length})</div>`;
+          }
+          for (const hl of items) {
+            html += `
+              <div class="hl-drawer-card color-${escHtml(hl.color)}" data-jump-hl="${hl.id}">
+                <div class="hl-drawer-quote font-ltr">${escHtml(hl.selected_text)}</div>
+                <div class="hl-drawer-actions">
+                  <div style="display:flex; gap:4px;">
+                    <button type="button" class="mini-icon-btn" data-hl-speak="${hl.id}" title="استماع">🔊</button>
+                    <button type="button" class="mini-icon-btn" data-hl-clip="${hl.id}" title="حفظ في الحافظة">📋</button>
+                    <button type="button" class="mini-icon-btn" data-hl-special="${hl.id}" title="مميز جداً">★</button>
+                  </div>
+                  <button type="button" class="mini-icon-btn" style="color:#be123c;" data-hl-del="${hl.id}" title="إزالة التظليل">🗑</button>
+                </div>
+              </div>
+            `;
+          }
+        }
+        hlDrawerList.innerHTML = html;
+      }
+
+      async function saveNewHighlight({ pageNum, color, selectedText, rectsObj }) {
+        if (!currentDoc) return null;
+        const res = await fetch(`/api/reader/documents/${currentDoc.id}/highlights`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            page_num: pageNum || 1,
+            color: color || 'yellow',
+            selected_text: selectedText,
+            rects_json: rectsObj,
+            note: '',
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const created = await res.json();
+        highlightsList.push(created);
+        if (currentDoc.file_type === 'pdf') renderPdfPageHighlights(created.id);
+        else applyDocxHighlights();
+        updateHighlightsUI();
+        return created;
+      }
+
+      async function changeHighlightColor(hlId, newColor) {
+        const res = await fetch(`/api/reader/highlights/${hlId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ color: newColor }),
+        });
+        if (!res.ok) return;
+        const updated = await res.json();
+        const idx = highlightsList.findIndex((x) => Number(x.id) === Number(hlId));
+        if (idx >= 0) highlightsList[idx] = updated;
+        if (currentDoc && currentDoc.file_type === 'pdf') renderPdfPageHighlights(hlId);
+        else applyDocxHighlights();
+        updateHighlightsUI();
+        if (popoverState && popoverState.mode === 'highlight' && Number(popoverState.hl.id) === Number(hlId)) {
+          popoverState.hl = updated;
+          renderPopover();
+        }
+      }
+
+      async function removeHighlight(hlId) {
+        const res = await fetch(`/api/reader/highlights/${hlId}`, { method: 'DELETE' });
+        if (!res.ok) return;
+        highlightsList = highlightsList.filter((x) => Number(x.id) !== Number(hlId));
+        if (currentDoc && currentDoc.file_type === 'pdf') renderPdfPageHighlights();
+        else applyDocxHighlights();
+        updateHighlightsUI();
+        if (popoverState && popoverState.mode === 'highlight' && Number(popoverState.hl.id) === Number(hlId)) {
+          closePopover();
+        }
+        showToast('🗑 تم إزالة التظليل');
+      }
+
+      async function jumpToHighlight(hlId) {
+        const hl = highlightsList.find((x) => Number(x.id) === Number(hlId));
+        if (!hl || !currentDoc) return;
+        if (currentDoc.file_type === 'pdf') {
+          if (Number(currentPage) !== Number(hl.page_num)) {
+            await goToPdfPage(hl.page_num);
+          }
+          renderPdfPageHighlights(hl.id);
+          const rectEl = pdfHighlightLayer.querySelector(`[data-hl-id="${hl.id}"]`);
+          if (rectEl) rectEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          const markEl = docxContent.querySelector(`mark[data-hl-id="${hl.id}"]`);
+          if (markEl) {
+            markEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            markEl.classList.add('hl-flash');
+            setTimeout(() => markEl.classList.remove('hl-flash'), 1600);
+          }
+        }
+      }
+
+      // ======================================================================
+      // Word Boundary & Sentence Context Detection
+      // ======================================================================
+
+      const WORD_CHAR_RE = /[\p{L}\p{M}]/u;
+
+      function getCaretPoint(x, y) {
+        if (document.caretPositionFromPoint) {
+          const pos = document.caretPositionFromPoint(x, y);
+          if (pos && pos.offsetNode) return { node: pos.offsetNode, offset: pos.offset };
+        }
+        if (document.caretRangeFromPoint) {
+          const r = document.caretRangeFromPoint(x, y);
+          if (r && r.startContainer) return { node: r.startContainer, offset: r.startOffset };
+        }
+        return null;
+      }
+
+      function extractSentenceFromText(fullText, needle) {
+        const norm = String(fullText || '').replace(/\s+/g, ' ').trim();
+        if (!norm) return needle;
+        const idx = norm.toLowerCase().indexOf(needle.toLowerCase());
+        if (idx < 0) return norm.slice(0, 280);
+        let start = idx;
+        while (start > 0 && !/[.!?\n]/.test(norm[start - 1])) {
+          start -= 1;
+          if (idx - start > 180) break;
+        }
+        let end = idx + needle.length;
+        while (end < norm.length && !/[.!?\n]/.test(norm[end])) {
+          end += 1;
+          if (end - idx > 220) break;
+        }
+        if (end < norm.length && /[.!?]/.test(norm[end])) end += 1;
+        return norm.slice(start, end).trim().slice(0, 300);
+      }
+
+      function detectClickedWordInfo(clientX, clientY, rootEl) {
+        const caret = getCaretPoint(clientX, clientY);
+        if (!caret || !caret.node || caret.node.nodeType !== Node.TEXT_NODE) return null;
+        if (!rootEl.contains(caret.node)) return null;
+
+        const txt = caret.node.nodeValue || '';
+        if (!txt) return null;
+        let idx = Math.max(0, Math.min(txt.length - 1, caret.offset));
+        if (!WORD_CHAR_RE.test(txt[idx]) && caret.offset > 0 && WORD_CHAR_RE.test(txt[caret.offset - 1])) {
+          idx = caret.offset - 1;
+        }
+        if (!WORD_CHAR_RE.test(txt[idx])) return null;
+
+        let start = idx;
+        while (start > 0) {
+          const prev = txt[start - 1];
+          if (WORD_CHAR_RE.test(prev)) start -= 1;
+          else if (prev === '-' && start >= 2 && WORD_CHAR_RE.test(txt[start - 2])) start -= 1;
+          else break;
+        }
+        let end = idx + 1;
+        while (end < txt.length) {
+          const ch = txt[end];
+          if (WORD_CHAR_RE.test(ch)) end += 1;
+          else if (ch === '-' && end + 1 < txt.length && WORD_CHAR_RE.test(txt[end + 1])) end += 1;
+          else break;
+        }
+        const wordRange = document.createRange();
+        wordRange.setStart(caret.node, start);
+        wordRange.setEnd(caret.node, end);
+
+        const wRect = wordRange.getBoundingClientRect();
+        if (!wRect || wRect.width <= 0 || wRect.height <= 0) return null;
+        if (
+          clientX < wRect.left - 14 ||
+          clientX > wRect.right + 14 ||
+          clientY < wRect.top - 10 ||
+          clientY > wRect.bottom + 10
+        ) {
+          return null;
+        }
+
+        const word = txt.slice(start, end).replace(/^-+|-+$/g, '').trim();
+        if (!word) return null;
+
+        // If PDF.js split one German word across touching spans, merge adjacent letter fragments
+        let mergedWord = word;
+        if (currentDoc && currentDoc.file_type === 'pdf' && caret.node.parentElement && caret.node.parentElement.closest('#pdf-text-layer')) {
+          const curSpan = caret.node.parentElement;
+          let curRect = curSpan.getBoundingClientRect();
+          if (start === 0) {
+            let prevEl = curSpan.previousElementSibling;
+            let guard = 0;
+            while (prevEl && guard++ < 3 && prevEl.tagName === 'SPAN') {
+              const pTxt = prevEl.textContent || '';
+              if (!pTxt || /\s$/.test(pTxt)) break;
+              const pRect = prevEl.getBoundingClientRect();
+              const sameLine = Math.abs(pRect.top - curRect.top) < Math.max(6, curRect.height * 0.65);
+              const touching = (curRect.left - pRect.right) >= -4 && (curRect.left - pRect.right) <= 3.5;
+              const m = pTxt.match(/[\p{L}\p{M}-]+$/u);
+              if (sameLine && touching && m) {
+                mergedWord = m[0] + mergedWord;
+                wordRange.setStart(prevEl.firstChild || prevEl, Math.max(0, pTxt.length - m[0].length));
+                if (m[0].length < pTxt.length) break;
+                curRect = pRect;
+                prevEl = prevEl.previousElementSibling;
+              } else break;
+            }
+          }
+          if (end === txt.length) {
+            let nextEl = curSpan.nextElementSibling;
+            let rEdge = curSpan.getBoundingClientRect();
+            let guard = 0;
+            while (nextEl && guard++ < 3 && nextEl.tagName === 'SPAN') {
+              const nTxt = nextEl.textContent || '';
+              if (!nTxt || /^\s/.test(nTxt)) break;
+              const nRect = nextEl.getBoundingClientRect();
+              const sameLine = Math.abs(nRect.top - rEdge.top) < Math.max(6, rEdge.height * 0.65);
+              const touching = (nRect.left - rEdge.right) >= -4 && (nRect.left - rEdge.right) <= 3.5;
+              const m = nTxt.match(/^[\p{L}\p{M}-]+/u);
+              if (sameLine && touching && m) {
+                mergedWord = mergedWord + m[0];
+                wordRange.setEnd(nextEl.firstChild || nextEl, m[0].length);
+                if (m[0].length < nTxt.length) break;
+                rEdge = nRect;
+                nextEl = nextEl.nextElementSibling;
+              } else break;
+            }
+          }
+          mergedWord = mergedWord.replace(/^-+|-+$/g, '').trim() || word;
+        }
+
+        let contextSentence = mergedWord;
+        if (currentDoc && currentDoc.file_type === 'docx') {
+          const blk = caret.node.parentElement && caret.node.parentElement.closest('[data-block-idx]');
+          const fullText = blk ? blk.textContent : docxContent.textContent;
+          contextSentence = extractSentenceFromText(fullText, mergedWord);
+        } else {
+          const spanEl = caret.node.parentElement;
+          const spanText = (spanEl && spanEl.textContent) || '';
+          contextSentence = extractSentenceFromText(currentPagePlainText || spanText, mergedWord);
+        }
+
+        return {
+          word: mergedWord,
+          wordRange,
+          anchorRect: wordRange.getBoundingClientRect() || wRect,
+          contextSentence,
+        };
+      }
+
+      // ======================================================================
+      // Floating Popover (Word, Passage, & Existing Highlight Modes)
+      // ======================================================================
+
+      function closePopover() {
+        popoverState = null;
+        readerPopover.classList.add('hidden');
+        readerPopover.innerHTML = '';
+      }
+
+      function positionPopover(rect) {
+        if (!rect) return;
+        const z = portalZoomScale || 1.0;
+        const pad = 10;
+        const vw = (window.innerWidth || 1024) / z;
+        const vh = (window.innerHeight || 768) / z;
+        const popW = readerPopover.offsetWidth || 345;
+        const popH = readerPopover.offsetHeight || 220;
+
+        const rLeft = rect.left / z;
+        const rTop = rect.top / z;
+        const rBottom = rect.bottom / z;
+        const rWidth = rect.width / z;
+
+        let left = rLeft + (rWidth / 2) - (popW / 2);
+        left = Math.max(pad, Math.min(vw - popW - pad, left));
+
+        let top = rBottom + 10;
+        if (top + popH > vh - pad) {
+          const above = rTop - popH - 10;
+          top = above >= pad ? above : Math.max(pad, vh - popH - pad);
+        }
+        readerPopover.style.left = `${Math.round(left)}px`;
+        readerPopover.style.top = `${Math.round(top)}px`;
+      }
+
+      function renderPopover() {
+        const st = popoverState;
+        if (!st) return;
+
+        const lookupText = st.mode === 'word'
+          ? st.word
+          : st.mode === 'highlight'
+            ? st.hl.selected_text
+            : st.selectedText;
+
+        const clipInfo = savedClipsStatusMap.get(String(lookupText || '').trim().toLowerCase()) || { saved: false, isSpecial: false };
+        const clipBtnText = clipInfo.saved ? '✓ في الحافظة' : '📋 للحافظة';
+        const specBtnText = clipInfo.isSpecial ? '★ مميز جداً ✓' : '★ مميز جداً';
+
+        let bodyHtml = '';
+
+        if (st.mode === 'word') {
+          let trHtml = '<div style="color:#94a3b8; font-size:0.8rem;">⏳ جاري الترجمة السياقية...</div>';
+          if (st.trStatus === 'done' && st.trData) {
+            const d = st.trData;
+            const mainAr = d.context_meaning_ar || d.meaning_ar || '—';
+            const otherAr = d.other_meanings_ar ? `<div class="pop-meaning-sub">معانٍ أخرى: ${escHtml(d.other_meanings_ar)}</div>` : '';
+            const lemmaBadge = (d.lemma && d.lemma.toLowerCase() !== st.word.toLowerCase())
+              ? `<span style="font-size:0.72rem; background:#334155; color:#fde68a; padding:1px 7px; border-radius:999px; margin-inline-start:6px;" class="font-ltr">${escHtml(d.lemma)}</span>`
+              : '';
+            const provLabel = d.cached ? 'مخبأ • SQLite' : (d.provider === 'groq' ? 'Groq • سياق' : 'ترجمة فورية');
+            trHtml = `
+              <div class="pop-meaning-main">${escHtml(mainAr)}</div>
+              ${otherAr}
+              <div><span class="pop-provider-tag">${escHtml(provLabel)}</span>${lemmaBadge}</div>
+            `;
+          } else if (st.trStatus === 'error') {
+            trHtml = '<div style="color:#fda4af; font-size:0.78rem;">تعذر جلب الترجمة الآن.</div>';
+          }
+
+          bodyHtml = `
+            <div class="pop-head">
+              <div class="pop-word font-ltr">${escHtml(st.word)}</div>
+              <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
+            </div>
+            <div class="pop-meaning-box">${trHtml}</div>
+            <div class="pop-hl-row">
+              <span style="font-size:0.75rem; font-weight:700; color:#cbd5e1;">🖍️ تظليل الكلمة:</span>
+              <div class="pop-hl-dots">
+                <button type="button" class="pop-color-dot" style="background:#fde047;" data-pop-hl="yellow" title="أصفر"></button>
+                <button type="button" class="pop-color-dot" style="background:#4ade80;" data-pop-hl="green" title="أخضر"></button>
+                <button type="button" class="pop-color-dot" style="background:#f472b6;" data-pop-hl="pink" title="وردي"></button>
+                <button type="button" class="pop-color-dot" style="background:#60a5fa;" data-pop-hl="blue" title="أزرق"></button>
+              </div>
+            </div>
+            <div class="pop-actions">
+              <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
+              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
+              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
+            </div>
+          `;
+        } else if (st.mode === 'passage') {
+          const wordsCnt = st.selectedText.split(/\s+/).filter(Boolean).length;
+          let trBox = '';
+          if (st.trStatus === 'loading') {
+            trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:0.8rem;">⏳ جاري ترجمة القطعة في السياق...</div></div>';
+          } else if (st.trStatus === 'done' && st.trData) {
+            const prov = st.trData.cached ? 'مخبأ • 0ms' : (st.trData.provider === 'groq' ? 'Groq • سياق' : 'ترجمة سريعة');
+            trBox = `
+              <div class="pop-meaning-box">
+                <div class="pop-meaning-main" style="font-size:0.88rem; color:#e0f2fe;">${escHtml(st.trData.translation_ar)}</div>
+                <span class="pop-provider-tag">${escHtml(prov)}</span>
+              </div>
+            `;
+          } else if (st.trStatus === 'error') {
+            trBox = '<div class="pop-meaning-box" style="color:#fda4af; font-size:0.78rem;">تعذر ترجمة القطعة حالياً.</div>';
+          }
+
+          bodyHtml = `
+            <div class="pop-head">
+              <div>
+                <div style="font-size:0.7rem; color:#94a3b8; font-weight:700; margin-bottom:2px;">تحديد (${wordsCnt} كلمة)</div>
+                <div class="pop-snippet font-ltr">${escHtml(st.selectedText)}</div>
+              </div>
+              <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
+            </div>
+            <div class="pop-hl-row">
+              <span style="font-size:0.75rem; font-weight:700; color:#cbd5e1;">🖍️ حفظ التظليل:</span>
+              <div class="pop-hl-dots">
+                <button type="button" class="pop-color-dot" style="background:#fde047;" data-pop-hl="yellow" title="تظليل أصفر"></button>
+                <button type="button" class="pop-color-dot" style="background:#4ade80;" data-pop-hl="green" title="تظليل أخضر"></button>
+                <button type="button" class="pop-color-dot" style="background:#f472b6;" data-pop-hl="pink" title="تظليل وردي"></button>
+                <button type="button" class="pop-color-dot" style="background:#60a5fa;" data-pop-hl="blue" title="تظليل أزرق"></button>
+              </div>
+            </div>
+            ${trBox}
+            <div class="pop-actions">
+              <button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1">🌐 ترجمة القطعة في السياق</button>
+              <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 استماع للقطعة'}</button>
+            </div>
+            <div class="pop-actions">
+              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
+              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
+            </div>
+          `;
+        } else if (st.mode === 'highlight') {
+          const hl = st.hl;
+          let trBox = '';
+          if (st.trStatus === 'loading') {
+            trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:0.8rem;">⏳ جاري الترجمة...</div></div>';
+          } else if (st.trStatus === 'done' && st.trData) {
+            trBox = `<div class="pop-meaning-box"><div class="pop-meaning-main" style="font-size:0.86rem; color:#e0f2fe;">${escHtml(st.trData.translation_ar || st.trData.context_meaning_ar || '')}</div></div>`;
+          }
+          const wordChip = st.clickedWordInfo
+            ? `<button type="button" class="pop-btn" style="background:#334155;" data-pop-inspect-word="1">🔍 كلمة: <span class="font-ltr">${escHtml(st.clickedWordInfo.word)}</span></button>`
+            : '';
+
+          bodyHtml = `
+            <div class="pop-head">
+              <div>
+                <div style="font-size:0.7rem; color:#fbbf24; font-weight:800; margin-bottom:2px;">🖍️ تظليل محفوظ</div>
+                <div class="pop-snippet font-ltr">${escHtml(hl.selected_text)}</div>
+              </div>
+              <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
+            </div>
+            <div class="pop-hl-row">
+              <span style="font-size:0.74rem; font-weight:700; color:#cbd5e1;">تغيير اللون:</span>
+              <div class="pop-hl-dots">
+                <button type="button" class="pop-color-dot ${hl.color === 'yellow' ? 'active' : ''}" style="background:#fde047;" data-pop-recolor="yellow"></button>
+                <button type="button" class="pop-color-dot ${hl.color === 'green' ? 'active' : ''}" style="background:#4ade80;" data-pop-recolor="green"></button>
+                <button type="button" class="pop-color-dot ${hl.color === 'pink' ? 'active' : ''}" style="background:#f472b6;" data-pop-recolor="pink"></button>
+                <button type="button" class="pop-color-dot ${hl.color === 'blue' ? 'active' : ''}" style="background:#60a5fa;" data-pop-recolor="blue"></button>
+              </div>
+            </div>
+            ${trBox}
+            <div class="pop-actions">
+              <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 استماع'}</button>
+              <button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1">🌐 ترجمة</button>
+              <button type="button" class="pop-btn btn-delete" data-pop-del-hl="${hl.id}">🗑 إزالة التظليل</button>
+            </div>
+            <div class="pop-actions">
+              ${wordChip}
+              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
+              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
+            </div>
+          `;
+        }
+
+        readerPopover.innerHTML = bodyHtml;
+        readerPopover.classList.remove('hidden');
+        positionPopover(st.anchorRect);
+      }
+
+      async function fetchWordTranslationForPopover(snap) {
+        const key = `${snap.word.toLowerCase()}::${snap.contextSentence.slice(0, 120)}`;
+        if (wordTranslationCache.has(key)) {
+          snap.trStatus = 'done';
+          snap.trData = wordTranslationCache.get(key);
+          if (popoverState === snap) renderPopover();
+          return;
+        }
+        try {
+          const res = await fetch('/api/translate/quick', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: snap.word,
+              source: 'de',
+              target: 'ar',
+              context_sentence: snap.contextSentence || snap.word,
+            }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          wordTranslationCache.set(key, data);
+          snap.trStatus = 'done';
+          snap.trData = data;
+        } catch (_) {
+          snap.trStatus = 'error';
+        }
+        if (popoverState === snap) renderPopover();
+      }
+
+      async function fetchPassageTranslationForPopover(snap, textDe, contextDe) {
+        const clean = String(textDe || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return;
+        const wordCnt = clean.split(' ').filter(Boolean).length;
+        if (wordCnt === 1) {
+          snap.trStatus = 'loading';
+          if (popoverState === snap) renderPopover();
+          try {
+            const res = await fetch('/api/translate/quick', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ text: clean, source: 'de', target: 'ar', context_sentence: contextDe || clean }),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const d = await res.json();
+            snap.trStatus = 'done';
+            snap.trData = { translation_ar: d.context_meaning_ar || d.meaning_ar || '', provider: d.provider || 'groq', cached: Boolean(d.cached) };
+          } catch (_) {
+            snap.trStatus = 'error';
+          }
+          if (popoverState === snap) renderPopover();
+          return;
+        }
+
+        if (passageTranslationCache.has(clean)) {
+          snap.trStatus = 'done';
+          snap.trData = passageTranslationCache.get(clean);
+          if (popoverState === snap) renderPopover();
+          return;
+        }
+        snap.trStatus = 'loading';
+        if (popoverState === snap) renderPopover();
+        try {
+          const res = await fetch('/api/reader/translate-passage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text_de: clean.slice(0, 2000),
+              context_de: String(contextDe || '').slice(0, 800),
+            }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          passageTranslationCache.set(clean, data);
+          snap.trStatus = 'done';
+          snap.trData = data;
+        } catch (_) {
+          snap.trStatus = 'error';
+        }
+        if (popoverState === snap) renderPopover();
+      }
+
+      function openWordPopover(wordInfo) {
+        const snap = {
+          mode: 'word',
+          word: wordInfo.word,
+          wordRange: wordInfo.wordRange,
+          anchorRect: wordInfo.anchorRect,
+          contextSentence: wordInfo.contextSentence,
+          trStatus: 'loading',
+          trData: null,
+          ttsPlaying: false,
+          clipBusy: false,
+        };
+        popoverState = snap;
+        renderPopover();
+        fetchWordTranslationForPopover(snap);
+        if (autoTtsEnabled) {
+          speakGermanText(snap.word, snap);
+        }
+      }
+
+      function hitTestPdfHighlight(clientX, clientY) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf') return null;
+        const boxRect = pdfPageBox.getBoundingClientRect();
+        if (!boxRect || boxRect.width <= 0 || boxRect.height <= 0) return null;
+        const nx = (clientX - boxRect.left) / boxRect.width;
+        const ny = (clientY - boxRect.top) / boxRect.height;
+        if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return null;
+        const pageHls = highlightsList.filter((h) => Number(h.page_num) === Number(currentPage));
+        for (let i = pageHls.length - 1; i >= 0; i--) {
+          const hl = pageHls[i];
+          const rects = Array.isArray(hl.rects) ? hl.rects : [];
+          for (const r of rects) {
+            if (nx >= r.x && nx <= r.x + r.w && ny >= r.y && ny <= r.y + r.h) {
+              const domRectEl = pdfHighlightLayer.querySelector(`[data-hl-id="${hl.id}"]`);
+              return {
+                hl,
+                anchorRect: domRectEl ? domRectEl.getBoundingClientRect() : {
+                  left: clientX - 10, right: clientX + 10, top: clientY - 10, bottom: clientY + 10, width: 20, height: 20,
+                },
+              };
+            }
+          }
+        }
+        return null;
+      }
+
+      function openHighlightPopover(hl, anchorRect, clickedWordInfo = null) {
+        popoverState = {
+          mode: 'highlight',
+          hl,
+          anchorRect,
+          clickedWordInfo,
+          contextSentence: hl.selected_text,
+          trStatus: 'idle',
+          trData: null,
+          ttsPlaying: false,
+          clipBusy: false,
+        };
+        renderPopover();
+      }
+
+      // ======================================================================
+      // Selection & Click Handlers on Document Surface
+      // ======================================================================
+
+      async function handleDocumentMouseUp(e) {
+        if (!currentDoc) return;
+        const activeRoot = currentDoc.file_type === 'pdf' ? pdfTextLayer : docxContent;
+        if (!activeRoot) return;
+
+        const sel = window.getSelection();
+        const selectedText = sel ? sel.toString().replace(/\s+/g, ' ').trim() : '';
+
+        if (sel && !sel.isCollapsed && selectedText.length > 0 && activeRoot.contains(sel.anchorNode)) {
+          lastSelectionHandledAt = Date.now();
+          const range = sel.getRangeAt(0);
+          const anchorRect = range.getBoundingClientRect();
+          const rectsObj = currentDoc.file_type === 'pdf'
+            ? extractNormalizedPdfRectsFromRange(range)
+            : extractDocxAnchorFromRange(range, selectedText);
+
+          if (currentDoc.file_type === 'pdf' && (!Array.isArray(rectsObj) || rectsObj.length === 0)) {
+            return;
+          }
+
+          // Quick pen mode: highlight immediately without extra click!
+          if (activePenColor) {
+            try {
+              await saveNewHighlight({
+                pageNum: currentPage,
+                color: activePenColor,
+                selectedText,
+                rectsObj,
+              });
+              try { sel.removeAllRanges(); } catch (_) {}
+              showToast('🖍️ تم حفظ التظليل');
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 3500);
+            }
+            return;
+          }
+
+          let contextDe = selectedText;
+          if (currentDoc.file_type === 'pdf') {
+            contextDe = currentPagePlainText ? extractSentenceFromText(currentPagePlainText, selectedText.slice(0, 60)) : selectedText;
+          } else {
+            const blk = range.startContainer.nodeType === 3
+              ? range.startContainer.parentElement.closest('[data-block-idx]')
+              : range.startContainer.closest && range.startContainer.closest('[data-block-idx]');
+            contextDe = blk ? blk.textContent.trim() : selectedText;
+          }
+
+          popoverState = {
+            mode: 'passage',
+            selectedText,
+            pageNum: currentPage,
+            rectsObj,
+            anchorRect,
+            contextSentence: contextDe,
+            trStatus: 'idle',
+            trData: null,
+            ttsPlaying: false,
+            clipBusy: false,
+          };
+          renderPopover();
+          return;
+        }
+      }
+
+      function handleDocumentClick(e) {
+        if (!currentDoc) return;
+        if (Date.now() - lastSelectionHandledAt < 260) return;
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+
+        // Ignore clicks on external links inside DOCX
+        if (e.target.closest && e.target.closest('a[href]')) return;
+
+        if (currentDoc.file_type === 'pdf') {
+          if (!pdfTextLayer.contains(e.target) && !pdfPageBox.contains(e.target)) return;
+          const wordInfo = detectClickedWordInfo(e.clientX, e.clientY, pdfTextLayer);
+          const hitHl = hitTestPdfHighlight(e.clientX, e.clientY);
+          if (hitHl) {
+            openHighlightPopover(hitHl.hl, hitHl.anchorRect, wordInfo);
+            return;
+          }
+          if (wordInfo) {
+            openWordPopover(wordInfo);
+            return;
+          }
+          closePopover();
+        } else {
+          if (!docxContent.contains(e.target)) return;
+          const wordInfo = detectClickedWordInfo(e.clientX, e.clientY, docxContent);
+          const markEl = e.target.closest && e.target.closest('mark.docx-hl[data-hl-id]');
+          if (markEl) {
+            const hlId = parseInt(markEl.getAttribute('data-hl-id'), 10);
+            const hl = highlightsList.find((x) => Number(x.id) === hlId);
+            if (hl) {
+              openHighlightPopover(hl, markEl.getBoundingClientRect(), wordInfo);
+              return;
+            }
+          }
+          if (wordInfo) {
+            openWordPopover(wordInfo);
+            return;
+          }
+          closePopover();
+        }
+      }
+
+      // ======================================================================
+      // Event Listeners
+      // ======================================================================
+
+      btnOpenLibrary.addEventListener('click', () => showLibraryOverlay(true));
+      btnCloseLibrary.addEventListener('click', () => showLibraryOverlay(false));
+      btnRefreshLibrary.addEventListener('click', loadDocumentsList);
+
+      btnChooseFile.addEventListener('click', () => fileInput.click());
+      uploadDropzone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files && fileInput.files[0]) uploadFileWithProgress(fileInput.files[0]);
+      });
+
+      uploadDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadDropzone.classList.add('dragover');
+      });
+      uploadDropzone.addEventListener('dragleave', () => {
+        uploadDropzone.classList.remove('dragover');
+      });
+      uploadDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadDropzone.classList.remove('dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          uploadFileWithProgress(e.dataTransfer.files[0]);
+        }
+      });
+
+      booksListContainer.addEventListener('click', async (e) => {
+        const openBtn = e.target.closest('[data-open-doc]');
+        if (openBtn) {
+          const id = parseInt(openBtn.getAttribute('data-open-doc'), 10);
+          if (Number.isFinite(id)) openDocument(id);
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-doc]');
+        if (delBtn) {
+          const id = parseInt(delBtn.getAttribute('data-del-doc'), 10);
+          const book = booksList.find((x) => Number(x.id) === id);
+          if (!book) return;
+          if (!window.confirm(`هل تريد حذف "${book.title}" وكل التظليلات الخاصة به نهائياً؟`)) return;
+          try {
+            const res = await fetch(`/api/reader/documents/${id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            if (currentDoc && Number(currentDoc.id) === id) {
+              await cleanupActivePdf();
+              currentDoc = null;
+              highlightsList = [];
+              activeBookPill.classList.add('hidden');
+              pdfNavGroup.classList.add('hidden');
+              readerToolsGroup.classList.add('hidden');
+              btnToggleToc.classList.add('hidden');
+              tocDrawer.classList.add('hidden');
+              highlightsDrawer.classList.add('hidden');
+              pdfStage.classList.add('hidden');
+              docxStage.classList.add('hidden');
+              try { localStorage.removeItem(LAST_DOC_STORAGE_KEY); } catch (_) {}
+              showLibraryOverlay(true);
+            } else {
+              await loadDocumentsList();
+            }
+            showToast('🗑 تم حذف الكتاب بنجاح');
+          } catch (err) {
+            showToast(`⚠️ تعذر الحذف: ${err.message}`);
+          }
+        }
+      });
+
+      // Toolbar Controls
+      btnToggleToc.addEventListener('click', () => {
+        tocDrawer.classList.toggle('hidden');
+        btnToggleToc.classList.toggle('active', !tocDrawer.classList.contains('hidden'));
+      });
+      btnCloseToc.addEventListener('click', () => {
+        tocDrawer.classList.add('hidden');
+        btnToggleToc.classList.remove('active');
+      });
+
+      btnToggleHighlights.addEventListener('click', () => {
+        highlightsDrawer.classList.toggle('hidden');
+        btnToggleHighlights.classList.toggle('active', !highlightsDrawer.classList.contains('hidden'));
+      });
+      btnCloseHighlights.addEventListener('click', () => {
+        highlightsDrawer.classList.add('hidden');
+        btnToggleHighlights.classList.remove('active');
+      });
+
+      tocListEl.addEventListener('click', async (e) => {
+        const docxBtn = e.target.closest('[data-docx-heading-idx]');
+        if (docxBtn) {
+          const idx = parseInt(docxBtn.getAttribute('data-docx-heading-idx'), 10);
+          const headings = docxContent.querySelectorAll('h1, h2, h3');
+          if (headings[idx]) headings[idx].scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        const pdfBtn = e.target.closest('[data-pdf-outline-idx]');
+        if (pdfBtn && pdfDocProxy) {
+          const idx = parseInt(pdfBtn.getAttribute('data-pdf-outline-idx'), 10);
+          const entry = (window.__pdfFlatOutline || [])[idx];
+          if (!entry || !entry.item || !entry.item.dest) return;
+          try {
+            let dest = entry.item.dest;
+            if (typeof dest === 'string') dest = await pdfDocProxy.getDestination(dest);
+            if (Array.isArray(dest) && dest[0]) {
+              const pIdx = await pdfDocProxy.getPageIndex(dest[0]);
+              await goToPdfPage(pIdx + 1);
+            }
+          } catch (_) {
+            showToast('⚠️ تعذر الانتقال لهذا الفصل');
+          }
+        }
+      });
+
+      btnPrevPage.addEventListener('click', () => goToPdfPage(currentPage - 1));
+      btnNextPage.addEventListener('click', () => goToPdfPage(currentPage + 1));
+      pageJumpInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          goToPdfPage(pageJumpInput.value);
+          pageJumpInput.blur();
+        }
+      });
+      pageJumpInput.addEventListener('change', () => goToPdfPage(pageJumpInput.value));
+
+      btnZoomOut.addEventListener('click', async () => {
+        fitWidthActive = false;
+        currentZoom = Math.max(0.4, Math.round((currentZoom - 0.15) * 100) / 100);
+        if (currentDoc && currentDoc.file_type === 'pdf') await renderActivePdfPage();
+        else updateZoomUI();
+        scheduleSaveDocState();
+      });
+      btnZoomIn.addEventListener('click', async () => {
+        fitWidthActive = false;
+        currentZoom = Math.min(3.0, Math.round((currentZoom + 0.15) * 100) / 100);
+        if (currentDoc && currentDoc.file_type === 'pdf') await renderActivePdfPage();
+        else updateZoomUI();
+        scheduleSaveDocState();
+      });
+      btnFitWidth.addEventListener('click', async () => {
+        fitWidthActive = true;
+        if (currentDoc && currentDoc.file_type === 'pdf') await renderActivePdfPage();
+        else { currentZoom = 1.0; updateZoomUI(); }
+        scheduleSaveDocState();
+      });
+
+      document.querySelectorAll('[data-pen-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activePenColor = btn.getAttribute('data-pen-mode') || '';
+          document.querySelectorAll('[data-pen-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+          if (activePenColor) showToast('🖍️ وضع التظليل الفوري مفعّل: اسحب على النص للتظليل مباشرة');
+        });
+      });
+
+      btnAutoTts.addEventListener('click', () => {
+        autoTtsEnabled = !autoTtsEnabled;
+        try { localStorage.setItem(AUTO_TTS_STORAGE_KEY, autoTtsEnabled ? '1' : '0'); } catch (_) {}
+        syncAutoTtsUI();
+        showToast(autoTtsEnabled ? '🔊 النطق التلقائي عند الضغط على الكلمة مفعّل' : '🔇 تم إيقاف النطق التلقائي');
+      });
+
+      hlColorFilters.addEventListener('click', (e) => {
+        const pill = e.target.closest('[data-hl-filter]');
+        if (!pill) return;
+        hlFilterColor = pill.getAttribute('data-hl-filter') || 'all';
+        hlColorFilters.querySelectorAll('[data-hl-filter]').forEach((b) => b.classList.toggle('active', b === pill));
+        renderHighlightsDrawer();
+      });
+
+      hlDrawerList.addEventListener('click', async (e) => {
+        const spk = e.target.closest('[data-hl-speak]');
+        if (spk) {
+          e.stopPropagation();
+          const id = parseInt(spk.getAttribute('data-hl-speak'), 10);
+          const hl = highlightsList.find((x) => Number(x.id) === id);
+          if (hl) speakGermanText(hl.selected_text);
+          return;
+        }
+        const clipBtn = e.target.closest('[data-hl-clip]');
+        if (clipBtn) {
+          e.stopPropagation();
+          const id = parseInt(clipBtn.getAttribute('data-hl-clip'), 10);
+          const hl = highlightsList.find((x) => Number(x.id) === id);
+          if (hl) {
+            saveToCoachClips({ text: hl.selected_text, isSpecial: false })
+              .then(() => showToast('📋 تم الحفظ في الحافظة!'))
+              .catch((err) => showToast(`⚠️ ${err.message}`));
+          }
+          return;
+        }
+        const specBtn = e.target.closest('[data-hl-special]');
+        if (specBtn) {
+          e.stopPropagation();
+          const id = parseInt(specBtn.getAttribute('data-hl-special'), 10);
+          const hl = highlightsList.find((x) => Number(x.id) === id);
+          if (hl) {
+            saveToCoachClips({ text: hl.selected_text, isSpecial: true })
+              .then(() => showToast('★ تم الحفظ في «مميز جداً» والحافظة!'))
+              .catch((err) => showToast(`⚠️ ${err.message}`));
+          }
+          return;
+        }
+        const delBtn = e.target.closest('[data-hl-del]');
+        if (delBtn) {
+          e.stopPropagation();
+          const id = parseInt(delBtn.getAttribute('data-hl-del'), 10);
+          if (Number.isFinite(id)) removeHighlight(id);
+          return;
+        }
+        const card = e.target.closest('[data-jump-hl]');
+        if (card) {
+          const id = parseInt(card.getAttribute('data-jump-hl'), 10);
+          if (Number.isFinite(id)) jumpToHighlight(id);
+        }
+      });
+
+      // Document Reading Surface Listeners
+      readerViewport.addEventListener('mouseup', handleDocumentMouseUp);
+      readerViewport.addEventListener('touchend', () => setTimeout(() => handleDocumentMouseUp({}), 40));
+      readerViewport.addEventListener('click', handleDocumentClick);
+
+      // Popover Interactions
+      readerPopover.addEventListener('click', async (e) => {
+        if (!popoverState) return;
+        const snap = popoverState;
+
+        if (e.target.closest('[data-pop-close]')) {
+          closePopover();
+          return;
+        }
+        if (e.target.closest('[data-pop-tts]')) {
+          if (snap.ttsPlaying) {
+            stopAllAudio();
+          } else {
+            const textToSpeak = snap.mode === 'word'
+              ? snap.word
+              : snap.mode === 'highlight'
+                ? snap.hl.selected_text
+                : snap.selectedText;
+            speakGermanText(textToSpeak, snap);
+          }
+          return;
+        }
+        if (e.target.closest('[data-pop-translate-passage]')) {
+          const textToTr = snap.mode === 'highlight' ? snap.hl.selected_text : snap.selectedText;
+          fetchPassageTranslationForPopover(snap, textToTr, snap.contextSentence);
+          return;
+        }
+        if (e.target.closest('[data-pop-inspect-word]') && snap.clickedWordInfo) {
+          openWordPopover(snap.clickedWordInfo);
+          return;
+        }
+
+        const hlDot = e.target.closest('[data-pop-hl]');
+        if (hlDot) {
+          const color = hlDot.getAttribute('data-pop-hl') || 'yellow';
+          try {
+            let rectsObj = snap.rectsObj;
+            let textVal = snap.selectedText;
+            if (snap.mode === 'word') {
+              textVal = snap.word;
+              rectsObj = currentDoc.file_type === 'pdf'
+                ? extractNormalizedPdfRectsFromRange(snap.wordRange)
+                : extractDocxAnchorFromRange(snap.wordRange, snap.word);
+            }
+            await saveNewHighlight({
+              pageNum: currentPage,
+              color,
+              selectedText: textVal,
+              rectsObj,
+            });
+            try { window.getSelection().removeAllRanges(); } catch (_) {}
+            closePopover();
+            showToast('🖍️ تم حفظ التظليل بنجاح!');
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 3500);
+          }
+          return;
+        }
+
+        const recolorBtn = e.target.closest('[data-pop-recolor]');
+        if (recolorBtn && snap.mode === 'highlight') {
+          const c = recolorBtn.getAttribute('data-pop-recolor');
+          if (c) changeHighlightColor(snap.hl.id, c);
+          return;
+        }
+
+        const delHlBtn = e.target.closest('[data-pop-del-hl]');
+        if (delHlBtn) {
+          const id = parseInt(delHlBtn.getAttribute('data-pop-del-hl'), 10);
+          if (Number.isFinite(id)) removeHighlight(id);
+          return;
+        }
+
+        const clipBtn = e.target.closest('[data-pop-clip]');
+        if (clipBtn) {
+          const isSpecial = clipBtn.getAttribute('data-pop-clip') === '1';
+          const textVal = snap.mode === 'word'
+            ? snap.word
+            : snap.mode === 'highlight'
+              ? snap.hl.selected_text
+              : snap.selectedText;
+          let arMeaning = '';
+          if (snap.trData) {
+            arMeaning = snap.trData.context_meaning_ar || snap.trData.translation_ar || snap.trData.meaning_ar || '';
+          }
+          snap.clipBusy = true;
+          renderPopover();
+          try {
+            await saveToCoachClips({
+              text: textVal,
+              arabicMeaning: arMeaning,
+              isSpecial,
+            });
+            showToast(isSpecial ? '★ تم الحفظ في «مميز جداً» والحافظة!' : '📋 تم الحفظ في الحافظة بنجاح!');
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 4000);
+          } finally {
+            snap.clipBusy = false;
+            if (popoverState === snap) renderPopover();
+          }
+        }
+      });
+
+      // Dismiss Popover on outside click
+      document.addEventListener('click', (e) => {
+        if (!popoverState) return;
+        if (Date.now() - lastSelectionHandledAt < 250) return;
+        if (readerPopover.contains(e.target)) return;
+        if (readerViewport.contains(e.target)) return;
+        closePopover();
+      });
+
+      // Keyboard navigation for PDF books
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (popoverState) closePopover();
+          return;
+        }
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea') return;
+        if (currentDoc && currentDoc.file_type === 'pdf' && libraryOverlay.classList.contains('hidden')) {
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            goToPdfPage(currentPage - 1);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            goToPdfPage(currentPage + 1);
+          }
+        }
+      });
+
+      // Cross-tab & Portal Sync
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'german_clips_updated') preloadCoachClipsStatus();
+      });
+
+      window.addEventListener('message', (e) => {
+        if (!e.data) return;
+        if (e.data.type === 'portal-zoom') {
+          applyPortalZoom(e.data.zoomPct);
+        } else if (e.data.type === 'portal-tab-hidden') {
+          stopAllAudio();
+          closePopover();
+        } else if (e.data.type === 'de_coach_clips_updated') {
+          preloadCoachClipsStatus();
+        }
+      });
+
+      // Startup
+      (async function init() {
+        await Promise.all([loadDocumentsList(), preloadCoachClipsStatus()]);
+        let lastDocId = null;
+        try {
+          const raw = localStorage.getItem(LAST_DOC_STORAGE_KEY);
+          if (raw) lastDocId = parseInt(raw, 10);
+        } catch (_) {}
+        if (lastDocId && booksList.some((b) => Number(b.id) === lastDocId)) {
+          await openDocument(lastDocId);
+        } else {
+          showLibraryOverlay(true);
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

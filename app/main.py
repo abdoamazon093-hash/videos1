@@ -2,6 +2,7 @@ import os
 import sys
 import subprocess
 import logging
+import mimetypes
 import asyncio
 from pathlib import Path
 from typing import Optional, Dict, Any, List
@@ -11,8 +12,12 @@ import httpx
 from fastapi import FastAPI, Request, Response, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+
+mimetypes.add_type("text/javascript", ".mjs")
+mimetypes.add_type("application/wasm", ".wasm")
 
 from app.config import settings
 
@@ -99,7 +104,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(GZipMiddleware, minimum_size=500)
+app.add_middleware(
+    GZipMiddleware,
+    minimum_size=500,
+    exclude_content_types=DEFAULT_EXCLUDED_CONTENT_TYPES + ("application/pdf",),
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -184,6 +193,78 @@ async def forward_request(
         )
 
 
+async def forward_streaming_request(
+    target_base: str,
+    request: Request,
+    custom_path: Optional[str] = None,
+    timeout_sec: float = 300.0,
+) -> Response:
+    """Streams large uploads & HTTP Range (206) downloads without buffering whole files in RAM."""
+    path = custom_path if custom_path is not None else request.url.path
+    url = f"{target_base}{path}"
+    if request.url.query:
+        url += f"?{request.url.query}"
+
+    headers = dict(request.headers)
+    headers.pop("host", None)
+    headers.pop("accept-encoding", None)
+    headers.pop("connection", None)
+
+    has_body = request.method.upper() in ("POST", "PUT", "PATCH")
+    req_content = request.stream() if has_body else None
+
+    client = httpx.AsyncClient(timeout=httpx.Timeout(timeout_sec, connect=10.0))
+    stream_cm = client.stream(
+        method=request.method,
+        url=url,
+        headers=headers,
+        content=req_content,
+    )
+    try:
+        resp = await stream_cm.__aenter__()
+    except Exception as e:
+        await client.aclose()
+        logger.error(f"Error streaming proxy {request.method} {url}: {e}")
+        return JSONResponse(
+            {"error": "Upstream service unreachable", "details": str(e), "target": target_base},
+            status_code=status.HTTP_502_BAD_GATEWAY,
+        )
+
+    response_headers = dict(resp.headers)
+    response_headers.pop("transfer-encoding", None)
+    response_headers.pop("content-encoding", None)
+    response_headers.pop("connection", None)
+    response_headers.pop("keep-alive", None)
+
+    if request.method.upper() == "HEAD":
+        try:
+            await stream_cm.__aexit__(None, None, None)
+        finally:
+            await client.aclose()
+        return Response(
+            content=b"",
+            status_code=resp.status_code,
+            headers=response_headers,
+            media_type=resp.headers.get("content-type"),
+        )
+
+    async def iter_upstream():
+        try:
+            async for chunk in resp.aiter_bytes(chunk_size=65536):
+                if chunk:
+                    yield chunk
+        finally:
+            await stream_cm.__aexit__(None, None, None)
+            await client.aclose()
+
+    return StreamingResponse(
+        iter_upstream(),
+        status_code=resp.status_code,
+        headers=response_headers,
+        media_type=resp.headers.get("content-type"),
+    )
+
+
 def _no_cache_file(
     file_path: Path,
     media_type: Optional[str] = None,
@@ -259,6 +340,12 @@ def serve_audio_trimmer():
     return _no_cache_file(SPRECHEN_DIR / "app" / "static" / "audio_trimmer.html", not_found_msg="Goethe Audio Silence Trimmer audio_trimmer.html not found.")
 
 
+@app.api_route("/reader", methods=["GET", "HEAD"], response_class=FileResponse)
+@app.api_route("/reader/", methods=["GET", "HEAD"], response_class=FileResponse)
+def serve_reader():
+    return _no_cache_file(SPRECHEN_DIR / "app" / "static" / "reader.html", not_found_msg="Document Reader reader.html not found.")
+
+
 @app.api_route("/coach", methods=["GET", "HEAD"], response_class=FileResponse)
 @app.api_route("/coach/", methods=["GET", "HEAD"], response_class=FileResponse)
 def serve_coach():
@@ -298,6 +385,10 @@ def serve_en_coach_css():
 def serve_en_coach_js():
     return _no_cache_file(EN_COACH_DIR / "app" / "static" / "app.js", media_type="application/javascript")
 
+
+SPRECHEN_VENDOR_DIR = SPRECHEN_DIR / "app" / "static" / "vendor"
+if SPRECHEN_VENDOR_DIR.exists():
+    app.mount("/static/vendor", StaticFiles(directory=str(SPRECHEN_VENDOR_DIR)), name="sprechen_vendor")
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -346,7 +437,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v72")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v73")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48"))
     de_coach_ver = _read_version_from_dir(COACH_DIR, "v57")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
@@ -418,6 +509,16 @@ async def proxy_b2_extractor(path: str, request: Request):
 @app.api_route("/vocab/api/b2-extractor{path:path}", methods=["GET", "POST", "OPTIONS", "HEAD"])
 async def proxy_vocab_prefixed_b2_extractor(path: str, request: Request):
     return await forward_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request), timeout_sec=180.0)
+
+
+@app.api_route("/api/reader{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+async def proxy_reader(path: str, request: Request):
+    return await forward_streaming_request(VOCAB_URL, request, timeout_sec=300.0)
+
+
+@app.api_route("/vocab/api/reader{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
+async def proxy_vocab_prefixed_reader(path: str, request: Request):
+    return await forward_streaming_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request), timeout_sec=300.0)
 
 
 @app.api_route("/api/words{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])

@@ -1,4 +1,5 @@
 import logging
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request, Response
@@ -6,12 +7,16 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES
 import httpx
 
 from app.config import BASE_DIR, HOST, PORT, COACH_URL
 from app.db import init_db
 from app.services.seeder import seed_werkstatt_b2
-from app.routers import upload, documents, vocab, export, backup, memorizer, audio_trimmer, b2_extractor
+from app.routers import upload, documents, vocab, export, backup, memorizer, audio_trimmer, b2_extractor, reader
+
+mimetypes.add_type("text/javascript", ".mjs")
+mimetypes.add_type("application/wasm", ".wasm")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -50,7 +55,11 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-app.add_middleware(GZipMiddleware, minimum_size=500)
+app.add_middleware(
+    GZipMiddleware,
+    minimum_size=500,
+    exclude_content_types=DEFAULT_EXCLUDED_CONTENT_TYPES + ("application/pdf",),
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -68,6 +77,7 @@ app.include_router(backup.router)
 app.include_router(memorizer.router)
 app.include_router(audio_trimmer.router)
 app.include_router(b2_extractor.router)
+app.include_router(reader.router)
 
 # Static files
 STATIC_DIR = BASE_DIR / "app" / "static"
@@ -120,6 +130,22 @@ def serve_audio_trimmer_page():
             }
         )
     return {"message": "Goethe Audio Silence Trimmer UI not yet built."}
+
+
+@app.get("/reader")
+@app.get("/reader/")
+def serve_reader_page():
+    reader_file = STATIC_DIR / "reader.html"
+    if reader_file.exists():
+        return FileResponse(
+            reader_file,
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+                "Expires": "0"
+            }
+        )
+    return {"message": "Interactive Document Reader UI not yet built."}
 
 
 async def forward_to_coach(request: Request, url: str):

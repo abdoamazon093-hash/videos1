@@ -180,6 +180,7 @@ def init_db() -> None:
         _ensure_trimmed_audio_transcripts_table(conn)
         _ensure_trimmed_audio_vocab_table(conn)
         _ensure_playlist_jobs_tables(conn)
+        _ensure_reader_tables(conn)
 
         # Backfill grammatical_case for any existing vocabulary rows
         backfill_grammatical_cases(conn)
@@ -607,6 +608,55 @@ def _ensure_playlist_jobs_tables(conn: sqlite3.Connection) -> None:
             stage_label TEXT DEFAULT '',
             error_message TEXT DEFAULT '',
             updated_at TEXT NOT NULL
+        )
+        """
+    )
+
+
+def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_documents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            file_type TEXT NOT NULL,
+            original_filename TEXT NOT NULL,
+            stored_filename TEXT NOT NULL,
+            file_size_bytes INTEGER NOT NULL,
+            page_count INTEGER NOT NULL DEFAULT 1,
+            last_page INTEGER NOT NULL DEFAULT 1,
+            last_zoom REAL NOT NULL DEFAULT 1.0,
+            html_content TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_highlights (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id INTEGER NOT NULL REFERENCES reader_documents(id) ON DELETE CASCADE,
+            page_num INTEGER NOT NULL DEFAULT 1,
+            color TEXT NOT NULL DEFAULT 'yellow',
+            selected_text TEXT NOT NULL,
+            rects_json TEXT NOT NULL,
+            note TEXT DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_highlights_doc_page ON reader_highlights(doc_id, page_num)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_passage_translations (
+            passage_hash TEXT PRIMARY KEY,
+            text_de TEXT NOT NULL,
+            translation_ar TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            created_at TEXT NOT NULL
         )
         """
     )

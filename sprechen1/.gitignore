@@ -12,6 +12,12 @@ __pycache__/
 *.raw.db
 backups/
 uploads/
+data/*.db
+data/audio_trimmer/
+data/reader_files/
+data/**/*.pdf
+data/**/*.docx
+**/reader_files/
 .pytest_cache/
 *.log
 .DS_Store

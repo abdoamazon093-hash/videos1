@@ -30,10 +30,14 @@ english_vocab/data/
 german_coach/data/
 sprechen1/data/*.db
 sprechen1/data/audio_trimmer/
+sprechen1/data/reader_files/
 sprechen1/data/**/*.mp3
 sprechen1/data/**/*.wav
 sprechen1/data/**/*.m4a
+sprechen1/data/**/*.pdf
+sprechen1/data/**/*.docx
 **/audio_trimmer/
+**/reader_files/
 
 # Virtual Environments & Python Cache
 venv/

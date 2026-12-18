@@ -188,8 +188,8 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert '<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">' in html
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
-    assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 6
-    assert "v72" in html
+    assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
+    assert "v73" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,11 +197,11 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v72"
+    assert client.get("/api/version").json()["current_tag"] == "v73"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
-    for route in ("/", "/vocab/", "/coach/", "/sentences/", "/audio-trimmer/"):
+    for route in ("/", "/vocab/", "/coach/", "/sentences/", "/audio-trimmer/", "/reader/"):
         res = client.get(route)
         assert res.status_code == 200
         cc = res.headers.get("cache-control", "")
@@ -213,12 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v72"',
-        'data-src="/coach/?v=v72"',
-        'data-src="/sentences/?v=v72"',
-        'data-src="/audio-trimmer/?v=v72"',
-        'data-src="/en/vocab/?v=v72"',
-        'data-src="/en/coach/?v=v72"',
+        'data-src="/vocab/?v=v73"',
+        'data-src="/coach/?v=v73"',
+        'data-src="/sentences/?v=v73"',
+        'data-src="/audio-trimmer/?v=v73"',
+        'data-src="/reader/?v=v73"',
+        'data-src="/en/vocab/?v=v73"',
+        'data-src="/en/coach/?v=v73"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -227,6 +228,9 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
     assert "صوتيات جوتة" in html
     assert 'id="tab-btn-audio-trimmer"' in html
     assert 'id="mini-tab-audio-trimmer"' in html
+    assert "القراءة والكتب" in html
+    assert 'id="tab-btn-reader"' in html
+    assert 'id="mini-tab-reader"' in html
 
     for zoom_tok in (
         'id="mini-zoom-out"',
@@ -242,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v72"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v72"
+    assert launch_app.get_current_version() == "v73"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v73"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -417,4 +421,76 @@ def test_portal_rotation_pool_proxy_routes_and_no_cache(client):
         res_pl_res = client.post("/vocab/api/audio-trimmer/items/resume-pending")
         assert res_pl_res.status_code == 200
         assert "no-store" in res_pl_res.headers.get("cache-control", "")
+
+
+def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
+    import httpx
+    from unittest.mock import patch
+
+    # 1. Verify /reader/ and vendored PDF.js assets served directly from portal with proper headers
+    r_page = client.get("/reader/")
+    assert r_page.status_code == 200
+    assert "no-store" in r_page.headers.get("cache-control", "")
+    assert "/static/vendor/pdfjs/pdf.min.mjs" in r_page.text
+    assert "de_coach_clips_updated" in r_page.text
+    assert "ترجمة القطعة في السياق" in r_page.text
+
+    r_mjs = client.get("/static/vendor/pdfjs/pdf.min.mjs")
+    assert r_mjs.status_code == 200
+    assert "javascript" in r_mjs.headers.get("content-type", "").lower()
+
+    r_worker = client.get("/static/vendor/pdfjs/pdf.worker.min.mjs")
+    assert r_worker.status_code == 200
+    assert "javascript" in r_worker.headers.get("content-type", "").lower()
+
+    r_css = client.get("/static/vendor/pdfjs/pdf_viewer.css")
+    assert r_css.status_code == 200
+    assert "css" in r_css.headers.get("content-type", "").lower()
+
+    # 2. Verify /api/reader/* and /vocab/api/reader/* streaming proxy preserves Range & 206 + no-store
+    fake_pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"
+    captured_requests = []
+
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        captured_requests.append((request.method, str(request.url), dict(request.headers)))
+        if request.url.path == "/api/reader/documents/7/file":
+            rng = request.headers.get("range", "")
+            if rng == "bytes=0-10":
+                return httpx.Response(
+                    206,
+                    content=fake_pdf[:11],
+                    headers={
+                        "Content-Type": "application/pdf",
+                        "Accept-Ranges": "bytes",
+                        "Content-Range": f"bytes 0-10/{len(fake_pdf)}",
+                        "Content-Length": "11",
+                    },
+                )
+        return httpx.Response(200, json={"ok": True, "path": request.url.path})
+
+    transport = httpx.MockTransport(mock_handler)
+    real_async_client = httpx.AsyncClient
+
+    def patched_async_client(*args, **kwargs):
+        kwargs["transport"] = transport
+        return real_async_client(*args, **kwargs)
+
+    with patch("app.main.httpx.AsyncClient", side_effect=patched_async_client):
+        res_206 = client.get(
+            "/vocab/api/reader/documents/7/file",
+            headers={"Range": "bytes=0-10"},
+        )
+        assert res_206.status_code == 206
+        assert "no-store" in res_206.headers.get("cache-control", "")
+        assert res_206.headers.get("accept-ranges") == "bytes"
+        assert res_206.headers.get("content-range") == f"bytes 0-10/{len(fake_pdf)}"
+        assert res_206.content == fake_pdf[:11]
+
+        res_docs = client.get("/api/reader/documents")
+        assert res_docs.status_code == 200
+        assert "no-store" in res_docs.headers.get("cache-control", "")
+        assert res_docs.json()["path"] == "/api/reader/documents"
+
+    assert captured_requests[0][1].endswith("/api/reader/documents/7/file")
+    assert captured_requests[0][2].get("range") == "bytes=0-10"
 
