@@ -31,6 +31,9 @@ german_coach/data/
 sprechen1/data/*.db
 sprechen1/data/audio_trimmer/
 sprechen1/data/reader_files/
+sprechen1/data/tessdata/
+**/*.traineddata
+*.traineddata
 sprechen1/data/**/*.mp3
 sprechen1/data/**/*.wav
 sprechen1/data/**/*.m4a

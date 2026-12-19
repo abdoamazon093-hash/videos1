@@ -660,6 +660,20 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_ocr_pages (
+            doc_id INTEGER NOT NULL,
+            page_num INTEGER NOT NULL,
+            words_json TEXT NOT NULL,
+            clean_paragraphs_json TEXT NOT NULL,
+            cleaned_ai_paragraphs_json TEXT DEFAULT '',
+            engine TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (doc_id, page_num)
+        )
+        """
+    )
 
 
 if __name__ == "__main__":

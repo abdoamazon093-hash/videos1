@@ -212,7 +212,11 @@ def test_upload_pdf_docx_validation_range_206_and_delete(client):
 
 
 def test_translate_passage_uses_groq_and_sqlite_cache_zero_gemini(client, monkeypatch):
+    from app.db import get_db
+
     c, _ = client
+    with get_db() as conn:
+        conn.execute("DELETE FROM reader_passage_translations")
     groq_calls = []
 
     async def fake_groq_passage(text_de: str, context_de: str = ""):
@@ -340,3 +344,287 @@ def test_reader_frontend_ui_local_pdfjs_and_js_syntax(client):
     for i, s in enumerate(scripts):
         proc = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
         assert proc.returncode == 0, f"reader.html script #{i} syntax error:\n{proc.stderr}"
+
+    # Verify OCR & Dual Reading Mode UI controls
+    for ocr_tok in (
+        "الصفحة الأصلية",
+        "النص النضيف",
+        "النص النضيف (بدون بكسلة)",
+        "توضيح الصورة",
+        "تنضيف أخطاء الاسكانر",
+        "إعادة قراءة الصفحة",
+        "تجهيز صفحات",
+        "من صفحة",
+        "إلى صفحة",
+        "quietPrewarmNextPage",
+        "renderOcrTextOverlay",
+        "renderCleanReadingView",
+        "scan-enhanced",
+        "/ocr-cleanup",
+        "/ocr-batch",
+    ):
+        assert ocr_tok in html
+
+
+def _build_scanned_pdf_bytes(num_pages: int = 3) -> bytes:
+    """Creates a multi-page image-only PDF (no native text layer) using Pillow + PyMuPDF."""
+    import pymupdf
+    from PIL import Image, ImageDraw
+
+    doc = pymupdf.open()
+    try:
+        for idx in range(num_pages):
+            img = Image.new("L", (600, 800), color=255)
+            draw = ImageDraw.Draw(img)
+            draw.text((40, 60), f"Seite {idx + 1}: Die Verantwortung eingeschli-", fill=0)
+            draw.text((40, 100), "chen in den Alltag mit E-Mail.", fill=0)
+            bio = io.BytesIO()
+            img.save(bio, format="PNG")
+            page = doc.new_page(width=450, height=600)
+            page.insert_image(page.rect, stream=bio.getvalue())
+        return doc.tobytes()
+    finally:
+        doc.close()
+
+
+def test_german_dehyphenation_and_paragraph_grouping():
+    from app.services import reader_ocr as ocr_mod
+
+    words = [
+        {"i": 0, "text": "Das", "x": 0.1, "y": 0.1, "w": 0.05, "h": 0.02, "block": 1, "par": 1, "line": 1, "conf": 95},
+        {"i": 1, "text": "hat", "x": 0.16, "y": 0.1, "w": 0.05, "h": 0.02, "block": 1, "par": 1, "line": 1, "conf": 94},
+        {"i": 2, "text": "sich", "x": 0.22, "y": 0.1, "w": 0.06, "h": 0.02, "block": 1, "par": 1, "line": 1, "conf": 93},
+        {"i": 3, "text": "eingeschli-", "x": 0.3, "y": 0.1, "w": 0.15, "h": 0.02, "block": 1, "par": 1, "line": 1, "conf": 92},
+        {"i": 4, "text": "chen,", "x": 0.1, "y": 0.13, "w": 0.08, "h": 0.02, "block": 1, "par": 1, "line": 2, "conf": 91},
+        {"i": 5, "text": "wie", "x": 0.2, "y": 0.13, "w": 0.05, "h": 0.02, "block": 1, "par": 1, "line": 2, "conf": 94},
+        {"i": 6, "text": "per", "x": 0.27, "y": 0.13, "w": 0.05, "h": 0.02, "block": 1, "par": 1, "line": 2, "conf": 95},
+        {"i": 7, "text": "E-Mail", "x": 0.34, "y": 0.13, "w": 0.09, "h": 0.02, "block": 1, "par": 1, "line": 2, "conf": 93},
+        {"i": 8, "text": "im", "x": 0.45, "y": 0.13, "w": 0.03, "h": 0.02, "block": 1, "par": 1, "line": 2, "conf": 90},
+        {"i": 9, "text": "„Tatort“-Krimi.", "x": 0.5, "y": 0.13, "w": 0.18, "h": 0.02, "block": 1, "par": 1, "line": 2, "conf": 91},
+        {"i": 10, "text": "Vor-", "x": 0.1, "y": 0.25, "w": 0.06, "h": 0.02, "block": 2, "par": 1, "line": 1, "conf": 90},
+        {"i": 11, "text": "und", "x": 0.1, "y": 0.28, "w": 0.05, "h": 0.02, "block": 2, "par": 1, "line": 2, "conf": 92},
+        {"i": 12, "text": "Nachteile.", "x": 0.17, "y": 0.28, "w": 0.12, "h": 0.02, "block": 2, "par": 1, "line": 2, "conf": 94},
+    ]
+    paras = ocr_mod.build_clean_paragraphs_from_words(words)
+    assert len(paras) == 2
+    assert paras[0]["id"] == 1
+    assert "eingeschlichen," in paras[0]["text"]
+    assert "E-Mail" in paras[0]["text"]
+    assert "„Tatort“-Krimi." in paras[0]["text"]
+    assert paras[1]["text"] == "Vor- und Nachteile."
+
+
+def test_reader_ocr_single_page_cache_cleanup_and_delete(client, tmp_path, monkeypatch):
+    import ast
+    from app.db import get_db
+    from app.services import reader_ocr as ocr_mod
+
+    c, _ = client
+    pdf_bytes = _build_scanned_pdf_bytes(num_pages=3)
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Scan Buch"},
+        files={"file": ("scan_buch.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    # 1. Missing tesseract -> GET returns cached=False, POST returns 503 with Arabic msg
+    monkeypatch.setattr(ocr_mod, "find_tesseract_cmd", lambda: None)
+    g0 = c.get(f"/api/reader/documents/{doc_id}/pages/1/ocr")
+    assert g0.status_code == 200
+    assert g0.json()["cached"] is False
+    assert g0.json()["tesseract_ready"] is False
+
+    p_missing = c.post(f"/api/reader/documents/{doc_id}/pages/1/ocr", json={})
+    assert p_missing.status_code == 503
+    assert "Tesseract" in p_missing.json()["detail"]
+
+    # 2. Configure mock tesseract exe + fake deu.traineddata
+    fake_tess = tmp_path / "tesseract.exe"
+    fake_tess.write_bytes(b"MZ")
+    tess_dir = tmp_path / "tessdata"
+    tess_dir.mkdir(parents=True, exist_ok=True)
+    (tess_dir / "deu.traineddata").write_bytes(b"\x18\x00\x00\x00" + b"0" * 12000)
+
+    monkeypatch.setenv("TESSERACT_CMD", str(fake_tess))
+    monkeypatch.setenv("READER_TESSDATA_DIR", str(tess_dir))
+    monkeypatch.setattr(ocr_mod, "find_tesseract_cmd", lambda: str(fake_tess))
+
+    ocr_calls = []
+
+    def fake_image_to_data(img, lang=None, config=None, output_type=None):
+        ocr_calls.append({"size": img.size, "lang": lang, "config": config})
+        assert lang == "deu"
+        assert "--oem 3 --psm 3" in (config or "")
+        return {
+            "text": ["", "eingeschli-", "chen", "für", "E-Mail", "noise"],
+            "conf": [-1, 91, 93, 88, 95, 5],
+            "left": [0, 60, 60, 140, 220, 10],
+            "top": [0, 80, 120, 120, 120, 10],
+            "width": [0, 140, 90, 60, 110, 15],
+            "height": [0, 30, 30, 30, 30, 10],
+            "block_num": [0, 1, 1, 1, 1, 1],
+            "par_num": [0, 1, 1, 1, 1, 1],
+            "line_num": [0, 1, 2, 2, 2, 3],
+        }
+
+    monkeypatch.setattr(ocr_mod.pytesseract, "image_to_data", fake_image_to_data)
+
+    # First POST runs OCR once & normalizes coordinates to 0..1
+    r1 = c.post(f"/api/reader/documents/{doc_id}/pages/1/ocr", json={})
+    assert r1.status_code == 200
+    d1 = r1.json()
+    assert d1["cached"] is False
+    assert len(ocr_calls) == 1
+    assert len(d1["words"]) == 4  # conf=5 noise filtered out
+    for w in d1["words"]:
+        assert 0.0 <= w["x"] <= 1.0
+        assert 0.0 <= w["y"] <= 1.0
+        assert 0.0 < w["w"] <= 1.0
+        assert 0.0 < w["h"] <= 1.0
+    assert d1["paragraphs"] == [{"id": 1, "text": "eingeschlichen für E-Mail"}]
+
+    # GET returns cached=True in 0ms without invoking OCR
+    g1 = c.get(f"/api/reader/documents/{doc_id}/pages/1/ocr")
+    assert g1.status_code == 200
+    assert g1.json()["cached"] is True
+    assert g1.json()["tesseract_ready"] is True
+    assert g1.json()["paragraphs"] == [{"id": 1, "text": "eingeschlichen für E-Mail"}]
+    assert len(ocr_calls) == 1
+
+    # Second POST hits SQLite cache with 0 OCR invocations
+    r2 = c.post(f"/api/reader/documents/{doc_id}/pages/1/ocr", json={"force": False})
+    assert r2.status_code == 200
+    assert r2.json()["cached"] is True
+    assert r2.json()["elapsed_ms"] == 0
+    assert len(ocr_calls) == 1
+
+    # 3. Groq-only OCR cleanup + SQLite caching
+    groq_cleanup_calls = []
+
+    async def fake_groq_cleanup(paragraphs):
+        groq_cleanup_calls.append(paragraphs)
+        return [{"id": 1, "text": "eingeschlichen für E-Mail."}]
+
+    monkeypatch.setattr(ocr_mod, "_call_groq_ocr_typo_cleanup", fake_groq_cleanup)
+
+    c1 = c.post(f"/api/reader/documents/{doc_id}/pages/1/ocr-cleanup", json={})
+    assert c1.status_code == 200
+    assert c1.json()["cached"] is False
+    assert c1.json()["provider"] == "groq"
+    assert c1.json()["cleaned_paragraphs"] == [{"id": 1, "text": "eingeschlichen für E-Mail."}]
+    assert len(groq_cleanup_calls) == 1
+
+    c2 = c.post(f"/api/reader/documents/{doc_id}/pages/1/ocr-cleanup", json={})
+    assert c2.status_code == 200
+    assert c2.json()["cached"] is True
+    assert c2.json()["provider"] == "cache"
+    assert len(groq_cleanup_calls) == 1
+
+    # Verify reader_ocr.py has ZERO Gemini imports/calls
+    ocr_src = Path(ocr_mod.__file__).read_text(encoding="utf-8")
+    tree = ast.parse(ocr_src)
+    imported_names = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported_names.extend(alias.name.lower() for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                imported_names.append(node.module.lower())
+            imported_names.extend(alias.name.lower() for alias in node.names)
+    assert all("gemini" not in name and "genai" not in name for name in imported_names)
+    assert "google.genai" not in ocr_src
+
+    # Verify deleting document clears reader_ocr_pages rows
+    with get_db() as conn:
+        cnt_before = conn.execute("SELECT COUNT(*) FROM reader_ocr_pages WHERE doc_id = ?", (doc_id,)).fetchone()[0]
+    assert cnt_before == 1
+
+    del_res = c.delete(f"/api/reader/documents/{doc_id}")
+    assert del_res.status_code == 200
+    with get_db() as conn:
+        cnt_after = conn.execute("SELECT COUNT(*) FROM reader_ocr_pages WHERE doc_id = ?", (doc_id,)).fetchone()[0]
+    assert cnt_after == 0
+
+
+def test_reader_ocr_batch_validation_sequential_progress_and_cancel(client, tmp_path, monkeypatch):
+    import threading
+    from app.services import reader_ocr as ocr_mod
+
+    c, _ = client
+    pdf_bytes = _build_scanned_pdf_bytes(num_pages=4)
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Batch Buch"},
+        files={"file": ("batch_buch.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    fake_tess = tmp_path / "tesseract.exe"
+    fake_tess.write_bytes(b"MZ")
+    tess_dir = tmp_path / "tessdata"
+    tess_dir.mkdir(parents=True, exist_ok=True)
+    (tess_dir / "deu.traineddata").write_bytes(b"\x18\x00\x00\x00" + b"0" * 12000)
+    monkeypatch.setenv("READER_TESSDATA_DIR", str(tess_dir))
+    monkeypatch.setattr(ocr_mod, "find_tesseract_cmd", lambda: str(fake_tess))
+
+    # Reject invalid ranges with HTTP 400
+    for bad_payload in (
+        {"start_page": 0, "end_page": 2},
+        {"start_page": 3, "end_page": 1},
+        {"start_page": 1, "end_page": 10},
+    ):
+        bad = c.post(f"/api/reader/documents/{doc_id}/ocr-batch", json=bad_payload)
+        assert bad.status_code == 400
+
+    # Sequential batch processing for pages 1..3
+    def fast_fake_ocr(img, lang=None, config=None, output_type=None):
+        return {
+            "text": ["Hallo", "Welt"],
+            "conf": [92, 94],
+            "left": [50, 120],
+            "top": [50, 50],
+            "width": [60, 60],
+            "height": [24, 24],
+            "block_num": [1, 1],
+            "par_num": [1, 1],
+            "line_num": [1, 1],
+        }
+
+    monkeypatch.setattr(ocr_mod.pytesseract, "image_to_data", fast_fake_ocr)
+    b_res = c.post(f"/api/reader/documents/{doc_id}/ocr-batch", json={"start_page": 1, "end_page": 3})
+    assert b_res.status_code == 200
+    assert b_res.json()["status"] == "running"
+    ocr_mod.wait_for_batch_worker_for_tests(timeout_sec=5.0)
+
+    st = c.get(f"/api/reader/documents/{doc_id}/ocr-batch/status").json()
+    assert st["status"] == "completed"
+    assert st["completed_pages"] == 3
+    assert st["newly_ocred"] == 3
+    assert st["cached_pages_count"] == 3
+
+    # Test cancel on page 4 (with controlled barrier)
+    gate = threading.Event()
+    entered = threading.Event()
+
+    def slow_fake_ocr(img, lang=None, config=None, output_type=None):
+        entered.set()
+        gate.wait(timeout=2.0)
+        return fast_fake_ocr(img, lang=lang, config=config, output_type=output_type)
+
+    monkeypatch.setattr(ocr_mod.pytesseract, "image_to_data", slow_fake_ocr)
+    b2 = c.post(f"/api/reader/documents/{doc_id}/ocr-batch", json={"start_page": 1, "end_page": 4, "force": True})
+    assert b2.status_code == 200
+    assert entered.wait(timeout=2.0)
+    can_res = c.post(f"/api/reader/documents/{doc_id}/ocr-batch/cancel")
+    assert can_res.status_code == 200
+    assert can_res.json()["cancelling"] is True
+    gate.set()
+    ocr_mod.wait_for_batch_worker_for_tests(timeout_sec=5.0)
+    st2 = c.get(f"/api/reader/documents/{doc_id}/ocr-batch/status").json()
+    assert st2["status"] == "cancelled"
+    assert st2["completed_pages"] < 4
+
+    assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200

@@ -12,6 +12,14 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app.services.reader_ocr import (
+    cancel_ocr_batch,
+    cleanup_ocr_page_with_groq,
+    get_cached_page_ocr,
+    get_ocr_batch_status,
+    run_single_page_ocr,
+    start_ocr_batch,
+)
 from app.services.reader_service import (
     ALLOWED_READER_EXTENSIONS,
     MAX_READER_UPLOAD_BYTES,
@@ -55,6 +63,16 @@ class ReaderHighlightUpdateRequest(BaseModel):
 class ReaderPassageTranslateRequest(BaseModel):
     text_de: str = Field(..., min_length=1, max_length=4000)
     context_de: Optional[str] = Field(default="", max_length=4000)
+
+
+class ReaderOcrRunRequest(BaseModel):
+    force: bool = False
+
+
+class ReaderOcrBatchRequest(BaseModel):
+    start_page: int
+    end_page: int
+    force: bool = False
 
 
 @router.get("/documents")
@@ -227,3 +245,94 @@ async def translate_reader_passage_endpoint(req: ReaderPassageTranslateRequest):
     except Exception as exc:
         logger.warning("Reader passage translation failed: %s", exc)
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.get("/documents/{doc_id}/pages/{page_num}/ocr")
+def get_reader_page_ocr_endpoint(doc_id: int, page_num: int):
+    """Returns permanently cached OCR words & paragraphs in 0ms without running OCR."""
+    try:
+        return get_cached_page_ocr(doc_id=doc_id, page_num=page_num)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.post("/documents/{doc_id}/pages/{page_num}/ocr")
+async def run_reader_page_ocr_endpoint(
+    doc_id: int,
+    page_num: int,
+    req: Optional[ReaderOcrRunRequest] = None,
+):
+    """Runs on-demand single-page German OCR (PyMuPDF + Tesseract deu) and caches in SQLite."""
+    try:
+        return await run_single_page_ocr(
+            doc_id=doc_id,
+            page_num=page_num,
+            force=bool(req and req.force),
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=503, detail=str(re_err))
+
+
+@router.post("/documents/{doc_id}/pages/{page_num}/ocr-cleanup")
+async def cleanup_reader_page_ocr_endpoint(
+    doc_id: int,
+    page_num: int,
+    req: Optional[ReaderOcrRunRequest] = None,
+):
+    """1-click Groq typo polish for Clean Reading View ONLY (cached permanently, ZERO Gemini)."""
+    try:
+        return await cleanup_ocr_page_with_groq(
+            doc_id=doc_id,
+            page_num=page_num,
+            force=bool(req and req.force),
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=503, detail=str(re_err))
+
+
+@router.post("/documents/{doc_id}/ocr-batch")
+def start_reader_ocr_batch_endpoint(doc_id: int, req: ReaderOcrBatchRequest):
+    """Starts single-thread sequential background OCR for up to 50 pages."""
+    try:
+        return start_ocr_batch(
+            doc_id=doc_id,
+            start_page=req.start_page,
+            end_page=req.end_page,
+            force=req.force,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=503, detail=str(re_err))
+
+
+@router.get("/documents/{doc_id}/ocr-batch/status")
+def get_reader_ocr_batch_status_endpoint(doc_id: int):
+    """Returns live progress of background batch OCR job."""
+    try:
+        return get_ocr_batch_status(doc_id=doc_id)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.post("/documents/{doc_id}/ocr-batch/cancel")
+def cancel_reader_ocr_batch_endpoint(doc_id: int):
+    """Requests clean cancellation of active background batch OCR job."""
+    try:
+        return cancel_ocr_batch(doc_id=doc_id)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
