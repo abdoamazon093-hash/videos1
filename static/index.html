@@ -493,7 +493,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v73</span>
+        <span class="tab-badge" id="portal-version-badge">v74</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -588,7 +588,7 @@
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      data-src="/vocab/?v=v73"
+      data-src="/vocab/?v=v74"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Vocab Tutor Platform"
     ></iframe>
@@ -597,7 +597,7 @@
     <iframe
       id="frame-coach"
       class="app-frame"
-      data-src="/coach/?v=v73"
+      data-src="/coach/?v=v74"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Speaking Coach"
     ></iframe>
@@ -606,7 +606,7 @@
     <iframe
       id="frame-sentences"
       class="app-frame"
-      data-src="/sentences/?v=v73"
+      data-src="/sentences/?v=v74"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Sentence Memorizer"
     ></iframe>
@@ -615,7 +615,7 @@
     <iframe
       id="frame-audio-trimmer"
       class="app-frame"
-      data-src="/audio-trimmer/?v=v73"
+      data-src="/audio-trimmer/?v=v74"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="Goethe Audio Silence Trimmer"
     ></iframe>
@@ -624,7 +624,7 @@
     <iframe
       id="frame-reader"
       class="app-frame"
-      data-src="/reader/?v=v73"
+      data-src="/reader/?v=v74"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="Interactive PDF and Word Document Reader"
     ></iframe>
@@ -633,7 +633,7 @@
     <iframe
       id="frame-en-vocab"
       class="app-frame"
-      data-src="/en/vocab/?v=v73"
+      data-src="/en/vocab/?v=v74"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Vocab Tutor Platform"
     ></iframe>
@@ -642,7 +642,7 @@
     <iframe
       id="frame-en-coach"
       class="app-frame"
-      data-src="/en/coach/?v=v73"
+      data-src="/en/coach/?v=v74"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Speaking Coach"
     ></iframe>
@@ -696,7 +696,7 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v73',
+        current_tag: 'v74',
         vocab_tutor_version: 'v48',
         german_coach_version: 'v57',
         english_vocab_version: 'v51',
@@ -722,7 +722,7 @@
 
       function buildVersionedFrameUrl(baseUrl) {
         const clean = String(baseUrl || '').split('?')[0];
-        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v73');
+        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v74');
         return `${clean}?v=${tag}`;
       }
 
@@ -753,7 +753,7 @@
           badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v73';
+          portalVersionBadge.textContent = versionData.current_tag || 'v74';
         }
         const showDeExtras = currentLang === 'de';
         if (tabBtnSentences) tabBtnSentences.classList.toggle('hidden', !showDeExtras);

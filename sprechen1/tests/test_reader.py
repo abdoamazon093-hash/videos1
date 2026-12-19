@@ -306,6 +306,21 @@ def test_reader_frontend_ui_local_pdfjs_and_js_syntax(client):
         "/api/clips",
         "de_coach_clips_updated",
         "هذه الصفحة صورة بدون طبقة نصية",
+        "direction: ltr !important;",
+        "unicode-bidi: isolate;",
+        ".textLayer .endOfContent",
+        ".textLayer .endOfContent.active",
+        "endOfContent",
+        "selectionchange",
+        "pointerdown",
+        "pointerup",
+        "resetTextLayerSelectionTrap",
+        "--total-scale-factor",
+        ".highlight-layer .hl-rect",
+        "pointer-events: none;",
+        "pointer-events: auto;",
+        "handleReaderScrollDismiss",
+        "handleGlobalPointerOrMouseDown",
     ):
         assert expected in html
 

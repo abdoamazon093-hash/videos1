@@ -402,6 +402,8 @@
       display: flex;
       flex-direction: column;
       align-items: center;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     .scanned-notice {
@@ -426,12 +428,23 @@
       width: 100%;
     }
 
+    .pdfViewer {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
     .pdfViewer .page {
       margin: 0 auto 18px;
       box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16);
       border: 1px solid #cbd5e1;
       background: #ffffff;
       position: relative;
+      box-sizing: content-box;
+      direction: ltr !important;
+      unicode-bidi: isolate;
+      text-align: left;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     .pdfViewer .page .canvasWrapper {
@@ -440,6 +453,8 @@
       overflow: hidden;
       width: 100%;
       height: 100%;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     .pdfViewer .page canvas {
@@ -452,10 +467,59 @@
       z-index: 2;
       pointer-events: none;
       mix-blend-mode: multiply;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .pdfViewer .page .highlight-layer .hl-rect {
+      pointer-events: auto;
     }
 
     .pdfViewer .page .textLayer {
+      position: absolute;
+      inset: 0;
       z-index: 3 !important;
+      direction: ltr !important;
+      unicode-bidi: isolate;
+      text-align: left;
+      line-height: 1;
+      overflow: clip;
+      opacity: 1;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .pdfViewer .page .textLayer span:not(.markedContent):not([role="img"]),
+    .pdfViewer .page .textLayer br {
+      color: transparent;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .pdfViewer .page .textLayer ::selection {
+      background: rgba(59, 130, 246, 0.32);
+      color: transparent;
+    }
+
+    .pdfViewer .page .textLayer ::-moz-selection {
+      background: rgba(59, 130, 246, 0.32);
+      color: transparent;
+    }
+
+    .textLayer .endOfContent {
+      display: block;
+      position: absolute;
+      inset: 100% 0 0;
+      z-index: -1;
+      cursor: default;
+      user-select: none;
+      -webkit-user-select: none;
+      transform: none;
+    }
+
+    .textLayer .endOfContent.active,
+    .textLayer.selecting .endOfContent {
+      top: 0;
     }
 
     .hl-rect {
@@ -900,12 +964,12 @@
 
         <div id="pdf-stage" class="hidden">
           <div id="pdf-viewer-root" class="pdfViewer">
-            <div id="pdf-page-box" class="page">
+            <div id="pdf-page-box" class="page" dir="ltr">
               <div class="canvasWrapper">
                 <canvas id="pdf-canvas"></canvas>
               </div>
               <div id="pdf-highlight-layer" class="highlight-layer"></div>
-              <div id="pdf-text-layer" class="textLayer"></div>
+              <div id="pdf-text-layer" class="textLayer" dir="ltr"></div>
             </div>
           </div>
         </div>
@@ -1069,6 +1133,12 @@
       let stateSaveTimer = null;
       let toastTimer = null;
       let lastSelectionHandledAt = 0;
+      let pdfEndOfContentEl = null;
+      let isSelectingPdfText = false;
+      let emptySpacePdfPointerDown = false;
+      let isAdjustingPdfSelection = false;
+      let lastPdfMouseDownDetail = 1;
+      let lastValidPdfSelection = null;
 
       let popoverState = null;
       const wordTranslationCache = new Map();
@@ -1482,6 +1552,8 @@
 
       async function cleanupActivePdf() {
         renderGeneration += 1;
+        resetTextLayerSelectionTrap();
+        pdfEndOfContentEl = null;
         if (activeRenderTask) {
           try { activeRenderTask.cancel(); } catch (_) {}
           activeRenderTask = null;
@@ -1668,10 +1740,12 @@
 
           const viewport = page.getViewport({ scale });
           const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+          const scaleStr = String(viewport.scale);
 
           pdfPageBox.style.width = `${viewport.width}px`;
           pdfPageBox.style.height = `${viewport.height}px`;
-          pdfPageBox.style.setProperty('--scale-factor', String(viewport.scale));
+          pdfPageBox.style.setProperty('--scale-factor', scaleStr);
+          pdfPageBox.style.setProperty('--total-scale-factor', scaleStr);
 
           pdfCanvas.width = Math.floor(viewport.width * dpr);
           pdfCanvas.height = Math.floor(viewport.height * dpr);
@@ -1710,7 +1784,12 @@
           }
           currentPagePlainText = parts.join('').replace(/[ \t]+/g, ' ').replace(/\n+/g, '\n').trim();
 
+          resetTextLayerSelectionTrap();
           pdfTextLayer.innerHTML = '';
+          pdfEndOfContentEl = null;
+          pdfTextLayer.style.setProperty('--scale-factor', scaleStr);
+          pdfTextLayer.style.setProperty('--total-scale-factor', scaleStr);
+
           const lib = await ensurePdfJsLoaded();
           const tlTask = new lib.TextLayer({
             textContentSource: textContent,
@@ -1721,6 +1800,16 @@
           await tlTask.render();
           if (myGen !== renderGeneration) return;
           activeTextLayerTask = null;
+
+          // Align textLayer dimensions exactly with rendered canvas CSS dimensions
+          pdfTextLayer.style.width = `${viewport.width}px`;
+          pdfTextLayer.style.height = `${viewport.height}px`;
+
+          // Append official PDF.js .endOfContent selection trap as last child
+          const endOfContent = document.createElement('div');
+          endOfContent.className = 'endOfContent';
+          pdfTextLayer.appendChild(endOfContent);
+          pdfEndOfContentEl = endOfContent;
 
           renderPdfPageHighlights();
           pageJumpInput.value = String(currentPage);
@@ -2272,6 +2361,7 @@
       // ======================================================================
 
       function closePopover() {
+        if (!popoverState && readerPopover.classList.contains('hidden')) return;
         popoverState = null;
         readerPopover.classList.add('hidden');
         readerPopover.innerHTML = '';
@@ -2595,8 +2685,195 @@
       }
 
       // ======================================================================
-      // Selection & Click Handlers on Document Surface
+      // Official PDF.js .endOfContent Selection Trap & Click Handlers
       // ======================================================================
+
+      function isValidPdfSelectionNode(node) {
+        if (!node || !pdfTextLayer || !pdfTextLayer.contains(node)) return false;
+        if (node === pdfTextLayer) return false;
+        if (pdfEndOfContentEl && (node === pdfEndOfContentEl || pdfEndOfContentEl.contains(node))) return false;
+        return true;
+      }
+
+      function isEmptyTextLayerSpaceTarget(target) {
+        if (!target || !pdfTextLayer) return false;
+        if (target === pdfTextLayer) return true;
+        if (pdfEndOfContentEl && (target === pdfEndOfContentEl || pdfEndOfContentEl.contains(target))) return true;
+        if (target.classList && (target.classList.contains('endOfContent') || target.classList.contains('markedContent'))) {
+          return true;
+        }
+        return false;
+      }
+
+      function getDirectTextLayerChild(node) {
+        let cur = node;
+        while (cur && cur.parentNode !== pdfTextLayer) {
+          cur = cur.parentNode;
+        }
+        return cur && cur.parentNode === pdfTextLayer ? cur : null;
+      }
+
+      function isDomPointBefore(nodeA, offsetA, nodeB, offsetB) {
+        if (nodeA === nodeB) return offsetA <= offsetB;
+        const pos = nodeA.compareDocumentPosition(nodeB);
+        if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return true;
+        if (pos & Node.DOCUMENT_POSITION_PRECEDING) return false;
+        return true;
+      }
+
+      function resetTextLayerSelectionTrap() {
+        isSelectingPdfText = false;
+        emptySpacePdfPointerDown = false;
+        lastPdfMouseDownDetail = 1;
+        lastValidPdfSelection = null;
+        if (pdfTextLayer) {
+          pdfTextLayer.classList.remove('selecting');
+          if (pdfEndOfContentEl) {
+            pdfEndOfContentEl.classList.remove('active');
+            if (pdfEndOfContentEl.parentNode === pdfTextLayer && pdfTextLayer.lastElementChild !== pdfEndOfContentEl) {
+              pdfTextLayer.appendChild(pdfEndOfContentEl);
+            }
+          }
+        }
+      }
+
+      function handlePdfTextLayerDown(e) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || !pdfTextLayer) return;
+        if (e.button !== undefined && e.button !== 0) return;
+
+        if (!pdfEndOfContentEl || pdfEndOfContentEl.parentNode !== pdfTextLayer) {
+          const eoc = document.createElement('div');
+          eoc.className = 'endOfContent';
+          pdfTextLayer.appendChild(eoc);
+          pdfEndOfContentEl = eoc;
+        }
+
+        if (isEmptyTextLayerSpaceTarget(e.target)) {
+          emptySpacePdfPointerDown = true;
+          isSelectingPdfText = false;
+          lastValidPdfSelection = null;
+          const sel = window.getSelection();
+          if (sel && !sel.isCollapsed) {
+            try { sel.removeAllRanges(); } catch (_) {}
+          }
+          pdfTextLayer.classList.add('selecting');
+          pdfEndOfContentEl.classList.add('active');
+          if (e.type === 'mousedown') {
+            e.preventDefault();
+          }
+          return;
+        }
+
+        emptySpacePdfPointerDown = false;
+        isSelectingPdfText = true;
+        lastPdfMouseDownDetail = Math.max(1, Number(e.detail) || 1);
+        pdfTextLayer.classList.add('selecting');
+        pdfEndOfContentEl.classList.add('active');
+
+        if (typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+          const caret = getCaretPoint(e.clientX, e.clientY);
+          if (caret && isValidPdfSelectionNode(caret.node)) {
+            lastValidPdfSelection = {
+              anchorNode: caret.node,
+              anchorOffset: caret.offset,
+              focusNode: caret.node,
+              focusOffset: caret.offset,
+            };
+          } else {
+            lastValidPdfSelection = null;
+          }
+        } else {
+          lastValidPdfSelection = null;
+        }
+      }
+
+      function handlePdfSelectionChange() {
+        if (isAdjustingPdfSelection) return;
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || !pdfTextLayer) return;
+
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) {
+          if (!isSelectingPdfText && !emptySpacePdfPointerDown) {
+            resetTextLayerSelectionTrap();
+          }
+          return;
+        }
+
+        if (emptySpacePdfPointerDown) {
+          if (!sel.isCollapsed && pdfTextLayer.contains(sel.anchorNode) && !isValidPdfSelectionNode(sel.anchorNode)) {
+            isAdjustingPdfSelection = true;
+            try { sel.removeAllRanges(); } catch (_) {}
+            isAdjustingPdfSelection = false;
+          }
+          return;
+        }
+
+        if (!isSelectingPdfText || !pdfEndOfContentEl) return;
+
+        if (sel.isCollapsed) {
+          if (isValidPdfSelectionNode(sel.anchorNode)) {
+            lastValidPdfSelection = {
+              anchorNode: sel.anchorNode,
+              anchorOffset: sel.anchorOffset,
+              focusNode: sel.focusNode,
+              focusOffset: sel.focusOffset,
+            };
+          }
+          return;
+        }
+
+        const { anchorNode, anchorOffset, focusNode, focusOffset } = sel;
+        if (!pdfTextLayer.contains(anchorNode)) return;
+
+        if (!isValidPdfSelectionNode(anchorNode)) {
+          isAdjustingPdfSelection = true;
+          try { sel.removeAllRanges(); } catch (_) {}
+          isAdjustingPdfSelection = false;
+          lastValidPdfSelection = null;
+          return;
+        }
+
+        const focusAtLayerEdge = focusNode === pdfTextLayer && (
+          focusOffset === 0 || focusOffset >= Math.max(1, pdfTextLayer.childNodes.length - 1)
+        );
+        const focusEscaped = !isValidPdfSelectionNode(focusNode) && !(lastPdfMouseDownDetail >= 3 && focusNode === pdfTextLayer && !focusAtLayerEdge);
+
+        if ((focusEscaped || focusAtLayerEdge) && lastValidPdfSelection) {
+          isAdjustingPdfSelection = true;
+          try {
+            sel.setBaseAndExtent(
+              lastValidPdfSelection.anchorNode,
+              lastValidPdfSelection.anchorOffset,
+              lastValidPdfSelection.focusNode,
+              lastValidPdfSelection.focusOffset
+            );
+          } catch (_) {}
+          isAdjustingPdfSelection = false;
+          return;
+        }
+
+        if (isValidPdfSelectionNode(focusNode)) {
+          lastValidPdfSelection = { anchorNode, anchorOffset, focusNode, focusOffset };
+
+          const anchorChild = getDirectTextLayerChild(anchorNode);
+          const focusChild = getDirectTextLayerChild(focusNode);
+          if (anchorChild && focusChild && pdfEndOfContentEl.parentNode === pdfTextLayer) {
+            const forward = isDomPointBefore(anchorNode, anchorOffset, focusNode, focusOffset);
+            isAdjustingPdfSelection = true;
+            try {
+              if (forward) {
+                if (focusChild.nextSibling !== pdfEndOfContentEl) {
+                  pdfTextLayer.insertBefore(pdfEndOfContentEl, focusChild.nextSibling);
+                }
+              } else if (focusChild.previousSibling !== pdfEndOfContentEl) {
+                pdfTextLayer.insertBefore(pdfEndOfContentEl, focusChild);
+              }
+            } finally {
+              isAdjustingPdfSelection = false;
+            }
+          }
+        }
+      }
 
       async function handleDocumentMouseUp(e) {
         if (!currentDoc) return;
@@ -2604,9 +2881,33 @@
         if (!activeRoot) return;
 
         const sel = window.getSelection();
+        if (
+          currentDoc.file_type === 'pdf' &&
+          sel &&
+          !sel.isCollapsed &&
+          pdfTextLayer.contains(sel.anchorNode) &&
+          isValidPdfSelectionNode(sel.anchorNode) &&
+          !isValidPdfSelectionNode(sel.focusNode) &&
+          lastValidPdfSelection
+        ) {
+          isAdjustingPdfSelection = true;
+          try {
+            sel.setBaseAndExtent(
+              lastValidPdfSelection.anchorNode,
+              lastValidPdfSelection.anchorOffset,
+              lastValidPdfSelection.focusNode,
+              lastValidPdfSelection.focusOffset
+            );
+          } catch (_) {}
+          isAdjustingPdfSelection = false;
+        }
         const selectedText = sel ? sel.toString().replace(/\s+/g, ' ').trim() : '';
 
         if (sel && !sel.isCollapsed && selectedText.length > 0 && activeRoot.contains(sel.anchorNode)) {
+          if (currentDoc.file_type === 'pdf' && !isValidPdfSelectionNode(sel.anchorNode)) {
+            try { sel.removeAllRanges(); } catch (_) {}
+            return;
+          }
           lastSelectionHandledAt = Date.now();
           const range = sel.getRangeAt(0);
           const anchorRect = range.getBoundingClientRect();
@@ -2920,10 +3221,47 @@
         }
       });
 
+      // PDF.js TextLayer Selection Trap Listeners
+      pdfTextLayer.addEventListener('pointerdown', handlePdfTextLayerDown);
+      pdfTextLayer.addEventListener('mousedown', handlePdfTextLayerDown);
+      document.addEventListener('selectionchange', handlePdfSelectionChange);
+      document.addEventListener('mouseup', (e) => {
+        const wasSelecting = isSelectingPdfText;
+        const insideViewport = readerViewport && readerViewport.contains(e.target);
+        if (wasSelecting && !insideViewport) {
+          handleDocumentMouseUp(e);
+        }
+        resetTextLayerSelectionTrap();
+      });
+      document.addEventListener('pointerup', (e) => {
+        if (e.pointerType !== 'mouse') {
+          setTimeout(resetTextLayerSelectionTrap, 60);
+        }
+      });
+      document.addEventListener('pointercancel', resetTextLayerSelectionTrap);
+      window.addEventListener('blur', resetTextLayerSelectionTrap);
+
       // Document Reading Surface Listeners
       readerViewport.addEventListener('mouseup', handleDocumentMouseUp);
       readerViewport.addEventListener('touchend', () => setTimeout(() => handleDocumentMouseUp({}), 40));
       readerViewport.addEventListener('click', handleDocumentClick);
+
+      // Auto-close stale popover immediately on scroll or pointer/mouse press outside popover
+      function handleGlobalPointerOrMouseDown(e) {
+        if (popoverState && readerPopover && !readerPopover.contains(e.target)) {
+          closePopover();
+        }
+      }
+      document.addEventListener('pointerdown', handleGlobalPointerOrMouseDown, true);
+      document.addEventListener('mousedown', handleGlobalPointerOrMouseDown, true);
+
+      function handleReaderScrollDismiss() {
+        if (popoverState) {
+          closePopover();
+        }
+      }
+      readerViewport.addEventListener('scroll', handleReaderScrollDismiss, { passive: true });
+      window.addEventListener('scroll', handleReaderScrollDismiss, { passive: true });
 
       // Popover Interactions
       readerPopover.addEventListener('click', async (e) => {
@@ -3041,6 +3379,7 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           if (popoverState) closePopover();
+          resetTextLayerSelectionTrap();
           return;
         }
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
