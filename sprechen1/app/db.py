@@ -687,6 +687,44 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_answer_keys (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id INTEGER NOT NULL,
+            source_name TEXT NOT NULL,
+            answers_json TEXT NOT NULL,
+            tests_count INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_answer_keys_doc ON reader_answer_keys(doc_id)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_lesen_analyses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id INTEGER NOT NULL,
+            modelltest_num INTEGER DEFAULT 0,
+            teil_num INTEGER NOT NULL,
+            page_start INTEGER NOT NULL,
+            page_end INTEGER NOT NULL,
+            used_answer_key INTEGER NOT NULL DEFAULT 0,
+            analysis_json TEXT NOT NULL,
+            highlights_json TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_reader_lesen_unique
+        ON reader_lesen_analyses(doc_id, teil_num, page_start, page_end)
+        """
+    )
 
 
 if __name__ == "__main__":

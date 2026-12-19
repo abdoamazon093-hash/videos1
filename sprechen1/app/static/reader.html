@@ -713,6 +713,321 @@
       100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
     }
 
+    /* Separate Exam Highlights Layer (Lesen Coach - never alters personal reader_highlights) */
+    .pdfViewer .page .exam-highlight-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .pdfViewer .page .exam-highlight-layer.hidden {
+      display: none;
+    }
+    .exam-hl-rect {
+      position: absolute;
+      border-radius: 3px;
+      pointer-events: none;
+      transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .exam-hl-rect.exam-hl-blue {
+      background: rgba(59, 130, 246, 0.22);
+      border-bottom: 2px solid rgba(37, 99, 235, 0.7);
+    }
+    .exam-hl-rect.exam-hl-green {
+      background: rgba(34, 197, 94, 0.24);
+      border-bottom: 2px solid rgba(21, 128, 61, 0.72);
+    }
+    .exam-hl-rect.exam-hl-red {
+      background: rgba(239, 68, 68, 0.20);
+      border-bottom: 2px dashed rgba(185, 28, 28, 0.75);
+    }
+    .exam-hl-rect.exam-hl-flash {
+      box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.85);
+      transform: scale(1.02);
+    }
+    .exam-hl-tag {
+      position: absolute;
+      z-index: 5;
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-family: 'Cairo', sans-serif;
+      font-size: 0.64rem;
+      font-weight: 900;
+      line-height: 1.3;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+      transform: translate(-4px, -13px);
+      white-space: nowrap;
+    }
+    .exam-hl-tag.tag-blue { background: #2563eb; }
+    .exam-hl-tag.tag-green { background: #16a34a; }
+    .exam-hl-tag.tag-red { background: #dc2626; }
+    .exam-hl-tag:hover { filter: brightness(1.1); transform: translate(-4px, -14px) scale(1.06); }
+
+    /* Goethe B2 Lesen Coach Resizable Side Drawer */
+    .lesen-drawer {
+      width: 430px;
+      min-width: 320px;
+      max-width: 680px;
+      position: relative;
+      background: #f8fafc;
+    }
+    .lesen-resize-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: -3px;
+      width: 7px;
+      cursor: ew-resize;
+      z-index: 8;
+      background: transparent;
+    }
+    .lesen-resize-handle:hover,
+    .lesen-resize-handle.dragging {
+      background: rgba(99, 102, 241, 0.35);
+    }
+    .lesen-body-scroll {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 10px 12px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .lesen-box {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .lesen-key-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 0.77rem;
+      font-weight: 800;
+    }
+    .lesen-chips-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .lesen-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      color: #1e293b;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .lesen-chip.active {
+      background: var(--indigo);
+      border-color: #6366f1;
+      color: #ffffff;
+    }
+    .lesen-chip-del {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-size: 0.75rem;
+      font-weight: 900;
+      cursor: pointer;
+      padding: 0 2px;
+      opacity: 0.75;
+    }
+    .lesen-chip-del:hover { opacity: 1; color: #fca5a5; }
+    .lesen-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+    .lesen-input, .lesen-select {
+      width: 100%;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0 8px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: #f8fafc;
+      color: var(--text);
+    }
+    .lesen-json-textarea {
+      width: 100%;
+      min-height: 92px;
+      resize: vertical;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px;
+      font-family: Consolas, monospace;
+      font-size: 0.74rem;
+      direction: ltr;
+      text-align: left;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    .lesen-prompt-pre {
+      max-height: 170px;
+      overflow: auto;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 8px;
+      border-radius: 8px;
+      font-family: Consolas, monospace;
+      font-size: 0.71rem;
+      white-space: pre-wrap;
+      direction: rtl;
+      text-align: right;
+      margin: 0;
+    }
+    .lesen-btn-primary {
+      background: var(--indigo);
+      color: #ffffff;
+      border: 1px solid #6366f1;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .lesen-btn-primary:hover:not(:disabled) { background: var(--indigo-dark); }
+    .lesen-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .lesen-btn-success {
+      background: #059669;
+      color: #ffffff;
+      border: 1px solid #10b981;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .lesen-btn-success:hover:not(:disabled) { background: #047857; }
+    .lesen-btn-link {
+      background: transparent;
+      border: none;
+      color: #4f46e5;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 2px 4px;
+      text-decoration: underline;
+    }
+    .lesen-tier-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 900;
+    }
+    .lesen-tier-guaranteed { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .lesen-tier-medium { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
+    .lesen-tier-trap_warning { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .lesen-q-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .lesen-q-card.card-flash {
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.35);
+    }
+    .lesen-bridge-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.76rem;
+    }
+    .lesen-bridge-de {
+      direction: ltr;
+      text-align: left;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      font-weight: 700;
+      color: #1e3a8a;
+      margin: 4px 0;
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+    .lesen-trap-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.76rem;
+      color: #991b1b;
+    }
+    .lesen-trick-box {
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.76rem;
+      color: #4c1d95;
+    }
+    .lesen-jump-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .lesen-jump-btn {
+      height: 25px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .lesen-jump-btn.j-green { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .lesen-jump-btn.j-blue { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+    .lesen-jump-btn.j-red { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .lesen-jump-btn:hover { filter: brightness(0.95); }
+    .lesen-inline-quote {
+      display: inline-block;
+      background: #f1f5f9;
+      border: 1px dashed #cbd5e1;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 0.71rem;
+      color: #475569;
+      direction: ltr;
+      text-align: left;
+      max-width: 100%;
+    }
+
     /* DOCX Stage */
     #docx-stage {
       width: 100%;
@@ -1458,6 +1773,8 @@
         <button id="btn-toggle-highlights" type="button" class="tb-btn focus-optional" title="عرض كل التظليلات المحفوظة في الكتاب">
           🖍️ الهايلايتر <span id="highlights-count-badge" class="hl-count-pill">0</span>
         </button>
+        <button id="btn-lesen-coach" type="button" class="tb-btn hidden" title="مدرب Lesen (B2) — تحليل عميق وتلوين الحلول بدون استهلاك API">🧠 مدرب Lesen</button>
+        <button id="btn-toggle-exam-hl" type="button" class="tb-btn hidden active" title="إظهار / إخفاء تلوين أسئلة وإثباتات الامتحان على الصفحات">👁 هايلايت الحلول</button>
         <button id="btn-focus-mode" type="button" class="tb-btn" title="وضع التركيز — إخفاء الأدوات الثانوية">⛶ تركيز</button>
       </div>
     </header>
@@ -1525,6 +1842,96 @@
           <button type="button" class="hl-filter-pill" data-hl-filter="blue">🔵</button>
         </div>
         <div id="hl-drawer-list" class="drawer-scroll"></div>
+      </aside>
+
+      <!-- Goethe B2 Lesen Coach Side Drawer (JSON Bridge Edition) -->
+      <aside id="lesen-drawer" class="side-drawer drawer-left lesen-drawer hidden" aria-label="مدرب Lesen">
+        <div id="lesen-resize-handle" class="lesen-resize-handle" title="اسحب لتغيير عرض اللوحة"></div>
+        <div class="drawer-header">
+          <span>🧠 مدرب Lesen (B2) — JSON Bridge</span>
+          <button id="btn-close-lesen" type="button" class="drawer-close" aria-label="إغلاق مدرب Lesen">✕</button>
+        </div>
+        <div class="lesen-body-scroll">
+          <!-- Answer Key Strip -->
+          <div class="lesen-box">
+            <div class="lesen-key-bar">
+              <span id="lesen-key-status">🔑 لم يتم ربط ملف الحلول بعد</span>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <button id="btn-upload-loesungen" type="button" class="mini-icon-btn" title="رفع ملف الحلول PDF (يُقرأ محلياً بدون LLM)">📄 ربط ملف الحلول (Lösungen PDF)</button>
+                <button id="btn-toggle-manual-key" type="button" class="mini-icon-btn" title="لصق مفاتيح الحل يدوياً">✍️ لصق</button>
+              </div>
+              <input id="lesen-key-file-input" type="file" accept=".pdf,.txt,application/pdf,text/plain" class="hidden">
+            </div>
+            <div id="lesen-manual-key-box" class="hidden" style="display:flex; flex-direction:column; gap:5px;">
+              <textarea id="lesen-manual-key-text" class="lesen-json-textarea" style="min-height:54px; background:#f8fafc; color:#0f172a;" placeholder="مثال: Modelltest 1 LESEN Teil 1: 1b, 2c, 3a... أو 1b 2c 3a"></textarea>
+              <button id="btn-save-manual-key" type="button" class="lesen-btn-primary">💾 حفظ مفتاح الحل</button>
+            </div>
+          </div>
+
+          <!-- Saved Teile Chips -->
+          <div id="lesen-saved-chips-box" class="lesen-box hidden">
+            <div style="font-size:0.75rem; font-weight:800; color:#475569;">📚 الأجزاء المحفوظة لهذا الكتاب (تفتح فوراً أوفلاين):</div>
+            <div id="lesen-saved-chips" class="lesen-chips-row"></div>
+          </div>
+
+          <!-- 3-Step JSON Bridge Box -->
+          <div id="lesen-bridge-box" class="lesen-box">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+              <span style="font-size:0.8rem; font-weight:900; color:#1e1b4b;">⚡ تحليل Teil (Zero API Bridge)</span>
+              <button id="btn-lesen-toggle-bridge" type="button" class="mini-icon-btn">إخفاء / إظهار</button>
+            </div>
+            <div id="lesen-bridge-body" style="display:flex; flex-direction:column; gap:7px;">
+              <div class="lesen-form-grid">
+                <div>
+                  <label for="lesen-mt-select" style="font-size:0.71rem; font-weight:800; color:#475569;">الامتحان (Modelltest)</label>
+                  <select id="lesen-mt-select" class="lesen-select">
+                    <option value="0">بدون مفتاح حل</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="lesen-teil-select" style="font-size:0.71rem; font-weight:800; color:#475569;">الجزء (Teil)</label>
+                  <select id="lesen-teil-select" class="lesen-select">
+                    <option value="1">Teil 1</option>
+                    <option value="2">Teil 2</option>
+                    <option value="3">Teil 3</option>
+                    <option value="4">Teil 4</option>
+                    <option value="5">Teil 5</option>
+                  </select>
+                </div>
+              </div>
+              <div class="lesen-form-grid">
+                <div>
+                  <label for="lesen-page-start" style="font-size:0.71rem; font-weight:800; color:#475569;">من صفحة</label>
+                  <input id="lesen-page-start" type="number" min="1" value="1" class="lesen-input">
+                </div>
+                <div>
+                  <label for="lesen-page-end" style="font-size:0.71rem; font-weight:800; color:#475569;">إلى صفحة</label>
+                  <input id="lesen-page-end" type="number" min="1" value="2" class="lesen-input">
+                </div>
+              </div>
+
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <button id="btn-lesen-copy-prompt" type="button" class="lesen-btn-primary" style="flex:1;">📋 نسخ برومبت الـ Teil (لـ Gemini)</button>
+                <button id="btn-lesen-preview-prompt" type="button" class="mini-icon-btn">👁 معاينة البرومبت</button>
+              </div>
+              <div id="lesen-prompt-status" class="hidden" style="font-size:0.74rem; font-weight:700; color:#065f46; background:#ecfdf5; border:1px solid #6ee7b7; border-radius:7px; padding:5px 8px;"></div>
+              <pre id="lesen-prompt-preview" class="lesen-prompt-pre hidden"></pre>
+
+              <textarea id="lesen-json-input" class="lesen-json-textarea" dir="ltr" placeholder="الصق رد الـ JSON هنا..."></textarea>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <button id="btn-lesen-import-json" type="button" class="lesen-btn-success" style="flex:1;">📥 تطبيق وتلوين الكتاب</button>
+                <button id="btn-lesen-groq-analyze" type="button" class="lesen-btn-link" title="استخدام Groq لتحليل النص مباشرة لو متوفر">⚡ تحليل تلقائي سريع (Groq)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rendered Analysis Strategy & Question Cards -->
+          <div id="lesen-results-area" style="display:flex; flex-direction:column; gap:9px;">
+            <div style="font-size:0.78rem; color:#64748b; text-align:center; padding:18px 8px; font-weight:700;">
+              انسخ برومبت الـ Teil والصقه في Gemini أو ChatGPT، ثم الصق الـ JSON هنا لتظهر التركات والتلوين التلقائي على الكتاب.
+            </div>
+          </div>
+        </div>
       </aside>
 
       <!-- Library & Upload Start Screen / Overlay -->
@@ -1674,6 +2081,8 @@
       const btnAutoTts = document.getElementById('btn-auto-tts');
       const btnToggleHighlights = document.getElementById('btn-toggle-highlights');
       const highlightsCountBadge = document.getElementById('highlights-count-badge');
+      const btnLesenCoach = document.getElementById('btn-lesen-coach');
+      const btnToggleExamHl = document.getElementById('btn-toggle-exam-hl');
       const btnFocusMode = document.getElementById('btn-focus-mode');
 
       const highlightsDrawer = document.getElementById('highlights-drawer');
@@ -1681,6 +2090,33 @@
       const hlDrawerTotal = document.getElementById('hl-drawer-total');
       const hlColorFilters = document.getElementById('hl-color-filters');
       const hlDrawerList = document.getElementById('hl-drawer-list');
+
+      const lesenDrawer = document.getElementById('lesen-drawer');
+      const lesenResizeHandle = document.getElementById('lesen-resize-handle');
+      const btnCloseLesen = document.getElementById('btn-close-lesen');
+      const lesenKeyStatus = document.getElementById('lesen-key-status');
+      const btnUploadLoesungen = document.getElementById('btn-upload-loesungen');
+      const btnToggleManualKey = document.getElementById('btn-toggle-manual-key');
+      const lesenKeyFileInput = document.getElementById('lesen-key-file-input');
+      const lesenManualKeyBox = document.getElementById('lesen-manual-key-box');
+      const lesenManualKeyText = document.getElementById('lesen-manual-key-text');
+      const btnSaveManualKey = document.getElementById('btn-save-manual-key');
+      const lesenSavedChipsBox = document.getElementById('lesen-saved-chips-box');
+      const lesenSavedChips = document.getElementById('lesen-saved-chips');
+      const lesenBridgeBody = document.getElementById('lesen-bridge-body');
+      const btnLesenToggleBridge = document.getElementById('btn-lesen-toggle-bridge');
+      const lesenMtSelect = document.getElementById('lesen-mt-select');
+      const lesenTeilSelect = document.getElementById('lesen-teil-select');
+      const lesenPageStart = document.getElementById('lesen-page-start');
+      const lesenPageEnd = document.getElementById('lesen-page-end');
+      const btnLesenCopyPrompt = document.getElementById('btn-lesen-copy-prompt');
+      const btnLesenPreviewPrompt = document.getElementById('btn-lesen-preview-prompt');
+      const lesenPromptStatus = document.getElementById('lesen-prompt-status');
+      const lesenPromptPreview = document.getElementById('lesen-prompt-preview');
+      const lesenJsonInput = document.getElementById('lesen-json-input');
+      const btnLesenImportJson = document.getElementById('btn-lesen-import-json');
+      const btnLesenGroqAnalyze = document.getElementById('btn-lesen-groq-analyze');
+      const lesenResultsArea = document.getElementById('lesen-results-area');
 
       const readerViewport = document.getElementById('reader-viewport');
       const ocrStatusPill = document.getElementById('ocr-status-pill');
@@ -1784,6 +2220,12 @@
 
       let prewarmInFlightKey = null;
       let batchPollTimer = null;
+
+      let examHighlightsVisible = true;
+      let lesenAnswerKeyInfo = null;
+      let lesenAnalysesList = [];
+      let activeLesenAnalysis = null;
+      let lesenPageRangeEdited = false;
 
       let popoverState = null;
       let activeSelection = null;
@@ -2334,6 +2776,7 @@
           slot.wrapperEl.innerHTML = '';
         }
         if (slot.hlLayerEl) slot.hlLayerEl.innerHTML = '';
+        if (slot.examHlLayerEl) slot.examHlLayerEl.innerHTML = '';
         if (slot.textLayerEl) slot.textLayerEl.innerHTML = '';
         slot.endOfContentEl = null;
         slot.state = 'idle';
@@ -2377,6 +2820,7 @@
         pdfOutlineItems = [];
         if (pdfViewerRoot) pdfViewerRoot.innerHTML = '';
         if (cleanContent) cleanContent.innerHTML = '';
+        resetLesenState();
       }
 
       async function openDocument(docId) {
@@ -2421,6 +2865,7 @@
             if (viewModeSwitch) viewModeSwitch.classList.remove('hidden');
             if (btnBatchOcr) btnBatchOcr.classList.remove('hidden');
             if (btnWarmPaper) btnWarmPaper.classList.remove('hidden');
+            if (btnLesenCoach) btnLesenCoach.classList.remove('hidden');
             pdfNavGroup.classList.remove('hidden');
             syncViewModeUI();
             pageTotalLabel.textContent = `/ ${doc.page_count || 1}`;
@@ -2453,6 +2898,7 @@
               renderCleanReadingView(true);
             }
             loadPdfOutlineAsync();
+            loadLesenDataForDocument(doc.id);
           } else {
             pdfStage.classList.add('hidden');
             cleanStage.classList.add('hidden');
@@ -2460,6 +2906,9 @@
             if (inkModeSwitch) inkModeSwitch.classList.add('hidden');
             if (btnWarmPaper) btnWarmPaper.classList.add('hidden');
             if (btnBatchOcr) btnBatchOcr.classList.add('hidden');
+            if (btnLesenCoach) btnLesenCoach.classList.add('hidden');
+            if (btnToggleExamHl) btnToggleExamHl.classList.add('hidden');
+            if (lesenDrawer) lesenDrawer.classList.add('hidden');
             pdfNavGroup.classList.add('hidden');
             scannedPageBanner.classList.add('hidden');
             if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
@@ -2983,6 +3432,9 @@
         pageJumpInput.value = String(pg);
         btnPrevPage.disabled = pg <= 1;
         btnNextPage.disabled = pg >= maxP;
+        if (!lesenPageRangeEdited) {
+          syncDefaultLesenPageRange(pg);
+        }
       }
 
       function hydrateCleanPageCard(pageNum, forceRefresh = false) {
@@ -3304,6 +3756,7 @@
           }
 
           renderPdfPageHighlights(null, targetPage);
+          renderPdfExamHighlights(null, targetPage);
           if (targetPage === currentPage && !isPdfCleanModeActive()) {
             scheduleActivePageOcrCheck(docId, targetPage);
           }
@@ -3429,6 +3882,7 @@
             <div class="pdf-slot-placeholder-msg">صفحة ${p}</div>
             <div class="canvasWrapper"></div>
             <div class="highlight-layer"></div>
+            <div class="exam-highlight-layer${examHighlightsVisible ? '' : ' hidden'}"></div>
             <div class="textLayer" dir="ltr"></div>
           `;
           frag.appendChild(slotEl);
@@ -3437,6 +3891,7 @@
             slotEl,
             wrapperEl: slotEl.querySelector('.canvasWrapper'),
             hlLayerEl: slotEl.querySelector('.highlight-layer'),
+            examHlLayerEl: slotEl.querySelector('.exam-highlight-layer'),
             textLayerEl: slotEl.querySelector('.textLayer'),
             endOfContentEl: null,
             state: 'idle',
@@ -5105,8 +5560,13 @@
         const sel = window.getSelection();
         if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
 
-        // Ignore clicks on external links or action controls inside pages
-        if (e.target.closest && (e.target.closest('a[href]') || e.target.closest('.clean-page-head') || e.target.closest('.scanned-notice'))) return;
+        // Ignore clicks on external links, action controls, or Lesen exam corner badges
+        if (e.target.closest && (
+          e.target.closest('a[href]') ||
+          e.target.closest('.clean-page-head') ||
+          e.target.closest('.scanned-notice') ||
+          e.target.closest('.exam-hl-tag')
+        )) return;
 
         if (currentDoc.file_type === 'pdf' && !isPdfCleanModeActive()) {
           const slotCtx = getPdfSlotContextFromNode(e.target);
@@ -5199,6 +5659,9 @@
               if (inkModeSwitch) inkModeSwitch.classList.add('hidden');
               if (btnWarmPaper) btnWarmPaper.classList.add('hidden');
               if (btnBatchOcr) btnBatchOcr.classList.add('hidden');
+              if (btnLesenCoach) btnLesenCoach.classList.add('hidden');
+              if (btnToggleExamHl) btnToggleExamHl.classList.add('hidden');
+              if (lesenDrawer) lesenDrawer.classList.add('hidden');
               btnToggleToc.classList.add('hidden');
               tocDrawer.classList.add('hidden');
               highlightsDrawer.classList.add('hidden');
@@ -5229,13 +5692,692 @@
       });
 
       btnToggleHighlights.addEventListener('click', () => {
-        highlightsDrawer.classList.toggle('hidden');
-        btnToggleHighlights.classList.toggle('active', !highlightsDrawer.classList.contains('hidden'));
+        const willOpen = highlightsDrawer.classList.contains('hidden');
+        highlightsDrawer.classList.toggle('hidden', !willOpen);
+        btnToggleHighlights.classList.toggle('active', willOpen);
+        if (willOpen && lesenDrawer && !lesenDrawer.classList.contains('hidden')) {
+          lesenDrawer.classList.add('hidden');
+          if (btnLesenCoach) btnLesenCoach.classList.remove('active');
+        }
       });
       btnCloseHighlights.addEventListener('click', () => {
         highlightsDrawer.classList.add('hidden');
         btnToggleHighlights.classList.remove('active');
       });
+
+      // ======================================================================
+      // Goethe B2 Lesen Coach (Zero-API JSON Bridge + 3-Color Exam Highlights)
+      // ======================================================================
+
+      function syncDefaultLesenPageRange(basePage = currentPage) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || !lesenPageStart || !lesenPageEnd) return;
+        const maxP = Math.max(1, currentDoc.page_count || 1);
+        const sp = Math.max(1, Math.min(maxP, parseInt(basePage, 10) || 1));
+        const teil = parseInt((lesenTeilSelect && lesenTeilSelect.value) || '1', 10) || 1;
+        const ep = teil === 5 ? sp : Math.min(maxP, sp + 1);
+        lesenPageStart.max = String(maxP);
+        lesenPageEnd.max = String(maxP);
+        lesenPageStart.value = String(sp);
+        lesenPageEnd.value = String(ep);
+      }
+
+      function syncExamHighlightsVisibilityUI() {
+        if (btnToggleExamHl) {
+          btnToggleExamHl.classList.toggle('hidden', !activeLesenAnalysis || !currentDoc || currentDoc.file_type !== 'pdf');
+          btnToggleExamHl.classList.toggle('active', examHighlightsVisible);
+          btnToggleExamHl.textContent = examHighlightsVisible ? '👁 هايلايت الحلول' : '🙈 إظهار الحلول';
+        }
+        pageSlotsMap.forEach((slot) => {
+          if (slot && slot.examHlLayerEl) {
+            slot.examHlLayerEl.classList.toggle('hidden', !examHighlightsVisible || !activeLesenAnalysis);
+          }
+        });
+      }
+
+      function resetLesenState() {
+        lesenAnswerKeyInfo = null;
+        lesenAnalysesList = [];
+        activeLesenAnalysis = null;
+        lesenPageRangeEdited = false;
+        if (lesenKeyStatus) lesenKeyStatus.textContent = '🔑 لم يتم ربط ملف الحلول بعد';
+        if (lesenMtSelect) lesenMtSelect.innerHTML = '<option value="0">بدون مفتاح حل</option>';
+        if (lesenSavedChipsBox) lesenSavedChipsBox.classList.add('hidden');
+        if (lesenSavedChips) lesenSavedChips.innerHTML = '';
+        if (lesenPromptStatus) lesenPromptStatus.classList.add('hidden');
+        if (lesenPromptPreview) {
+          lesenPromptPreview.classList.add('hidden');
+          lesenPromptPreview.textContent = '';
+        }
+        if (lesenJsonInput) lesenJsonInput.value = '';
+        if (lesenBridgeBody) lesenBridgeBody.classList.remove('hidden');
+        if (lesenResultsArea) {
+          lesenResultsArea.innerHTML = '<div style="font-size:0.78rem; color:#64748b; text-align:center; padding:18px 8px; font-weight:700;">انسخ برومبت الـ Teil والصقه في Gemini أو ChatGPT، ثم الصق الـ JSON هنا لتظهر التركات والتلوين التلقائي على الكتاب.</div>';
+        }
+        pageSlotsMap.forEach((slot) => {
+          if (slot && slot.examHlLayerEl) slot.examHlLayerEl.innerHTML = '';
+        });
+        syncExamHighlightsVisibilityUI();
+      }
+
+      function openLesenDrawer(show = true) {
+        if (!lesenDrawer) return;
+        const willOpen = Boolean(show);
+        lesenDrawer.classList.toggle('hidden', !willOpen);
+        if (btnLesenCoach) btnLesenCoach.classList.toggle('active', willOpen);
+        if (willOpen) {
+          if (highlightsDrawer && !highlightsDrawer.classList.contains('hidden')) {
+            highlightsDrawer.classList.add('hidden');
+            btnToggleHighlights.classList.remove('active');
+          }
+          if (!activeLesenAnalysis && !lesenPageRangeEdited) {
+            syncDefaultLesenPageRange(currentPage);
+          }
+        }
+      }
+
+      function renderLesenAnswerKeyUI() {
+        if (!lesenKeyStatus || !lesenMtSelect) return;
+        const info = lesenAnswerKeyInfo;
+        const prevVal = lesenMtSelect.value || '0';
+        if (info && info.attached && info.tests_count > 0) {
+          lesenKeyStatus.innerHTML = `<span style="color:#065f46;">✅ مفتاح الحل مربوط (${info.tests_count} امتحان)</span>`;
+          const opts = ['<option value="0">بدون مفتاح حل</option>'];
+          for (const tNum of (info.available_tests || [])) {
+            opts.push(`<option value="${tNum}">Modelltest ${tNum}</option>`);
+          }
+          lesenMtSelect.innerHTML = opts.join('');
+          if (Array.from(lesenMtSelect.options).some((o) => o.value === prevVal && prevVal !== '0')) {
+            lesenMtSelect.value = prevVal;
+          } else if (info.available_tests && info.available_tests.length > 0) {
+            lesenMtSelect.value = String(info.available_tests[0]);
+          }
+        } else {
+          lesenKeyStatus.textContent = '🔑 لم يتم ربط ملف الحلول بعد';
+          lesenMtSelect.innerHTML = '<option value="0">بدون مفتاح حل</option>';
+        }
+      }
+
+      function renderLesenSavedChips() {
+        if (!lesenSavedChipsBox || !lesenSavedChips) return;
+        if (!lesenAnalysesList || lesenAnalysesList.length === 0) {
+          lesenSavedChipsBox.classList.add('hidden');
+          lesenSavedChips.innerHTML = '';
+          return;
+        }
+        lesenSavedChipsBox.classList.remove('hidden');
+        lesenSavedChips.innerHTML = lesenAnalysesList.map((a) => {
+          const isAct = activeLesenAnalysis && Number(activeLesenAnalysis.id) === Number(a.id);
+          const mtTxt = a.modelltest_num > 0 ? `MT${a.modelltest_num} • ` : '';
+          const label = `${mtTxt}Teil ${a.teil_num} (ص${a.page_start}${a.page_end > a.page_start ? '-' + a.page_end : ''})`;
+          return `
+            <span class="lesen-chip${isAct ? ' active' : ''}" data-lesen-select="${a.id}">
+              <span>${escHtml(label)}</span>
+              <button type="button" class="lesen-chip-del" data-lesen-del="${a.id}" title="حذف هذا التحليل">×</button>
+            </span>
+          `;
+        }).join('');
+      }
+
+      function renderPdfExamHighlights(flashKey = null, targetPage = null) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+        const slotsToUpdate = targetPage != null
+          ? [pageSlotsMap.get(Number(targetPage))].filter(Boolean)
+          : Array.from(pageSlotsMap.values()).filter((s) => s && s.state === 'rendered');
+        const hls = activeLesenAnalysis && Array.isArray(activeLesenAnalysis.highlights)
+          ? activeLesenAnalysis.highlights
+          : [];
+
+        for (const slot of slotsToUpdate) {
+          if (!slot.examHlLayerEl) continue;
+          slot.examHlLayerEl.innerHTML = '';
+          slot.examHlLayerEl.classList.toggle('hidden', !examHighlightsVisible || !activeLesenAnalysis);
+          if (!activeLesenAnalysis) continue;
+
+          const pageItems = hls.filter((h) => h && h.matched && Number(h.page_num) === Number(slot.pageNum));
+          for (const h of pageItems) {
+            const rects = Array.isArray(h.rects) ? h.rects : [];
+            const hlKey = `${h.q_num}:${h.role}`;
+            const colorCls = h.color === 'blue' ? 'blue' : (h.color === 'red' ? 'red' : 'green');
+            let tagged = false;
+            for (const r of rects) {
+              if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
+              const div = document.createElement('div');
+              div.className = `exam-hl-rect exam-hl-${colorCls}${flashKey === hlKey ? ' exam-hl-flash' : ''}`;
+              div.setAttribute('data-exam-hl-key', hlKey);
+              div.style.left = `${(r.x * 100).toFixed(4)}%`;
+              div.style.top = `${(r.y * 100).toFixed(4)}%`;
+              div.style.width = `${(r.w * 100).toFixed(4)}%`;
+              div.style.height = `${(r.h * 100).toFixed(4)}%`;
+              slot.examHlLayerEl.appendChild(div);
+
+              if (!tagged) {
+                tagged = true;
+                const tag = document.createElement('button');
+                tag.type = 'button';
+                tag.className = `exam-hl-tag tag-${colorCls}`;
+                tag.setAttribute('data-exam-tag-q', String(h.q_num));
+                tag.setAttribute('title', `س${h.q_num} — اضغط لعرض الشرح والتركة`);
+                tag.textContent = `س${h.q_num}`;
+                tag.style.left = `${(r.x * 100).toFixed(4)}%`;
+                tag.style.top = `${(r.y * 100).toFixed(4)}%`;
+                slot.examHlLayerEl.appendChild(tag);
+              }
+            }
+          }
+        }
+        syncExamHighlightsVisibilityUI();
+      }
+
+      function setActiveLesenAnalysis(analysisObj) {
+        activeLesenAnalysis = analysisObj || null;
+        renderLesenSavedChips();
+        renderLesenCards();
+        renderPdfExamHighlights(null, null);
+        syncExamHighlightsVisibilityUI();
+      }
+
+      function renderLesenCards() {
+        if (!lesenResultsArea) return;
+        const entry = activeLesenAnalysis;
+        if (!entry || !entry.analysis) {
+          lesenResultsArea.innerHTML = '<div style="font-size:0.78rem; color:#64748b; text-align:center; padding:18px 8px; font-weight:700;">انسخ برومبت الـ Teil والصقه في Gemini أو ChatGPT، ثم الصق الـ JSON هنا لتظهر التركات والتلوين التلقائي على الكتاب.</div>';
+          return;
+        }
+        const data = entry.analysis;
+        const strat = data.teil_strategy || {};
+        const items = Array.isArray(data.items) ? data.items : [];
+        const hls = Array.isArray(entry.highlights) ? entry.highlights : [];
+
+        const hlLookup = new Map();
+        for (const h of hls) {
+          hlLookup.set(`${h.q_num}:${h.role}`, h);
+        }
+
+        const listBullets = (arr) => (Array.isArray(arr) && arr.length > 0)
+          ? `<ul style="margin:3px 0 6px; padding-right:18px; font-size:0.75rem; line-height:1.55;">${arr.map((x) => `<li>${escHtml(x)}</li>`).join('')}</ul>`
+          : '<div style="font-size:0.73rem; color:#64748b; margin-bottom:4px;">—</div>';
+
+        let html = `
+          <details class="lesen-box" open>
+            <summary style="cursor:pointer; font-size:0.82rem; font-weight:900; color:#1e1b4b;">
+              🧭 خطة وتركات هذا الـ Teil (${entry.modelltest_num > 0 ? `MT${entry.modelltest_num} • ` : ''}Teil ${entry.teil_num})
+            </summary>
+            ${strat.summary_ar ? `<div style="font-size:0.76rem; color:#334155; font-weight:700; line-height:1.6;">${escHtml(strat.summary_ar)}</div>` : ''}
+            <div style="font-size:0.75rem; font-weight:800; color:#166534;">🟢 طرق مضمونة (90–100%):</div>
+            ${listBullets(strat.guaranteed_methods)}
+            <div style="font-size:0.75rem; font-weight:800; color:#854d0e;">🟡 طرق مساعدة (نص ونص):</div>
+            ${listBullets(strat.medium_methods)}
+            <div style="font-size:0.75rem; font-weight:800; color:#991b1b;">🔴 أفخاخ شائعة في هذا الـ Teil:</div>
+            ${listBullets(strat.common_traps)}
+          </details>
+        `;
+
+        const tierLabelMap = {
+          guaranteed: '🟢 مضمونة',
+          medium: '🟡 نص ونص',
+          trap_warning: '🔴 فخ',
+        };
+
+        for (const it of items) {
+          const q = it.q_num;
+          const tier = ['guaranteed', 'medium', 'trap_warning'].includes(it.reliability_tier) ? it.reliability_tier : 'medium';
+          const bridge = it.paraphrase_bridge || {};
+          const bridgeDeText = [bridge.question_de, bridge.text_de].filter(Boolean).join(' ➔ ');
+          const clipSaveText = bridge.text_de || bridge.question_de || it.evidence_quote || '';
+          const clipArMeaning = bridge.relation_ar || it.why_correct_ar || '';
+
+          const evHl = hlLookup.get(`${q}:evidence`);
+          const qkHl = hlLookup.get(`${q}:question_key`);
+          const trHl = hlLookup.get(`${q}:trap`);
+
+          const renderJumpOrQuote = (hlObj, fallbackQuote, btnCls, label) => {
+            if (hlObj && hlObj.matched && Array.isArray(hlObj.rects) && hlObj.rects.length > 0) {
+              return `<button type="button" class="lesen-jump-btn ${btnCls}" data-jump-exam-key="${escHtml(`${q}:${hlObj.role}`)}" data-jump-exam-page="${hlObj.page_num}">${label}</button>`;
+            }
+            if (fallbackQuote) {
+              return `<span class="lesen-inline-quote" title="لم تتوفر إحداثيات OCR لهذه الجملة بعد">${label}: ${escHtml(fallbackQuote)}</span>`;
+            }
+            return '';
+          };
+
+          html += `
+            <div class="lesen-q-card" data-lesen-q="${q}">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span style="background:#0f172a; color:#fff; border-radius:7px; padding:2px 8px; font-size:0.78rem; font-weight:900;">س${q} ➔ ${escHtml(String(it.answer || '').toUpperCase())}</span>
+                  <span class="lesen-tier-pill lesen-tier-${tier}">${tierLabelMap[tier]}</span>
+                </div>
+                ${entry.used_answer_key ? '<span style="font-size:0.68rem; font-weight:800; color:#059669;">✓ مفتاح رسمي</span>' : ''}
+              </div>
+
+              ${(bridgeDeText || bridge.relation_ar) ? `
+                <div class="lesen-bridge-box">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                    <span style="font-weight:900; color:#1e40af;">🔗 الترادف / الرابط:</span>
+                    ${clipSaveText ? `
+                      <div style="display:flex; gap:4px;">
+                        <button type="button" class="mini-icon-btn" data-lesen-tts="${escHtml(clipSaveText)}" title="نطق الجملة بالألماني">🔊</button>
+                        <button type="button" class="mini-icon-btn" data-lesen-clip="0" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في الحافظة">📋 للحافظة</button>
+                        <button type="button" class="mini-icon-btn" style="background:#f5f3ff; border-color:#c4b5fd; color:#6d28d9;" data-lesen-clip="1" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في مميز جداً">★ مميز جداً</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                  ${bridgeDeText ? `<div class="lesen-bridge-de">${escHtml(bridgeDeText)}</div>` : ''}
+                  ${bridge.relation_ar ? `<div style="color:#1e293b; line-height:1.5;">${escHtml(bridge.relation_ar)}</div>` : ''}
+                </div>
+              ` : ''}
+
+              <div style="font-size:0.77rem; line-height:1.65; color:#0f172a;">
+                <strong style="color:#4338ca;">💡 ليه دي الصح؟</strong> ${escHtml(it.why_correct_ar || '')}
+              </div>
+
+              ${it.distractor_trap_ar ? `
+                <div class="lesen-trap-box">
+                  <strong>⚠️ الفخ (Distraktor):</strong> ${escHtml(it.distractor_trap_ar)}
+                </div>
+              ` : ''}
+
+              ${it.reusable_trick_ar ? `
+                <div class="lesen-trick-box">
+                  <strong>🎯 التركة المكررة:</strong> ${escHtml(it.reusable_trick_ar)}
+                </div>
+              ` : ''}
+
+              <div class="lesen-jump-row">
+                ${renderJumpOrQuote(evHl, it.evidence_quote, 'j-green', '🟢 الدليل في النص')}
+                ${renderJumpOrQuote(qkHl, it.question_key_quote, 'j-blue', '🔵 مفتاح السؤال')}
+                ${renderJumpOrQuote(trHl, it.trap_quote, 'j-red', '🔴 الفخ')}
+              </div>
+            </div>
+          `;
+        }
+
+        lesenResultsArea.innerHTML = html;
+      }
+
+      async function loadLesenDataForDocument(docId) {
+        if (!currentDoc || Number(currentDoc.id) !== Number(docId) || currentDoc.file_type !== 'pdf') return;
+        try {
+          const [keyRes, anaRes] = await Promise.all([
+            fetch(`/api/reader/documents/${docId}/answer-key`, { cache: 'no-store' }),
+            fetch(`/api/reader/documents/${docId}/lesen-analyses`, { cache: 'no-store' }),
+          ]);
+          if (!currentDoc || Number(currentDoc.id) !== Number(docId)) return;
+          if (keyRes.ok) {
+            lesenAnswerKeyInfo = await keyRes.json();
+            renderLesenAnswerKeyUI();
+          }
+          if (anaRes.ok) {
+            const d = await anaRes.json();
+            lesenAnalysesList = Array.isArray(d.items) ? d.items : [];
+            const matchCur = lesenAnalysesList.find((a) => currentPage >= a.page_start && currentPage <= a.page_end);
+            setActiveLesenAnalysis(matchCur || lesenAnalysesList[0] || null);
+          }
+          syncDefaultLesenPageRange(currentPage);
+        } catch (_) {}
+      }
+
+      async function copyTextToClipboardSafe(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return;
+        }
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+
+      async function jumpToExamHighlight(hlKey, pageNum) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+        if (isPdfCleanModeActive()) {
+          setReaderViewMode('original');
+        }
+        examHighlightsVisible = true;
+        syncExamHighlightsVisibilityUI();
+        const pg = Math.max(1, parseInt(pageNum, 10) || currentPage);
+        await goToPdfPage(pg, false);
+        const slot = pageSlotsMap.get(pg);
+        if (slot && slot.state !== 'rendered') {
+          await renderSinglePdfSlot(slot, renderGeneration);
+        }
+        renderPdfExamHighlights(hlKey, pg);
+        const rectEl = slot && slot.examHlLayerEl ? slot.examHlLayerEl.querySelector(`[data-exam-hl-key="${hlKey}"]`) : null;
+        if (rectEl) rectEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      if (btnLesenCoach) {
+        btnLesenCoach.addEventListener('click', () => {
+          const isHidden = lesenDrawer && lesenDrawer.classList.contains('hidden');
+          openLesenDrawer(isHidden);
+        });
+      }
+      if (btnCloseLesen) {
+        btnCloseLesen.addEventListener('click', () => openLesenDrawer(false));
+      }
+      if (btnToggleExamHl) {
+        btnToggleExamHl.addEventListener('click', () => {
+          examHighlightsVisible = !examHighlightsVisible;
+          syncExamHighlightsVisibilityUI();
+        });
+      }
+      if (btnLesenToggleBridge && lesenBridgeBody) {
+        btnLesenToggleBridge.addEventListener('click', () => {
+          lesenBridgeBody.classList.toggle('hidden');
+        });
+      }
+      if (lesenTeilSelect) {
+        lesenTeilSelect.addEventListener('change', () => {
+          lesenPageRangeEdited = false;
+          syncDefaultLesenPageRange(currentPage);
+        });
+      }
+      if (lesenPageStart) lesenPageStart.addEventListener('input', () => { lesenPageRangeEdited = true; });
+      if (lesenPageEnd) lesenPageEnd.addEventListener('input', () => { lesenPageRangeEdited = true; });
+
+      if (btnUploadLoesungen && lesenKeyFileInput) {
+        btnUploadLoesungen.addEventListener('click', () => lesenKeyFileInput.click());
+        lesenKeyFileInput.addEventListener('change', async () => {
+          if (!currentDoc || !lesenKeyFileInput.files || !lesenKeyFileInput.files[0]) return;
+          const file = lesenKeyFileInput.files[0];
+          const fd = new FormData();
+          fd.append('file', file);
+          fd.append('source_name', file.name);
+          btnUploadLoesungen.disabled = true;
+          try {
+            const res = await fetch(`/api/reader/documents/${currentDoc.id}/answer-key`, { method: 'POST', body: fd });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+            lesenAnswerKeyInfo = data;
+            renderLesenAnswerKeyUI();
+            showToast(`✅ تم ربط ملف الحلول (${data.tests_count} امتحان)`);
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 4200);
+          } finally {
+            btnUploadLoesungen.disabled = false;
+            lesenKeyFileInput.value = '';
+          }
+        });
+      }
+
+      if (btnToggleManualKey && lesenManualKeyBox) {
+        btnToggleManualKey.addEventListener('click', () => {
+          lesenManualKeyBox.classList.toggle('hidden');
+        });
+      }
+      if (btnSaveManualKey && lesenManualKeyText) {
+        btnSaveManualKey.addEventListener('click', async () => {
+          if (!currentDoc) return;
+          const txt = lesenManualKeyText.value.trim();
+          if (!txt) {
+            showToast('⚠️ الصق مفاتيح الحل أولاً');
+            return;
+          }
+          btnSaveManualKey.disabled = true;
+          try {
+            const res = await fetch(`/api/reader/documents/${currentDoc.id}/answer-key`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ manual_text: txt, source_name: 'مفتاح يدوي' }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+            lesenAnswerKeyInfo = data;
+            renderLesenAnswerKeyUI();
+            lesenManualKeyBox.classList.add('hidden');
+            showToast(`✅ تم حفظ مفتاح الحل (${data.tests_count} امتحان)`);
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 4200);
+          } finally {
+            btnSaveManualKey.disabled = false;
+          }
+        });
+      }
+
+      if (btnLesenPreviewPrompt && lesenPromptPreview) {
+        btnLesenPreviewPrompt.addEventListener('click', () => {
+          if (!lesenPromptPreview.textContent.trim()) {
+            showToast('اضغط «نسخ برومبت الـ Teil» أولاً لتوليد البرومبت');
+            return;
+          }
+          lesenPromptPreview.classList.toggle('hidden');
+        });
+      }
+
+      if (btnLesenCopyPrompt) {
+        btnLesenCopyPrompt.addEventListener('click', async () => {
+          if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+          const teil = parseInt((lesenTeilSelect && lesenTeilSelect.value) || '1', 10) || 1;
+          const sp = parseInt((lesenPageStart && lesenPageStart.value) || String(currentPage), 10) || 1;
+          const ep = parseInt((lesenPageEnd && lesenPageEnd.value) || String(sp), 10) || sp;
+          const mt = parseInt((lesenMtSelect && lesenMtSelect.value) || '0', 10) || 0;
+          btnLesenCopyPrompt.disabled = true;
+          try {
+            const res = await fetch(`/api/reader/documents/${currentDoc.id}/lesen-prompt`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                teil_num: teil,
+                page_start: sp,
+                page_end: ep,
+                modelltest_num: mt > 0 ? mt : null,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+            if (lesenPromptPreview) lesenPromptPreview.textContent = data.prompt_text || '';
+            await copyTextToClipboardSafe(data.prompt_text || '');
+            const missingMsg = (Array.isArray(data.pages_missing_text) && data.pages_missing_text.length > 0)
+              ? ` • صفحات بدون OCR: ${data.pages_missing_text.join(', ')} (أرفق صورها)`
+              : '';
+            if (lesenPromptStatus) {
+              lesenPromptStatus.textContent = `✓ تم النسخ! الصقه في Gemini (وأرفق صور الصفحتين لو تحب)${missingMsg}`;
+              lesenPromptStatus.classList.remove('hidden');
+            }
+            showToast('✓ تم نسخ البرومبت جاهزاً للصق في Gemini!');
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 4200);
+          } finally {
+            btnLesenCopyPrompt.disabled = false;
+          }
+        });
+      }
+
+      if (btnLesenImportJson && lesenJsonInput) {
+        btnLesenImportJson.addEventListener('click', async () => {
+          if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+          const rawJson = lesenJsonInput.value.trim();
+          if (!rawJson) {
+            showToast('⚠️ الصق رد الـ JSON القادم من Gemini أولاً');
+            return;
+          }
+          const teil = parseInt((lesenTeilSelect && lesenTeilSelect.value) || '1', 10) || 1;
+          const sp = parseInt((lesenPageStart && lesenPageStart.value) || String(currentPage), 10) || 1;
+          const ep = parseInt((lesenPageEnd && lesenPageEnd.value) || String(sp), 10) || sp;
+          const mt = parseInt((lesenMtSelect && lesenMtSelect.value) || '0', 10) || 0;
+          btnLesenImportJson.disabled = true;
+          try {
+            const res = await fetch(`/api/reader/documents/${currentDoc.id}/lesen-import-json`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                teil_num: teil,
+                page_start: sp,
+                page_end: ep,
+                modelltest_num: mt > 0 ? mt : null,
+                raw_json: rawJson,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+            const idx = lesenAnalysesList.findIndex(
+              (x) => Number(x.teil_num) === Number(data.teil_num) &&
+                     Number(x.page_start) === Number(data.page_start) &&
+                     Number(x.page_end) === Number(data.page_end)
+            );
+            if (idx >= 0) lesenAnalysesList[idx] = data;
+            else lesenAnalysesList.push(data);
+
+            examHighlightsVisible = true;
+            setActiveLesenAnalysis(data);
+            if (lesenBridgeBody) lesenBridgeBody.classList.add('hidden');
+            showToast(`✓ تم الحفظ وتلوين ${data.matched_highlights_count || 0} من ${data.total_quotes_count || 0} موضع على الصفحات`, 3600);
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 4500);
+          } finally {
+            btnLesenImportJson.disabled = false;
+          }
+        });
+      }
+
+      if (btnLesenGroqAnalyze) {
+        btnLesenGroqAnalyze.addEventListener('click', async () => {
+          if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+          const teil = parseInt((lesenTeilSelect && lesenTeilSelect.value) || '1', 10) || 1;
+          const sp = parseInt((lesenPageStart && lesenPageStart.value) || String(currentPage), 10) || 1;
+          const ep = parseInt((lesenPageEnd && lesenPageEnd.value) || String(sp), 10) || sp;
+          const mt = parseInt((lesenMtSelect && lesenMtSelect.value) || '0', 10) || 0;
+          btnLesenGroqAnalyze.disabled = true;
+          btnLesenGroqAnalyze.textContent = '⏳ جاري التحليل عبر Groq...';
+          try {
+            const res = await fetch(`/api/reader/documents/${currentDoc.id}/lesen-analyze`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                teil_num: teil,
+                page_start: sp,
+                page_end: ep,
+                modelltest_num: mt > 0 ? mt : null,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+            const idx = lesenAnalysesList.findIndex(
+              (x) => Number(x.teil_num) === Number(data.teil_num) &&
+                     Number(x.page_start) === Number(data.page_start) &&
+                     Number(x.page_end) === Number(data.page_end)
+            );
+            if (idx >= 0) lesenAnalysesList[idx] = data;
+            else lesenAnalysesList.push(data);
+            examHighlightsVisible = true;
+            setActiveLesenAnalysis(data);
+            if (lesenBridgeBody) lesenBridgeBody.classList.add('hidden');
+            showToast(`⚡ تم التحليل وتلوين ${data.matched_highlights_count || 0} موضع`);
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 4500);
+          } finally {
+            btnLesenGroqAnalyze.disabled = false;
+            btnLesenGroqAnalyze.textContent = '⚡ تحليل تلقائي سريع (Groq)';
+          }
+        });
+      }
+
+      if (lesenSavedChips) {
+        lesenSavedChips.addEventListener('click', async (e) => {
+          const delBtn = e.target.closest('[data-lesen-del]');
+          if (delBtn) {
+            e.stopPropagation();
+            const id = parseInt(delBtn.getAttribute('data-lesen-del'), 10);
+            if (!Number.isFinite(id)) return;
+            const res = await fetch(`/api/reader/lesen-analyses/${id}`, { method: 'DELETE' });
+            if (res.ok) {
+              lesenAnalysesList = lesenAnalysesList.filter((x) => Number(x.id) !== id);
+              if (activeLesenAnalysis && Number(activeLesenAnalysis.id) === id) {
+                setActiveLesenAnalysis(lesenAnalysesList[0] || null);
+              } else {
+                renderLesenSavedChips();
+              }
+              showToast('🗑 تم حذف تحليل الجزء');
+            }
+            return;
+          }
+          const chip = e.target.closest('[data-lesen-select]');
+          if (chip) {
+            const id = parseInt(chip.getAttribute('data-lesen-select'), 10);
+            const found = lesenAnalysesList.find((x) => Number(x.id) === id);
+            if (found) setActiveLesenAnalysis(found);
+          }
+        });
+      }
+
+      if (lesenResultsArea) {
+        lesenResultsArea.addEventListener('click', async (e) => {
+          const ttsBtn = e.target.closest('[data-lesen-tts]');
+          if (ttsBtn) {
+            const txt = ttsBtn.getAttribute('data-lesen-tts') || '';
+            if (txt) speakGermanText(txt);
+            return;
+          }
+          const clipBtn = e.target.closest('[data-lesen-clip]');
+          if (clipBtn) {
+            const isSpecial = clipBtn.getAttribute('data-lesen-clip') === '1';
+            const text = clipBtn.getAttribute('data-clip-text') || '';
+            const arabicMeaning = clipBtn.getAttribute('data-clip-ar') || '';
+            if (!text) return;
+            clipBtn.disabled = true;
+            try {
+              await saveToCoachClips({ text, arabicMeaning, isSpecial });
+              showToast(isSpecial ? '★ تم الحفظ في «مميز جداً» والحافظة!' : '📋 تم الحفظ في الحافظة بنجاح!');
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 4000);
+            } finally {
+              clipBtn.disabled = false;
+            }
+            return;
+          }
+          const jmpBtn = e.target.closest('[data-jump-exam-key]');
+          if (jmpBtn) {
+            const key = jmpBtn.getAttribute('data-jump-exam-key') || '';
+            const pg = parseInt(jmpBtn.getAttribute('data-jump-exam-page') || '1', 10);
+            await jumpToExamHighlight(key, pg);
+          }
+        });
+      }
+
+      if (pdfViewerRoot) {
+        pdfViewerRoot.addEventListener('click', (e) => {
+          const tag = e.target.closest && e.target.closest('.exam-hl-tag[data-exam-tag-q]');
+          if (!tag) return;
+          e.stopPropagation();
+          const q = tag.getAttribute('data-exam-tag-q');
+          openLesenDrawer(true);
+          if (lesenResultsArea && q) {
+            const card = lesenResultsArea.querySelector(`.lesen-q-card[data-lesen-q="${q}"]`);
+            if (card) {
+              card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              card.classList.add('card-flash');
+              setTimeout(() => card.classList.remove('card-flash'), 1600);
+            }
+          }
+        });
+      }
+
+      if (lesenResizeHandle && lesenDrawer) {
+        lesenResizeHandle.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          lesenResizeHandle.classList.add('dragging');
+          const startX = e.clientX;
+          const startW = lesenDrawer.getBoundingClientRect().width || 430;
+          const onMove = (ev) => {
+            const delta = ev.clientX - startX;
+            const nextW = Math.max(320, Math.min(680, Math.round(startW + delta)));
+            lesenDrawer.style.width = `${nextW}px`;
+          };
+          const onUp = () => {
+            lesenResizeHandle.classList.remove('dragging');
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      }
 
       tocListEl.addEventListener('click', async (e) => {
         const docxBtn = e.target.closest('[data-docx-heading-idx]');

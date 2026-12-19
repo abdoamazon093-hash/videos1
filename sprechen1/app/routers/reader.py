@@ -6,12 +6,21 @@ import logging
 import re
 import uuid
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app.services.reader_lesen import (
+    analyze_lesen_with_groq,
+    build_lesen_prompt,
+    delete_lesen_analysis,
+    get_answer_key_for_document,
+    import_lesen_json,
+    list_lesen_analyses,
+    save_answer_key_for_document,
+)
 from app.services.reader_ocr import (
     cancel_ocr_batch,
     cleanup_ocr_page_with_groq,
@@ -78,6 +87,22 @@ class ReaderOcrBatchRequest(BaseModel):
     start_page: int
     end_page: int
     force: bool = False
+
+
+class ReaderLesenPromptRequest(BaseModel):
+    teil_num: int
+    page_start: int
+    page_end: int
+    modelltest_num: Optional[int] = None
+    manual_answers: Optional[Dict[str, str]] = None
+
+
+class ReaderLesenImportJsonRequest(BaseModel):
+    teil_num: int
+    page_start: int
+    page_end: int
+    modelltest_num: Optional[int] = None
+    raw_json: str = ""
 
 
 @router.get("/documents")
@@ -364,3 +389,144 @@ def cancel_reader_ocr_batch_endpoint(doc_id: int):
         return cancel_ocr_batch(doc_id=doc_id)
     except KeyError as ke:
         raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+# ============================================================================
+# Goethe B2 Lesen Exam Coach & Zero-API JSON Bridge Endpoints
+# ============================================================================
+
+
+@router.get("/documents/{doc_id}/answer-key")
+def get_reader_answer_key_endpoint(doc_id: int):
+    """Returns attached official Lösungen metadata & parsed answers for a book."""
+    try:
+        return get_answer_key_for_document(doc_id=doc_id)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.post("/documents/{doc_id}/answer-key")
+async def upload_or_save_reader_answer_key_endpoint(doc_id: int, request: Request):
+    """Parses a Lösungen PDF/TXT file OR pasted manual answers deterministically (Zero LLM calls)."""
+    ctype = (request.headers.get("content-type") or "").lower()
+    pdf_bytes: Optional[bytes] = None
+    manual_text = ""
+    source_name = ""
+
+    if "application/json" in ctype:
+        try:
+            payload = await request.json()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="بيانات JSON غير صالحة لمفتاح الحل.") from exc
+        if isinstance(payload, dict):
+            manual_text = str(payload.get("manual_text") or "")
+            source_name = str(payload.get("source_name") or "")
+    elif "multipart/form-data" in ctype or "application/x-www-form-urlencoded" in ctype:
+        form = await request.form()
+        source_name = str(form.get("source_name") or "")
+        manual_text = str(form.get("manual_text") or "")
+        up_file = form.get("file")
+        if up_file is not None and hasattr(up_file, "read"):
+            raw_bytes = await up_file.read()
+            fname = str(getattr(up_file, "filename", "") or "Lösungen")
+            source_name = source_name or fname
+            if fname.lower().endswith(".pdf"):
+                pdf_bytes = raw_bytes
+            else:
+                manual_text = raw_bytes.decode("utf-8", errors="replace")
+    else:
+        raise HTTPException(status_code=400, detail="يرجى رفع ملف Lösungen PDF أو إرسال نص مفاتيح الحل.")
+
+    try:
+        return save_answer_key_for_document(
+            doc_id=doc_id,
+            source_name=source_name,
+            pdf_bytes=pdf_bytes,
+            manual_text=manual_text,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as exc:
+        logger.warning("Failed to parse Lösungen answer key: %s", exc)
+        raise HTTPException(status_code=400, detail=f"تعذر قراءة ملف الحلول: {exc}")
+
+
+@router.post("/documents/{doc_id}/lesen-prompt")
+def generate_reader_lesen_prompt_endpoint(doc_id: int, req: ReaderLesenPromptRequest):
+    """Generates a self-contained copyable B2 Lesen prompt (Zero LLM calls)."""
+    try:
+        return build_lesen_prompt(
+            doc_id=doc_id,
+            teil_num=req.teil_num,
+            page_start=req.page_start,
+            page_end=req.page_end,
+            modelltest_num=req.modelltest_num,
+            manual_answers=req.manual_answers,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.post("/documents/{doc_id}/lesen-import-json")
+def import_reader_lesen_json_endpoint(doc_id: int, req: ReaderLesenImportJsonRequest):
+    """Validates pasted external LLM JSON, fuzzy-matches quotes to PDF boxes, and persists."""
+    try:
+        return import_lesen_json(
+            doc_id=doc_id,
+            teil_num=req.teil_num,
+            page_start=req.page_start,
+            page_end=req.page_end,
+            raw_json=req.raw_json,
+            modelltest_num=req.modelltest_num,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.get("/documents/{doc_id}/lesen-analyses")
+def list_reader_lesen_analyses_endpoint(doc_id: int):
+    """Lists all permanently saved Lesen Teil analyses & highlights for a book (0ms offline)."""
+    try:
+        items = list_lesen_analyses(doc_id=doc_id)
+        return {"doc_id": doc_id, "items": items, "total": len(items)}
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.delete("/lesen-analyses/{analysis_id}")
+def delete_reader_lesen_analysis_endpoint(analysis_id: int):
+    if not delete_lesen_analysis(analysis_id):
+        raise HTTPException(status_code=404, detail="تحليل الجزء غير موجود.")
+    return {"deleted": True, "id": analysis_id}
+
+
+@router.post("/documents/{doc_id}/lesen-analyze")
+async def analyze_reader_lesen_groq_endpoint(doc_id: int, req: ReaderLesenPromptRequest):
+    """Optional secondary Groq fallback analyzer (ZERO Gemini)."""
+    try:
+        return await analyze_lesen_with_groq(
+            doc_id=doc_id,
+            teil_num=req.teil_num,
+            page_start=req.page_start,
+            page_end=req.page_end,
+            modelltest_num=req.modelltest_num,
+            manual_answers=req.manual_answers,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=503, detail=str(re_err))

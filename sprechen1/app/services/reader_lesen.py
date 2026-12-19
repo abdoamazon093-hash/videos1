@@ -1,0 +1,1226 @@
+"""Goethe-Institut B2 Lesen Exam Coach & JSON Bridge Engine (Zero Gemini)."""
+
+from __future__ import annotations
+
+import asyncio
+import difflib
+import json
+import logging
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import httpx
+import pymupdf
+
+from app.db import _ensure_reader_tables, get_db
+from app.services.fast_media import (
+    GROQ_CHAT_URL,
+    _resolve_groq_api_key,
+    _strip_json_response,
+)
+from app.services.reader_ocr import (
+    _load_cached_ocr_row,
+    build_clean_paragraphs_from_words,
+    get_ocr_readiness,
+    run_single_page_ocr_sync,
+)
+
+logger = logging.getLogger("reader_lesen")
+
+MAX_LESEN_PAGE_SPAN = 4  # inclusive: page_end - page_start <= 3
+ALLOWED_RELIABILITY_TIERS = {"guaranteed", "medium", "trap_warning"}
+ROLE_COLOR_MAP = {
+    "question_key": "blue",
+    "evidence": "green",
+    "trap": "red",
+}
+
+GROQ_LESEN_MODELS = [
+    m
+    for m in dict.fromkeys(
+        [
+            "llama-3.3-70b-versatile",
+        ]
+    )
+    if m
+]
+
+_CYRILLIC_LOOKALIKES = str.maketrans(
+    {
+        "\u0430": "a",
+        "\u0410": "A",
+        "\u0435": "e",
+        "\u0415": "E",
+        "\u043e": "o",
+        "\u041e": "O",
+        "\u0441": "c",
+        "\u0421": "C",
+        "\u0440": "p",
+        "\u0420": "P",
+        "\u0445": "x",
+        "\u0425": "X",
+        "\u00a0": " ",
+        "\u200b": "",
+    }
+)
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _get_doc_meta(doc_id: int) -> Optional[Dict[str, Any]]:
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        row = conn.execute(
+            "SELECT id, title, file_type, original_filename, stored_filename, page_count FROM reader_documents WHERE id = ?",
+            (doc_id,),
+        ).fetchone()
+        if not row:
+            return None
+        return {
+            "id": int(row["id"]),
+            "title": str(row["title"]),
+            "file_type": str(row["file_type"]),
+            "original_filename": str(row["original_filename"]),
+            "stored_filename": str(row["stored_filename"]),
+            "page_count": max(1, int(row["page_count"] or 1)),
+        }
+
+
+# ============================================================================
+# 1. Deterministic Lösungen PDF & Manual Answer-Key Parser (Zero LLM Calls)
+# ============================================================================
+
+
+def _infer_b2_teil_from_qnum(q_num: int) -> int:
+    if q_num <= 9:
+        return 1
+    if q_num <= 15:
+        return 2
+    if q_num <= 21:
+        return 3
+    if q_num <= 27:
+        return 4
+    return 5
+
+
+def _extract_pairs_from_segment(seg_text: str) -> Dict[str, str]:
+    pairs: Dict[str, str] = {}
+    pat = re.compile(
+        r"(?<![A-Za-z0-9ÄÖÜäöüß])(\d{1,2})\s*(?:[.):\-–]\s*)?([a-jA-J])(?![A-Za-zÄÖÜäöüß])"
+    )
+    for m in pat.finditer(seg_text):
+        q_val = int(m.group(1))
+        if 1 <= q_val <= 45:
+            pairs[str(q_val)] = m.group(2).lower()
+    return pairs
+
+
+def _parse_lesen_teile(lesen_slice: str) -> Dict[str, Dict[str, str]]:
+    """Extracts Teil 1..5 -> {q_num_str: answer_letter} from a LESEN answer slice."""
+    teil_matches = list(re.finditer(r"(?i)\bTeil\s*([1-5])\b", lesen_slice))
+    out: Dict[str, Dict[str, str]] = {}
+    if teil_matches:
+        for idx, tm in enumerate(teil_matches):
+            t_num = str(int(tm.group(1)))
+            start = tm.end()
+            end = teil_matches[idx + 1].start() if idx + 1 < len(teil_matches) else len(lesen_slice)
+            seg = lesen_slice[start:end]
+            parsed = _extract_pairs_from_segment(seg)
+            if parsed:
+                out.setdefault(t_num, {}).update(parsed)
+        return out
+
+    # No explicit Teil labels -> infer from B2 question numbering
+    raw_pairs = _extract_pairs_from_segment(lesen_slice)
+    for q_str, ans in raw_pairs.items():
+        t_num = str(_infer_b2_teil_from_qnum(int(q_str)))
+        out.setdefault(t_num, {})[q_str] = ans
+    return out
+
+
+def parse_loesungen_text(raw_text: str) -> Dict[str, Any]:
+    """
+    Deterministic parser for Goethe B2 Lösungen texts/PDFs.
+    Detects `Modelltest <N>`, focuses on `LESEN` section (stops before HÖREN/SCHREIBEN/SPRECHEN),
+    normalizes Cyrillic lookalikes (а -> a), and extracts Teil 1..5 answers.
+    """
+    clean_text = (raw_text or "").replace("\r\n", "\n").replace("\r", "\n").translate(_CYRILLIC_LOOKALIKES)
+    if not clean_text.strip():
+        return {"tests": {}, "tests_count": 0, "available_tests": []}
+
+    mt_headers = list(re.finditer(r"(?i)\bModelltest\s+(\d{1,2})\b", clean_text))
+    tests_map: Dict[str, Dict[str, Dict[str, str]]] = {}
+
+    if mt_headers:
+        for idx, mh in enumerate(mt_headers):
+            mt_num = str(int(mh.group(1)))
+            block_start = mh.end()
+            block_end = mt_headers[idx + 1].start() if idx + 1 < len(mt_headers) else len(clean_text)
+            block = clean_text[block_start:block_end]
+
+            # Narrow to LESEN section if labeled, stopping before HÖREN / SCHREIBEN / SPRECHEN
+            lesen_hdr = re.search(r"(?i)\b(?:LESEN|Leseverstehen)\b", block)
+            if lesen_hdr:
+                after_lesen = block[lesen_hdr.end() :]
+            else:
+                # Skip blocks that only mention HÖREN/SCHREIBEN without LESEN or any Teil
+                if re.search(r"(?i)\b(?:HÖREN|HOEREN|Hörverstehen)\b", block) and not re.search(r"(?i)\bTeil\s*[1-5]\b", block):
+                    continue
+                after_lesen = block
+
+            stop_m = re.search(
+                r"(?i)\b(?:HÖREN|HOEREN|Hörverstehen|SCHREIBEN|Schriftlicher|SPRECHEN|Mündlicher|Transkription)\b",
+                after_lesen,
+            )
+            lesen_slice = after_lesen[: stop_m.start()] if stop_m else after_lesen
+
+            parsed_teile = _parse_lesen_teile(lesen_slice)
+            if parsed_teile:
+                tgt = tests_map.setdefault(mt_num, {})
+                for t_key, q_map in parsed_teile.items():
+                    tgt.setdefault(t_key, {}).update(q_map)
+    else:
+        stop_m = re.search(
+            r"(?i)\b(?:HÖREN|Hörverstehen|SCHREIBEN|Schriftlicher|SPRECHEN|Mündlicher)\b",
+            clean_text,
+        )
+        lesen_slice = clean_text[: stop_m.start()] if stop_m else clean_text
+        parsed_teile = _parse_lesen_teile(lesen_slice)
+        if parsed_teile:
+            tests_map["1"] = parsed_teile
+
+    available_tests = sorted((int(k) for k in tests_map.keys()), key=int)
+    return {
+        "tests": tests_map,
+        "tests_count": len(available_tests),
+        "available_tests": available_tests,
+    }
+
+
+def _extract_text_from_loesungen_pdf(pdf_bytes: bytes) -> str:
+    doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+    try:
+        chunks = []
+        for idx in range(len(doc)):
+            page = doc.load_page(idx)
+            txt = page.get_text("text", sort=True) or page.get_text("text") or ""
+            if txt.strip():
+                chunks.append(txt)
+        return "\n".join(chunks)
+    finally:
+        doc.close()
+
+
+def save_answer_key_for_document(
+    doc_id: int,
+    source_name: str = "",
+    pdf_bytes: Optional[bytes] = None,
+    manual_text: str = "",
+) -> Dict[str, Any]:
+    meta = _get_doc_meta(doc_id)
+    if not meta:
+        raise KeyError("المستند غير موجود.")
+
+    raw_text = (manual_text or "").strip()
+    clean_source = (source_name or "").strip()
+    if pdf_bytes is not None:
+        raw_text = _extract_text_from_loesungen_pdf(pdf_bytes)
+        clean_source = clean_source or "Lösungen.pdf"
+    elif not clean_source:
+        clean_source = "إدخال يدوي للمفاتيح"
+
+    if not raw_text.strip():
+        raise ValueError("ملف الحلول أو النص المدخل فارغ.")
+
+    parsed = parse_loesungen_text(raw_text)
+    if parsed["tests_count"] == 0:
+        raise ValueError(
+            "لم يتم العثور على إجابات LESEN صالحة داخل ملف الحلول. تأكد من وجود رقم السؤال وحرف الإجابة مثل 1b, 2c."
+        )
+
+    now = _utc_now_iso()
+    payload_str = json.dumps(parsed["tests"], ensure_ascii=False)
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        conn.execute("DELETE FROM reader_answer_keys WHERE doc_id = ?", (doc_id,))
+        cur = conn.execute(
+            """
+            INSERT INTO reader_answer_keys (doc_id, source_name, answers_json, tests_count, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (doc_id, clean_source, payload_str, parsed["tests_count"], now),
+        )
+        key_id = int(cur.lastrowid)
+
+    return {
+        "attached": True,
+        "id": key_id,
+        "doc_id": doc_id,
+        "source_name": clean_source,
+        "tests_count": parsed["tests_count"],
+        "available_tests": parsed["available_tests"],
+        "answers_by_test": parsed["tests"],
+        "created_at": now,
+    }
+
+
+def get_answer_key_for_document(doc_id: int) -> Dict[str, Any]:
+    meta = _get_doc_meta(doc_id)
+    if not meta:
+        raise KeyError("المستند غير موجود.")
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        row = conn.execute(
+            """
+            SELECT id, source_name, answers_json, tests_count, created_at
+            FROM reader_answer_keys
+            WHERE doc_id = ?
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            (doc_id,),
+        ).fetchone()
+    if not row:
+        return {
+            "attached": False,
+            "id": None,
+            "doc_id": doc_id,
+            "source_name": "",
+            "tests_count": 0,
+            "available_tests": [],
+            "answers_by_test": {},
+            "created_at": "",
+        }
+    try:
+        tests_map = json.loads(row["answers_json"] or "{}")
+        if not isinstance(tests_map, dict):
+            tests_map = {}
+    except Exception:
+        tests_map = {}
+    avail = sorted((int(k) for k in tests_map.keys() if str(k).isdigit()), key=int)
+    return {
+        "attached": True,
+        "id": int(row["id"]),
+        "doc_id": doc_id,
+        "source_name": str(row["source_name"] or ""),
+        "tests_count": len(avail),
+        "available_tests": avail,
+        "answers_by_test": tests_map,
+        "created_at": str(row["created_at"] or ""),
+    }
+
+
+def _resolve_official_answers_map(
+    doc_id: int,
+    modelltest_num: Optional[int],
+    teil_num: int,
+    manual_answers: Optional[Dict[str, str]] = None,
+) -> Tuple[Dict[int, str], bool]:
+    merged: Dict[int, str] = {}
+    if modelltest_num and modelltest_num > 0:
+        key_info = get_answer_key_for_document(doc_id)
+        tests_map = key_info.get("answers_by_test") or {}
+        mt_dict = tests_map.get(str(int(modelltest_num))) or {}
+        teil_dict = mt_dict.get(str(int(teil_num))) or {}
+        for q_k, ans_v in teil_dict.items():
+            try:
+                q_int = int(str(q_k).strip())
+                a_str = str(ans_v or "").strip().translate(_CYRILLIC_LOOKALIKES).lower()
+                if q_int >= 1 and a_str:
+                    merged[q_int] = a_str
+            except Exception:
+                continue
+
+    if isinstance(manual_answers, dict):
+        for q_k, ans_v in manual_answers.items():
+            try:
+                q_int = int(str(q_k).strip())
+                a_str = str(ans_v or "").strip().translate(_CYRILLIC_LOOKALIKES).lower()
+                if q_int >= 1 and a_str:
+                    merged[q_int] = a_str
+            except Exception:
+                continue
+
+    ordered = {k: merged[k] for k in sorted(merged.keys())}
+    return ordered, bool(ordered)
+
+
+# ============================================================================
+# 2. Shared Page Text & Normalized Word-Box Loader (Native PyMuPDF + OCR)
+# ============================================================================
+
+
+def _extract_native_page_words_and_text(
+    pdf_path: Path,
+    page_num: int,
+) -> Tuple[List[Dict[str, Any]], str]:
+    doc = pymupdf.open(str(pdf_path))
+    try:
+        if page_num < 1 or page_num > len(doc):
+            return [], ""
+        page = doc.load_page(page_num - 1)
+        rect = page.rect
+        pw = max(1.0, float(rect.width))
+        ph = max(1.0, float(rect.height))
+        raw_words = page.get_text("words") or []
+        norm_words: List[Dict[str, Any]] = []
+        for idx, item in enumerate(raw_words):
+            x0, y0, x1, y1, txt, blk, ln, _wno = item
+            clean_tok = str(txt or "").strip()
+            if not clean_tok:
+                continue
+            nx = round(max(0.0, min(1.0, float(x0) / pw)), 5)
+            ny = round(max(0.0, min(1.0, float(y0) / ph)), 5)
+            nw = round(max(0.001, min(1.0 - nx, float(x1 - x0) / pw)), 5)
+            nh = round(max(0.001, min(1.0 - ny, float(y1 - y0) / ph)), 5)
+            norm_words.append(
+                {
+                    "i": len(norm_words),
+                    "text": clean_tok,
+                    "x": nx,
+                    "y": ny,
+                    "w": nw,
+                    "h": nh,
+                    "block": int(blk),
+                    "par": 1,
+                    "line": int(ln),
+                }
+            )
+        if len(norm_words) < 15:
+            return [], ""
+        paragraphs = build_clean_paragraphs_from_words(norm_words)
+        plain = "\n\n".join(p["text"] for p in paragraphs if p.get("text"))
+        return norm_words, plain
+    finally:
+        doc.close()
+
+
+def _load_page_words_and_text(
+    doc_id: int,
+    pdf_path: Path,
+    page_num: int,
+    allow_auto_ocr: bool = True,
+) -> Dict[str, Any]:
+    native_words, native_text = _extract_native_page_words_and_text(pdf_path, page_num)
+    if len(native_words) >= 15 and native_text.strip():
+        return {
+            "page_num": page_num,
+            "has_text": True,
+            "source": "native_pdf",
+            "words": native_words,
+            "plain_text": native_text,
+        }
+
+    cached_ocr = _load_cached_ocr_row(doc_id, page_num)
+    if not cached_ocr and allow_auto_ocr:
+        readiness = get_ocr_readiness()
+        if readiness.get("tesseract_ready"):
+            try:
+                res = run_single_page_ocr_sync(doc_id, page_num, force=False)
+                cached_ocr = {
+                    "words": res.get("words") or [],
+                    "paragraphs": res.get("paragraphs") or [],
+                    "cleaned_paragraphs": res.get("cleaned_paragraphs") or [],
+                }
+            except Exception as exc:
+                logger.warning("Auto-OCR failed for doc=%s page=%s: %s", doc_id, page_num, exc)
+                cached_ocr = None
+
+    if cached_ocr:
+        words = cached_ocr.get("words") or []
+        paras = cached_ocr.get("cleaned_paragraphs") or cached_ocr.get("paragraphs") or []
+        plain = "\n\n".join(
+            str(p.get("text") or "").strip() for p in paras if isinstance(p, dict) and str(p.get("text") or "").strip()
+        )
+        if not plain and words:
+            plain = " ".join(str(w.get("text") or "").strip() for w in words if str(w.get("text") or "").strip())
+        if words or plain:
+            return {
+                "page_num": page_num,
+                "has_text": True,
+                "source": "ocr_cache",
+                "words": words,
+                "plain_text": plain,
+            }
+
+    return {
+        "page_num": page_num,
+        "has_text": False,
+        "source": "missing",
+        "words": [],
+        "plain_text": "",
+    }
+
+
+def _validate_teil_and_range(
+    doc_id: int,
+    teil_num: int,
+    page_start: int,
+    page_end: int,
+) -> Dict[str, Any]:
+    from app.services.reader_service import get_reader_files_dir
+
+    meta = _get_doc_meta(doc_id)
+    if not meta:
+        raise KeyError("المستند غير موجود.")
+    if meta["file_type"] != "pdf":
+        raise ValueError("مدرب Lesen متاح لملفات الكتب بصيغة PDF فقط.")
+    if teil_num < 1 or teil_num > 5:
+        raise ValueError("رقم الجزء (Teil) يجب أن يكون بين 1 و 5.")
+    if page_start < 1 or page_end < page_start or page_end > meta["page_count"]:
+        raise ValueError(f"نطاق الصفحات غير صالح (المتاح في الكتاب: 1 إلى {meta['page_count']}).")
+    if (page_end - page_start) > (MAX_LESEN_PAGE_SPAN - 1):
+        raise ValueError(f"الحد الأقصى للتحليل دفعة واحدة هو {MAX_LESEN_PAGE_SPAN} صفحات لكل Teil.")
+
+    pdf_path = get_reader_files_dir() / meta["stored_filename"]
+    if not pdf_path.is_file():
+        raise FileNotFoundError("ملف الـ PDF غير موجود على القرص.")
+    return {**meta, "pdf_path": pdf_path}
+
+
+# ============================================================================
+# 3. Super-Prompt Builder for External LLM JSON Bridge (Zero LLM Calls)
+# ============================================================================
+
+
+def build_lesen_prompt(
+    doc_id: int,
+    teil_num: int,
+    page_start: int,
+    page_end: int,
+    modelltest_num: Optional[int] = None,
+    manual_answers: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    meta = _validate_teil_and_range(doc_id, teil_num, page_start, page_end)
+    official_answers, has_official_key = _resolve_official_answers_map(
+        doc_id, modelltest_num, teil_num, manual_answers
+    )
+
+    pages_with_text = 0
+    pages_missing_text: List[int] = []
+    page_sections: List[str] = []
+
+    for pg in range(page_start, page_end + 1):
+        loaded = _load_page_words_and_text(doc_id, meta["pdf_path"], pg, allow_auto_ocr=True)
+        if loaded["has_text"] and loaded["plain_text"].strip():
+            pages_with_text += 1
+            page_sections.append(f"=== صفحة {pg} ===\n{loaded['plain_text']}")
+        else:
+            pages_missing_text.append(pg)
+            page_sections.append(
+                f"=== صفحة {pg} ===\n"
+                "[ملاحظة: نص هذه الصفحة غير مستخرج بـ OCR — أرفق لقطة شاشة للصفحة مع هذا البرومبت]"
+            )
+
+    if has_official_key:
+        answers_lines = "\n".join(f"- سؤال {q}: الإجابة الرسمية = \"{a}\"" for q, a in official_answers.items())
+        key_section = (
+            "### الإجابات الرسمية المعتمدة (LOCKED OFFICIAL ANSWER KEY):\n"
+            f"{answers_lines}\n"
+            "تعليمات صارمة: التزم بهذه الحروف حرفياً داخل حقل \"answer\" ولا تغيّر أي إجابة رسمية إطلاقاً، واشرح بوضوح لماذا هذه الإجابة هي الصحيحة ولماذا البدائل الأخرى فخ."
+        )
+    else:
+        key_section = (
+            "### ملاحظة مفتاح الحل:\n"
+            "لم يُرفق مفتاح حل رسمي لهذا الجزء؛ استنتج أدق إجابة حسب معايير معهد جوته B2 مع ذكر الدليل الحرفي من النص."
+        )
+
+    mt_label = f"Modelltest {modelltest_num} — " if modelltest_num and modelltest_num > 0 else ""
+    schema_example = {
+        "schema_version": "lesen_bridge_v1",
+        "modelltest_num": modelltest_num or 0,
+        "teil_num": teil_num,
+        "teil_strategy": {
+            "summary_ar": "خلاصة استراتيجية حل هذا الجزء في جملتين بالعامية المصرية البسيطة...",
+            "guaranteed_methods": ["طريقة مضمونة 90-100% مثل..."],
+            "medium_methods": ["طريقة مساعدة نص ونص عند ضيق الوقت..."],
+            "common_traps": ["أشهر فخ في هذا الجزء مثل عكس النفي أو التشابه اللفظي..."],
+        },
+        "items": [
+            {
+                "q_num": 1,
+                "answer": "b",
+                "reliability_tier": "guaranteed",
+                "question_key_quote": "عبارة ألمانية قصيرة حرفية من السؤال (3 إلى 9 كلمات بدون حذف)",
+                "question_key_page": page_start,
+                "evidence_quote": "عبارة ألمانية قصيرة حرفية من النص تثبت الحل (3 إلى 12 كلمة بدون ...)",
+                "evidence_page": page_end,
+                "trap_quote": "عبارة ألمانية حرفية تمثل الفخ أو المشتّت في النص (أو \"\" لو لا يوجد)",
+                "trap_page": page_end,
+                "paraphrase_bridge": {
+                    "question_de": "تعبير السؤال بالألماني",
+                    "text_de": "المرادف أو الصياغة المكافئة في النص بالألماني",
+                    "relation_ar": "شرح الرابط اللغوي بالعربي البسيط",
+                },
+                "why_correct_ar": "ليه الإجابة دي صح بالعامية المصرية الواضحة مع الاستشهاد بالعبارة الألمانية...",
+                "distractor_trap_ar": "ليه الاختيار الخاطئ فخ (أو فراغ لو غير منطبق)...",
+                "reusable_trick_ar": "قاعدة / تركة تتكرر في امتحان B2 وتقدر تطبقها في أسئلة تانية...",
+            }
+        ],
+    }
+
+    prompt_text = (
+        f"أنت خبير ومدرب امتحان معهد جوته الألماني (Goethe-Institut B2 Lesen Exam Coach).\n"
+        f"المطلوب تحليل عميق لـ: {meta['title']} ({mt_label}Teil {teil_num} — الصفحات {page_start} إلى {page_end}).\n\n"
+        "قواعد التحليل واللغة:\n"
+        "1. اشرح كل نقطة بالعامية المصرية البسيطة والواضحة للمتعلم، مع كتابة المصطلحات والجمل الألمانية بحروفها الدقيقة.\n"
+        "2. صنّف كل سؤال بدقة داخل `reliability_tier` إلى واحدة فقط من 3 فئات:\n"
+        "   - \"guaranteed\": مضمونة 90–100% (دليل قاطع وصريح).\n"
+        "   - \"medium\": مساعدة نص ونص (استبعاد وتقريب أو سياق غير مباشر).\n"
+        "   - \"trap_warning\": فخ شائع (يخدع بالكلمة المتكررة أو عكس المعنى).\n"
+        "3. الاقتباسات الألمانية (`question_key_quote`, `evidence_quote`, `trap_quote`) لازم تكون منسوخة **حرفياً بالنص** (Verbatim) من صفحة الامتحان بدون أي اختصار أو علامات `...` وبطول مثالي 3 إلى 12 كلمة ليقوم البرنامج بتلوينها تلقائياً على صورة الكتاب.\n"
+        f"4. أرقام الصفحات (`question_key_page`, `evidence_page`, `trap_page`) يجب أن تكون أرقاماً صحيحة بين {page_start} و {page_end}.\n"
+        "5. أعد النتيجة حصراً في **كتلة كود JSON واحدة صالحة فقط** (` ```json ... ``` `) مطابقاً للـ Schema التالي حرفياً، بدون أي كلام خارج الكتلة:\n\n"
+        f"```json\n{json.dumps(schema_example, ensure_ascii=False, indent=2)}\n```\n\n"
+        f"{key_section}\n\n"
+        "### نص صفحات الامتحان:\n"
+        + "\n\n".join(page_sections)
+    )
+
+    return {
+        "doc_id": doc_id,
+        "modelltest_num": modelltest_num or 0,
+        "teil_num": teil_num,
+        "page_start": page_start,
+        "page_end": page_end,
+        "prompt_text": prompt_text,
+        "has_official_key": has_official_key,
+        "official_answers": {str(k): v for k, v in official_answers.items()},
+        "pages_with_text": pages_with_text,
+        "pages_missing_text": pages_missing_text,
+    }
+
+
+# ============================================================================
+# 4. Forgiving External JSON Extractor & Fuzzy Quote-to-Page Coordinate Matcher
+# ============================================================================
+
+
+def _extract_json_block_text(raw_json: str) -> str:
+    txt = (raw_json or "").strip().lstrip("\ufeff")
+    if not txt:
+        raise ValueError("النص الملصوق فارغ. الصق رد الـ JSON القادم من Gemini أولاً.")
+
+    fence_matches = re.findall(r"```(?:json)?\s*([\s\S]*?)```", txt, flags=re.IGNORECASE)
+    for block in fence_matches:
+        candidate = block.strip()
+        if "{" in candidate and "}" in candidate:
+            txt = candidate
+            break
+
+    first_brace = txt.find("{")
+    last_brace = txt.rfind("}")
+    if first_brace < 0 or last_brace <= first_brace:
+        raise ValueError("لم يتم العثور على كائن JSON صالح يبدأ بـ { وينتهي بـ }.")
+    return txt[first_brace : last_brace + 1]
+
+
+def _replace_smart_delimiters_carefully(json_str: str) -> str:
+    # Remove trailing commas before closing } or ] outside quotes safely by simple regex retries
+    cleaned = re.sub(r",(\s*[}\]])", r"\1", json_str)
+    # If smart quotes are wrapping JSON keys/values around colons/braces, normalize carefully
+    cleaned = cleaned.replace("\u201c", '"').replace("\u201d", '"').replace("\u2018", "'").replace("\u2019", "'")
+    return cleaned
+
+
+def parse_external_lesen_json(raw_json: str) -> Dict[str, Any]:
+    """Safely extracts & validates external LLM JSON with helpful Arabic errors."""
+    candidate = _extract_json_block_text(raw_json)
+    parsed: Any = None
+    last_err: Optional[Exception] = None
+
+    for attempt in (
+        candidate,
+        re.sub(r",(\s*[}\]])", r"\1", candidate),
+        _replace_smart_delimiters_carefully(candidate),
+    ):
+        try:
+            parsed = json.loads(attempt)
+            break
+        except json.JSONDecodeError as exc:
+            last_err = exc
+            continue
+
+    if not isinstance(parsed, dict):
+        err_hint = f" (سطر {last_err.lineno}، عمود {last_err.colno})" if isinstance(last_err, json.JSONDecodeError) else ""
+        raise ValueError(f"صيغة الـ JSON غير صالحة{err_hint}. تأكد من نسخ كتلة الـ JSON كاملة بدون نقص.")
+
+    items = parsed.get("items")
+    if not isinstance(items, list) or len(items) == 0:
+        raise ValueError("حقل 'items' غير موجود أو فارغ داخل الـ JSON.")
+
+    normalized_items: List[Dict[str, Any]] = []
+    for idx, raw_item in enumerate(items, start=1):
+        if not isinstance(raw_item, dict):
+            raise ValueError(f"العنصر رقم {idx} داخل 'items' ليس كائن JSON صالحاً.")
+
+        q_raw = raw_item.get("q_num")
+        try:
+            q_num = int(str(q_raw).strip())
+        except Exception as exc:
+            raise ValueError(f"العنصر رقم {idx} ينقصه رقم سؤال صحيح في 'q_num'.") from exc
+
+        answer = str(raw_item.get("answer") or "").strip().translate(_CYRILLIC_LOOKALIKES).lower()
+        if not answer:
+            raise ValueError(f"السؤال رقم {q_num} ينقصه حقل 'answer'.")
+
+        why_correct_ar = str(raw_item.get("why_correct_ar") or "").strip()
+        if not why_correct_ar:
+            raise ValueError(f"السؤال رقم {q_num} ينقصه الشرح المطلوب في 'why_correct_ar'.")
+
+        tier = str(raw_item.get("reliability_tier") or "medium").strip().lower()
+        if tier not in ALLOWED_RELIABILITY_TIERS:
+            tier = "medium"
+
+        bridge_raw = raw_item.get("paraphrase_bridge")
+        if not isinstance(bridge_raw, dict):
+            bridge_raw = {}
+
+        def _opt_int(val: Any) -> Optional[int]:
+            try:
+                v = int(val)
+                return v if v >= 1 else None
+            except Exception:
+                return None
+
+        normalized_items.append(
+            {
+                "q_num": q_num,
+                "answer": answer,
+                "reliability_tier": tier,
+                "question_key_quote": str(raw_item.get("question_key_quote") or "").strip(),
+                "question_key_page": _opt_int(raw_item.get("question_key_page")),
+                "evidence_quote": str(raw_item.get("evidence_quote") or "").strip(),
+                "evidence_page": _opt_int(raw_item.get("evidence_page")),
+                "trap_quote": str(raw_item.get("trap_quote") or "").strip(),
+                "trap_page": _opt_int(raw_item.get("trap_page")),
+                "paraphrase_bridge": {
+                    "question_de": str(bridge_raw.get("question_de") or "").strip(),
+                    "text_de": str(bridge_raw.get("text_de") or "").strip(),
+                    "relation_ar": str(bridge_raw.get("relation_ar") or "").strip(),
+                },
+                "why_correct_ar": why_correct_ar,
+                "distractor_trap_ar": str(raw_item.get("distractor_trap_ar") or "").strip(),
+                "reusable_trick_ar": str(raw_item.get("reusable_trick_ar") or "").strip(),
+            }
+        )
+
+    strat_raw = parsed.get("teil_strategy")
+    if not isinstance(strat_raw, dict):
+        strat_raw = {}
+
+    def _str_list(v: Any) -> List[str]:
+        if not isinstance(v, list):
+            return []
+        return [str(x).strip() for x in v if str(x).strip()]
+
+    return {
+        "schema_version": str(parsed.get("schema_version") or "lesen_bridge_v1"),
+        "teil_strategy": {
+            "summary_ar": str(strat_raw.get("summary_ar") or "").strip(),
+            "guaranteed_methods": _str_list(strat_raw.get("guaranteed_methods")),
+            "medium_methods": _str_list(strat_raw.get("medium_methods")),
+            "common_traps": _str_list(strat_raw.get("common_traps")),
+        },
+        "items": normalized_items,
+    }
+
+
+def _fuzzy_norm_token(tok: str) -> str:
+    t = (tok or "").lower()
+    t = t.replace("ä", "a").replace("ö", "o").replace("ü", "u").replace("ß", "ss")
+    t = re.sub(r"[\W_]+", "", t, flags=re.UNICODE)
+    return t
+
+
+def _tokenize_for_fuzzy(text: str) -> List[str]:
+    clean = re.sub(r"\.\.\.|…", " ", text or "")
+    out = []
+    for raw in clean.split():
+        n = _fuzzy_norm_token(raw)
+        if n:
+            out.append(n)
+    return out
+
+
+def _merge_words_into_line_rects(matched_words: List[Dict[str, Any]]) -> List[Dict[str, float]]:
+    """Groups matched words by visual line (|y1 - y2| < 0.015) into tight 0..1 bounding rects."""
+    if not matched_words:
+        return []
+
+    by_y = sorted(matched_words, key=lambda w: (float(w["y"]), float(w["x"])))
+    line_clusters: List[List[Dict[str, Any]]] = []
+    for w in by_y:
+        wy = float(w["y"])
+        if not line_clusters:
+            line_clusters.append([w])
+            continue
+        ref_y = float(line_clusters[-1][0]["y"])
+        if abs(wy - ref_y) < 0.015:
+            line_clusters[-1].append(w)
+        else:
+            line_clusters.append([w])
+
+    rects: List[Dict[str, float]] = []
+    for cluster in line_clusters:
+        cluster.sort(key=lambda w: float(w["x"]))
+        cur_box: Optional[List[float]] = None  # [x0, y0, x1, y1]
+        for w in cluster:
+            wx0 = max(0.0, min(1.0, float(w["x"])))
+            wy0 = max(0.0, min(1.0, float(w["y"])))
+            wx1 = max(wx0 + 0.002, min(1.0, wx0 + float(w["w"])))
+            wy1 = max(wy0 + 0.002, min(1.0, wy0 + float(w["h"])))
+            if cur_box is None:
+                cur_box = [wx0, wy0, wx1, wy1]
+            elif wx0 <= cur_box[2] + 0.075:
+                cur_box[0] = min(cur_box[0], wx0)
+                cur_box[1] = min(cur_box[1], wy0)
+                cur_box[2] = max(cur_box[2], wx1)
+                cur_box[3] = max(cur_box[3], wy1)
+            else:
+                rects.append(
+                    {
+                        "x": round(cur_box[0], 5),
+                        "y": round(cur_box[1], 5),
+                        "w": round(max(0.002, cur_box[2] - cur_box[0]), 5),
+                        "h": round(max(0.002, cur_box[3] - cur_box[1]), 5),
+                    }
+                )
+                cur_box = [wx0, wy0, wx1, wy1]
+        if cur_box is not None:
+            rects.append(
+                {
+                    "x": round(cur_box[0], 5),
+                    "y": round(cur_box[1], 5),
+                    "w": round(max(0.002, cur_box[2] - cur_box[0]), 5),
+                    "h": round(max(0.002, cur_box[3] - cur_box[1]), 5),
+                }
+            )
+    return rects
+
+
+def _best_window_match_on_page(
+    quote_tokens: List[str],
+    page_words: List[Dict[str, Any]],
+) -> Tuple[float, List[Dict[str, Any]]]:
+    if not quote_tokens or not page_words:
+        return 0.0, []
+
+    valid_pairs: List[Tuple[str, Dict[str, Any]]] = []
+    for w in page_words:
+        nt = _fuzzy_norm_token(str(w.get("text") or ""))
+        if nt:
+            valid_pairs.append((nt, w))
+    if not valid_pairs:
+        return 0.0, []
+
+    p_norms = [p[0] for p in valid_pairs]
+    n = len(p_norms)
+    k = len(quote_tokens)
+    q_str = " ".join(quote_tokens)
+
+    if k == 1:
+        q0 = quote_tokens[0]
+        best_s = 0.0
+        best_w = None
+        for idx, tok in enumerate(p_norms):
+            if tok == q0:
+                return 1.0, [valid_pairs[idx][1]]
+            s = difflib.SequenceMatcher(None, tok, q0).ratio()
+            if s > best_s:
+                best_s = s
+                best_w = valid_pairs[idx][1]
+        return (best_s, [best_w]) if (best_s >= 0.72 and best_w) else (0.0, [])
+
+    q_set = set(quote_tokens)
+    q_first = quote_tokens[0]
+    best_score = 0.0
+    best_span: Tuple[int, int] = (0, 0)
+
+    win_min = max(1, k - 1)
+    win_max = min(n, k + 2)
+
+    for i in range(n):
+        # Quick anchor relevance check across plausible end range to keep scanning tiny
+        look_end = min(n, i + win_max)
+        window_slice = p_norms[i:look_end]
+        exact_hits = sum(1 for t in window_slice if t in q_set)
+        if exact_hits == 0 and difflib.SequenceMatcher(None, p_norms[i], q_first).ratio() < 0.72:
+            continue
+
+        for length in range(win_min, win_max + 1):
+            j = i + length
+            if j > n:
+                break
+            win_tokens = p_norms[i:j]
+            w_str = " ".join(win_tokens)
+            if w_str == q_str:
+                return 1.0, [valid_pairs[idx][1] for idx in range(i, j)]
+            tok_ratio = difflib.SequenceMatcher(None, quote_tokens, win_tokens).ratio()
+            char_ratio = difflib.SequenceMatcher(None, q_str, w_str).ratio()
+            score = max(tok_ratio, char_ratio)
+            # Small bonus when first and last tokens agree closely so tight spans beat padded spans
+            if win_tokens[0] == quote_tokens[0]:
+                score += 0.02
+            if win_tokens[-1] == quote_tokens[-1]:
+                score += 0.02
+            score = min(0.999, score)
+            if score > best_score:
+                best_score = score
+                best_span = (i, j)
+
+    if best_score < 0.60 or best_span[1] <= best_span[0]:
+        return 0.0, []
+    return best_score, [valid_pairs[idx][1] for idx in range(best_span[0], best_span[1])]
+
+
+def match_quote_to_page_rects(
+    quote_text: str,
+    preferred_page: int,
+    page_words_map: Dict[int, List[Dict[str, Any]]],
+    page_start: int,
+    page_end: int,
+) -> Dict[str, Any]:
+    """
+    Fuzzy-matches an external LLM quote onto normalized 0..1 page bounding boxes.
+    Prefers `preferred_page`, falls back across `page_start..page_end`, and returns
+    `matched: False` gracefully if no >=0.60 match exists (NEVER throws).
+    """
+    clean_q = (quote_text or "").strip()
+    if not clean_q:
+        return {"matched": False, "page_num": preferred_page, "rects": [], "score": 0.0}
+
+    q_tokens = _tokenize_for_fuzzy(clean_q)
+    if not q_tokens:
+        return {"matched": False, "page_num": preferred_page, "rects": [], "score": 0.0}
+
+    pref = preferred_page if page_start <= preferred_page <= page_end else page_start
+    ordered_pages = [pref] + [p for p in range(page_start, page_end + 1) if p != pref]
+
+    best_overall_score = 0.0
+    best_page = pref
+    best_words: List[Dict[str, Any]] = []
+
+    for pg in ordered_pages:
+        p_words = page_words_map.get(pg) or []
+        if not p_words:
+            continue
+        score, matched_words = _best_window_match_on_page(q_tokens, p_words)
+        if score >= 0.88 and pg == pref:
+            rects = _merge_words_into_line_rects(matched_words)
+            if rects:
+                return {"matched": True, "page_num": pg, "rects": rects, "score": round(score, 3)}
+        if score > best_overall_score:
+            best_overall_score = score
+            best_page = pg
+            best_words = matched_words
+
+    if best_overall_score >= 0.60 and best_words:
+        rects = _merge_words_into_line_rects(best_words)
+        if rects:
+            return {
+                "matched": True,
+                "page_num": best_page,
+                "rects": rects,
+                "score": round(best_overall_score, 3),
+            }
+    return {"matched": False, "page_num": pref, "rects": [], "score": 0.0}
+
+
+def _save_and_build_lesen_response(
+    doc_id: int,
+    modelltest_num: int,
+    teil_num: int,
+    page_start: int,
+    page_end: int,
+    parsed_analysis: Dict[str, Any],
+    provider: str,
+    pdf_path: Path,
+) -> Dict[str, Any]:
+    official_answers, has_official_key = _resolve_official_answers_map(
+        doc_id, modelltest_num if modelltest_num > 0 else None, teil_num
+    )
+
+    page_words_map: Dict[int, List[Dict[str, Any]]] = {}
+    for pg in range(page_start, page_end + 1):
+        loaded = _load_page_words_and_text(doc_id, pdf_path, pg, allow_auto_ocr=True)
+        page_words_map[pg] = loaded["words"]
+
+    highlights: List[Dict[str, Any]] = []
+    matched_quotes_count = 0
+    total_quotes_count = 0
+
+    for item in parsed_analysis["items"]:
+        q_num = int(item["q_num"])
+        # Keep official answer lock if official key was attached for this test+Teil
+        if q_num in official_answers:
+            item["answer"] = official_answers[q_num]
+
+        quote_specs = [
+            ("question_key", "question_key_quote", "question_key_page"),
+            ("evidence", "evidence_quote", "evidence_page"),
+            ("trap", "trap_quote", "trap_page"),
+        ]
+        for role, quote_field, page_field in quote_specs:
+            q_txt = str(item.get(quote_field) or "").strip()
+            if not q_txt:
+                continue
+            total_quotes_count += 1
+            pref_pg = item.get(page_field) or page_start
+            match_res = match_quote_to_page_rects(
+                quote_text=q_txt,
+                preferred_page=int(pref_pg),
+                page_words_map=page_words_map,
+                page_start=page_start,
+                page_end=page_end,
+            )
+            if match_res["matched"]:
+                matched_quotes_count += 1
+            highlights.append(
+                {
+                    "q_num": q_num,
+                    "role": role,
+                    "color": ROLE_COLOR_MAP[role],
+                    "page_num": match_res["page_num"],
+                    "quote": q_txt,
+                    "matched": bool(match_res["matched"]),
+                    "rects": match_res["rects"],
+                }
+            )
+
+    now = _utc_now_iso()
+    analysis_str = json.dumps(parsed_analysis, ensure_ascii=False)
+    highlights_str = json.dumps(highlights, ensure_ascii=False)
+    used_key_int = 1 if has_official_key else 0
+
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        conn.execute(
+            """
+            INSERT INTO reader_lesen_analyses (
+                doc_id, modelltest_num, teil_num, page_start, page_end,
+                used_answer_key, analysis_json, highlights_json, provider, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(doc_id, teil_num, page_start, page_end) DO UPDATE SET
+                modelltest_num = excluded.modelltest_num,
+                used_answer_key = excluded.used_answer_key,
+                analysis_json = excluded.analysis_json,
+                highlights_json = excluded.highlights_json,
+                provider = excluded.provider,
+                created_at = excluded.created_at
+            """,
+            (
+                doc_id,
+                int(modelltest_num or 0),
+                int(teil_num),
+                int(page_start),
+                int(page_end),
+                used_key_int,
+                analysis_str,
+                highlights_str,
+                provider,
+                now,
+            ),
+        )
+        row = conn.execute(
+            """
+            SELECT id FROM reader_lesen_analyses
+            WHERE doc_id = ? AND teil_num = ? AND page_start = ? AND page_end = ?
+            """,
+            (doc_id, int(teil_num), int(page_start), int(page_end)),
+        ).fetchone()
+        analysis_id = int(row["id"]) if row else 0
+
+    return {
+        "id": analysis_id,
+        "doc_id": doc_id,
+        "modelltest_num": int(modelltest_num or 0),
+        "teil_num": int(teil_num),
+        "page_start": int(page_start),
+        "page_end": int(page_end),
+        "cached": False,
+        "provider": provider,
+        "used_answer_key": bool(has_official_key),
+        "analysis": parsed_analysis,
+        "highlights": highlights,
+        "matched_highlights_count": matched_quotes_count,
+        "total_quotes_count": total_quotes_count,
+        "created_at": now,
+    }
+
+
+def import_lesen_json(
+    doc_id: int,
+    teil_num: int,
+    page_start: int,
+    page_end: int,
+    raw_json: str,
+    modelltest_num: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Zero-API importer validating external JSON, matching German quotes to PDF boxes, and saving."""
+    meta = _validate_teil_and_range(doc_id, teil_num, page_start, page_end)
+    parsed = parse_external_lesen_json(raw_json)
+    return _save_and_build_lesen_response(
+        doc_id=doc_id,
+        modelltest_num=int(modelltest_num or 0),
+        teil_num=teil_num,
+        page_start=page_start,
+        page_end=page_end,
+        parsed_analysis=parsed,
+        provider="external_json_bridge",
+        pdf_path=meta["pdf_path"],
+    )
+
+
+def list_lesen_analyses(doc_id: int) -> List[Dict[str, Any]]:
+    meta = _get_doc_meta(doc_id)
+    if not meta:
+        raise KeyError("المستند غير موجود.")
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        rows = conn.execute(
+            """
+            SELECT id, doc_id, modelltest_num, teil_num, page_start, page_end,
+                   used_answer_key, analysis_json, highlights_json, provider, created_at
+            FROM reader_lesen_analyses
+            WHERE doc_id = ?
+            ORDER BY page_start ASC, teil_num ASC, id DESC
+            """,
+            (doc_id,),
+        ).fetchall()
+
+    items: List[Dict[str, Any]] = []
+    for r in rows:
+        try:
+            analysis_obj = json.loads(r["analysis_json"] or "{}")
+        except Exception:
+            analysis_obj = {}
+        try:
+            hl_list = json.loads(r["highlights_json"] or "[]")
+            if not isinstance(hl_list, list):
+                hl_list = []
+        except Exception:
+            hl_list = []
+        matched_cnt = sum(1 for h in hl_list if isinstance(h, dict) and h.get("matched"))
+        items.append(
+            {
+                "id": int(r["id"]),
+                "doc_id": int(r["doc_id"]),
+                "modelltest_num": int(r["modelltest_num"] or 0),
+                "teil_num": int(r["teil_num"]),
+                "page_start": int(r["page_start"]),
+                "page_end": int(r["page_end"]),
+                "cached": True,
+                "used_answer_key": bool(r["used_answer_key"]),
+                "provider": str(r["provider"] or "external_json_bridge"),
+                "analysis": analysis_obj,
+                "highlights": hl_list,
+                "matched_highlights_count": matched_cnt,
+                "total_quotes_count": len(hl_list),
+                "created_at": str(r["created_at"] or ""),
+            }
+        )
+    return items
+
+
+def delete_lesen_analysis(analysis_id: int) -> bool:
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        cur = conn.execute("DELETE FROM reader_lesen_analyses WHERE id = ?", (int(analysis_id),))
+        return cur.rowcount > 0
+
+
+# ============================================================================
+# 5. Secondary Optional Groq Fallback Analyzer (ZERO Gemini!)
+# ============================================================================
+
+
+async def _call_groq_lesen_analysis(prompt_text: str) -> Optional[str]:
+    api_key = _resolve_groq_api_key()
+    if not api_key:
+        return None
+    async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=5.0)) as client:
+        for model in GROQ_LESEN_MODELS:
+            try:
+                resp = await client.post(
+                    GROQ_CHAT_URL,
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": model,
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "You are an elite Goethe-Institut B2 Lesen Exam Coach. Respond ONLY with valid JSON matching schema lesen_bridge_v1.",
+                            },
+                            {"role": "user", "content": prompt_text},
+                        ],
+                        "temperature": 0.15,
+                        "response_format": {"type": "json_object"},
+                    },
+                )
+                if resp.status_code != 200:
+                    continue
+                body = resp.json()
+                raw_content = (
+                    body.get("choices", [{}])[0]
+                    .get("message", {})
+                    .get("content", "")
+                )
+                cleaned = _strip_json_response(raw_content)
+                if cleaned.strip():
+                    return cleaned
+            except Exception as exc:
+                logger.debug("Groq Lesen fallback model %s failed: %s", model, exc)
+                continue
+    return None
+
+
+async def analyze_lesen_with_groq(
+    doc_id: int,
+    teil_num: int,
+    page_start: int,
+    page_end: int,
+    modelltest_num: Optional[int] = None,
+    manual_answers: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """Optional Groq-only quick fallback analyzer (ZERO Gemini!)."""
+    prompt_info = await asyncio.to_thread(
+        build_lesen_prompt,
+        doc_id,
+        teil_num,
+        page_start,
+        page_end,
+        modelltest_num,
+        manual_answers,
+    )
+    if prompt_info["pages_with_text"] == 0:
+        raise ValueError(
+            "لا يوجد نص مقروء في هذه الصفحات لتشغيل التحليل السريع. استخدم زر نسخ البرومبت والصقه مع صور الصفحات في Gemini."
+        )
+
+    raw_json = await _call_groq_lesen_analysis(prompt_info["prompt_text"])
+    if not raw_json:
+        raise RuntimeError(
+            "تعذر التحليل التلقائي عبر Groq حالياً. استخدم وضع JSON Bridge المجاني عبر نسخ البرومبت."
+        )
+
+    meta = _validate_teil_and_range(doc_id, teil_num, page_start, page_end)
+    parsed = parse_external_lesen_json(raw_json)
+    return await asyncio.to_thread(
+        _save_and_build_lesen_response,
+        doc_id,
+        int(modelltest_num or 0),
+        teil_num,
+        page_start,
+        page_end,
+        parsed,
+        "groq",
+        meta["pdf_path"],
+    )

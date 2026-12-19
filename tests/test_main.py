@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v77" in html
+    assert "v78" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v77"
+    assert client.get("/api/version").json()["current_tag"] == "v78"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v77"',
-        'data-src="/coach/?v=v77"',
-        'data-src="/sentences/?v=v77"',
-        'data-src="/audio-trimmer/?v=v77"',
-        'data-src="/reader/?v=v77"',
-        'data-src="/en/vocab/?v=v77"',
-        'data-src="/en/coach/?v=v77"',
+        'data-src="/vocab/?v=v78"',
+        'data-src="/coach/?v=v78"',
+        'data-src="/sentences/?v=v78"',
+        'data-src="/audio-trimmer/?v=v78"',
+        'data-src="/reader/?v=v78"',
+        'data-src="/en/vocab/?v=v78"',
+        'data-src="/en/coach/?v=v78"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v77"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v77"
+    assert launch_app.get_current_version() == "v78"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v78"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -518,7 +518,7 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
         assert "no-store" in res_docs.headers.get("cache-control", "")
         assert res_docs.json()["items"][0]["id"] == 1
 
-        # 3. Verify all OCR, search & batch proxy routes forward cleanly with Cache-Control: no-store
+        # 3. Verify all OCR, search, batch & Lesen Coach proxy routes forward cleanly with Cache-Control: no-store
         for method, proxy_url, expected_upstream in (
             ("GET", "/vocab/api/reader/documents/7/pages/1/ocr", "/api/reader/documents/7/pages/1/ocr"),
             ("POST", "/vocab/api/reader/documents/7/pages/1/ocr", "/api/reader/documents/7/pages/1/ocr"),
@@ -528,6 +528,13 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
             ("POST", "/vocab/api/reader/documents/7/ocr-batch/cancel", "/api/reader/documents/7/ocr-batch/cancel"),
             ("POST", "/vocab/api/reader/translate-passage", "/api/reader/translate-passage"),
             ("GET", "/vocab/api/reader/documents/7/search?q=Test", "/api/reader/documents/7/search"),
+            ("GET", "/vocab/api/reader/documents/7/answer-key", "/api/reader/documents/7/answer-key"),
+            ("POST", "/vocab/api/reader/documents/7/answer-key", "/api/reader/documents/7/answer-key"),
+            ("POST", "/vocab/api/reader/documents/7/lesen-prompt", "/api/reader/documents/7/lesen-prompt"),
+            ("POST", "/vocab/api/reader/documents/7/lesen-import-json", "/api/reader/documents/7/lesen-import-json"),
+            ("GET", "/vocab/api/reader/documents/7/lesen-analyses", "/api/reader/documents/7/lesen-analyses"),
+            ("DELETE", "/vocab/api/reader/lesen-analyses/12", "/api/reader/lesen-analyses/12"),
+            ("POST", "/vocab/api/reader/documents/7/lesen-analyze", "/api/reader/documents/7/lesen-analyze"),
             ("GET", "/api/reader/documents/7/pages/2/ocr", "/api/reader/documents/7/pages/2/ocr"),
             ("POST", "/api/reader/documents/7/ocr-batch", "/api/reader/documents/7/ocr-batch"),
             ("GET", "/api/reader/documents/7/search?q=Test", "/api/reader/documents/7/search"),
@@ -559,6 +566,16 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
         "isSingleGermanWord",
         "computeWordRectsObj",
         "data-pop-save-note",
+        "🧠 مدرب Lesen",
+        "👁 هايلايت الحلول",
+        "نسخ برومبت الـ Teil",
+        "الصق رد الـ JSON هنا...",
+        "تطبيق وتلوين الكتاب",
+        "exam-highlight-layer",
+        "Lösungen PDF",
+        "/lesen-prompt",
+        "/lesen-import-json",
+        "/lesen-analyses",
     ):
         assert tok in r_page.text
 

@@ -818,5 +818,320 @@ def test_reader_passage_translate_and_popover_fixes(client, monkeypatch):
         "data-pop-save-note",
         "snap.trPromise",
         "تعذر جلب الترجمة العربية قبل الحفظ",
+        "🧠 مدرب Lesen",
+        "👁 هايلايت الحلول",
+        "نسخ برومبت الـ Teil",
+        "الصق رد الـ JSON هنا...",
+        "تطبيق وتلوين الكتاب",
+        "exam-highlight-layer",
+        "Lösungen PDF",
+        "lesen_bridge_v1" if False else "renderPdfExamHighlights",
+        "/lesen-prompt",
+        "/lesen-import-json",
+        "/lesen-analyses",
+        "/answer-key",
     ):
         assert tok in html
+
+
+def _build_digital_b2_exam_pdf_bytes() -> bytes:
+    """Builds a 2-page digital German PDF with PyMuPDF for deterministic prompt & bbox matching."""
+    import pymupdf
+
+    doc = pymupdf.open()
+    try:
+        p1 = doc.new_page(width=595, height=842)
+        p1.insert_text(
+            (50, 70),
+            "Modelltest 2 - LESEN Teil 1\n"
+            "Frage 1: Welche Aussage passt zum Thema Homeoffice im Winter?\n"
+            "Viele Angestellte arbeiten wegen der Heizkosten lieber im Buero.\n"
+            "Im Alltag suchen Familien nach guenstigen Alternativen.",
+            fontsize=12,
+        )
+        p2 = doc.new_page(width=595, height=842)
+        p2.insert_text(
+            (50, 70),
+            "Forumstext B: Marina schreibt dazu:\n"
+            "Seit den hohen Energiepreisen komme ich taeglich ins geheizte Buero zurueck.\n"
+            "Am Anfang habe ich zu Hause gefroren, aber das war nur eine kurze Phase.",
+            fontsize=12,
+        )
+        return doc.tobytes()
+    finally:
+        doc.close()
+
+
+def _build_synthetic_loesungen_pdf_bytes() -> bytes:
+    """Builds a multi-test Lösungen PDF including LESEN Teil 1..5 (with Cyrillic а) and HÖREN."""
+    import pymupdf
+
+    doc = pymupdf.open()
+    try:
+        p1 = doc.new_page(width=595, height=842)
+        p1.insert_text(
+            (50, 60),
+            "Projekt B2 neu - Loesungen\n"
+            "Modelltest 1\n"
+            "LESEN\n"
+            "Teil 1: 1a 2c 3b 4d\n"
+            "Teil 2: 10e 11a 12f\n"
+            "HOEREN\n"
+            "Teil 1: 1b 2a\n\n"
+            "Modelltest 2\n"
+            "LESEN\n"
+            "Teil 1\n"
+            "1 b  2 d  3 c  4 a\n"
+            "Teil 2\n"
+            "10 g  11 h\n"
+            "Teil 3\n"
+            "16 a  17 c\n"
+            "Teil 4\n"
+            "22 b\n"
+            "Teil 5\n"
+            "28 f\n"
+            "HÖREN\n"
+            "Teil 1: 1c 2c 3c 4c\n",
+            fontsize=11,
+        )
+        return doc.tobytes()
+    finally:
+        doc.close()
+
+
+def test_reader_lesen_coach_json_bridge_answer_key_and_ui(client, monkeypatch):
+    import ast
+    from app.db import get_db
+    from app.services import reader_lesen as rl_mod
+    from app.services import reader_ocr as ocr_mod
+
+    c, _ = client
+
+    # 0. Verify reader_lesen.py has ZERO Gemini imports/calls
+    lesen_src = Path(rl_mod.__file__).read_text(encoding="utf-8")
+    tree = ast.parse(lesen_src)
+    imported_names = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported_names.extend(alias.name.lower() for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                imported_names.append(node.module.lower())
+            imported_names.extend(alias.name.lower() for alias in node.names)
+    assert all("gemini" not in name and "genai" not in name for name in imported_names)
+    assert "google.genai" not in lesen_src
+
+    # 1. Upload 2-page digital exam PDF
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Projekt B2 Neu Test"},
+        files={"file": ("b2_exam.pdf", _build_digital_b2_exam_pdf_bytes(), "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    # 2. Deterministic Lösungen PDF upload -> parses LESEN, ignores HÖREN, normalizes Cyrillic а -> a
+    loesungen_bytes = _build_synthetic_loesungen_pdf_bytes()
+    ak_res = c.post(
+        f"/api/reader/documents/{doc_id}/answer-key",
+        files={"file": ("loesungen.pdf", loesungen_bytes, "application/pdf")},
+        data={"source_name": "Projekt B2 Lösungen"},
+    )
+    assert ak_res.status_code == 200
+    ak_data = ak_res.json()
+    assert ak_data["attached"] is True
+    assert ak_data["tests_count"] == 2
+    assert ak_data["available_tests"] == [1, 2]
+    # Verify Cyrillic lookalike 'а' (\u0430) -> 'a' normalization in parse_loesungen_text AND HÖREN exclusion
+    cyrillic_parsed = rl_mod.parse_loesungen_text(
+        "Modelltest 1\nLESEN\nTeil 1: 1\u0430 2c 3b 4d\nHÖREN\nTeil 1: 1b 2a\n"
+    )
+    assert cyrillic_parsed["tests"]["1"]["1"]["1"] == "a"
+    assert ak_data["answers_by_test"]["1"]["1"]["1"] == "a"
+    assert ak_data["answers_by_test"]["1"]["1"]["2"] == "c"
+    assert ak_data["answers_by_test"]["2"]["1"]["1"] == "b"
+    assert ak_data["answers_by_test"]["2"]["5"]["28"] == "f"
+
+    got_key = c.get(f"/api/reader/documents/{doc_id}/answer-key")
+    assert got_key.status_code == 200
+    assert got_key.json()["tests_count"] == 2
+
+    # 3. Generate copyable Super-Prompt (Zero LLM calls) with official key locked
+    pr_res = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-prompt",
+        json={"teil_num": 1, "page_start": 1, "page_end": 2, "modelltest_num": 2},
+    )
+    assert pr_res.status_code == 200
+    pr = pr_res.json()
+    assert pr["has_official_key"] is True
+    assert pr["official_answers"]["1"] == "b"
+    assert pr["pages_with_text"] == 2
+    assert pr["pages_missing_text"] == []
+    assert "lesen_bridge_v1" in pr["prompt_text"]
+    assert 'الإجابة الرسمية = "b"' in pr["prompt_text"]
+    assert "=== صفحة 1 ===" in pr["prompt_text"]
+    assert "=== صفحة 2 ===" in pr["prompt_text"]
+
+    # Reject invalid page span (> 4 pages or beyond page_count) with HTTP 400
+    bad_range = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-prompt",
+        json={"teil_num": 1, "page_start": 1, "page_end": 3, "modelltest_num": 2},
+    )
+    assert bad_range.status_code == 400
+
+    import pymupdf as _pm
+    _d6 = _pm.open()
+    for _ in range(6):
+        _d6.new_page(width=400, height=600)
+    up6 = c.post(
+        "/api/reader/documents",
+        data={"title": "Six Page Exam"},
+        files={"file": ("six.pdf", _d6.tobytes(), "application/pdf")},
+    )
+    _d6.close()
+    assert up6.status_code == 200
+    six_id = up6.json()["id"]
+    bad_span = c.post(
+        f"/api/reader/documents/{six_id}/lesen-prompt",
+        json={"teil_num": 1, "page_start": 1, "page_end": 5},
+    )
+    assert bad_span.status_code == 400
+    assert "4 صفحات" in bad_span.json()["detail"]
+    assert c.delete(f"/api/reader/documents/{six_id}").status_code == 200
+
+    # 4. External JSON Bridge import: fenced markdown + prose + trailing comma + fuzzy quote matching
+    fenced_external_json = """
+Here is your deep B2 analysis:
+```json
+{
+  "schema_version": "lesen_bridge_v1",
+  "modelltest_num": 2,
+  "teil_num": 1,
+  "teil_strategy": {
+    "summary_ar": "ركز على الفكرة الرئيسية ولا تنخدع بالكلمات المتكررة.",
+    "guaranteed_methods": ["طابق السبب في الجملة الأولى"],
+    "medium_methods": ["استبعد الأراء المعاكسة"],
+    "common_traps": ["التشابه اللفظي الخادع"],
+  },
+  "items": [
+    {
+      "q_num": 1,
+      "answer": "c",
+      "reliability_tier": "guaranteed",
+      "question_key_quote": "wegen der Heizkosten lieber im Buero",
+      "question_key_page": 2,
+      "evidence_quote": "komme ich taeglich ins geheizte Buero zurueck",
+      "evidence_page": 2,
+      "trap_quote": "nur eine kurze Phase",
+      "trap_page": 2,
+      "paraphrase_bridge": {
+        "question_de": "wegen der Heizkosten",
+        "text_de": "Seit den hohen Energiepreisen",
+        "relation_ar": "ارتفاع أسعار الطاقة يعني تكاليف التدفئة"
+      },
+      "why_correct_ar": "لأنها رجعت للمكتب المدفأ يومياً بسبب ارتفاع أسعار الطاقة.",
+      "distractor_trap_ar": "الفخ كلمة قصيرة المدة.",
+      "reusable_trick_ar": "السبب المادي يتعبر عنه بمرادفات الأسعار والتكاليف.",
+    },
+    {
+      "q_num": 2,
+      "answer": "d",
+      "reliability_tier": "trap_warning",
+      "question_key_quote": "this nonexistent quote fails matching gracefully",
+      "question_key_page": 1,
+      "evidence_quote": "also completely absent from pdf text",
+      "evidence_page": 2,
+      "paraphrase_bridge": {},
+      "why_correct_ar": "اقتباس غير موجود لا يكسر الاستيراد نهائياً.",
+      "distractor_trap_ar": "فخ لفظي.",
+      "reusable_trick_ar": "تأكد دائماً من المعنى."
+    }
+  ]
+}
+```
+Hope this helps!
+"""
+    imp_res = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={
+            "teil_num": 1,
+            "page_start": 1,
+            "page_end": 2,
+            "modelltest_num": 2,
+            "raw_json": fenced_external_json,
+        },
+    )
+    assert imp_res.status_code == 200
+    imp = imp_res.json()
+    assert imp["provider"] == "external_json_bridge"
+    assert imp["used_answer_key"] is True
+    # Official answer key locked Q1 to "b" even though pasted JSON had "c"!
+    assert imp["analysis"]["items"][0]["answer"] == "b"
+    # Fuzzy matcher matched Q1's question_key (even with wrong page hint 2 -> fallback to page 1!), evidence (page 2), and trap (page 2)!
+    matched_hls = [h for h in imp["highlights"] if h["matched"]]
+    unmatched_hls = [h for h in imp["highlights"] if not h["matched"]]
+    assert len(matched_hls) == 3
+    assert len(unmatched_hls) == 2  # Q2 unmatched quotes preserved gracefully without failing import!
+    qk_hl = next(h for h in matched_hls if h["q_num"] == 1 and h["role"] == "question_key")
+    assert qk_hl["page_num"] == 1  # off-by-one page fallback succeeded!
+    assert qk_hl["color"] == "blue"
+    assert len(qk_hl["rects"]) >= 1
+    ev_hl = next(h for h in matched_hls if h["q_num"] == 1 and h["role"] == "evidence")
+    assert ev_hl["page_num"] == 2
+    assert ev_hl["color"] == "green"
+    tr_hl = next(h for h in matched_hls if h["q_num"] == 1 and h["role"] == "trap")
+    assert tr_hl["color"] == "red"
+
+    # Invalid JSON returns crisp 400 error
+    bad_json = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={"teil_num": 1, "page_start": 1, "page_end": 2, "raw_json": "{broken json"},
+    )
+    assert bad_json.status_code == 400
+
+    # List saved analyses (0ms offline)
+    lst = c.get(f"/api/reader/documents/{doc_id}/lesen-analyses")
+    assert lst.status_code == 200
+    assert lst.json()["total"] == 1
+    analysis_id = lst.json()["items"][0]["id"]
+
+    # Manual answer key paste works gracefully too + scanned PDF without OCR produces note in prompt without error
+    up_scan = c.post(
+        "/api/reader/documents",
+        data={"title": "Scanned Missing OCR"},
+        files={"file": ("scan.pdf", _build_scanned_pdf_bytes(num_pages=2), "application/pdf")},
+    )
+    assert up_scan.status_code == 200
+    scan_id = up_scan.json()["id"]
+    monkeypatch.setattr(ocr_mod, "find_tesseract_cmd", lambda: None)
+
+    man_res = c.post(
+        f"/api/reader/documents/{scan_id}/answer-key",
+        json={"manual_text": "1b, 2c, 3a"},
+    )
+    assert man_res.status_code == 200
+    assert man_res.json()["answers_by_test"]["1"]["1"]["2"] == "c"
+
+    scan_prompt = c.post(
+        f"/api/reader/documents/{scan_id}/lesen-prompt",
+        json={"teil_num": 1, "page_start": 1, "page_end": 2, "modelltest_num": 1},
+    )
+    assert scan_prompt.status_code == 200
+    sp_data = scan_prompt.json()
+    assert sp_data["pages_with_text"] == 0
+    assert sp_data["pages_missing_text"] == [1, 2]
+    assert "أرفق لقطة شاشة للصفحة مع هذا البرومبت" in sp_data["prompt_text"]
+
+    # Verify deleting analysis works, and deleting document cleans both reader_answer_keys & reader_lesen_analyses
+    assert c.delete(f"/api/reader/lesen-analyses/{analysis_id}").status_code == 200
+    assert c.get(f"/api/reader/documents/{doc_id}/lesen-analyses").json()["total"] == 0
+
+    with get_db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM reader_answer_keys WHERE doc_id = ?", (scan_id,)).fetchone()[0] == 1
+
+    assert c.delete(f"/api/reader/documents/{scan_id}").status_code == 200
+    assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200
+
+    with get_db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM reader_answer_keys WHERE doc_id IN (?, ?)", (doc_id, scan_id)).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM reader_lesen_analyses WHERE doc_id IN (?, ?)", (doc_id, scan_id)).fetchone()[0] == 0
