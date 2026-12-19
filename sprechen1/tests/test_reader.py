@@ -773,3 +773,50 @@ def test_reader_state_persistence_and_search_pdf_docx(client):
 
     assert c.delete(f"/api/reader/documents/{pdf_id}").status_code == 200
     assert c.delete(f"/api/reader/documents/{docx_id}").status_code == 200
+
+
+def test_reader_passage_translate_and_popover_fixes(client, monkeypatch):
+    from unittest.mock import AsyncMock
+    from app.services import reader_service
+
+    c, _ = client
+    groq_mock = AsyncMock(return_value="المسؤولية تقع على عاتقنا جميعاً.")
+    monkeypatch.setattr(reader_service, "_call_groq_passage_translate", groq_mock)
+
+    payload = {
+        "text_de": "Die Verantwortung liegt bei uns allen.",
+        "context_de": "Im Alltag tragen wir gemeinsam die Verantwortung.",
+    }
+    res1 = c.post("/api/reader/translate-passage", json=payload)
+    assert res1.status_code == 200
+    d1 = res1.json()
+    assert d1["translation_ar"] == "المسؤولية تقع على عاتقنا جميعاً."
+    assert d1["provider"] == "groq"
+    assert d1["cached"] is False
+    assert groq_mock.await_count == 1
+
+    # Second call hits SQLite reader_passage_translations cache in 0ms without Groq/Gemini
+    res2 = c.post("/api/reader/translate-passage", json=payload)
+    assert res2.status_code == 200
+    d2 = res2.json()
+    assert d2["translation_ar"] == "المسؤولية تقع على عاتقنا جميعاً."
+    assert d2["provider"] == "groq"
+    assert d2["cached"] is True
+    assert groq_mock.await_count == 1
+
+    # Verify reader.html popover isolation, auto-translate, unified highlight card, and single-word highlight fixes
+    html = c.get("/reader/").text
+    for tok in (
+        "isEventInsidePopover",
+        "e.stopPropagation()",
+        "let activeSelection = null;",
+        "isSingleGermanWord",
+        "computeWordRectsObj",
+        "resolveHighlightContextSentence",
+        "updateHighlightNote",
+        "selectedText.length <= 350",
+        "data-pop-save-note",
+        "snap.trPromise",
+        "تعذر جلب الترجمة العربية قبل الحفظ",
+    ):
+        assert tok in html

@@ -1021,6 +1021,48 @@
     .pop-color-dot:hover { transform: scale(1.14); border-color: #ffffff; }
     .pop-color-dot.active { border-color: #ffffff; box-shadow: 0 0 0 2px #818cf8; }
 
+    .pop-note-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pop-note-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 30px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 0.78rem;
+      outline: none;
+    }
+    .pop-note-input:focus { border-color: #818cf8; }
+    .pop-note-save {
+      flex: 0 0 auto;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #334155;
+      color: #f8fafc;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pop-note-save:hover { background: #475569; }
+    .pop-hl-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.22);
+      color: #86efac;
+      margin-inline-start: 6px;
+    }
+
     .pop-actions {
       display: flex;
       flex-wrap: wrap;
@@ -1744,6 +1786,7 @@
       let batchPollTimer = null;
 
       let popoverState = null;
+      let activeSelection = null;
       const wordTranslationCache = new Map();
       const passageTranslationCache = new Map();
       const savedClipsStatusMap = new Map();
@@ -2064,6 +2107,10 @@
               }
             } catch (_) {}
           }
+        }
+
+        if (!finalMeaning) {
+          throw new Error('تعذر جلب الترجمة العربية قبل الحفظ، حاول مرة أخرى.');
         }
 
         const label = currentDoc && currentDoc.title
@@ -3983,6 +4030,27 @@
         }
       }
 
+      async function updateHighlightNote(hlId, newNote) {
+        const res = await fetch(`/api/reader/highlights/${hlId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note: String(newNote || '').trim() }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const updated = await res.json();
+        const idx = highlightsList.findIndex((x) => Number(x.id) === Number(hlId));
+        if (idx >= 0) highlightsList[idx] = updated;
+        updateHighlightsUI();
+        if (popoverState && popoverState.mode === 'highlight' && Number(popoverState.hl.id) === Number(hlId)) {
+          popoverState.hl = updated;
+          renderPopover();
+        }
+        return updated;
+      }
+
       async function removeHighlight(hlId) {
         const targetHl = highlightsList.find((x) => Number(x.id) === Number(hlId));
         const res = await fetch(`/api/reader/highlights/${hlId}`, { method: 'DELETE' });
@@ -4197,9 +4265,79 @@
       // Floating Popover (Word, Passage, & Existing Highlight Modes)
       // ======================================================================
 
+      function isSingleGermanWord(text) {
+        const cleaned = String(text || '')
+          .replace(/^[\s.,;:!?¡¿"'«»„“‚‘()\[\]{}<>—–-]+|[\s.,;:!?¡¿"'«»„“‚‘()\[\]{}<>—–-]+$/g, '')
+          .trim();
+        return cleaned && !/\s/.test(cleaned) ? cleaned : '';
+      }
+
+      function computeWordRectsObj(wordRange, word, pageNum, anchorRect = null) {
+        if (!currentDoc) return [];
+        const targetPg = pageNum || currentPage;
+        if (isPdfCleanModeActive()) {
+          if (!wordRange) return [];
+          const startEl = wordRange.startContainer.nodeType === 3
+            ? wordRange.startContainer.parentElement
+            : wordRange.startContainer;
+          const cardEl = startEl && startEl.closest('.clean-page-card[data-page-num]');
+          const pg = cardEl ? (parseInt(cardEl.getAttribute('data-page-num'), 10) || targetPg) : targetPg;
+          const cardBodyEl = (cardEl && cardEl.querySelector('.clean-paper')) || cleanContent;
+          return extractBlockAnchorFromRange(wordRange, word, cardBodyEl, 'clean_ocr', pg);
+        }
+        if (currentDoc.file_type === 'pdf') {
+          const slotCtx = (wordRange && getPdfSlotContextFromNode(wordRange.startContainer)) || pageSlotsMap.get(Number(targetPg));
+          let rects = wordRange ? extractNormalizedPdfRectsFromRange(wordRange, slotCtx) : [];
+          if ((!Array.isArray(rects) || rects.length === 0) && slotCtx && slotCtx.slotEl) {
+            const boxRect = slotCtx.slotEl.getBoundingClientRect();
+            const fallbackRect = anchorRect || (wordRange && wordRange.getBoundingClientRect());
+            if (boxRect && boxRect.width > 0 && boxRect.height > 0 && fallbackRect && fallbackRect.width > 0 && fallbackRect.height > 0) {
+              const left = Math.max(boxRect.left, Math.min(boxRect.right, fallbackRect.left));
+              const right = Math.max(boxRect.left, Math.min(boxRect.right, fallbackRect.right));
+              const top = Math.max(boxRect.top, Math.min(boxRect.bottom, fallbackRect.top));
+              const bottom = Math.max(boxRect.top, Math.min(boxRect.bottom, fallbackRect.bottom));
+              if (right - left >= 2 && bottom - top >= 2) {
+                rects = [{
+                  x: (left - boxRect.left) / boxRect.width,
+                  y: (top - boxRect.top) / boxRect.height,
+                  w: (right - left) / boxRect.width,
+                  h: (bottom - top) / boxRect.height,
+                }];
+              }
+            }
+          }
+          return rects;
+        }
+        return wordRange ? extractDocxAnchorFromRange(wordRange, word) : { type: 'docx', quote: word };
+      }
+
+      function resolveHighlightContextSentence(hl, clickedWordInfo = null) {
+        if (clickedWordInfo && clickedWordInfo.contextSentence) {
+          return clickedWordInfo.contextSentence;
+        }
+        const selected = String((hl && hl.selected_text) || '').trim();
+        if (!selected) return '';
+        if (currentDoc && currentDoc.file_type === 'pdf') {
+          const pText = getPagePlainText(hl.page_num || currentPage);
+          if (pText) {
+            return extractSentenceFromText(pText, selected.slice(0, 60));
+          }
+        }
+        const rj = hl && hl.rects_json;
+        if (rj && !Array.isArray(rj) && rj.block_index != null) {
+          const containerEl = isPdfCleanModeActive() ? cleanContent : docxContent;
+          const blk = containerEl && containerEl.querySelector(`[data-block-idx="${rj.block_index}"]`);
+          if (blk && blk.textContent) {
+            return extractSentenceFromText(blk.textContent, selected.slice(0, 60));
+          }
+        }
+        return selected;
+      }
+
       function closePopover() {
-        if (!popoverState && readerPopover.classList.contains('hidden')) return;
+        if (!popoverState && !activeSelection && readerPopover.classList.contains('hidden')) return;
         popoverState = null;
+        activeSelection = null;
         readerPopover.classList.add('hidden');
         readerPopover.innerHTML = '';
       }
@@ -4290,9 +4428,9 @@
           const wordsCnt = st.selectedText.split(/\s+/).filter(Boolean).length;
           let trBox = '';
           if (st.trStatus === 'loading') {
-            trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:0.8rem;">⏳ جاري ترجمة القطعة في السياق...</div></div>';
+            trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:0.8rem;">⏳ جاري الترجمة في السياق...</div></div>';
           } else if (st.trStatus === 'done' && st.trData) {
-            const prov = st.trData.cached ? 'مخبأ • 0ms' : (st.trData.provider === 'groq' ? 'Groq • سياق' : 'ترجمة سريعة');
+            const prov = st.trData.cached ? 'في السياق • مخبأ 0ms' : (st.trData.provider === 'groq' ? 'في السياق • Groq' : 'في السياق • ترجمة سريعة');
             trBox = `
               <div class="pop-meaning-box">
                 <div class="pop-meaning-main" style="font-size:0.88rem; color:#e0f2fe;">${escHtml(st.trData.translation_ar)}</div>
@@ -4300,8 +4438,11 @@
               </div>
             `;
           } else if (st.trStatus === 'error') {
-            trBox = '<div class="pop-meaning-box" style="color:#fda4af; font-size:0.78rem;">تعذر ترجمة القطعة حالياً.</div>';
+            trBox = `<div class="pop-meaning-box" style="color:#fda4af; font-size:0.78rem;">⚠️ ${escHtml(st.trError || 'تعذر ترجمة القطعة حالياً.')}</div>`;
           }
+
+          const showTranslateBtn = st.trStatus === 'idle' || st.trStatus === 'error';
+          const translateBtnLabel = st.trStatus === 'error' ? '🔄 إعادة ترجمة القطعة' : '🌐 ترجمة القطعة في السياق';
 
           bodyHtml = `
             <div class="pop-head">
@@ -4322,7 +4463,7 @@
             </div>
             ${trBox}
             <div class="pop-actions">
-              <button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1">🌐 ترجمة القطعة في السياق</button>
+              ${showTranslateBtn ? `<button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1">${translateBtnLabel}</button>` : ''}
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 استماع للقطعة'}</button>
             </div>
             <div class="pop-actions">
@@ -4334,35 +4475,50 @@
           const hl = st.hl;
           let trBox = '';
           if (st.trStatus === 'loading') {
-            trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:0.8rem;">⏳ جاري الترجمة...</div></div>';
+            trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:0.8rem;">⏳ جاري الترجمة في السياق...</div></div>';
           } else if (st.trStatus === 'done' && st.trData) {
-            trBox = `<div class="pop-meaning-box"><div class="pop-meaning-main" style="font-size:0.86rem; color:#e0f2fe;">${escHtml(st.trData.translation_ar || st.trData.context_meaning_ar || '')}</div></div>`;
+            const mainTr = st.trData.context_meaning_ar || st.trData.translation_ar || st.trData.meaning_ar || '';
+            const otherTr = st.trData.other_meanings_ar ? `<div class="pop-meaning-sub">معانٍ أخرى: ${escHtml(st.trData.other_meanings_ar)}</div>` : '';
+            const prov = st.trData.cached ? 'في السياق • مخبأ 0ms' : (st.trData.provider === 'groq' ? 'في السياق • Groq' : 'في السياق • ترجمة سريعة');
+            trBox = `
+              <div class="pop-meaning-box">
+                <div class="pop-meaning-main" style="font-size:0.9rem; color:#e0f2fe;">${escHtml(mainTr)}</div>
+                ${otherTr}
+                <span class="pop-provider-tag">${escHtml(prov)}</span>
+              </div>
+            `;
+          } else if (st.trStatus === 'error') {
+            trBox = `<div class="pop-meaning-box" style="color:#fda4af; font-size:0.78rem;">⚠️ ${escHtml(st.trError || 'تعذر جلب الترجمة الآن.')} <button type="button" class="pop-btn btn-translate" style="margin-top:6px; width:100%;" data-pop-translate-passage="1">🔄 إعادة المحاولة</button></div>`;
           }
-          const wordChip = st.clickedWordInfo
+          const wordChip = (st.clickedWordInfo && st.clickedWordInfo.word.toLowerCase() !== String(hl.selected_text || '').trim().toLowerCase())
             ? `<button type="button" class="pop-btn" style="background:#334155;" data-pop-inspect-word="1">🔍 كلمة: <span class="font-ltr">${escHtml(st.clickedWordInfo.word)}</span></button>`
             : '';
+          const hlBadge = st.justHighlighted ? '<span class="pop-hl-badge">✓ تم التظليل</span>' : '';
 
           bodyHtml = `
             <div class="pop-head">
               <div>
-                <div style="font-size:0.7rem; color:#fbbf24; font-weight:800; margin-bottom:2px;">🖍️ تظليل محفوظ</div>
+                <div style="font-size:0.7rem; color:#fbbf24; font-weight:800; margin-bottom:2px;">🖍️ تظليل محفوظ${hlBadge}</div>
                 <div class="pop-snippet font-ltr">${escHtml(hl.selected_text)}</div>
               </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
             </div>
+            ${trBox}
             <div class="pop-hl-row">
               <span style="font-size:0.74rem; font-weight:700; color:#cbd5e1;">تغيير اللون:</span>
               <div class="pop-hl-dots">
-                <button type="button" class="pop-color-dot ${hl.color === 'yellow' ? 'active' : ''}" style="background:#fde047;" data-pop-recolor="yellow"></button>
-                <button type="button" class="pop-color-dot ${hl.color === 'green' ? 'active' : ''}" style="background:#4ade80;" data-pop-recolor="green"></button>
-                <button type="button" class="pop-color-dot ${hl.color === 'pink' ? 'active' : ''}" style="background:#f472b6;" data-pop-recolor="pink"></button>
-                <button type="button" class="pop-color-dot ${hl.color === 'blue' ? 'active' : ''}" style="background:#60a5fa;" data-pop-recolor="blue"></button>
+                <button type="button" class="pop-color-dot ${hl.color === 'yellow' ? 'active' : ''}" style="background:#fde047;" data-pop-recolor="yellow" title="أصفر"></button>
+                <button type="button" class="pop-color-dot ${hl.color === 'green' ? 'active' : ''}" style="background:#4ade80;" data-pop-recolor="green" title="أخضر"></button>
+                <button type="button" class="pop-color-dot ${hl.color === 'pink' ? 'active' : ''}" style="background:#f472b6;" data-pop-recolor="pink" title="وردي"></button>
+                <button type="button" class="pop-color-dot ${hl.color === 'blue' ? 'active' : ''}" style="background:#60a5fa;" data-pop-recolor="blue" title="أزرق"></button>
               </div>
             </div>
-            ${trBox}
+            <div class="pop-note-row">
+              <input type="text" class="pop-note-input" data-pop-note-input="1" value="${escHtml(hl.note || '')}" placeholder="ملاحظة سريعة (اختياري)..." maxlength="240" />
+              <button type="button" class="pop-note-save" data-pop-save-note="1">💾 حفظ</button>
+            </div>
             <div class="pop-actions">
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 استماع'}</button>
-              <button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1">🌐 ترجمة</button>
               <button type="button" class="pop-btn btn-delete" data-pop-del-hl="${hl.id}">🗑 إزالة التظليل</button>
             </div>
             <div class="pop-actions">
@@ -4378,101 +4534,157 @@
         positionPopover(st.anchorRect);
       }
 
-      async function fetchWordTranslationForPopover(snap) {
-        const key = `${snap.word.toLowerCase()}::${snap.contextSentence.slice(0, 120)}`;
+      function fetchWordTranslationForPopover(snap) {
+        const key = `${snap.word.toLowerCase()}::${(snap.contextSentence || '').slice(0, 120)}`;
         if (wordTranslationCache.has(key)) {
           snap.trStatus = 'done';
           snap.trData = wordTranslationCache.get(key);
+          snap.trPromise = Promise.resolve(snap.trData);
           if (popoverState === snap) renderPopover();
-          return;
+          return snap.trPromise;
         }
-        try {
-          const res = await fetch('/api/translate/quick', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text: snap.word,
-              source: 'de',
-              target: 'ar',
-              context_sentence: snap.contextSentence || snap.word,
-            }),
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          wordTranslationCache.set(key, data);
-          snap.trStatus = 'done';
-          snap.trData = data;
-        } catch (_) {
-          snap.trStatus = 'error';
-        }
-        if (popoverState === snap) renderPopover();
-      }
-
-      async function fetchPassageTranslationForPopover(snap, textDe, contextDe) {
-        const clean = String(textDe || '').replace(/\s+/g, ' ').trim();
-        if (!clean) return;
-        const wordCnt = clean.split(' ').filter(Boolean).length;
-        if (wordCnt === 1) {
-          snap.trStatus = 'loading';
-          if (popoverState === snap) renderPopover();
+        const p = (async () => {
           try {
             const res = await fetch('/api/translate/quick', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text: clean, source: 'de', target: 'ar', context_sentence: contextDe || clean }),
+              body: JSON.stringify({
+                text: snap.word,
+                source: 'de',
+                target: 'ar',
+                context_sentence: snap.contextSentence || snap.word,
+              }),
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const d = await res.json();
+            const data = await res.json();
+            wordTranslationCache.set(key, data);
             snap.trStatus = 'done';
-            snap.trData = { translation_ar: d.context_meaning_ar || d.meaning_ar || '', provider: d.provider || 'groq', cached: Boolean(d.cached) };
-          } catch (_) {
+            snap.trData = data;
+            snap.trError = '';
+          } catch (err) {
             snap.trStatus = 'error';
+            snap.trError = (err && err.message) || 'تعذر جلب الترجمة الآن.';
           }
           if (popoverState === snap) renderPopover();
-          return;
+          return snap.trData;
+        })();
+        snap.trPromise = p;
+        return p;
+      }
+
+      function fetchPassageTranslationForPopover(snap, textDe, contextDe) {
+        const clean = String(textDe || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return Promise.resolve(null);
+        const singleWord = isSingleGermanWord(clean);
+        if (singleWord) {
+          const key = `${singleWord.toLowerCase()}::${String(contextDe || '').slice(0, 120)}`;
+          if (wordTranslationCache.has(key)) {
+            const d = wordTranslationCache.get(key);
+            snap.trStatus = 'done';
+            snap.trData = {
+              ...d,
+              translation_ar: d.context_meaning_ar || d.meaning_ar || '',
+            };
+            snap.trPromise = Promise.resolve(snap.trData);
+            if (popoverState === snap) renderPopover();
+            return snap.trPromise;
+          }
+          snap.trStatus = 'loading';
+          snap.trError = '';
+          if (popoverState === snap) renderPopover();
+          const p = (async () => {
+            try {
+              const res = await fetch('/api/translate/quick', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: singleWord, source: 'de', target: 'ar', context_sentence: contextDe || singleWord }),
+              });
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              const d = await res.json();
+              wordTranslationCache.set(key, d);
+              snap.trStatus = 'done';
+              snap.trData = {
+                ...d,
+                translation_ar: d.context_meaning_ar || d.meaning_ar || '',
+                provider: d.provider || 'groq',
+                cached: Boolean(d.cached),
+              };
+            } catch (err) {
+              snap.trStatus = 'error';
+              snap.trError = (err && err.message) || 'تعذر جلب الترجمة الآن.';
+            }
+            if (popoverState === snap) renderPopover();
+            return snap.trData;
+          })();
+          snap.trPromise = p;
+          return p;
         }
 
         if (passageTranslationCache.has(clean)) {
           snap.trStatus = 'done';
           snap.trData = passageTranslationCache.get(clean);
+          snap.trPromise = Promise.resolve(snap.trData);
           if (popoverState === snap) renderPopover();
-          return;
+          return snap.trPromise;
         }
         snap.trStatus = 'loading';
+        snap.trError = '';
         if (popoverState === snap) renderPopover();
-        try {
-          const res = await fetch('/api/reader/translate-passage', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text_de: clean.slice(0, 2000),
-              context_de: String(contextDe || '').slice(0, 800),
-            }),
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          passageTranslationCache.set(clean, data);
-          snap.trStatus = 'done';
-          snap.trData = data;
-        } catch (_) {
-          snap.trStatus = 'error';
-        }
-        if (popoverState === snap) renderPopover();
+        const p = (async () => {
+          try {
+            const res = await fetch('/api/reader/translate-passage', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text_de: clean.slice(0, 2000),
+                context_de: String(contextDe || '').slice(0, 800),
+              }),
+            });
+            if (!res.ok) {
+              const errData = await res.json().catch(() => ({}));
+              throw new Error(errData.detail || `HTTP ${res.status}`);
+            }
+            const data = await res.json();
+            passageTranslationCache.set(clean, data);
+            snap.trStatus = 'done';
+            snap.trData = data;
+          } catch (err) {
+            snap.trStatus = 'error';
+            snap.trError = (err && err.message) || 'تعذر ترجمة القطعة حالياً.';
+          }
+          if (popoverState === snap) renderPopover();
+          return snap.trData;
+        })();
+        snap.trPromise = p;
+        return p;
       }
 
       function openWordPopover(wordInfo) {
+        const rectsObj = wordInfo.rectsObj !== undefined
+          ? wordInfo.rectsObj
+          : computeWordRectsObj(wordInfo.wordRange, wordInfo.word, wordInfo.pageNum || currentPage, wordInfo.anchorRect);
         const snap = {
           mode: 'word',
           word: wordInfo.word,
+          text_de: wordInfo.word,
+          context_de: wordInfo.contextSentence || wordInfo.word,
           pageNum: wordInfo.pageNum || currentPage,
+          page_num: wordInfo.pageNum || currentPage,
           wordRange: wordInfo.wordRange,
+          rectsObj,
+          rects: Array.isArray(rectsObj) ? rectsObj : [],
+          anchor: !Array.isArray(rectsObj) ? rectsObj : null,
+          is_single_word: true,
           anchorRect: wordInfo.anchorRect,
-          contextSentence: wordInfo.contextSentence,
+          contextSentence: wordInfo.contextSentence || wordInfo.word,
           trStatus: 'loading',
           trData: null,
+          trPromise: null,
+          trError: '',
           ttsPlaying: false,
           clipBusy: false,
         };
+        activeSelection = snap;
         popoverState = snap;
         renderPopover();
         fetchWordTranslationForPopover(snap);
@@ -4510,18 +4722,28 @@
       }
 
       function openHighlightPopover(hl, anchorRect, clickedWordInfo = null) {
-        popoverState = {
+        const contextSentence = resolveHighlightContextSentence(hl, clickedWordInfo);
+        const snap = {
           mode: 'highlight',
           hl,
+          text_de: hl.selected_text,
+          context_de: contextSentence,
+          page_num: hl.page_num || currentPage,
           anchorRect,
           clickedWordInfo,
-          contextSentence: hl.selected_text,
-          trStatus: 'idle',
+          contextSentence,
+          trStatus: 'loading',
           trData: null,
+          trPromise: null,
+          trError: '',
           ttsPlaying: false,
           clipBusy: false,
+          justHighlighted: false,
         };
+        activeSelection = snap;
+        popoverState = snap;
         renderPopover();
+        fetchPassageTranslationForPopover(snap, hl.selected_text, contextSentence);
       }
 
       // ======================================================================
@@ -4737,6 +4959,7 @@
 
       async function handleDocumentMouseUp(e) {
         if (!currentDoc) return;
+        if (e && e.target && readerPopover && readerPopover.contains(e.target)) return;
         const activeRoot = getActiveTextRoot();
         if (!activeRoot) return;
         const isPdfCanvasLayer = currentDoc.file_type === 'pdf' && !isPdfCleanModeActive();
@@ -4827,19 +5050,51 @@
             contextDe = blk ? blk.textContent.trim() : selectedText;
           }
 
-          popoverState = {
+          const singleWord = isSingleGermanWord(selectedText);
+          if (singleWord) {
+            const wordContext = (contextDe && contextDe !== selectedText)
+              ? contextDe
+              : extractSentenceFromText(
+                isPdfCanvasLayer ? (getPagePlainText(targetPageNum) || selectedText) : (contextDe || selectedText),
+                singleWord
+              );
+            openWordPopover({
+              word: singleWord,
+              pageNum: targetPageNum,
+              wordRange: range.cloneRange(),
+              anchorRect,
+              contextSentence: wordContext,
+              rectsObj,
+            });
+            return;
+          }
+
+          const snap = {
             mode: 'passage',
             selectedText,
+            text_de: selectedText,
+            context_de: contextDe,
             pageNum: targetPageNum,
+            page_num: targetPageNum,
             rectsObj,
+            rects: Array.isArray(rectsObj) ? rectsObj : [],
+            anchor: !Array.isArray(rectsObj) ? rectsObj : null,
+            is_single_word: false,
             anchorRect,
             contextSentence: contextDe,
             trStatus: 'idle',
             trData: null,
+            trPromise: null,
+            trError: '',
             ttsPlaying: false,
             clipBusy: false,
           };
+          activeSelection = snap;
+          popoverState = snap;
           renderPopover();
+          if (selectedText.length <= 350) {
+            fetchPassageTranslationForPopover(snap, selectedText, contextDe);
+          }
           return;
         }
       }
@@ -5550,9 +5805,16 @@
       readerViewport.addEventListener('touchend', () => setTimeout(() => handleDocumentMouseUp({}), 40));
       readerViewport.addEventListener('click', handleDocumentClick);
 
+      function isEventInsidePopover(e) {
+        if (!readerPopover || !e) return false;
+        if (e.target && readerPopover.contains(e.target)) return true;
+        if (typeof e.composedPath === 'function' && e.composedPath().includes(readerPopover)) return true;
+        return false;
+      }
+
       // Auto-close stale popover immediately on scroll or pointer/mouse press outside popover
       function handleGlobalPointerOrMouseDown(e) {
-        if (popoverState && readerPopover && !readerPopover.contains(e.target)) {
+        if (popoverState && !isEventInsidePopover(e)) {
           closePopover();
         }
       }
@@ -5573,10 +5835,19 @@
       readerViewport.addEventListener('scroll', handleReaderScrollDismiss, { passive: true });
       window.addEventListener('scroll', handleReaderScrollDismiss, { passive: true });
 
+      // Isolate ALL pointer/mouse/click events inside readerPopover so they never bubble
+      // to document/viewport selection or outside-close handlers.
+      for (const evtName of ['pointerdown', 'mousedown', 'mouseup']) {
+        readerPopover.addEventListener(evtName, (e) => {
+          e.stopPropagation();
+        });
+      }
+
       // Popover Interactions
       readerPopover.addEventListener('click', async (e) => {
+        e.stopPropagation();
         if (!popoverState) return;
-        const snap = popoverState;
+        const snap = activeSelection || popoverState;
 
         if (e.target.closest('[data-pop-close]')) {
           closePopover();
@@ -5596,8 +5867,8 @@
           return;
         }
         if (e.target.closest('[data-pop-translate-passage]')) {
-          const textToTr = snap.mode === 'highlight' ? snap.hl.selected_text : snap.selectedText;
-          fetchPassageTranslationForPopover(snap, textToTr, snap.contextSentence);
+          const textToTr = snap.mode === 'highlight' ? snap.hl.selected_text : (snap.text_de || snap.selectedText);
+          fetchPassageTranslationForPopover(snap, textToTr, snap.contextSentence || snap.context_de);
           return;
         }
         if (e.target.closest('[data-pop-inspect-word]') && snap.clickedWordInfo) {
@@ -5610,35 +5881,38 @@
           const color = hlDot.getAttribute('data-pop-hl') || 'yellow';
           try {
             let rectsObj = snap.rectsObj;
-            let textVal = snap.selectedText;
-            let targetPg = snap.pageNum || currentPage;
+            let textVal = snap.mode === 'word' ? snap.word : (snap.text_de || snap.selectedText);
+            let targetPg = snap.pageNum || snap.page_num || currentPage;
             if (snap.mode === 'word') {
-              textVal = snap.word;
-              if (isPdfCleanModeActive()) {
-                const startEl = snap.wordRange.startContainer.nodeType === 3
-                  ? snap.wordRange.startContainer.parentElement
-                  : snap.wordRange.startContainer;
-                const cardEl = startEl && startEl.closest('.clean-page-card[data-page-num]');
-                if (cardEl) targetPg = parseInt(cardEl.getAttribute('data-page-num'), 10) || targetPg;
-                const cardBodyEl = (cardEl && cardEl.querySelector('.clean-paper')) || cleanContent;
-                rectsObj = extractBlockAnchorFromRange(snap.wordRange, snap.word, cardBodyEl, 'clean_ocr', targetPg);
-              } else if (currentDoc.file_type === 'pdf') {
-                const slotCtx = getPdfSlotContextFromNode(snap.wordRange.startContainer);
-                if (slotCtx) targetPg = slotCtx.pageNum;
-                rectsObj = extractNormalizedPdfRectsFromRange(snap.wordRange, slotCtx);
-              } else {
-                targetPg = 1;
-                rectsObj = extractDocxAnchorFromRange(snap.wordRange, snap.word);
+              const hasRects = Array.isArray(rectsObj) ? rectsObj.length > 0 : Boolean(rectsObj && typeof rectsObj === 'object');
+              if (!hasRects) {
+                rectsObj = computeWordRectsObj(snap.wordRange, snap.word, targetPg, snap.anchorRect);
+              }
+              if (currentDoc && currentDoc.file_type === 'pdf' && !isPdfCleanModeActive() && (!Array.isArray(rectsObj) || rectsObj.length === 0)) {
+                throw new Error('تعذر تحديد موضع الكلمة للتظليل.');
               }
             }
-            await saveNewHighlight({
+            const created = await saveNewHighlight({
               pageNum: targetPg,
               color,
               selectedText: textVal,
               rectsObj,
             });
             try { window.getSelection().removeAllRanges(); } catch (_) {}
-            closePopover();
+            if (created) {
+              snap.mode = 'highlight';
+              snap.hl = created;
+              snap.justHighlighted = true;
+              if (snap.trData && !snap.trData.translation_ar) {
+                snap.trData = {
+                  ...snap.trData,
+                  translation_ar: snap.trData.context_meaning_ar || snap.trData.meaning_ar || '',
+                };
+              }
+              activeSelection = snap;
+              popoverState = snap;
+              renderPopover();
+            }
             showToast('🖍️ تم حفظ التظليل بنجاح!');
           } catch (err) {
             showToast(`⚠️ ${err.message}`, 3500);
@@ -5650,6 +5924,19 @@
         if (recolorBtn && snap.mode === 'highlight') {
           const c = recolorBtn.getAttribute('data-pop-recolor');
           if (c) changeHighlightColor(snap.hl.id, c);
+          return;
+        }
+
+        const saveNoteBtn = e.target.closest('[data-pop-save-note]');
+        if (saveNoteBtn && snap.mode === 'highlight') {
+          const noteInput = readerPopover.querySelector('[data-pop-note-input]');
+          const noteVal = noteInput ? noteInput.value : '';
+          try {
+            await updateHighlightNote(snap.hl.id, noteVal);
+            showToast('💾 تم حفظ الملاحظة!');
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 3500);
+          }
           return;
         }
 
@@ -5667,14 +5954,23 @@
             ? snap.word
             : snap.mode === 'highlight'
               ? snap.hl.selected_text
-              : snap.selectedText;
-          let arMeaning = '';
-          if (snap.trData) {
-            arMeaning = snap.trData.context_meaning_ar || snap.trData.translation_ar || snap.trData.meaning_ar || '';
-          }
+              : (snap.text_de || snap.selectedText);
           snap.clipBusy = true;
           renderPopover();
           try {
+            if (snap.trStatus === 'loading' && snap.trPromise) {
+              await snap.trPromise;
+            } else if ((!snap.trData || !(snap.trData.context_meaning_ar || snap.trData.translation_ar || snap.trData.meaning_ar)) && textVal) {
+              if (snap.mode === 'word') {
+                await fetchWordTranslationForPopover(snap);
+              } else {
+                await fetchPassageTranslationForPopover(snap, textVal, snap.contextSentence || snap.context_de);
+              }
+            }
+            let arMeaning = '';
+            if (snap.trData) {
+              arMeaning = snap.trData.context_meaning_ar || snap.trData.translation_ar || snap.trData.meaning_ar || '';
+            }
             await saveToCoachClips({
               text: textVal,
               arabicMeaning: arMeaning,
@@ -5694,7 +5990,7 @@
       document.addEventListener('click', (e) => {
         if (!popoverState) return;
         if (Date.now() - lastSelectionHandledAt < 250) return;
-        if (readerPopover.contains(e.target)) return;
+        if (isEventInsidePopover(e)) return;
         if (readerViewport.contains(e.target)) return;
         closePopover();
       });

@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v76" in html
+    assert "v77" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v76"
+    assert client.get("/api/version").json()["current_tag"] == "v77"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v76"',
-        'data-src="/coach/?v=v76"',
-        'data-src="/sentences/?v=v76"',
-        'data-src="/audio-trimmer/?v=v76"',
-        'data-src="/reader/?v=v76"',
-        'data-src="/en/vocab/?v=v76"',
-        'data-src="/en/coach/?v=v76"',
+        'data-src="/vocab/?v=v77"',
+        'data-src="/coach/?v=v77"',
+        'data-src="/sentences/?v=v77"',
+        'data-src="/audio-trimmer/?v=v77"',
+        'data-src="/reader/?v=v77"',
+        'data-src="/en/vocab/?v=v77"',
+        'data-src="/en/coach/?v=v77"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v76"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v76"
+    assert launch_app.get_current_version() == "v77"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v77"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -526,6 +526,7 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
             ("POST", "/vocab/api/reader/documents/7/ocr-batch", "/api/reader/documents/7/ocr-batch"),
             ("GET", "/vocab/api/reader/documents/7/ocr-batch/status", "/api/reader/documents/7/ocr-batch/status"),
             ("POST", "/vocab/api/reader/documents/7/ocr-batch/cancel", "/api/reader/documents/7/ocr-batch/cancel"),
+            ("POST", "/vocab/api/reader/translate-passage", "/api/reader/translate-passage"),
             ("GET", "/vocab/api/reader/documents/7/search?q=Test", "/api/reader/documents/7/search"),
             ("GET", "/api/reader/documents/7/pages/2/ocr", "/api/reader/documents/7/pages/2/ocr"),
             ("POST", "/api/reader/documents/7/ocr-batch", "/api/reader/documents/7/ocr-batch"),
@@ -554,6 +555,10 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
         "تثقيل الخط",
         "btn-copy-tesseract-cmd",
         "/search",
+        "isEventInsidePopover",
+        "isSingleGermanWord",
+        "computeWordRectsObj",
+        "data-pop-save-note",
     ):
         assert tok in r_page.text
 
