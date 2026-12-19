@@ -207,7 +207,7 @@ async def forward_streaming_request(
 
     headers = dict(request.headers)
     headers.pop("host", None)
-    headers.pop("accept-encoding", None)
+    headers["accept-encoding"] = "identity"
     headers.pop("connection", None)
 
     has_body = request.method.upper() in ("POST", "PUT", "PATCH")
@@ -231,10 +231,13 @@ async def forward_streaming_request(
         )
 
     response_headers = dict(resp.headers)
+    had_content_encoding = "content-encoding" in response_headers
     response_headers.pop("transfer-encoding", None)
     response_headers.pop("content-encoding", None)
     response_headers.pop("connection", None)
     response_headers.pop("keep-alive", None)
+    if had_content_encoding:
+        response_headers.pop("content-length", None)
 
     if request.method.upper() == "HEAD":
         try:
@@ -437,7 +440,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v75")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v76")
     de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48"))
     de_coach_ver = _read_version_from_dir(COACH_DIR, "v57")
     en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)

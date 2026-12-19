@@ -59,11 +59,11 @@
       background: #0f172a;
       color: #f8fafc;
       border-bottom: 2px solid #6366f1;
-      padding: 7px 12px;
+      padding: 5px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
       z-index: 60;
       box-shadow: 0 2px 10px rgba(2, 6, 23, 0.22);
@@ -73,7 +73,7 @@
     .tb-group {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       flex-wrap: wrap;
     }
 
@@ -81,15 +81,15 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      height: 30px;
-      padding: 0 10px;
-      border-radius: 8px;
+      gap: 4px;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 7px;
       border: 1px solid #334155;
       background: #1e293b;
       color: #e2e8f0;
       font-family: inherit;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
@@ -159,23 +159,23 @@
       gap: 4px;
       background: #1e293b;
       border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 0 7px;
-      height: 30px;
-      font-size: 0.78rem;
+      border-radius: 7px;
+      padding: 0 6px;
+      height: 28px;
+      font-size: 0.76rem;
       font-weight: 700;
     }
 
     .page-jump-input {
-      width: 54px;
-      height: 22px;
+      width: 52px;
+      height: 21px;
       border: 1px solid #475569;
       border-radius: 5px;
       background: #0f172a;
       color: #f8fafc;
       text-align: center;
       font-family: inherit;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 800;
       outline: none;
     }
@@ -187,9 +187,96 @@
       gap: 4px;
       background: #1e293b;
       border: 1px solid #334155;
-      border-radius: 8px;
+      border-radius: 7px;
       padding: 2px 6px;
-      height: 30px;
+      height: 28px;
+    }
+
+    body.focus-mode .focus-optional {
+      display: none !important;
+    }
+    body.focus-mode .reader-toolbar {
+      padding: 4px 10px;
+    }
+    body.focus-mode .reader-viewport {
+      padding-top: 10px;
+    }
+
+    .book-search-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .book-search-input {
+      width: 145px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid #334155;
+      background: #020617;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      outline: none;
+    }
+    .book-search-input:focus { border-color: #818cf8; width: 175px; }
+    .search-results-popover {
+      position: fixed;
+      top: 44px;
+      left: 16px;
+      z-index: 925;
+      width: 390px;
+      max-width: calc(100vw - 24px);
+      max-height: 410px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 12px;
+      box-shadow: 0 18px 42px rgba(2, 6, 23, 0.5);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .search-results-scroll {
+      overflow-y: auto;
+      max-height: 330px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .search-match-item {
+      width: 100%;
+      text-align: left;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 9px;
+      color: #e2e8f0;
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .search-match-item:hover {
+      background: #334155;
+      border-color: #818cf8;
+    }
+    .search-match-pg {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #93c5fd;
+    }
+    .search-match-snip {
+      font-size: 0.78rem;
+      color: #f1f5f9;
+      direction: ltr;
+      text-align: left;
+      line-height: 1.45;
+      word-break: break-word;
     }
 
     .pen-dot-btn {
@@ -407,17 +494,64 @@
     }
 
     .scanned-notice {
-      max-width: 820px;
+      max-width: 940px;
       width: 100%;
-      margin-bottom: 10px;
-      padding: 8px 14px;
+      margin: 0 auto 10px;
+      padding: 7px 12px;
       border-radius: 10px;
       background: #fffbeb;
       border: 1px solid #fcd34d;
       color: #92400e;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
-      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .scanned-notice code {
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-family: Consolas, monospace;
+      font-size: 0.74rem;
+      color: #78350f;
+      direction: ltr;
+      user-select: all;
+    }
+    .scanned-notice-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .scanned-copy-btn {
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid #d97706;
+      background: #fef3c7;
+      color: #78350f;
+      font-family: inherit;
+      font-size: 0.73rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .scanned-copy-btn:hover { background: #fde68a; }
+    .scanned-close-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid #fcd34d;
+      background: transparent;
+      color: #92400e;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .reader-viewport.warm-paper {
+      background: #dfd7c4;
     }
 
     /* PDF Stage */
@@ -434,7 +568,7 @@
     }
 
     .pdfViewer .page {
-      margin: 0 auto 18px;
+      margin: 0 auto 16px;
       box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16);
       border: 1px solid #cbd5e1;
       background: #ffffff;
@@ -445,6 +579,45 @@
       text-align: left;
       user-select: none;
       -webkit-user-select: none;
+    }
+    .pdfViewer .page.warm-paper {
+      background: #F6F1E3;
+      border-color: #d6cdb4;
+    }
+    .pdfViewer .page.scan-enhanced {
+      border-color: #94a3b8;
+    }
+    .pdf-page-slot-badge {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      z-index: 4;
+      pointer-events: none;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.65);
+      color: #f8fafc;
+      font-family: 'Cairo', sans-serif;
+      font-size: 0.68rem;
+      font-weight: 800;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+    .pdfViewer .page.slot-idle .pdf-page-slot-badge,
+    .pdfViewer .page:hover .pdf-page-slot-badge {
+      opacity: 1;
+    }
+    .pdf-slot-placeholder-msg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Cairo', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #64748b;
+      pointer-events: none;
     }
 
     .pdfViewer .page .canvasWrapper {
@@ -929,8 +1102,34 @@
       box-shadow: 0 1px 6px rgba(79, 70, 229, 0.4);
     }
 
-    #pdf-canvas.scan-enhanced {
-      filter: contrast(1.42) brightness(1.06) saturate(0.84);
+    .ink-mode-switch {
+      display: inline-flex;
+      align-items: center;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .ink-mode-btn {
+      height: 24px;
+      padding: 0 8px;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .ink-mode-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
+    .ink-mode-btn.active {
+      background: #059669;
+      border-color: #34d399;
+      color: #ffffff;
     }
 
     .ocr-pill {
@@ -966,35 +1165,42 @@
       font-family: 'Inter', Arial, sans-serif;
     }
 
-    /* Mode 2: Clean Digital Reading View */
+    /* Mode 2: Clean Digital Reading View (Continuous Virtualized Cards) */
     #clean-stage {
       width: 100%;
-      max-width: 840px;
+      max-width: 900px;
       margin: 0 auto 30px;
     }
     .clean-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 35;
       background: #ffffff;
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 9px 14px;
-      margin-bottom: 12px;
+      padding: 7px 12px;
+      margin-bottom: 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+    .clean-toolbar.warm-paper {
+      background: #F6F1E3;
+      border-color: #d6cdb4;
     }
     .clean-source-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 800;
       color: #1e1b4b;
       background: #eef2ff;
       border: 1px solid #c7d2fe;
-      padding: 4px 11px;
+      padding: 3px 10px;
       border-radius: 999px;
     }
     .clean-source-pill.is-ai {
@@ -1003,23 +1209,28 @@
       color: #065f46;
     }
     .clean-btn {
-      height: 30px;
-      padding: 0 11px;
-      border-radius: 8px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 7px;
       border: 1px solid var(--border);
       background: var(--surface-alt);
       color: #0f172a;
       font-family: inherit;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 800;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       white-space: nowrap;
     }
     .clean-btn:hover:not(:disabled) { background: #e2e8f0; }
     .clean-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .clean-btn.active {
+      background: var(--indigo);
+      border-color: #6366f1;
+      color: #ffffff;
+    }
     .clean-btn.clean-ai-btn {
       background: #4f46e5;
       border-color: #6366f1;
@@ -1027,24 +1238,61 @@
     }
     .clean-btn.clean-ai-btn:hover:not(:disabled) { background: #4338ca; }
 
-    .clean-paper {
+    .clean-pages-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .clean-page-card {
       background: #ffffff;
       border: 1px solid var(--border);
       border-radius: 12px;
-      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.1);
-      padding: 32px 38px;
+      box-shadow: 0 6px 22px rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+      min-height: 240px;
+    }
+    #clean-stage.warm-paper .clean-page-card {
+      background: #F6F1E3;
+      border-color: #d6cdb4;
+    }
+    .clean-page-head {
+      background: rgba(15, 23, 42, 0.03);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      direction: rtl;
+    }
+    #clean-stage.warm-paper .clean-page-head {
+      background: rgba(120, 90, 40, 0.07);
+      border-bottom-color: #e3dac2;
+    }
+    .clean-page-title {
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: #1e293b;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .clean-paper {
+      padding: 24px 34px;
       direction: ltr;
       text-align: left;
-      font-family: 'Inter', 'Georgia', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Arial, sans-serif;
       font-size: 18px;
+      font-weight: 400;
       line-height: 1.82;
-      color: #0f172a;
+      color: #111827;
       user-select: text;
       -webkit-user-select: text;
       overflow-wrap: break-word;
     }
     @media (max-width: 640px) {
-      .clean-paper { padding: 20px 16px; }
+      .clean-paper { padding: 18px 14px; }
     }
     .clean-para {
       margin: 0 0 1.05em;
@@ -1110,22 +1358,22 @@
     <!-- Top Reader Toolbar -->
     <header class="reader-toolbar">
       <div class="tb-group">
-        <button id="btn-open-library" type="button" class="tb-btn tb-primary" title="مكتبتي ورفع ملف جديد">📚 مكتبتي</button>
-        <div id="active-book-pill" class="book-title-pill hidden">
+        <button id="btn-open-library" type="button" class="tb-btn tb-primary focus-optional" title="مكتبتي ورفع ملف جديد">📚 مكتبتي</button>
+        <div id="active-book-pill" class="book-title-pill hidden focus-optional">
           <span id="active-book-type" class="type-badge pdf">PDF</span>
           <span id="active-book-title" class="book-title-text">كتاب</span>
         </div>
-        <button id="btn-toggle-toc" type="button" class="tb-btn hidden" title="فهرس الكتاب">☰ الفهرس</button>
+        <button id="btn-toggle-toc" type="button" class="tb-btn hidden focus-optional" title="فهرس الكتاب">☰ الفهرس</button>
       </div>
 
       <div id="pdf-nav-group" class="tb-group hidden">
-        <button id="btn-prev-page" type="button" class="tb-btn" title="الصفحة السابقة (ArrowLeft)">◀ السابقة</button>
+        <button id="btn-prev-page" type="button" class="tb-btn" title="الصفحة السابقة (ArrowLeft)">◀</button>
         <div class="page-jump-wrap">
           <span>صفحة</span>
           <input id="page-jump-input" class="page-jump-input" type="number" min="1" value="1" aria-label="رقم الصفحة">
           <span id="page-total-label">/ 1</span>
         </div>
-        <button id="btn-next-page" type="button" class="tb-btn" title="الصفحة التالية (ArrowRight)">التالية ▶</button>
+        <button id="btn-next-page" type="button" class="tb-btn" title="الصفحة التالية (ArrowRight)">▶</button>
       </div>
 
       <div id="reader-tools-group" class="tb-group hidden">
@@ -1134,17 +1382,28 @@
           <button id="btn-mode-clean" type="button" class="view-mode-btn" data-view-mode="clean" title="النص النضيف (بدون بكسلة)">📖 النص النضيف</button>
         </div>
 
-        <button id="btn-scan-enhance" type="button" class="tb-btn hidden" title="تحسين التباين والحدّة للصفحات المصورة">✨ توضيح الصورة</button>
-        <button id="btn-batch-ocr" type="button" class="tb-btn hidden" title="تجهيز صفحات الكتاب مسبقاً (OCR)">⚡ تجهيز صفحات</button>
+        <div id="ink-mode-switch" class="ink-mode-switch hidden focus-optional" role="group" title="توضيح الصورة وتغميق حبر الكتب المصورة">
+          <span style="font-size:0.68rem; color:#94a3b8; font-weight:800; padding:0 4px;">✨ توضيح الصورة</span>
+          <button type="button" class="ink-mode-btn active" data-ink-mode="original" title="الصفحة الأصلية بدون تعديل">أصلي</button>
+          <button type="button" class="ink-mode-btn" data-ink-mode="ink_dark" title="تغميق الحبر وتوضيح الحروف للكتب المصورة">تغميق الحبر</button>
+          <button type="button" class="ink-mode-btn" data-ink-mode="ink_strong" title="حبر قوي وتكثيف الحروف للصفحات الباهتة جداً">حبر قوي</button>
+        </div>
+        <button id="btn-warm-paper" type="button" class="tb-btn hidden focus-optional" title="تفعيل لون الورق الدافئ المريح للعين">📜 ورق دافئ</button>
+        <button id="btn-batch-ocr" type="button" class="tb-btn hidden focus-optional" title="تجهيز صفحات الكتاب مسبقاً (OCR)">⚡ تجهيز صفحات</button>
 
-        <div class="tb-group" style="gap:3px;">
-          <button id="btn-zoom-out" type="button" class="tb-btn" title="تصغير">−</button>
-          <span id="zoom-pct-label" class="tb-btn" style="cursor:default; min-width:54px;">100%</span>
-          <button id="btn-zoom-in" type="button" class="tb-btn" title="تكبير">+</button>
-          <button id="btn-fit-width" type="button" class="tb-btn" title="ملائمة عرض الصفحة">ملائمة العرض</button>
+        <div class="tb-group focus-optional" style="gap:3px;">
+          <button id="btn-zoom-out" type="button" class="tb-btn" title="تصغير (Ctrl + Wheel)">−</button>
+          <span id="zoom-pct-label" class="tb-btn" style="cursor:default; min-width:50px;">100%</span>
+          <button id="btn-zoom-in" type="button" class="tb-btn" title="تكبير (Ctrl + Wheel)">+</button>
+          <button id="btn-fit-width" type="button" class="tb-btn" title="ملائمة عرض الصفحة">ملائمة</button>
         </div>
 
-        <div class="pen-bar" title="وضع التظليل الفوري عند تحديد النص">
+        <div class="book-search-wrap focus-optional">
+          <input id="book-search-input" type="search" class="book-search-input" placeholder="🔍 بحث في الكتاب..." aria-label="بحث في الكتاب">
+          <button id="btn-book-search" type="button" class="tb-btn" title="بحث في الكتاب">🔍 بحث</button>
+        </div>
+
+        <div class="pen-bar focus-optional" title="وضع التظليل الفوري عند تحديد النص">
           <span style="font-size:0.7rem; color:#94a3b8; font-weight:700;">🖍️</span>
           <button type="button" class="pen-dot-btn pen-dot-none active" data-pen-mode="" title="وضع التحديد العادي (فتح نافذة الترجمة والتظليل)">تحديد</button>
           <button type="button" class="pen-dot-btn pen-dot-yellow" data-pen-mode="yellow" title="تظليل أصفر فوري عند السحب"></button>
@@ -1153,10 +1412,11 @@
           <button type="button" class="pen-dot-btn pen-dot-blue" data-pen-mode="blue" title="تظليل أزرق فوري عند السحب"></button>
         </div>
 
-        <button id="btn-auto-tts" type="button" class="tb-btn" title="نطق تلقائي للكلمة عند الضغط عليها">🔊 تلقائي</button>
-        <button id="btn-toggle-highlights" type="button" class="tb-btn" title="عرض كل التظليلات المحفوظة في الكتاب">
+        <button id="btn-auto-tts" type="button" class="tb-btn focus-optional" title="نطق تلقائي للكلمة عند الضغط عليها">🔊 تلقائي</button>
+        <button id="btn-toggle-highlights" type="button" class="tb-btn focus-optional" title="عرض كل التظليلات المحفوظة في الكتاب">
           🖍️ الهايلايتر <span id="highlights-count-badge" class="hl-count-pill">0</span>
         </button>
+        <button id="btn-focus-mode" type="button" class="tb-btn" title="وضع التركيز — إخفاء الأدوات الثانوية">⛶ تركيز</button>
       </div>
     </header>
 
@@ -1178,23 +1438,19 @@
         </div>
 
         <div id="scanned-page-banner" class="scanned-notice hidden">
-          ⚠️ هذه الصفحة صورة بدون طبقة نصية (اسكانر) — التحديد والترجمة تعمل تلقائياً بعد توفر محرك Tesseract OCR.
-        </div>
-
-        <div id="pdf-stage" class="hidden">
-          <div id="pdf-viewer-root" class="pdfViewer">
-            <div id="pdf-page-box" class="page" dir="ltr">
-              <div class="canvasWrapper">
-                <canvas id="pdf-canvas"></canvas>
-              </div>
-              <div id="pdf-highlight-layer" class="highlight-layer"></div>
-              <div id="pdf-text-layer" class="textLayer" dir="ltr"></div>
-            </div>
+          <span id="scanned-banner-text">⚠️ هذه الصفحة صورة بدون طبقة نصية (اسكانر) — لتفعيل الـ OCR التلقائي ثبّت Tesseract: <code id="tesseract-install-code">winget install --id tesseract-ocr.tesseract -e</code></span>
+          <div class="scanned-notice-actions">
+            <button id="btn-copy-tesseract-cmd" type="button" class="scanned-copy-btn">📋 نسخ أمر التثبيت</button>
+            <button id="btn-dismiss-ocr-banner" type="button" class="scanned-close-btn" title="إخفاء مؤقت">✕</button>
           </div>
         </div>
 
+        <div id="pdf-stage" class="hidden">
+          <div id="pdf-viewer-root" class="pdfViewer"></div>
+        </div>
+
         <div id="clean-stage" class="hidden">
-          <div class="clean-toolbar">
+          <div id="clean-toolbar" class="clean-toolbar">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <span id="clean-source-badge" class="clean-source-pill">📖 النص النضيف (بدون بكسلة)</span>
             </div>
@@ -1202,11 +1458,10 @@
               <button id="btn-clean-font-down" type="button" class="clean-btn" title="تصغير الخط">A-</button>
               <span id="clean-font-label" style="font-size:0.75rem; font-weight:800; color:#475569; min-width:36px; text-align:center;">18px</span>
               <button id="btn-clean-font-up" type="button" class="clean-btn" title="تكبير الخط">A+</button>
-              <button id="btn-clean-ai-typo" type="button" class="clean-btn clean-ai-btn" title="تنضيف أخطاء الاسكانر عبر Groq وتخزينه في SQLite">✨ تنضيف أخطاء الاسكانر</button>
-              <button id="btn-reocr-page" type="button" class="clean-btn" title="إعادة قراءة هذه الصفحة بالـ OCR">🔄 إعادة قراءة الصفحة</button>
+              <button id="btn-clean-bold" type="button" class="clean-btn" title="تثقيل وتغميق خط القراءة (400 / 500 / 600)"><b>B</b> تثقيل الخط (400)</button>
             </div>
           </div>
-          <article id="clean-content" class="clean-paper font-ltr" dir="ltr"></article>
+          <div id="clean-content" class="clean-pages-stack font-ltr" dir="ltr"></div>
         </div>
 
         <div id="docx-stage" class="hidden">
@@ -1279,6 +1534,15 @@
   <!-- Interactive Floating Popover -->
   <div id="reader-popover" class="reader-popover hidden" role="dialog" aria-live="polite"></div>
 
+  <!-- In-Book Search Results Popover -->
+  <div id="search-results-popover" class="search-results-popover hidden" role="dialog" aria-label="نتائج البحث في الكتاب">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid #1e293b; padding-bottom:6px;">
+      <span id="search-results-title" style="font-size:0.84rem; font-weight:800;">🔍 نتائج البحث</span>
+      <button id="btn-search-close" type="button" class="pop-close" aria-label="إغلاق">✕</button>
+    </div>
+    <div id="search-results-list" class="search-results-scroll"></div>
+  </div>
+
   <!-- Batch Pre-OCR Popover -->
   <div id="batch-ocr-popover" class="batch-popover hidden" role="dialog" aria-label="تجهيز الصفحات بالـ OCR">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid #1e293b; padding-bottom:7px;">
@@ -1314,8 +1578,9 @@
       const LAST_DOC_STORAGE_KEY = 'reader_last_doc_id_v1';
       const AUTO_TTS_STORAGE_KEY = 'reader_auto_tts_v1';
       const VIEW_MODE_STORAGE_KEY = 'reader_view_mode_v1';
-      const SCAN_ENHANCE_STORAGE_KEY = 'reader_scan_enhance_v1';
       const CLEAN_FONT_STORAGE_KEY = 'reader_clean_font_px_v1';
+      const CLEAN_WEIGHT_STORAGE_KEY = 'reader_clean_weight_v1';
+      const DEFAULT_TESSERACT_CMD = 'winget install --id tesseract-ocr.tesseract -e';
 
       // DOM References
       const btnOpenLibrary = document.getElementById('btn-open-library');
@@ -1350,15 +1615,24 @@
       const viewModeSwitch = document.getElementById('view-mode-switch');
       const btnModeOriginal = document.getElementById('btn-mode-original');
       const btnModeClean = document.getElementById('btn-mode-clean');
-      const btnScanEnhance = document.getElementById('btn-scan-enhance');
+      const inkModeSwitch = document.getElementById('ink-mode-switch');
+      const inkModeBtns = Array.from(document.querySelectorAll('[data-ink-mode]'));
+      const btnWarmPaper = document.getElementById('btn-warm-paper');
       const btnBatchOcr = document.getElementById('btn-batch-ocr');
       const btnZoomOut = document.getElementById('btn-zoom-out');
       const zoomPctLabel = document.getElementById('zoom-pct-label');
       const btnZoomIn = document.getElementById('btn-zoom-in');
       const btnFitWidth = document.getElementById('btn-fit-width');
+      const bookSearchInput = document.getElementById('book-search-input');
+      const btnBookSearch = document.getElementById('btn-book-search');
+      const searchResultsPopover = document.getElementById('search-results-popover');
+      const searchResultsTitle = document.getElementById('search-results-title');
+      const searchResultsList = document.getElementById('search-results-list');
+      const btnSearchClose = document.getElementById('btn-search-close');
       const btnAutoTts = document.getElementById('btn-auto-tts');
       const btnToggleHighlights = document.getElementById('btn-toggle-highlights');
       const highlightsCountBadge = document.getElementById('highlights-count-badge');
+      const btnFocusMode = document.getElementById('btn-focus-mode');
 
       const highlightsDrawer = document.getElementById('highlights-drawer');
       const btnCloseHighlights = document.getElementById('btn-close-highlights');
@@ -1370,18 +1644,18 @@
       const ocrStatusPill = document.getElementById('ocr-status-pill');
       const ocrStatusText = document.getElementById('ocr-status-text');
       const scannedPageBanner = document.getElementById('scanned-page-banner');
+      const scannedBannerText = document.getElementById('scanned-banner-text');
+      const btnCopyTesseractCmd = document.getElementById('btn-copy-tesseract-cmd');
+      const btnDismissOcrBanner = document.getElementById('btn-dismiss-ocr-banner');
       const pdfStage = document.getElementById('pdf-stage');
-      const pdfPageBox = document.getElementById('pdf-page-box');
-      const pdfCanvas = document.getElementById('pdf-canvas');
-      const pdfHighlightLayer = document.getElementById('pdf-highlight-layer');
-      const pdfTextLayer = document.getElementById('pdf-text-layer');
+      const pdfViewerRoot = document.getElementById('pdf-viewer-root');
       const cleanStage = document.getElementById('clean-stage');
+      const cleanToolbar = document.getElementById('clean-toolbar');
       const cleanSourceBadge = document.getElementById('clean-source-badge');
       const btnCleanFontDown = document.getElementById('btn-clean-font-down');
       const cleanFontLabel = document.getElementById('clean-font-label');
       const btnCleanFontUp = document.getElementById('btn-clean-font-up');
-      const btnCleanAiTypo = document.getElementById('btn-clean-ai-typo');
-      const btnReocrPage = document.getElementById('btn-reocr-page');
+      const btnCleanBold = document.getElementById('btn-clean-bold');
       const cleanContent = document.getElementById('clean-content');
       const docxStage = document.getElementById('docx-stage');
       const docxContent = document.getElementById('docx-content');
@@ -1412,16 +1686,12 @@
 
       let highlightsList = [];
       let hlFilterColor = 'all';
-      let currentPagePlainText = '';
-      let currentNativePageParagraphs = [];
-      let currentPageHasNativeText = true;
       let renderGeneration = 0;
-      let activeRenderTask = null;
-      let activeTextLayerTask = null;
       let stateSaveTimer = null;
       let toastTimer = null;
       let lastSelectionHandledAt = 0;
-      let pdfEndOfContentEl = null;
+      let activeSelectionTextLayerEl = null;
+      let activeSelectionEndOfContentEl = null;
       let isSelectingPdfText = false;
       let emptySpacePdfPointerDown = false;
       let isAdjustingPdfSelection = false;
@@ -1433,19 +1703,44 @@
         const vm = localStorage.getItem(VIEW_MODE_STORAGE_KEY);
         if (vm === 'clean' || vm === 'original') readerViewMode = vm;
       } catch (_) {}
-      let scanEnhanceEnabled = false;
-      try { scanEnhanceEnabled = localStorage.getItem(SCAN_ENHANCE_STORAGE_KEY) === '1'; } catch (_) {}
+      let currentInkMode = 'original';
+      let warmPaperEnabled = false;
       let cleanFontSizePx = 18;
       try {
         const fpx = parseInt(localStorage.getItem(CLEAN_FONT_STORAGE_KEY) || '18', 10);
         if (Number.isFinite(fpx)) cleanFontSizePx = Math.max(13, Math.min(30, fpx));
       } catch (_) {}
+      let cleanFontWeight = 400;
+      try {
+        const fw = parseInt(localStorage.getItem(CLEAN_WEIGHT_STORAGE_KEY) || '400', 10);
+        if ([400, 500, 600].includes(fw)) cleanFontWeight = fw;
+      } catch (_) {}
+      let focusModeEnabled = false;
+      let ocrBannerDismissed = false;
+      let tesseractCmdText = DEFAULT_TESSERACT_CMD;
+      let lastTesseractReady = true;
 
       const ocrPageCache = new Map();
       const ocrInFlightMap = new Map();
+      const pageMetaCache = new Map();
+      const pageSlotsMap = new Map();
+      const pdfActiveObserverSet = new Set();
+      let pdfIntersectionObserver = null;
+      let pdfRenderPumpRunning = false;
+      let pdfDefaultBaseWidth = 595;
+      let pdfDefaultBaseHeight = 842;
+      let debouncedActiveOcrTimer = null;
+      let scrollPageSyncTimer = null;
+      let wheelZoomRenderTimer = null;
+
+      const cleanCardsMap = new Map();
+      const cleanVisibleSet = new Set();
+      let cleanIntersectionObserver = null;
+      let debouncedCleanOcrTimer = null;
+      const cleanAiBusyPages = new Set();
+      const reocrBusyPages = new Set();
+
       let prewarmInFlightKey = null;
-      let cleanAiCleanupBusy = false;
-      let reocrBusy = false;
       let batchPollTimer = null;
 
       let popoverState = null;
@@ -1499,17 +1794,52 @@
       }
       syncAutoTtsUI();
 
-      function syncScanEnhanceUI() {
-        if (pdfCanvas) pdfCanvas.classList.toggle('scan-enhanced', scanEnhanceEnabled);
-        if (btnScanEnhance) btnScanEnhance.classList.toggle('active', scanEnhanceEnabled);
+      function syncInkModeUI() {
+        inkModeBtns.forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-ink-mode') === currentInkMode);
+        });
+        const isEnhanced = currentInkMode !== 'original';
+        if (pdfViewerRoot) pdfViewerRoot.classList.toggle('scan-enhanced', isEnhanced);
+        pageSlotsMap.forEach((slot) => {
+          if (slot && slot.slotEl) slot.slotEl.classList.toggle('scan-enhanced', isEnhanced);
+        });
       }
-      syncScanEnhanceUI();
+      syncInkModeUI();
+
+      function syncWarmPaperUI() {
+        if (btnWarmPaper) btnWarmPaper.classList.toggle('active', warmPaperEnabled);
+        if (readerViewport) readerViewport.classList.toggle('warm-paper', warmPaperEnabled);
+        if (cleanStage) cleanStage.classList.toggle('warm-paper', warmPaperEnabled);
+        if (cleanToolbar) cleanToolbar.classList.toggle('warm-paper', warmPaperEnabled);
+        pageSlotsMap.forEach((slot) => {
+          if (slot && slot.slotEl) slot.slotEl.classList.toggle('warm-paper', warmPaperEnabled);
+        });
+      }
+      syncWarmPaperUI();
 
       function syncCleanFontUI() {
-        if (cleanContent) cleanContent.style.fontSize = `${cleanFontSizePx}px`;
         if (cleanFontLabel) cleanFontLabel.textContent = `${cleanFontSizePx}px`;
+        if (btnCleanBold) {
+          btnCleanBold.classList.toggle('active', cleanFontWeight > 400);
+          btnCleanBold.innerHTML = `<b>B</b> تثقيل الخط (${cleanFontWeight})`;
+        }
+        if (cleanContent) {
+          cleanContent.querySelectorAll('.clean-paper').forEach((el) => {
+            el.style.fontSize = `${cleanFontSizePx}px`;
+            el.style.fontWeight = String(cleanFontWeight);
+          });
+        }
       }
       syncCleanFontUI();
+
+      function syncFocusModeUI() {
+        document.body.classList.toggle('focus-mode', focusModeEnabled);
+        if (btnFocusMode) {
+          btnFocusMode.classList.toggle('active', focusModeEnabled);
+          btnFocusMode.textContent = focusModeEnabled ? '✕ إنهاء التركيز' : '⛶ تركيز';
+        }
+      }
+      syncFocusModeUI();
 
       function syncViewModeUI() {
         if (btnModeOriginal) btnModeOriginal.classList.toggle('active', readerViewMode === 'original');
@@ -1519,7 +1849,8 @@
           pdfStage.classList.toggle('hidden', isClean);
           cleanStage.classList.toggle('hidden', !isClean);
           btnFitWidth.classList.toggle('hidden', isClean);
-          if (btnScanEnhance) btnScanEnhance.classList.toggle('hidden', isClean);
+          if (inkModeSwitch) inkModeSwitch.classList.toggle('hidden', isClean);
+          if (btnWarmPaper) btnWarmPaper.classList.remove('hidden');
         }
       }
 
@@ -1530,7 +1861,28 @@
       function getActiveTextRoot() {
         if (!currentDoc) return null;
         if (currentDoc.file_type === 'docx') return docxContent;
-        return isPdfCleanModeActive() ? cleanContent : pdfTextLayer;
+        return isPdfCleanModeActive() ? cleanContent : pdfViewerRoot;
+      }
+
+      function closeSearchPopover() {
+        if (searchResultsPopover) searchResultsPopover.classList.add('hidden');
+      }
+
+      function showMissingTesseractBanner(cmd, reasonAr) {
+        lastTesseractReady = false;
+        if (cmd) tesseractCmdText = cmd;
+        if (ocrBannerDismissed || !scannedPageBanner) return;
+        const codeEl = document.getElementById('tesseract-install-code');
+        if (codeEl) codeEl.textContent = tesseractCmdText;
+        if (scannedBannerText) {
+          scannedBannerText.innerHTML = `⚠️ هذه الصفحة صورة بدون طبقة نصية (اسكانر) — لتفعيل OCR التلقائي شغّل في Terminal: <code id="tesseract-install-code">${escHtml(tesseractCmdText)}</code>`;
+        }
+        scannedPageBanner.classList.remove('hidden');
+      }
+
+      function hideMissingTesseractBanner() {
+        lastTesseractReady = true;
+        if (scannedPageBanner) scannedPageBanner.classList.add('hidden');
       }
 
       function stopBatchStatusPolling() {
@@ -1887,45 +2239,96 @@
       // Document Opening, PDF Range Streaming, & DOCX Rendering
       // ======================================================================
 
-      function scheduleSaveDocState() {
+      function scheduleSaveDocState(immediate = false) {
         if (!currentDoc) return;
         if (stateSaveTimer) clearTimeout(stateSaveTimer);
         const docId = currentDoc.id;
         const payload = {
           last_page: currentPage,
           last_zoom: Number(currentZoom.toFixed(3)),
+          clarity_boost: currentInkMode !== 'original' ? 1 : 0,
+          ink_mode: currentInkMode,
+          warm_paper: warmPaperEnabled ? 1 : 0,
+          view_mode: readerViewMode,
         };
+        currentDoc.last_page = payload.last_page;
+        currentDoc.last_zoom = payload.last_zoom;
+        currentDoc.clarity_boost = payload.clarity_boost;
+        currentDoc.ink_mode = payload.ink_mode;
+        currentDoc.warm_paper = payload.warm_paper;
+        currentDoc.view_mode = payload.view_mode;
         stateSaveTimer = setTimeout(() => {
           fetch(`/api/reader/documents/${docId}/state`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
           }).catch(() => {});
-        }, 420);
+        }, immediate ? 40 : 600);
+      }
+
+      function evictPdfSlot(slot, force = false) {
+        if (!slot) return;
+        if (!force && isSelectingPdfText && activeSelectionTextLayerEl && activeSelectionTextLayerEl === slot.textLayerEl) {
+          return;
+        }
+        if (slot.renderTask) {
+          try { slot.renderTask.cancel(); } catch (_) {}
+          slot.renderTask = null;
+        }
+        if (slot.textLayerTask) {
+          try { slot.textLayerTask.cancel(); } catch (_) {}
+          slot.textLayerTask = null;
+        }
+        if (slot.wrapperEl) {
+          slot.wrapperEl.querySelectorAll('canvas').forEach((c) => {
+            c.width = 0;
+            c.height = 0;
+          });
+          slot.wrapperEl.innerHTML = '';
+        }
+        if (slot.hlLayerEl) slot.hlLayerEl.innerHTML = '';
+        if (slot.textLayerEl) slot.textLayerEl.innerHTML = '';
+        slot.endOfContentEl = null;
+        slot.state = 'idle';
+        slot.renderedKey = '';
+        slot.viewport = null;
+        if (slot.slotEl) slot.slotEl.classList.add('slot-idle');
       }
 
       async function cleanupActivePdf() {
         renderGeneration += 1;
         resetTextLayerSelectionTrap();
-        pdfEndOfContentEl = null;
         stopBatchStatusPolling();
         closeBatchPopover();
+        closeSearchPopover();
+        if (debouncedActiveOcrTimer) { clearTimeout(debouncedActiveOcrTimer); debouncedActiveOcrTimer = null; }
+        if (scrollPageSyncTimer) { clearTimeout(scrollPageSyncTimer); scrollPageSyncTimer = null; }
+        if (wheelZoomRenderTimer) { clearTimeout(wheelZoomRenderTimer); wheelZoomRenderTimer = null; }
+        if (debouncedCleanOcrTimer) { clearTimeout(debouncedCleanOcrTimer); debouncedCleanOcrTimer = null; }
         if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
-        if (activeRenderTask) {
-          try { activeRenderTask.cancel(); } catch (_) {}
-          activeRenderTask = null;
+        if (pdfIntersectionObserver) {
+          try { pdfIntersectionObserver.disconnect(); } catch (_) {}
+          pdfIntersectionObserver = null;
         }
-        if (activeTextLayerTask) {
-          try { activeTextLayerTask.cancel(); } catch (_) {}
-          activeTextLayerTask = null;
+        if (cleanIntersectionObserver) {
+          try { cleanIntersectionObserver.disconnect(); } catch (_) {}
+          cleanIntersectionObserver = null;
         }
+        pageSlotsMap.forEach((slot) => evictPdfSlot(slot, true));
+        pageSlotsMap.clear();
+        pdfActiveObserverSet.clear();
+        cleanCardsMap.clear();
+        cleanVisibleSet.clear();
+        pageMetaCache.clear();
+        cleanAiBusyPages.clear();
+        reocrBusyPages.clear();
+        pdfRenderPumpRunning = false;
         if (pdfDocProxy) {
           try { await pdfDocProxy.destroy(); } catch (_) {}
           pdfDocProxy = null;
         }
         pdfOutlineItems = [];
-        pdfHighlightLayer.innerHTML = '';
-        pdfTextLayer.innerHTML = '';
+        if (pdfViewerRoot) pdfViewerRoot.innerHTML = '';
         if (cleanContent) cleanContent.innerHTML = '';
       }
 
@@ -1944,6 +2347,16 @@
           currentPage = Math.max(1, Math.min(doc.page_count || 1, doc.last_page || 1));
           currentZoom = Number(doc.last_zoom || 1.0) || 1.0;
           fitWidthActive = Math.abs(currentZoom - 1.0) < 0.001;
+          currentInkMode = ['original', 'ink_dark', 'ink_strong'].includes(doc.ink_mode)
+            ? doc.ink_mode
+            : (doc.clarity_boost ? 'ink_dark' : 'original');
+          warmPaperEnabled = Boolean(doc.warm_paper);
+          if (doc.view_mode === 'clean' || doc.view_mode === 'original') {
+            readerViewMode = doc.view_mode;
+          }
+
+          syncInkModeUI();
+          syncWarmPaperUI();
 
           try { localStorage.setItem(LAST_DOC_STORAGE_KEY, String(doc.id)); } catch (_) {}
 
@@ -1960,6 +2373,7 @@
             docxStage.classList.add('hidden');
             if (viewModeSwitch) viewModeSwitch.classList.remove('hidden');
             if (btnBatchOcr) btnBatchOcr.classList.remove('hidden');
+            if (btnWarmPaper) btnWarmPaper.classList.remove('hidden');
             pdfNavGroup.classList.remove('hidden');
             syncViewModeUI();
             pageTotalLabel.textContent = `/ ${doc.page_count || 1}`;
@@ -1987,13 +2401,17 @@
             currentPage = Math.max(1, Math.min(actualPages, currentPage));
             pageJumpInput.value = String(currentPage);
 
-            await renderActivePdfPage();
+            await buildPdfPageSlots(currentPage);
+            if (readerViewMode === 'clean') {
+              renderCleanReadingView(true);
+            }
             loadPdfOutlineAsync();
           } else {
             pdfStage.classList.add('hidden');
             cleanStage.classList.add('hidden');
             if (viewModeSwitch) viewModeSwitch.classList.add('hidden');
-            if (btnScanEnhance) btnScanEnhance.classList.add('hidden');
+            if (inkModeSwitch) inkModeSwitch.classList.add('hidden');
+            if (btnWarmPaper) btnWarmPaper.classList.add('hidden');
             if (btnBatchOcr) btnBatchOcr.classList.add('hidden');
             pdfNavGroup.classList.add('hidden');
             scannedPageBanner.classList.add('hidden');
@@ -2066,11 +2484,124 @@
 
       function computePdfScaleForPage(baseViewport) {
         if (!fitWidthActive) {
-          return Math.max(0.4, Math.min(3.0, currentZoom));
+          return Math.max(0.5, Math.min(2.5, currentZoom));
         }
-        const availW = Math.max(320, (readerViewport.clientWidth || 820) - 44);
+        const rawAvailW = (readerViewport.clientWidth || 960) - 44;
+        const availW = Math.max(320, Math.min(rawAvailW, 950));
         const fitScale = Math.min(2.2, Math.max(0.5, availW / Math.max(1, baseViewport.width)));
         return Math.round(fitScale * 100) / 100;
+      }
+
+      const INK_LUT_CACHE = {
+        ink_dark: null,
+        ink_strong: null,
+      };
+      function getInkLevelsLut(mode) {
+        if (INK_LUT_CACHE[mode]) return INK_LUT_CACHE[mode];
+        const lut = new Uint8Array(256);
+        const isStrong = mode === 'ink_strong';
+        const whiteCut = isStrong ? 230 : 225;
+        const blackCut = isStrong ? 40 : 26;
+        const gamma = isStrong ? 2.75 : 2.15;
+        const span = Math.max(1, whiteCut - blackCut);
+        for (let i = 0; i < 256; i++) {
+          if (i >= whiteCut) {
+            lut[i] = 255;
+          } else if (i <= blackCut) {
+            lut[i] = 0;
+          } else {
+            const norm = (i - blackCut) / span;
+            lut[i] = Math.max(0, Math.min(255, Math.round(255 * Math.pow(norm, gamma))));
+          }
+        }
+        INK_LUT_CACHE[mode] = lut;
+        return lut;
+      }
+
+      /**
+       * Fast selective pixel ink-darkening, background whitening, micro stroke thickening,
+       * and optional warm paper (#F6F1E3) tint — preserves colored photos & blue headers.
+       */
+      function enhanceScannedCanvasInk(canvas, inkMode, warmPaper) {
+        if (!canvas || (inkMode === 'original' && !warmPaper)) return;
+        const w = canvas.width | 0;
+        const h = canvas.height | 0;
+        if (w <= 2 || h <= 2) return;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const totalPx = w * h;
+        const doInk = inkMode === 'ink_dark' || inkMode === 'ink_strong';
+        const lut = doInk ? getInkLevelsLut(inkMode) : null;
+
+        if (!doInk && warmPaper) {
+          for (let p = 0, idx = 0; p < totalPx; p++, idx += 4) {
+            const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+            const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+            const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            if (maxC - minC <= 28) {
+              data[idx] = (r * 246) / 255 | 0;
+              data[idx + 1] = (g * 241) / 255 | 0;
+              data[idx + 2] = (b * 227) / 255 | 0;
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+          return;
+        }
+
+        const lumaBuf = new Uint8Array(totalPx);
+        const neutralBuf = new Uint8Array(totalPx);
+
+        for (let p = 0, idx = 0; p < totalPx; p++, idx += 4) {
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+          const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+          if (maxC - minC <= 28) {
+            neutralBuf[p] = 1;
+            const luma = (77 * r + 150 * g + 29 * b) >> 8;
+            lumaBuf[p] = lut[luma];
+          }
+        }
+
+        const thickWeight = inkMode === 'ink_strong' ? 0.55 : 0.35;
+        const keepWeight = 1 - thickWeight;
+
+        for (let y = 0; y < h; y++) {
+          const rowOff = y * w;
+          const interiorRow = y > 0 && y < h - 1;
+          for (let x = 0; x < w; x++) {
+            const p = rowOff + x;
+            if (!neutralBuf[p]) continue;
+            let finalLum = lumaBuf[p];
+
+            if (interiorRow && x > 0 && x < w - 1 && finalLum > 35) {
+              let nbMin = finalLum;
+              const pL = p - 1, pR = p + 1, pU = p - w, pD = p + w;
+              if (neutralBuf[pL] && lumaBuf[pL] < nbMin) nbMin = lumaBuf[pL];
+              if (neutralBuf[pR] && lumaBuf[pR] < nbMin) nbMin = lumaBuf[pR];
+              if (neutralBuf[pU] && lumaBuf[pU] < nbMin) nbMin = lumaBuf[pU];
+              if (neutralBuf[pD] && lumaBuf[pD] < nbMin) nbMin = lumaBuf[pD];
+
+              if (nbMin < 160 && nbMin < finalLum - 16) {
+                finalLum = (finalLum * keepWeight + nbMin * thickWeight + 0.5) | 0;
+              }
+            }
+
+            const idx = p * 4;
+            if (warmPaper) {
+              data[idx] = (finalLum * 246) / 255 | 0;
+              data[idx + 1] = (finalLum * 241) / 255 | 0;
+              data[idx + 2] = (finalLum * 227) / 255 | 0;
+            } else {
+              data[idx] = finalLum;
+              data[idx + 1] = finalLum;
+              data[idx + 2] = finalLum;
+            }
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
       }
 
       function updateZoomUI() {
@@ -2113,17 +2644,37 @@
         return paras;
       }
 
-      function renderOcrTextOverlay(ocrData, viewport) {
-        if (!pdfTextLayer || !viewport) return;
+      function getPagePlainText(pageNum) {
+        const pg = Number(pageNum || currentPage || 1);
+        const docId = currentDoc ? currentDoc.id : 0;
+        const ocr = ocrPageCache.get(`${docId}:${pg}`);
+        if (ocr) {
+          const activeParas = (Array.isArray(ocr.cleaned_paragraphs) && ocr.cleaned_paragraphs.length > 0)
+            ? ocr.cleaned_paragraphs
+            : (Array.isArray(ocr.paragraphs) ? ocr.paragraphs : []);
+          if (activeParas.length > 0) {
+            return activeParas.map((p) => (p && p.text) || '').filter(Boolean).join('\n');
+          }
+        }
+        const meta = pageMetaCache.get(pg);
+        return (meta && meta.plainText) ? meta.plainText : '';
+      }
+
+      function renderOcrTextOverlay(ocrData, viewport, targetSlot = null) {
+        const slot = targetSlot || pageSlotsMap.get(currentPage);
+        if (!slot || !slot.textLayerEl || !viewport) return;
+        const textLayer = slot.textLayerEl;
         const words = Array.isArray(ocrData && ocrData.words) ? ocrData.words : [];
-        resetTextLayerSelectionTrap();
-        pdfTextLayer.innerHTML = '';
-        pdfEndOfContentEl = null;
+        if (activeSelectionTextLayerEl === textLayer) {
+          resetTextLayerSelectionTrap();
+        }
+        textLayer.innerHTML = '';
+        slot.endOfContentEl = null;
         const scaleStr = String(viewport.scale || 1);
-        pdfTextLayer.style.setProperty('--scale-factor', scaleStr);
-        pdfTextLayer.style.setProperty('--total-scale-factor', scaleStr);
-        pdfTextLayer.style.width = `${viewport.width}px`;
-        pdfTextLayer.style.height = `${viewport.height}px`;
+        textLayer.style.setProperty('--scale-factor', scaleStr);
+        textLayer.style.setProperty('--total-scale-factor', scaleStr);
+        textLayer.style.width = `${viewport.width}px`;
+        textLayer.style.height = `${viewport.height}px`;
 
         const sorted = [...words].sort((a, b) =>
           (a.block - b.block) || (a.par - b.par) || (a.line - b.line) || (a.x - b.x) || (a.i - b.i)
@@ -2173,8 +2724,8 @@
         const endOfContent = document.createElement('div');
         endOfContent.className = 'endOfContent';
         frag.appendChild(endOfContent);
-        pdfTextLayer.appendChild(frag);
-        pdfEndOfContentEl = endOfContent;
+        textLayer.appendChild(frag);
+        slot.endOfContentEl = endOfContent;
 
         // Align horizontal span scale to match exact scanned word width regardless of zoom
         for (const rec of spanRecords) {
@@ -2190,7 +2741,9 @@
           ? ocrData.cleaned_paragraphs
           : (Array.isArray(ocrData && ocrData.paragraphs) ? ocrData.paragraphs : []);
         const joined = activeParas.map((p) => (p && p.text) || '').filter(Boolean).join('\n');
-        currentPagePlainText = joined || sorted.map((w) => w.text).join(' ');
+        const prevMeta = pageMetaCache.get(slot.pageNum) || { hasNativeText: false, nativeParas: [] };
+        prevMeta.plainText = joined || sorted.map((w) => w.text).join(' ');
+        pageMetaCache.set(slot.pageNum, prevMeta);
       }
 
       async function fetchCachedPageOcr(docId, pageNum) {
@@ -2255,248 +2808,714 @@
             if (nonWs >= 10) return;
           }
           await runSinglePageOcrRequest(docId, nextPage, false);
+          if (!currentDoc || Number(currentDoc.id) !== Number(docId)) return;
+          const nextEntry = ocrPageCache.get(key);
+          if (nextEntry) {
+            const nextSlot = pageSlotsMap.get(nextPage);
+            if (nextSlot && nextSlot.state === 'rendered' && nextSlot.viewport) {
+              renderOcrTextOverlay(nextEntry, nextSlot.viewport, nextSlot);
+              renderPdfPageHighlights(null, nextPage);
+            }
+            if (isPdfCleanModeActive()) hydrateCleanPageCard(nextPage, true);
+          }
         } catch (_) {
         } finally {
           if (prewarmInFlightKey === key) prewarmInFlightKey = null;
         }
       }
 
-      function renderCleanReadingView() {
-        if (!currentDoc || currentDoc.file_type !== 'pdf' || !cleanContent) return;
-        syncCleanFontUI();
-        const key = `${currentDoc.id}:${currentPage}`;
+      async function ensurePageTextMetaLoaded(pageNum) {
+        const cached = pageMetaCache.get(pageNum);
+        if (cached && cached.checked) return cached;
+        if (!pdfDocProxy) return { hasNativeText: false, nativeParas: [], plainText: '', checked: true };
+        const page = await pdfDocProxy.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const textItems = Array.isArray(textContent.items) ? textContent.items : [];
+        const nativeNonWsChars = textItems
+          .map((it) => (it && typeof it.str === 'string' ? it.str.replace(/\s+/g, '') : ''))
+          .join('').length;
+        const hasNativeText = nativeNonWsChars >= 10;
+        const nativeParas = hasNativeText ? extractNativePdfParagraphs(textItems) : [];
+        let plainText = '';
+        if (hasNativeText) {
+          const parts = [];
+          for (const it of textItems) {
+            if (!it || typeof it.str !== 'string') continue;
+            parts.push(it.str);
+            parts.push(it.hasEOL ? '\n' : ' ');
+          }
+          plainText = parts.join('').replace(/[ \t]+/g, ' ').replace(/\n+/g, '\n').trim();
+        }
+        const entry = { hasNativeText, nativeParas, plainText, textContent, checked: true };
+        pageMetaCache.set(pageNum, entry);
+        return entry;
+      }
+
+      function scheduleActivePageOcrCheck(docId, targetPage) {
+        if (debouncedActiveOcrTimer) clearTimeout(debouncedActiveOcrTimer);
+        debouncedActiveOcrTimer = setTimeout(() => {
+          runActivePageOcrIfNeeded(docId, targetPage);
+        }, 340);
+      }
+
+      async function runActivePageOcrIfNeeded(docId, targetPage, forceRun = false) {
+        if (!currentDoc || Number(currentDoc.id) !== Number(docId) || currentDoc.file_type !== 'pdf') return;
+        const myGen = renderGeneration;
+        const meta = await ensurePageTextMetaLoaded(targetPage).catch(() => null);
+        if (myGen !== renderGeneration || !currentDoc || Number(currentDoc.id) !== Number(docId)) return;
+        if (!meta) return;
+
+        if (meta.hasNativeText) {
+          if (targetPage === currentPage) {
+            scannedPageBanner.classList.add('hidden');
+            if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
+          }
+          if (isPdfCleanModeActive()) hydrateCleanPageCard(targetPage, true);
+          return;
+        }
+
+        const cacheKey = `${docId}:${targetPage}`;
+        let ocrEntry = forceRun ? null : ocrPageCache.get(cacheKey);
+        if (!ocrEntry) {
+          try {
+            if (!forceRun) {
+              const probe = await fetchCachedPageOcr(docId, targetPage);
+              if (myGen !== renderGeneration || !currentDoc || Number(currentDoc.id) !== Number(docId)) return;
+              if (probe.cached) {
+                ocrEntry = probe;
+                ocrPageCache.set(cacheKey, probe);
+              } else if (!probe.tesseract_ready) {
+                ocrPageCache.set(cacheKey, probe);
+                if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
+                if (targetPage === currentPage) {
+                  showMissingTesseractBanner(probe.install_cmd || DEFAULT_TESSERACT_CMD, probe.missing_reason_ar);
+                }
+                if (isPdfCleanModeActive()) hydrateCleanPageCard(targetPage, true);
+                return;
+              }
+            }
+            if (!ocrEntry) {
+              hideMissingTesseractBanner();
+              if (ocrStatusPill && ocrStatusText) {
+                ocrStatusText.textContent = `🔍 جاري قراءة نص صفحة ${targetPage} (OCR)...`;
+                ocrStatusPill.classList.remove('hidden');
+              }
+              const runRes = await runSinglePageOcrRequest(docId, targetPage, forceRun);
+              if (myGen !== renderGeneration || !currentDoc || Number(currentDoc.id) !== Number(docId)) return;
+              ocrEntry = { ...runRes, cached: true, tesseract_ready: true, has_deu_traineddata: true };
+            }
+          } catch (ocrErr) {
+            if (myGen !== renderGeneration) return;
+            if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
+            if (targetPage === currentPage) {
+              showMissingTesseractBanner(DEFAULT_TESSERACT_CMD, ocrErr.message || 'تعذر تشغيل OCR');
+            }
+            if (isPdfCleanModeActive()) hydrateCleanPageCard(targetPage, true);
+            return;
+          }
+        }
+
+        if (myGen !== renderGeneration) return;
+        if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
+        hideMissingTesseractBanner();
+
+        const slot = pageSlotsMap.get(targetPage);
+        if (slot && slot.state === 'rendered' && slot.viewport) {
+          renderOcrTextOverlay(ocrEntry, slot.viewport, slot);
+          renderPdfPageHighlights(null, targetPage);
+        }
+        if (isPdfCleanModeActive()) {
+          hydrateCleanPageCard(targetPage, true);
+        }
+        quietPrewarmNextPage(docId, targetPage + 1);
+      }
+
+      function updateNavControlsForPage(pg) {
+        if (!currentDoc) return;
+        const maxP = currentDoc.page_count || 1;
+        pageJumpInput.value = String(pg);
+        btnPrevPage.disabled = pg <= 1;
+        btnNextPage.disabled = pg >= maxP;
+      }
+
+      function hydrateCleanPageCard(pageNum, forceRefresh = false) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+        const cardObj = cleanCardsMap.get(pageNum);
+        if (!cardObj) return;
+        const { cardEl, badgeEl, bodyEl, btnAi, btnReocr } = cardObj;
+        const farAway = Math.abs(pageNum - currentPage) > 4 && !cleanVisibleSet.has(pageNum);
+        if (farAway) {
+          if (cardObj.hydrated) {
+            bodyEl.innerHTML = `<div style="color:#94a3b8; font-family:'Cairo',sans-serif; direction:rtl; text-align:center; padding:18px 8px; font-weight:700;">صفحة ${pageNum} — مرّر للقراءة</div>`;
+            cardObj.hydrated = false;
+          }
+          return;
+        }
+
+        const docId = currentDoc.id;
+        const key = `${docId}:${pageNum}`;
         const ocrData = ocrPageCache.get(key);
+        const meta = pageMetaCache.get(pageNum);
 
         let paras = [];
         let isAiCleaned = false;
-        let sourceLabel = '📖 النص النضيف (بدون بكسلة)';
+        let sourceLabel = 'OCR';
 
         if (ocrData && Array.isArray(ocrData.cleaned_paragraphs) && ocrData.cleaned_paragraphs.length > 0) {
           paras = ocrData.cleaned_paragraphs;
           isAiCleaned = true;
-          sourceLabel = '✨ النص النضيف (منضّف Groq • مخبأ)';
+          sourceLabel = '✨ منضّف Groq';
         } else if (ocrData && Array.isArray(ocrData.paragraphs) && ocrData.paragraphs.length > 0) {
           paras = ocrData.paragraphs;
-          sourceLabel = '📖 النص النضيف (بدون بكسلة) • OCR';
-        } else if (currentPageHasNativeText && currentNativePageParagraphs.length > 0) {
-          paras = currentNativePageParagraphs;
-          sourceLabel = '📖 النص النضيف (مستخرج من نص الملف)';
+          sourceLabel = '📖 OCR';
+        } else if (meta && meta.hasNativeText && meta.nativeParas.length > 0) {
+          paras = meta.nativeParas;
+          sourceLabel = '📄 نص الملف';
         }
 
-        if (cleanSourceBadge) {
-          cleanSourceBadge.textContent = sourceLabel;
-          cleanSourceBadge.classList.toggle('is-ai', isAiCleaned);
+        if (badgeEl) {
+          badgeEl.textContent = sourceLabel;
+          badgeEl.classList.toggle('is-ai', isAiCleaned);
         }
-
+        const aiBusy = cleanAiBusyPages.has(pageNum);
+        const rcBusy = reocrBusyPages.has(pageNum);
         const hasOcrParas = Boolean(ocrData && Array.isArray(ocrData.paragraphs) && ocrData.paragraphs.length > 0);
-        if (btnCleanAiTypo) {
-          btnCleanAiTypo.disabled = cleanAiCleanupBusy || !hasOcrParas;
-          btnCleanAiTypo.textContent = cleanAiCleanupBusy
-            ? '⏳ جاري تنضيف الأخطاء...'
+        if (btnAi) {
+          btnAi.disabled = aiBusy || !hasOcrParas;
+          btnAi.textContent = aiBusy
+            ? '⏳ جاري التنضيف...'
             : (isAiCleaned ? '✓ تم التنضيف (Groq)' : '✨ تنضيف أخطاء الاسكانر');
         }
-        if (btnReocrPage) {
-          btnReocrPage.disabled = reocrBusy;
-          btnReocrPage.textContent = reocrBusy ? '⏳ جاري القراءة...' : '🔄 إعادة قراءة الصفحة';
+        if (btnReocr) {
+          btnReocr.disabled = rcBusy;
+          btnReocr.textContent = rcBusy ? '⏳ جاري القراءة...' : '🔄 إعادة قراءة الصفحة';
         }
 
+        bodyEl.style.fontSize = `${cleanFontSizePx}px`;
+        bodyEl.style.fontWeight = String(cleanFontWeight);
+
         if (paras.length === 0) {
-          const msg = (!currentPageHasNativeText && ocrData && ocrData.missing_reason_ar)
-            ? escHtml(ocrData.missing_reason_ar)
-            : 'لا يوجد نص مقروء لهذه الصفحة بعد.';
-          cleanContent.innerHTML = `<div style="color:#64748b; font-family:'Cairo',sans-serif; direction:rtl; text-align:center; padding:26px 12px; font-weight:700;">${msg}</div>`;
+          if (!meta || !meta.checked) {
+            bodyEl.innerHTML = `<div style="color:#4338ca; font-family:'Cairo',sans-serif; direction:rtl; text-align:center; padding:22px 10px; font-weight:800;">🔍 جاري تجهيز نص صفحة ${pageNum}...</div>`;
+            ensurePageTextMetaLoaded(pageNum).then(() => hydrateCleanPageCard(pageNum, true)).catch(() => {});
+          } else if (!meta.hasNativeText && !ocrData) {
+            bodyEl.innerHTML = `<div style="color:#4338ca; font-family:'Cairo',sans-serif; direction:rtl; text-align:center; padding:22px 10px; font-weight:800;">🔍 جاري قراءة نص صفحة ${pageNum} بالـ OCR...</div>`;
+          } else {
+            const msg = (!meta.hasNativeText && ocrData && ocrData.missing_reason_ar)
+              ? escHtml(ocrData.missing_reason_ar)
+              : 'لا يوجد نص مقروء لهذه الصفحة بعد.';
+            bodyEl.innerHTML = `<div style="color:#64748b; font-family:'Cairo',sans-serif; direction:rtl; text-align:center; padding:22px 10px; font-weight:700;">${msg}</div>`;
+          }
+          cardObj.hydrated = true;
           return;
         }
 
-        cleanContent.innerHTML = paras
-          .map((p, idx) => `<p class="clean-para" data-block-idx="${idx}" data-clean-par-id="${escHtml(p.id)}">${escHtml(p.text)}</p>`)
-          .join('');
-        applyCleanHighlights();
+        const renderSig = `${docId}:${pageNum}:${isAiCleaned ? 'ai' : 'raw'}:${paras.length}:${(paras[0] && paras[0].text || '').slice(0, 24)}`;
+        if (forceRefresh || cardObj.lastSig !== renderSig || !cardObj.hydrated) {
+          bodyEl.innerHTML = paras
+            .map((p, idx) => `<p class="clean-para" data-block-idx="${idx}" data-clean-par-id="${escHtml(p.id)}">${escHtml(p.text)}</p>`)
+            .join('');
+          cardObj.lastSig = renderSig;
+          cardObj.hydrated = true;
+        }
+        applyCleanHighlights(pageNum);
       }
 
-      async function renderActivePdfPage() {
-        if (!pdfDocProxy || !currentDoc || currentDoc.file_type !== 'pdf') return;
-        const docId = currentDoc.id;
-        const targetPage = currentPage;
-        const myGen = ++renderGeneration;
-        if (activeRenderTask) {
-          try { activeRenderTask.cancel(); } catch (_) {}
-          activeRenderTask = null;
+      function syncCleanCardsWindow() {
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || !isPdfCleanModeActive()) return;
+        const maxP = currentDoc.page_count || 1;
+        const lo = Math.max(1, currentPage - 4);
+        const hi = Math.min(maxP, currentPage + 4);
+        for (let p = lo; p <= hi; p++) {
+          hydrateCleanPageCard(p, false);
         }
-        if (activeTextLayerTask) {
-          try { activeTextLayerTask.cancel(); } catch (_) {}
-          activeTextLayerTask = null;
+        cleanCardsMap.forEach((_, p) => {
+          if (p < lo || p > hi) hydrateCleanPageCard(p, false);
+        });
+      }
+
+      function renderCleanReadingView(scrollToCurrent = false) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || !cleanContent) return;
+        syncCleanFontUI();
+        const totalPages = Math.max(1, currentDoc.page_count || 1);
+
+        if (cleanCardsMap.size !== totalPages) {
+          if (cleanIntersectionObserver) {
+            try { cleanIntersectionObserver.disconnect(); } catch (_) {}
+            cleanIntersectionObserver = null;
+          }
+          cleanCardsMap.clear();
+          cleanVisibleSet.clear();
+          cleanContent.innerHTML = '';
+
+          const frag = document.createDocumentFragment();
+          for (let p = 1; p <= totalPages; p++) {
+            const cardEl = document.createElement('section');
+            cardEl.className = 'clean-page-card';
+            cardEl.setAttribute('data-page-num', String(p));
+            cardEl.innerHTML = `
+              <div class="clean-page-head">
+                <div class="clean-page-title">
+                  <span>صفحة ${p}</span>
+                  <span class="clean-source-pill" data-clean-badge="${p}">📖 النص النضيف</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="clean-btn clean-ai-btn" data-clean-ai-page="${p}" title="تنضيف أخطاء الاسكانر عبر Groq وتخزينه في SQLite">✨ تنضيف أخطاء الاسكانر</button>
+                  <button type="button" class="clean-btn" data-reocr-page="${p}" title="إعادة قراءة هذه الصفحة بالـ OCR">🔄 إعادة قراءة الصفحة</button>
+                </div>
+              </div>
+              <article class="clean-paper font-ltr" dir="ltr" data-page-num="${p}"></article>
+            `;
+            frag.appendChild(cardEl);
+            cleanCardsMap.set(p, {
+              pageNum: p,
+              cardEl,
+              badgeEl: cardEl.querySelector('[data-clean-badge]'),
+              bodyEl: cardEl.querySelector('.clean-paper'),
+              btnAi: cardEl.querySelector('[data-clean-ai-page]'),
+              btnReocr: cardEl.querySelector('[data-reocr-page]'),
+              hydrated: false,
+              lastSig: '',
+            });
+          }
+          cleanContent.appendChild(frag);
+
+          cleanIntersectionObserver = new IntersectionObserver((entries) => {
+            if (!isPdfCleanModeActive()) return;
+            for (const entry of entries) {
+              const p = parseInt(entry.target.getAttribute('data-page-num'), 10);
+              if (!Number.isFinite(p)) continue;
+              if (entry.isIntersecting) {
+                cleanVisibleSet.add(p);
+                hydrateCleanPageCard(p, false);
+              } else {
+                cleanVisibleSet.delete(p);
+              }
+            }
+            if (cleanVisibleSet.size > 0) {
+              const targetY = readerViewport.scrollTop + Math.min(240, readerViewport.clientHeight * 0.35);
+              let bestP = currentPage;
+              let bestDist = Infinity;
+              cleanVisibleSet.forEach((pg) => {
+                const cObj = cleanCardsMap.get(pg);
+                if (!cObj) return;
+                const el = cObj.cardEl;
+                const mid = el.offsetTop + el.offsetHeight * 0.5;
+                const dist = Math.abs(mid - targetY);
+                if (dist < bestDist) {
+                  bestDist = dist;
+                  bestP = pg;
+                }
+              });
+              if (bestP !== currentPage) {
+                currentPage = bestP;
+                updateNavControlsForPage(currentPage);
+                scheduleSaveDocState(false);
+                if (debouncedCleanOcrTimer) clearTimeout(debouncedCleanOcrTimer);
+                const docIdSnapshot = currentDoc.id;
+                const pgSnapshot = currentPage;
+                debouncedCleanOcrTimer = setTimeout(() => {
+                  runActivePageOcrIfNeeded(docIdSnapshot, pgSnapshot, false);
+                }, 320);
+              }
+            }
+            syncCleanCardsWindow();
+          }, { root: readerViewport, rootMargin: '650px 0px', threshold: [0, 0.1] });
+
+          cleanCardsMap.forEach((cObj) => cleanIntersectionObserver.observe(cObj.cardEl));
         }
 
+        syncCleanCardsWindow();
+        if (cleanSourceBadge) {
+          cleanSourceBadge.textContent = '📖 النص النضيف (بدون بكسلة) • تمرير متصل';
+        }
+        if (scrollToCurrent) {
+          const targetObj = cleanCardsMap.get(currentPage);
+          if (targetObj && targetObj.cardEl) {
+            readerViewport.scrollTop = Math.max(0, targetObj.cardEl.offsetTop - 10);
+          }
+          if (currentDoc) runActivePageOcrIfNeeded(currentDoc.id, currentPage, false);
+        }
+      }
+
+      async function renderSinglePdfSlot(slot, myGen) {
+        if (!pdfDocProxy || !currentDoc || myGen !== renderGeneration || !slot) return;
+        const docId = currentDoc.id;
+        const targetPage = slot.pageNum;
+        const targetKey = `${currentZoom}|${currentInkMode}|${warmPaperEnabled ? 1 : 0}`;
+        if (slot.state === 'rendered' && slot.renderedKey === targetKey) return;
+
+        if (slot.renderTask) {
+          try { slot.renderTask.cancel(); } catch (_) {}
+          slot.renderTask = null;
+        }
+        if (slot.textLayerTask) {
+          try { slot.textLayerTask.cancel(); } catch (_) {}
+          slot.textLayerTask = null;
+        }
+
+        slot.state = 'rendering';
         try {
           const page = await pdfDocProxy.getPage(targetPage);
-          if (myGen !== renderGeneration) return;
+          if (myGen !== renderGeneration || !currentDoc || currentDoc.file_type !== 'pdf') return;
+          if (!pdfActiveObserverSet.has(targetPage) && Math.abs(targetPage - currentPage) > 3) {
+            evictPdfSlot(slot);
+            return;
+          }
 
           const baseViewport = page.getViewport({ scale: 1.0 });
-          const scale = computePdfScaleForPage(baseViewport);
-          currentZoom = scale;
-          updateZoomUI();
-
+          slot.aspectRatio = baseViewport.height / Math.max(1, baseViewport.width);
+          const scale = currentZoom;
           const viewport = page.getViewport({ scale });
-          const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+          const outputScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2.5);
           const scaleStr = String(viewport.scale);
 
-          pdfPageBox.style.width = `${viewport.width}px`;
-          pdfPageBox.style.height = `${viewport.height}px`;
-          pdfPageBox.style.setProperty('--scale-factor', scaleStr);
-          pdfPageBox.style.setProperty('--total-scale-factor', scaleStr);
+          slot.slotEl.style.width = `${Math.round(viewport.width)}px`;
+          slot.slotEl.style.height = `${Math.round(viewport.height)}px`;
+          slot.slotEl.style.setProperty('--scale-factor', scaleStr);
+          slot.slotEl.style.setProperty('--total-scale-factor', scaleStr);
+          slot.slotEl.classList.toggle('warm-paper', warmPaperEnabled);
+          slot.slotEl.classList.toggle('scan-enhanced', currentInkMode !== 'original');
 
-          pdfCanvas.width = Math.floor(viewport.width * dpr);
-          pdfCanvas.height = Math.floor(viewport.height * dpr);
-          pdfCanvas.style.width = `${viewport.width}px`;
-          pdfCanvas.style.height = `${viewport.height}px`;
-          syncScanEnhanceUI();
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.floor(viewport.width * outputScale));
+          canvas.height = Math.max(1, Math.floor(viewport.height * outputScale));
+          canvas.style.width = `${viewport.width}px`;
+          canvas.style.height = `${viewport.height}px`;
 
-          const ctx = pdfCanvas.getContext('2d', { alpha: false });
+          const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
           ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
 
           const renderTask = page.render({
             canvasContext: ctx,
             viewport,
-            transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+            transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined,
           });
-          activeRenderTask = renderTask;
+          slot.renderTask = renderTask;
           await renderTask.promise;
-          if (myGen !== renderGeneration) return;
-          activeRenderTask = null;
-
-          // Build TextLayer & detect whether PDF page has real native text (>= 10 non-whitespace chars)
-          const textContent = await page.getTextContent();
+          slot.renderTask = null;
           if (myGen !== renderGeneration) return;
 
-          const textItems = Array.isArray(textContent.items) ? textContent.items : [];
-          const nativeNonWsChars = textItems
-            .map((it) => (it && typeof it.str === 'string' ? it.str.replace(/\s+/g, '') : ''))
-            .join('').length;
-          const hasNativeText = nativeNonWsChars >= 10;
-          currentPageHasNativeText = hasNativeText;
-          currentNativePageParagraphs = hasNativeText ? extractNativePdfParagraphs(textItems) : [];
+          enhanceScannedCanvasInk(canvas, currentInkMode, warmPaperEnabled);
 
-          pageJumpInput.value = String(targetPage);
-          btnPrevPage.disabled = targetPage <= 1;
-          btnNextPage.disabled = targetPage >= (currentDoc.page_count || 1);
-          readerViewport.scrollTop = 0;
+          if (slot.wrapperEl) {
+            slot.wrapperEl.querySelectorAll('canvas').forEach((c) => {
+              c.width = 0;
+              c.height = 0;
+            });
+            slot.wrapperEl.innerHTML = '';
+            slot.wrapperEl.appendChild(canvas);
+          }
+          slot.slotEl.classList.remove('slot-idle');
+          slot.viewport = viewport;
+          slot.renderedKey = targetKey;
+          slot.state = 'rendered';
 
-          if (hasNativeText) {
-            scannedPageBanner.classList.add('hidden');
-            if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
+          const meta = await ensurePageTextMetaLoaded(targetPage);
+          if (myGen !== renderGeneration) return;
 
-            const parts = [];
-            for (const it of textItems) {
-              if (!it || typeof it.str !== 'string') continue;
-              parts.push(it.str);
-              parts.push(it.hasEOL ? '\n' : ' ');
-            }
-            currentPagePlainText = parts.join('').replace(/[ \t]+/g, ' ').replace(/\n+/g, '\n').trim();
-
-            resetTextLayerSelectionTrap();
-            pdfTextLayer.innerHTML = '';
-            pdfEndOfContentEl = null;
-            pdfTextLayer.style.setProperty('--scale-factor', scaleStr);
-            pdfTextLayer.style.setProperty('--total-scale-factor', scaleStr);
+          if (meta.hasNativeText && meta.textContent) {
+            if (activeSelectionTextLayerEl === slot.textLayerEl) resetTextLayerSelectionTrap();
+            slot.textLayerEl.innerHTML = '';
+            slot.endOfContentEl = null;
+            slot.textLayerEl.style.setProperty('--scale-factor', scaleStr);
+            slot.textLayerEl.style.setProperty('--total-scale-factor', scaleStr);
 
             const lib = await ensurePdfJsLoaded();
             const tlTask = new lib.TextLayer({
-              textContentSource: textContent,
-              container: pdfTextLayer,
+              textContentSource: meta.textContent,
+              container: slot.textLayerEl,
               viewport,
             });
-            activeTextLayerTask = tlTask;
+            slot.textLayerTask = tlTask;
             await tlTask.render();
+            slot.textLayerTask = null;
             if (myGen !== renderGeneration) return;
-            activeTextLayerTask = null;
 
-            pdfTextLayer.style.width = `${viewport.width}px`;
-            pdfTextLayer.style.height = `${viewport.height}px`;
-
+            slot.textLayerEl.style.width = `${viewport.width}px`;
+            slot.textLayerEl.style.height = `${viewport.height}px`;
             const endOfContent = document.createElement('div');
             endOfContent.className = 'endOfContent';
-            pdfTextLayer.appendChild(endOfContent);
-            pdfEndOfContentEl = endOfContent;
-
-            renderPdfPageHighlights();
-            if (readerViewMode === 'clean') renderCleanReadingView();
+            slot.textLayerEl.appendChild(endOfContent);
+            slot.endOfContentEl = endOfContent;
           } else {
-            // Scanned PDF Page -> automatic on-demand German OCR (0ms if cached)
-            resetTextLayerSelectionTrap();
-            pdfTextLayer.innerHTML = '';
-            pdfTextLayer.style.width = `${viewport.width}px`;
-            pdfTextLayer.style.height = `${viewport.height}px`;
-            const endOfContent = document.createElement('div');
-            endOfContent.className = 'endOfContent';
-            pdfTextLayer.appendChild(endOfContent);
-            pdfEndOfContentEl = endOfContent;
-            currentPagePlainText = '';
-            renderPdfPageHighlights();
-
-            const cacheKey = `${docId}:${targetPage}`;
-            let ocrEntry = ocrPageCache.get(cacheKey);
-            if (!ocrEntry) {
-              try {
-                const probe = await fetchCachedPageOcr(docId, targetPage);
-                if (myGen !== renderGeneration) return;
-                if (probe.cached) {
-                  ocrEntry = probe;
-                  ocrPageCache.set(cacheKey, probe);
-                } else if (!probe.tesseract_ready) {
-                  ocrPageCache.set(cacheKey, probe);
-                  if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
-                  scannedPageBanner.textContent = `⚠️ هذه الصفحة صورة بدون طبقة نصية (اسكانر) — ${probe.missing_reason_ar || 'محرك Tesseract OCR غير مثبت.'}`;
-                  scannedPageBanner.classList.remove('hidden');
-                  if (readerViewMode === 'clean') renderCleanReadingView();
-                  return;
-                } else {
-                  scannedPageBanner.classList.add('hidden');
-                  if (ocrStatusPill && ocrStatusText) {
-                    ocrStatusText.textContent = '🔍 جاري قراءة نص الصفحة (OCR)...';
-                    ocrStatusPill.classList.remove('hidden');
-                  }
-                  if (readerViewMode === 'clean') {
-                    cleanContent.innerHTML = '<div style="color:#4338ca; font-family:\'Cairo\',sans-serif; direction:rtl; text-align:center; padding:28px 12px; font-weight:800;">🔍 جاري قراءة نص الصفحة (OCR) تلقائياً...</div>';
-                  }
-                  const runRes = await runSinglePageOcrRequest(docId, targetPage, false);
-                  if (myGen !== renderGeneration) return;
-                  ocrEntry = { ...runRes, tesseract_ready: true, has_deu_traineddata: true };
-                }
-              } catch (ocrErr) {
-                if (myGen !== renderGeneration) return;
-                if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
-                scannedPageBanner.textContent = `⚠️ هذه الصفحة صورة بدون طبقة نصية — ${ocrErr.message || 'تعذر تشغيل OCR'}`;
-                scannedPageBanner.classList.remove('hidden');
-                if (readerViewMode === 'clean') renderCleanReadingView();
-                return;
-              }
+            const cachedOcr = ocrPageCache.get(`${docId}:${targetPage}`);
+            if (cachedOcr) {
+              renderOcrTextOverlay(cachedOcr, viewport, slot);
+            } else {
+              if (activeSelectionTextLayerEl === slot.textLayerEl) resetTextLayerSelectionTrap();
+              slot.textLayerEl.innerHTML = '';
+              slot.textLayerEl.style.width = `${viewport.width}px`;
+              slot.textLayerEl.style.height = `${viewport.height}px`;
+              const endOfContent = document.createElement('div');
+              endOfContent.className = 'endOfContent';
+              slot.textLayerEl.appendChild(endOfContent);
+              slot.endOfContentEl = endOfContent;
             }
+          }
 
-            if (myGen !== renderGeneration) return;
-            if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
-            scannedPageBanner.classList.add('hidden');
-            renderOcrTextOverlay(ocrEntry, viewport);
-            renderPdfPageHighlights();
-            if (readerViewMode === 'clean') renderCleanReadingView();
-            quietPrewarmNextPage(docId, targetPage + 1);
+          renderPdfPageHighlights(null, targetPage);
+          if (targetPage === currentPage && !isPdfCleanModeActive()) {
+            scheduleActivePageOcrCheck(docId, targetPage);
           }
         } catch (err) {
-          if (err && (err.name === 'RenderingCancelledException' || err.name === 'AbortException')) return;
-          console.warn('PDF page render error:', err);
+          slot.renderTask = null;
+          slot.textLayerTask = null;
+          if (err && (err.name === 'RenderingCancelledException' || err.name === 'AbortException')) {
+            if (slot.state === 'rendering') slot.state = 'idle';
+            return;
+          }
+          slot.state = 'idle';
+          console.warn(`PDF page ${targetPage} render error:`, err);
         }
       }
 
-      async function goToPdfPage(targetPage) {
+      async function pumpPdfRenderQueue() {
+        if (pdfRenderPumpRunning) return;
+        pdfRenderPumpRunning = true;
+        try {
+          while (pdfDocProxy && currentDoc && currentDoc.file_type === 'pdf') {
+            const myGen = renderGeneration;
+            const targetKey = `${currentZoom}|${currentInkMode}|${warmPaperEnabled ? 1 : 0}`;
+            const candidates = [];
+
+            pageSlotsMap.forEach((slot) => {
+              const dist = Math.abs(slot.pageNum - currentPage);
+              const inWindow = pdfActiveObserverSet.has(slot.pageNum) || dist <= 2;
+              const outOfEvictWindow = dist > 3 && !pdfActiveObserverSet.has(slot.pageNum);
+              if (outOfEvictWindow && slot.state !== 'idle') {
+                evictPdfSlot(slot);
+                return;
+              }
+              if (inWindow && (slot.state === 'idle' || (slot.state === 'rendered' && slot.renderedKey !== targetKey))) {
+                candidates.push({ slot, dist });
+              }
+            });
+
+            if (candidates.length === 0) break;
+            candidates.sort((a, b) => a.dist - b.dist || a.slot.pageNum - b.slot.pageNum);
+            await renderSinglePdfSlot(candidates[0].slot, myGen);
+            if (myGen !== renderGeneration) break;
+          }
+        } finally {
+          pdfRenderPumpRunning = false;
+        }
+      }
+
+      function schedulePdfRenderPump() {
+        if (!pdfRenderPumpRunning) {
+          pumpPdfRenderQueue();
+        }
+      }
+
+      function syncCurrentPdfPageFromScroll() {
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || isPdfCleanModeActive() || pageSlotsMap.size === 0) return;
+        const targetY = readerViewport.scrollTop + Math.min(260, (readerViewport.clientHeight || 600) * 0.35);
+        let bestPage = currentPage;
+        let bestDist = Infinity;
+
+        const searchSet = pdfActiveObserverSet.size > 0
+          ? Array.from(pdfActiveObserverSet)
+          : Array.from(pageSlotsMap.keys()).slice(Math.max(0, currentPage - 5), currentPage + 5);
+
+        for (const p of searchSet) {
+          const slot = pageSlotsMap.get(p);
+          if (!slot || !slot.slotEl) continue;
+          const top = slot.slotEl.offsetTop;
+          const h = slot.slotEl.offsetHeight || 1;
+          const mid = top + h * 0.5;
+          const dist = (targetY >= top && targetY <= top + h) ? Math.abs(mid - targetY) * 0.4 : Math.abs(mid - targetY);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestPage = p;
+          }
+        }
+
+        if (bestPage !== currentPage) {
+          currentPage = bestPage;
+          updateNavControlsForPage(currentPage);
+          scheduleSaveDocState(false);
+          scheduleActivePageOcrCheck(currentDoc.id, currentPage);
+        }
+      }
+
+      async function buildPdfPageSlots(initialScrollPage = currentPage) {
+        if (!pdfDocProxy || !currentDoc || currentDoc.file_type !== 'pdf') return;
+        renderGeneration += 1;
+        const myGen = renderGeneration;
+        if (pdfIntersectionObserver) {
+          try { pdfIntersectionObserver.disconnect(); } catch (_) {}
+          pdfIntersectionObserver = null;
+        }
+        pageSlotsMap.forEach((slot) => evictPdfSlot(slot, true));
+        pageSlotsMap.clear();
+        pdfActiveObserverSet.clear();
+        pdfViewerRoot.innerHTML = '';
+
+        const totalPages = Math.max(1, pdfDocProxy.numPages || currentDoc.page_count || 1);
+        const firstPage = await pdfDocProxy.getPage(1);
+        if (myGen !== renderGeneration) return;
+        const baseViewport = firstPage.getViewport({ scale: 1.0 });
+        pdfDefaultBaseWidth = baseViewport.width || 595;
+        pdfDefaultBaseHeight = baseViewport.height || 842;
+
+        const scale = computePdfScaleForPage(baseViewport);
+        currentZoom = scale;
+        updateZoomUI();
+
+        const defW = Math.round(pdfDefaultBaseWidth * scale);
+        const defH = Math.round(pdfDefaultBaseHeight * scale);
+        const defaultAspect = pdfDefaultBaseHeight / Math.max(1, pdfDefaultBaseWidth);
+
+        const frag = document.createDocumentFragment();
+        for (let p = 1; p <= totalPages; p++) {
+          const slotEl = document.createElement('div');
+          slotEl.className = `page pdf-page-slot slot-idle${warmPaperEnabled ? ' warm-paper' : ''}${currentInkMode !== 'original' ? ' scan-enhanced' : ''}`;
+          slotEl.setAttribute('data-page-num', String(p));
+          slotEl.setAttribute('dir', 'ltr');
+          slotEl.style.width = `${defW}px`;
+          slotEl.style.height = `${defH}px`;
+          slotEl.innerHTML = `
+            <div class="pdf-page-slot-badge">صفحة ${p}</div>
+            <div class="pdf-slot-placeholder-msg">صفحة ${p}</div>
+            <div class="canvasWrapper"></div>
+            <div class="highlight-layer"></div>
+            <div class="textLayer" dir="ltr"></div>
+          `;
+          frag.appendChild(slotEl);
+          pageSlotsMap.set(p, {
+            pageNum: p,
+            slotEl,
+            wrapperEl: slotEl.querySelector('.canvasWrapper'),
+            hlLayerEl: slotEl.querySelector('.highlight-layer'),
+            textLayerEl: slotEl.querySelector('.textLayer'),
+            endOfContentEl: null,
+            state: 'idle',
+            renderTask: null,
+            textLayerTask: null,
+            aspectRatio: defaultAspect,
+            renderedKey: '',
+            viewport: null,
+          });
+        }
+        pdfViewerRoot.appendChild(frag);
+        updateNavControlsForPage(initialScrollPage);
+
+        const targetSlot = pageSlotsMap.get(initialScrollPage);
+        if (targetSlot && targetSlot.slotEl && !isPdfCleanModeActive()) {
+          readerViewport.scrollTop = Math.max(0, targetSlot.slotEl.offsetTop - 12);
+        }
+
+        pdfActiveObserverSet.add(initialScrollPage);
+        if (initialScrollPage > 1) pdfActiveObserverSet.add(initialScrollPage - 1);
+        if (initialScrollPage < totalPages) pdfActiveObserverSet.add(initialScrollPage + 1);
+
+        pdfIntersectionObserver = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            const p = parseInt(entry.target.getAttribute('data-page-num'), 10);
+            if (!Number.isFinite(p)) continue;
+            if (entry.isIntersecting) pdfActiveObserverSet.add(p);
+            else pdfActiveObserverSet.delete(p);
+          }
+          syncCurrentPdfPageFromScroll();
+          schedulePdfRenderPump();
+        }, { root: readerViewport, rootMargin: '900px 0px', threshold: [0, 0.05] });
+
+        pageSlotsMap.forEach((slot) => pdfIntersectionObserver.observe(slot.slotEl));
+        schedulePdfRenderPump();
+        if (!isPdfCleanModeActive()) {
+          scheduleActivePageOcrCheck(currentDoc.id, initialScrollPage);
+        }
+      }
+
+      function applyPdfZoomChange(newZoom, isFitWidth = false, skipHeavyRender = false) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || pageSlotsMap.size === 0) return;
+        const activeSlot = pageSlotsMap.get(currentPage);
+        let ratioInSlot = 0.2;
+        if (activeSlot && activeSlot.slotEl && activeSlot.slotEl.offsetHeight > 0) {
+          const vpCenter = readerViewport.scrollTop + (readerViewport.clientHeight || 600) * 0.35;
+          ratioInSlot = Math.max(0, Math.min(1, (vpCenter - activeSlot.slotEl.offsetTop) / activeSlot.slotEl.offsetHeight));
+        }
+
+        fitWidthActive = isFitWidth;
+        if (isFitWidth) {
+          currentZoom = computePdfScaleForPage({ width: pdfDefaultBaseWidth, height: pdfDefaultBaseHeight });
+        } else {
+          currentZoom = Math.max(0.5, Math.min(2.5, Math.round(newZoom * 100) / 100));
+        }
+        updateZoomUI();
+
+        pageSlotsMap.forEach((slot) => {
+          const w = Math.round(pdfDefaultBaseWidth * currentZoom);
+          const h = Math.round(w * (slot.aspectRatio || (pdfDefaultBaseHeight / Math.max(1, pdfDefaultBaseWidth))));
+          slot.slotEl.style.width = `${w}px`;
+          slot.slotEl.style.height = `${h}px`;
+          slot.renderedKey = '';
+          const cv = slot.wrapperEl && slot.wrapperEl.querySelector('canvas');
+          if (cv) {
+            cv.style.width = `${w}px`;
+            cv.style.height = `${h}px`;
+          }
+          if (slot.textLayerEl) {
+            slot.textLayerEl.style.width = `${w}px`;
+            slot.textLayerEl.style.height = `${h}px`;
+          }
+        });
+
+        if (activeSlot && activeSlot.slotEl) {
+          const newScrollTop = activeSlot.slotEl.offsetTop + ratioInSlot * activeSlot.slotEl.offsetHeight - (readerViewport.clientHeight || 600) * 0.35;
+          readerViewport.scrollTop = Math.max(0, newScrollTop);
+        }
+
+        if (!skipHeavyRender) {
+          renderGeneration += 1;
+          schedulePdfRenderPump();
+        }
+      }
+
+      async function renderActivePdfPage() {
+        if (!pdfDocProxy || !currentDoc || currentDoc.file_type !== 'pdf') return;
+        const slot = pageSlotsMap.get(currentPage);
+        if (slot) slot.renderedKey = '';
+        renderGeneration += 1;
+        pdfActiveObserverSet.add(currentPage);
+        schedulePdfRenderPump();
+        scheduleActivePageOcrCheck(currentDoc.id, currentPage);
+      }
+
+      async function goToPdfPage(targetPage, instant = false) {
         if (!currentDoc || currentDoc.file_type !== 'pdf') return;
         const maxP = currentDoc.page_count || 1;
         const clamped = Math.max(1, Math.min(maxP, parseInt(targetPage, 10) || 1));
         currentPage = clamped;
+        updateNavControlsForPage(clamped);
         closePopover();
-        await renderActivePdfPage();
-        scheduleSaveDocState();
+
+        if (isPdfCleanModeActive()) {
+          renderCleanReadingView(false);
+          const cardObj = cleanCardsMap.get(clamped);
+          if (cardObj && cardObj.cardEl) {
+            cardObj.cardEl.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', block: 'start' });
+          }
+          syncCleanCardsWindow();
+          scheduleActivePageOcrCheck(currentDoc.id, clamped);
+        } else {
+          const slot = pageSlotsMap.get(clamped);
+          if (slot && slot.slotEl) {
+            const targetTop = Math.max(0, slot.slotEl.offsetTop - 10);
+            if (instant) {
+              readerViewport.scrollTop = targetTop;
+            } else {
+              readerViewport.scrollTo({ top: targetTop, behavior: 'smooth' });
+            }
+            pdfActiveObserverSet.add(clamped);
+            schedulePdfRenderPump();
+            scheduleActivePageOcrCheck(currentDoc.id, clamped);
+          }
+        }
+        scheduleSaveDocState(false);
       }
 
       // ======================================================================
@@ -2611,19 +3630,29 @@
         applyHighlightsToLeafBlocks(blocks, highlightsList);
       }
 
-      function applyCleanHighlights() {
+      function applyCleanHighlights(targetPage = null) {
         if (!currentDoc || currentDoc.file_type !== 'pdf' || !cleanContent) return;
-        cleanContent.querySelectorAll('mark.docx-hl').forEach((m) => {
-          const parent = m.parentNode;
-          if (!parent) return;
-          while (m.firstChild) parent.insertBefore(m.firstChild, m);
-          parent.removeChild(m);
-          parent.normalize();
-        });
-        const blocks = indexLeafBlocksIn(cleanContent);
-        if (blocks.length === 0) return;
-        const pageHls = highlightsList.filter((h) => Number(h.page_num) === Number(currentPage));
-        applyHighlightsToLeafBlocks(blocks, pageHls);
+        const pages = targetPage != null
+          ? [Number(targetPage)]
+          : Array.from(cleanCardsMap.keys());
+        for (const pg of pages) {
+          const cardObj = cleanCardsMap.get(pg);
+          if (!cardObj || !cardObj.bodyEl || !cardObj.hydrated) continue;
+          const bodyEl = cardObj.bodyEl;
+          bodyEl.querySelectorAll('mark.docx-hl').forEach((m) => {
+            const parent = m.parentNode;
+            if (!parent) return;
+            while (m.firstChild) parent.insertBefore(m.firstChild, m);
+            parent.removeChild(m);
+            parent.normalize();
+          });
+          const blocks = indexLeafBlocksIn(bodyEl);
+          if (blocks.length === 0) continue;
+          const pageHls = highlightsList.filter((h) => Number(h.page_num) === Number(pg));
+          if (pageHls.length > 0) {
+            applyHighlightsToLeafBlocks(blocks, pageHls);
+          }
+        }
       }
 
       function renderDocxDocument() {
@@ -2635,15 +3664,41 @@
       // PDF Highlights Rendering & Normalized Coords
       // ======================================================================
 
+      function getPdfSlotContextFromNode(node) {
+        if (!node) return null;
+        const el = node.nodeType === 3 ? node.parentElement : node;
+        if (!el || !el.closest) return null;
+        const slotEl = el.closest('.pdf-page-slot[data-page-num]');
+        if (!slotEl) return null;
+        const pg = parseInt(slotEl.getAttribute('data-page-num'), 10);
+        const slot = pageSlotsMap.get(pg);
+        return slot || null;
+      }
+
+      function getPdfSlotFromPoint(clientX, clientY) {
+        if (!pdfViewerRoot) return null;
+        const el = document.elementFromPoint(clientX, clientY);
+        const fromEl = getPdfSlotContextFromNode(el);
+        if (fromEl) return fromEl;
+        for (const slot of pageSlotsMap.values()) {
+          if (!slot || !slot.slotEl || slot.state === 'idle') continue;
+          const r = slot.slotEl.getBoundingClientRect();
+          if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+            return slot;
+          }
+        }
+        return null;
+      }
+
       function _extractPageRectList(hl) {
         if (Array.isArray(hl.rects)) return hl.rects;
         if (hl.rects && Array.isArray(hl.rects.page_rects)) return hl.rects.page_rects;
         return [];
       }
 
-      function matchOcrPageRectsForPhrase(phrase) {
+      function matchOcrPageRectsForPhrase(phrase, targetPage = currentPage) {
         if (!currentDoc || currentDoc.file_type !== 'pdf') return [];
-        const entry = ocrPageCache.get(`${currentDoc.id}:${currentPage}`);
+        const entry = ocrPageCache.get(`${currentDoc.id}:${Number(targetPage || currentPage)}`);
         const words = entry && Array.isArray(entry.words) ? entry.words : [];
         if (words.length === 0) return [];
         const normTok = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -2672,22 +3727,28 @@
         return [];
       }
 
-      function renderPdfPageHighlights(flashId = null) {
+      function renderPdfPageHighlights(flashId = null, targetPage = null) {
         if (!currentDoc || currentDoc.file_type !== 'pdf') return;
-        pdfHighlightLayer.innerHTML = '';
-        const pageHls = highlightsList.filter((h) => Number(h.page_num) === Number(currentPage));
-        for (const hl of pageHls) {
-          const rects = _extractPageRectList(hl);
-          for (const r of rects) {
-            if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
-            const div = document.createElement('div');
-            div.className = `hl-rect hl-${hl.color || 'yellow'}${flashId && Number(hl.id) === Number(flashId) ? ' hl-flash' : ''}`;
-            div.setAttribute('data-hl-id', String(hl.id));
-            div.style.left = `${(r.x * 100).toFixed(4)}%`;
-            div.style.top = `${(r.y * 100).toFixed(4)}%`;
-            div.style.width = `${(r.w * 100).toFixed(4)}%`;
-            div.style.height = `${(r.h * 100).toFixed(4)}%`;
-            pdfHighlightLayer.appendChild(div);
+        const slotsToUpdate = targetPage != null
+          ? [pageSlotsMap.get(Number(targetPage))].filter(Boolean)
+          : Array.from(pageSlotsMap.values()).filter((s) => s && s.state === 'rendered');
+        for (const slot of slotsToUpdate) {
+          if (!slot.hlLayerEl) continue;
+          slot.hlLayerEl.innerHTML = '';
+          const pageHls = highlightsList.filter((h) => Number(h.page_num) === Number(slot.pageNum));
+          for (const hl of pageHls) {
+            const rects = _extractPageRectList(hl);
+            for (const r of rects) {
+              if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
+              const div = document.createElement('div');
+              div.className = `hl-rect hl-${hl.color || 'yellow'}${flashId && Number(hl.id) === Number(flashId) ? ' hl-flash' : ''}`;
+              div.setAttribute('data-hl-id', String(hl.id));
+              div.style.left = `${(r.x * 100).toFixed(4)}%`;
+              div.style.top = `${(r.y * 100).toFixed(4)}%`;
+              div.style.width = `${(r.w * 100).toFixed(4)}%`;
+              div.style.height = `${(r.h * 100).toFixed(4)}%`;
+              slot.hlLayerEl.appendChild(div);
+            }
           }
         }
       }
@@ -2725,8 +3786,10 @@
         }));
       }
 
-      function extractNormalizedPdfRectsFromRange(range) {
-        const boxRect = pdfPageBox.getBoundingClientRect();
+      function extractNormalizedPdfRectsFromRange(range, explicitSlot = null) {
+        const slot = explicitSlot || getPdfSlotContextFromNode(range && range.startContainer) || pageSlotsMap.get(currentPage);
+        if (!slot || !slot.slotEl) return [];
+        const boxRect = slot.slotEl.getBoundingClientRect();
         if (!boxRect || boxRect.width <= 0 || boxRect.height <= 0) return [];
         const rawRects = Array.from(range.getClientRects());
         const norm = [];
@@ -2760,12 +3823,12 @@
         return total;
       }
 
-      function extractBlockAnchorFromRange(range, selectedText, containerEl = docxContent, anchorType = 'docx') {
+      function extractBlockAnchorFromRange(range, selectedText, containerEl = docxContent, anchorType = 'docx', targetPage = currentPage) {
         const startEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
         const endEl = range.endContainer.nodeType === 3 ? range.endContainer.parentElement : range.endContainer;
         const startBlk = startEl && startEl.closest('[data-block-idx]');
         const endBlk = endEl && endEl.closest('[data-block-idx]');
-        const pageRects = anchorType === 'clean_ocr' ? matchOcrPageRectsForPhrase(selectedText) : undefined;
+        const pageRects = anchorType === 'clean_ocr' ? matchOcrPageRectsForPhrase(selectedText, targetPage) : undefined;
         if (!startBlk || !endBlk) {
           const res = { type: anchorType, quote: selectedText };
           if (pageRects && pageRects.length > 0) res.page_rects = pageRects;
@@ -2888,8 +3951,8 @@
         const created = await res.json();
         highlightsList.push(created);
         if (currentDoc.file_type === 'pdf') {
-          renderPdfPageHighlights(created.id);
-          if (isPdfCleanModeActive()) applyCleanHighlights();
+          renderPdfPageHighlights(created.id, created.page_num);
+          if (isPdfCleanModeActive()) applyCleanHighlights(created.page_num);
         } else {
           applyDocxHighlights();
         }
@@ -2908,8 +3971,8 @@
         const idx = highlightsList.findIndex((x) => Number(x.id) === Number(hlId));
         if (idx >= 0) highlightsList[idx] = updated;
         if (currentDoc && currentDoc.file_type === 'pdf') {
-          renderPdfPageHighlights(hlId);
-          if (isPdfCleanModeActive()) applyCleanHighlights();
+          renderPdfPageHighlights(hlId, updated.page_num);
+          if (isPdfCleanModeActive()) applyCleanHighlights(updated.page_num);
         } else {
           applyDocxHighlights();
         }
@@ -2921,12 +3984,14 @@
       }
 
       async function removeHighlight(hlId) {
+        const targetHl = highlightsList.find((x) => Number(x.id) === Number(hlId));
         const res = await fetch(`/api/reader/highlights/${hlId}`, { method: 'DELETE' });
         if (!res.ok) return;
         highlightsList = highlightsList.filter((x) => Number(x.id) !== Number(hlId));
         if (currentDoc && currentDoc.file_type === 'pdf') {
-          renderPdfPageHighlights();
-          if (isPdfCleanModeActive()) applyCleanHighlights();
+          const pg = targetHl ? targetHl.page_num : currentPage;
+          renderPdfPageHighlights(null, pg);
+          if (isPdfCleanModeActive()) applyCleanHighlights(pg);
         } else {
           applyDocxHighlights();
         }
@@ -2941,20 +4006,24 @@
         const hl = highlightsList.find((x) => Number(x.id) === Number(hlId));
         if (!hl || !currentDoc) return;
         if (currentDoc.file_type === 'pdf') {
-          if (Number(currentPage) !== Number(hl.page_num)) {
-            await goToPdfPage(hl.page_num);
-          }
+          const pg = Number(hl.page_num || 1);
+          await goToPdfPage(pg, true);
           if (isPdfCleanModeActive()) {
-            applyCleanHighlights();
-            const markEl = cleanContent.querySelector(`mark[data-hl-id="${hl.id}"]`);
+            hydrateCleanPageCard(pg, true);
+            const cardObj = cleanCardsMap.get(pg);
+            const markEl = cardObj && cardObj.bodyEl ? cardObj.bodyEl.querySelector(`mark[data-hl-id="${hl.id}"]`) : null;
             if (markEl) {
               markEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
               markEl.classList.add('hl-flash');
               setTimeout(() => markEl.classList.remove('hl-flash'), 1600);
             }
           } else {
-            renderPdfPageHighlights(hl.id);
-            const rectEl = pdfHighlightLayer.querySelector(`[data-hl-id="${hl.id}"]`);
+            const slot = pageSlotsMap.get(pg);
+            if (slot && slot.state !== 'rendered') {
+              await renderSinglePdfSlot(slot, renderGeneration);
+            }
+            renderPdfPageHighlights(hl.id, pg);
+            const rectEl = slot && slot.hlLayerEl ? slot.hlLayerEl.querySelector(`[data-hl-id="${hl.id}"]`) : null;
             if (rectEl) rectEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
         } else {
@@ -3051,7 +4120,8 @@
 
         // If PDF.js split one German word across touching spans, merge adjacent letter fragments
         let mergedWord = word;
-        if (currentDoc && currentDoc.file_type === 'pdf' && caret.node.parentElement && caret.node.parentElement.closest('#pdf-text-layer')) {
+        const textLayerAncestor = caret.node.parentElement && caret.node.parentElement.closest('.textLayer');
+        if (currentDoc && currentDoc.file_type === 'pdf' && textLayerAncestor) {
           const curSpan = caret.node.parentElement;
           let curRect = curSpan.getBoundingClientRect();
           if (start === 0) {
@@ -3096,6 +4166,12 @@
           mergedWord = mergedWord.replace(/^-+|-+$/g, '').trim() || word;
         }
 
+        const slotCtx = getPdfSlotContextFromNode(caret.node);
+        const cleanCardEl = caret.node.parentElement && caret.node.parentElement.closest('.clean-page-card[data-page-num]');
+        const inferredPage = slotCtx
+          ? slotCtx.pageNum
+          : (cleanCardEl ? parseInt(cleanCardEl.getAttribute('data-page-num'), 10) : currentPage);
+
         let contextSentence = mergedWord;
         if (rootEl === docxContent || rootEl === cleanContent) {
           const blk = caret.node.parentElement && caret.node.parentElement.closest('[data-block-idx]');
@@ -3104,11 +4180,13 @@
         } else {
           const spanEl = caret.node.parentElement;
           const spanText = (spanEl && spanEl.textContent) || '';
-          contextSentence = extractSentenceFromText(currentPagePlainText || spanText, mergedWord);
+          const pText = getPagePlainText(inferredPage);
+          contextSentence = extractSentenceFromText(pText || spanText, mergedWord);
         }
 
         return {
           word: mergedWord,
+          pageNum: inferredPage,
           wordRange,
           anchorRect: wordRange.getBoundingClientRect() || wRect,
           contextSentence,
@@ -3386,6 +4464,7 @@
         const snap = {
           mode: 'word',
           word: wordInfo.word,
+          pageNum: wordInfo.pageNum || currentPage,
           wordRange: wordInfo.wordRange,
           anchorRect: wordInfo.anchorRect,
           contextSentence: wordInfo.contextSentence,
@@ -3404,18 +4483,20 @@
 
       function hitTestPdfHighlight(clientX, clientY) {
         if (!currentDoc || currentDoc.file_type !== 'pdf') return null;
-        const boxRect = pdfPageBox.getBoundingClientRect();
+        const slot = getPdfSlotFromPoint(clientX, clientY);
+        if (!slot || !slot.slotEl) return null;
+        const boxRect = slot.slotEl.getBoundingClientRect();
         if (!boxRect || boxRect.width <= 0 || boxRect.height <= 0) return null;
         const nx = (clientX - boxRect.left) / boxRect.width;
         const ny = (clientY - boxRect.top) / boxRect.height;
         if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return null;
-        const pageHls = highlightsList.filter((h) => Number(h.page_num) === Number(currentPage));
+        const pageHls = highlightsList.filter((h) => Number(h.page_num) === Number(slot.pageNum));
         for (let i = pageHls.length - 1; i >= 0; i--) {
           const hl = pageHls[i];
-          const rects = Array.isArray(hl.rects) ? hl.rects : [];
+          const rects = _extractPageRectList(hl);
           for (const r of rects) {
             if (nx >= r.x && nx <= r.x + r.w && ny >= r.y && ny <= r.y + r.h) {
-              const domRectEl = pdfHighlightLayer.querySelector(`[data-hl-id="${hl.id}"]`);
+              const domRectEl = slot.hlLayerEl ? slot.hlLayerEl.querySelector(`[data-hl-id="${hl.id}"]`) : null;
               return {
                 hl,
                 anchorRect: domRectEl ? domRectEl.getBoundingClientRect() : {
@@ -3444,32 +4525,35 @@
       }
 
       // ======================================================================
-      // Official PDF.js .endOfContent Selection Trap & Click Handlers
+      // Official PDF.js .endOfContent Selection Trap & Click Handlers (Per-Page Isolated)
       // ======================================================================
 
-      function isValidPdfSelectionNode(node) {
-        if (!node || !pdfTextLayer || !pdfTextLayer.contains(node)) return false;
-        if (node === pdfTextLayer) return false;
-        if (pdfEndOfContentEl && (node === pdfEndOfContentEl || pdfEndOfContentEl.contains(node))) return false;
+      function isValidPdfSelectionNode(node, layerEl = activeSelectionTextLayerEl) {
+        if (!node || !layerEl || !layerEl.contains(node)) return false;
+        if (node === layerEl) return false;
+        const eocEl = activeSelectionEndOfContentEl || layerEl.querySelector('.endOfContent');
+        if (eocEl && (node === eocEl || eocEl.contains(node))) return false;
         return true;
       }
 
-      function isEmptyTextLayerSpaceTarget(target) {
-        if (!target || !pdfTextLayer) return false;
-        if (target === pdfTextLayer) return true;
-        if (pdfEndOfContentEl && (target === pdfEndOfContentEl || pdfEndOfContentEl.contains(target))) return true;
+      function isEmptyTextLayerSpaceTarget(target, layerEl = activeSelectionTextLayerEl) {
+        if (!target || !layerEl) return false;
+        if (target === layerEl) return true;
+        const eocEl = activeSelectionEndOfContentEl || layerEl.querySelector('.endOfContent');
+        if (eocEl && (target === eocEl || eocEl.contains(target))) return true;
         if (target.classList && (target.classList.contains('endOfContent') || target.classList.contains('markedContent'))) {
           return true;
         }
         return false;
       }
 
-      function getDirectTextLayerChild(node) {
+      function getDirectTextLayerChild(node, layerEl = activeSelectionTextLayerEl) {
+        if (!layerEl) return null;
         let cur = node;
-        while (cur && cur.parentNode !== pdfTextLayer) {
+        while (cur && cur.parentNode !== layerEl) {
           cur = cur.parentNode;
         }
-        return cur && cur.parentNode === pdfTextLayer ? cur : null;
+        return cur && cur.parentNode === layerEl ? cur : null;
       }
 
       function isDomPointBefore(nodeA, offsetA, nodeB, offsetB) {
@@ -3485,29 +4569,44 @@
         emptySpacePdfPointerDown = false;
         lastPdfMouseDownDetail = 1;
         lastValidPdfSelection = null;
-        if (pdfTextLayer) {
-          pdfTextLayer.classList.remove('selecting');
-          if (pdfEndOfContentEl) {
-            pdfEndOfContentEl.classList.remove('active');
-            if (pdfEndOfContentEl.parentNode === pdfTextLayer && pdfTextLayer.lastElementChild !== pdfEndOfContentEl) {
-              pdfTextLayer.appendChild(pdfEndOfContentEl);
+        if (activeSelectionTextLayerEl) {
+          activeSelectionTextLayerEl.classList.remove('selecting');
+          if (activeSelectionEndOfContentEl) {
+            activeSelectionEndOfContentEl.classList.remove('active');
+            if (
+              activeSelectionEndOfContentEl.parentNode === activeSelectionTextLayerEl &&
+              activeSelectionTextLayerEl.lastElementChild !== activeSelectionEndOfContentEl
+            ) {
+              activeSelectionTextLayerEl.appendChild(activeSelectionEndOfContentEl);
             }
           }
         }
+        activeSelectionTextLayerEl = null;
+        activeSelectionEndOfContentEl = null;
       }
 
       function handlePdfTextLayerDown(e) {
-        if (!currentDoc || currentDoc.file_type !== 'pdf' || !pdfTextLayer) return;
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || isPdfCleanModeActive()) return;
         if (e.button !== undefined && e.button !== 0) return;
 
-        if (!pdfEndOfContentEl || pdfEndOfContentEl.parentNode !== pdfTextLayer) {
-          const eoc = document.createElement('div');
-          eoc.className = 'endOfContent';
-          pdfTextLayer.appendChild(eoc);
-          pdfEndOfContentEl = eoc;
-        }
+        const targetEl = e.target && e.target.nodeType === 3 ? e.target.parentElement : e.target;
+        const layerEl = targetEl && targetEl.closest ? targetEl.closest('.textLayer') : null;
+        if (!layerEl) return;
 
-        if (isEmptyTextLayerSpaceTarget(e.target)) {
+        if (activeSelectionTextLayerEl && activeSelectionTextLayerEl !== layerEl) {
+          resetTextLayerSelectionTrap();
+        }
+        activeSelectionTextLayerEl = layerEl;
+
+        let eoc = layerEl.querySelector('.endOfContent');
+        if (!eoc || eoc.parentNode !== layerEl) {
+          eoc = document.createElement('div');
+          eoc.className = 'endOfContent';
+          layerEl.appendChild(eoc);
+        }
+        activeSelectionEndOfContentEl = eoc;
+
+        if (isEmptyTextLayerSpaceTarget(e.target, layerEl)) {
           emptySpacePdfPointerDown = true;
           isSelectingPdfText = false;
           lastValidPdfSelection = null;
@@ -3515,8 +4614,8 @@
           if (sel && !sel.isCollapsed) {
             try { sel.removeAllRanges(); } catch (_) {}
           }
-          pdfTextLayer.classList.add('selecting');
-          pdfEndOfContentEl.classList.add('active');
+          layerEl.classList.add('selecting');
+          eoc.classList.add('active');
           if (e.type === 'mousedown') {
             e.preventDefault();
           }
@@ -3526,12 +4625,12 @@
         emptySpacePdfPointerDown = false;
         isSelectingPdfText = true;
         lastPdfMouseDownDetail = Math.max(1, Number(e.detail) || 1);
-        pdfTextLayer.classList.add('selecting');
-        pdfEndOfContentEl.classList.add('active');
+        layerEl.classList.add('selecting');
+        eoc.classList.add('active');
 
         if (typeof e.clientX === 'number' && typeof e.clientY === 'number') {
           const caret = getCaretPoint(e.clientX, e.clientY);
-          if (caret && isValidPdfSelectionNode(caret.node)) {
+          if (caret && isValidPdfSelectionNode(caret.node, layerEl)) {
             lastValidPdfSelection = {
               anchorNode: caret.node,
               anchorOffset: caret.offset,
@@ -3548,7 +4647,9 @@
 
       function handlePdfSelectionChange() {
         if (isAdjustingPdfSelection) return;
-        if (!currentDoc || currentDoc.file_type !== 'pdf' || !pdfTextLayer) return;
+        const layerEl = activeSelectionTextLayerEl;
+        const eocEl = activeSelectionEndOfContentEl;
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || !layerEl) return;
 
         const sel = window.getSelection();
         if (!sel || sel.rangeCount === 0) {
@@ -3559,7 +4660,7 @@
         }
 
         if (emptySpacePdfPointerDown) {
-          if (!sel.isCollapsed && pdfTextLayer.contains(sel.anchorNode) && !isValidPdfSelectionNode(sel.anchorNode)) {
+          if (!sel.isCollapsed && layerEl.contains(sel.anchorNode) && !isValidPdfSelectionNode(sel.anchorNode, layerEl)) {
             isAdjustingPdfSelection = true;
             try { sel.removeAllRanges(); } catch (_) {}
             isAdjustingPdfSelection = false;
@@ -3567,10 +4668,10 @@
           return;
         }
 
-        if (!isSelectingPdfText || !pdfEndOfContentEl) return;
+        if (!isSelectingPdfText || !eocEl) return;
 
         if (sel.isCollapsed) {
-          if (isValidPdfSelectionNode(sel.anchorNode)) {
+          if (isValidPdfSelectionNode(sel.anchorNode, layerEl)) {
             lastValidPdfSelection = {
               anchorNode: sel.anchorNode,
               anchorOffset: sel.anchorOffset,
@@ -3582,9 +4683,9 @@
         }
 
         const { anchorNode, anchorOffset, focusNode, focusOffset } = sel;
-        if (!pdfTextLayer.contains(anchorNode)) return;
+        if (!layerEl.contains(anchorNode)) return;
 
-        if (!isValidPdfSelectionNode(anchorNode)) {
+        if (!isValidPdfSelectionNode(anchorNode, layerEl)) {
           isAdjustingPdfSelection = true;
           try { sel.removeAllRanges(); } catch (_) {}
           isAdjustingPdfSelection = false;
@@ -3592,10 +4693,10 @@
           return;
         }
 
-        const focusAtLayerEdge = focusNode === pdfTextLayer && (
-          focusOffset === 0 || focusOffset >= Math.max(1, pdfTextLayer.childNodes.length - 1)
+        const focusAtLayerEdge = focusNode === layerEl && (
+          focusOffset === 0 || focusOffset >= Math.max(1, layerEl.childNodes.length - 1)
         );
-        const focusEscaped = !isValidPdfSelectionNode(focusNode) && !(lastPdfMouseDownDetail >= 3 && focusNode === pdfTextLayer && !focusAtLayerEdge);
+        const focusEscaped = !isValidPdfSelectionNode(focusNode, layerEl) && !(lastPdfMouseDownDetail >= 3 && focusNode === layerEl && !focusAtLayerEdge);
 
         if ((focusEscaped || focusAtLayerEdge) && lastValidPdfSelection) {
           isAdjustingPdfSelection = true;
@@ -3611,21 +4712,21 @@
           return;
         }
 
-        if (isValidPdfSelectionNode(focusNode)) {
+        if (isValidPdfSelectionNode(focusNode, layerEl)) {
           lastValidPdfSelection = { anchorNode, anchorOffset, focusNode, focusOffset };
 
-          const anchorChild = getDirectTextLayerChild(anchorNode);
-          const focusChild = getDirectTextLayerChild(focusNode);
-          if (anchorChild && focusChild && pdfEndOfContentEl.parentNode === pdfTextLayer) {
+          const anchorChild = getDirectTextLayerChild(anchorNode, layerEl);
+          const focusChild = getDirectTextLayerChild(focusNode, layerEl);
+          if (anchorChild && focusChild && eocEl.parentNode === layerEl) {
             const forward = isDomPointBefore(anchorNode, anchorOffset, focusNode, focusOffset);
             isAdjustingPdfSelection = true;
             try {
               if (forward) {
-                if (focusChild.nextSibling !== pdfEndOfContentEl) {
-                  pdfTextLayer.insertBefore(pdfEndOfContentEl, focusChild.nextSibling);
+                if (focusChild.nextSibling !== eocEl) {
+                  layerEl.insertBefore(eocEl, focusChild.nextSibling);
                 }
-              } else if (focusChild.previousSibling !== pdfEndOfContentEl) {
-                pdfTextLayer.insertBefore(pdfEndOfContentEl, focusChild);
+              } else if (focusChild.previousSibling !== eocEl) {
+                layerEl.insertBefore(eocEl, focusChild);
               }
             } finally {
               isAdjustingPdfSelection = false;
@@ -3641,13 +4742,18 @@
         const isPdfCanvasLayer = currentDoc.file_type === 'pdf' && !isPdfCleanModeActive();
 
         const sel = window.getSelection();
+        const anchorLayerEl = isPdfCanvasLayer && sel && sel.anchorNode
+          ? ((sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode).closest('.textLayer') || activeSelectionTextLayerEl)
+          : null;
+
         if (
           isPdfCanvasLayer &&
           sel &&
           !sel.isCollapsed &&
-          pdfTextLayer.contains(sel.anchorNode) &&
-          isValidPdfSelectionNode(sel.anchorNode) &&
-          !isValidPdfSelectionNode(sel.focusNode) &&
+          anchorLayerEl &&
+          anchorLayerEl.contains(sel.anchorNode) &&
+          isValidPdfSelectionNode(sel.anchorNode, anchorLayerEl) &&
+          !isValidPdfSelectionNode(sel.focusNode, anchorLayerEl) &&
           lastValidPdfSelection
         ) {
           isAdjustingPdfSelection = true;
@@ -3664,18 +4770,30 @@
         const selectedText = sel ? sel.toString().replace(/\s+/g, ' ').trim() : '';
 
         if (sel && !sel.isCollapsed && selectedText.length > 0 && activeRoot.contains(sel.anchorNode)) {
-          if (isPdfCanvasLayer && !isValidPdfSelectionNode(sel.anchorNode)) {
+          if (isPdfCanvasLayer && (!anchorLayerEl || !isValidPdfSelectionNode(sel.anchorNode, anchorLayerEl))) {
             try { sel.removeAllRanges(); } catch (_) {}
             return;
           }
           lastSelectionHandledAt = Date.now();
           const range = sel.getRangeAt(0);
           const anchorRect = range.getBoundingClientRect();
-          const rectsObj = isPdfCanvasLayer
-            ? extractNormalizedPdfRectsFromRange(range)
-            : isPdfCleanModeActive()
-              ? extractBlockAnchorFromRange(range, selectedText, cleanContent, 'clean_ocr')
-              : extractDocxAnchorFromRange(range, selectedText);
+          let targetPageNum = currentPage;
+          let rectsObj = [];
+
+          if (isPdfCanvasLayer) {
+            const slotCtx = getPdfSlotContextFromNode(sel.anchorNode);
+            targetPageNum = slotCtx ? slotCtx.pageNum : currentPage;
+            rectsObj = extractNormalizedPdfRectsFromRange(range, slotCtx);
+          } else if (isPdfCleanModeActive()) {
+            const startEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+            const cardEl = startEl && startEl.closest('.clean-page-card[data-page-num]');
+            targetPageNum = cardEl ? parseInt(cardEl.getAttribute('data-page-num'), 10) : currentPage;
+            const cardBodyEl = (cardEl && cardEl.querySelector('.clean-paper')) || cleanContent;
+            rectsObj = extractBlockAnchorFromRange(range, selectedText, cardBodyEl, 'clean_ocr', targetPageNum);
+          } else {
+            targetPageNum = 1;
+            rectsObj = extractDocxAnchorFromRange(range, selectedText);
+          }
 
           if (isPdfCanvasLayer && (!Array.isArray(rectsObj) || rectsObj.length === 0)) {
             return;
@@ -3685,7 +4803,7 @@
           if (activePenColor) {
             try {
               await saveNewHighlight({
-                pageNum: currentPage,
+                pageNum: targetPageNum,
                 color: activePenColor,
                 selectedText,
                 rectsObj,
@@ -3700,7 +4818,8 @@
 
           let contextDe = selectedText;
           if (isPdfCanvasLayer) {
-            contextDe = currentPagePlainText ? extractSentenceFromText(currentPagePlainText, selectedText.slice(0, 60)) : selectedText;
+            const pText = getPagePlainText(targetPageNum);
+            contextDe = pText ? extractSentenceFromText(pText, selectedText.slice(0, 60)) : selectedText;
           } else {
             const blk = range.startContainer.nodeType === 3
               ? range.startContainer.parentElement.closest('[data-block-idx]')
@@ -3711,7 +4830,7 @@
           popoverState = {
             mode: 'passage',
             selectedText,
-            pageNum: currentPage,
+            pageNum: targetPageNum,
             rectsObj,
             anchorRect,
             contextSentence: contextDe,
@@ -3731,12 +4850,13 @@
         const sel = window.getSelection();
         if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
 
-        // Ignore clicks on external links inside DOCX
-        if (e.target.closest && e.target.closest('a[href]')) return;
+        // Ignore clicks on external links or action controls inside pages
+        if (e.target.closest && (e.target.closest('a[href]') || e.target.closest('.clean-page-head') || e.target.closest('.scanned-notice'))) return;
 
         if (currentDoc.file_type === 'pdf' && !isPdfCleanModeActive()) {
-          if (!pdfTextLayer.contains(e.target) && !pdfPageBox.contains(e.target)) return;
-          const wordInfo = detectClickedWordInfo(e.clientX, e.clientY, pdfTextLayer);
+          const slotCtx = getPdfSlotContextFromNode(e.target);
+          if (!slotCtx) return;
+          const wordInfo = slotCtx.textLayerEl ? detectClickedWordInfo(e.clientX, e.clientY, slotCtx.textLayerEl) : null;
           const hitHl = hitTestPdfHighlight(e.clientX, e.clientY);
           if (hitHl) {
             openHighlightPopover(hitHl.hl, hitHl.anchorRect, wordInfo);
@@ -3821,7 +4941,8 @@
               pdfNavGroup.classList.add('hidden');
               readerToolsGroup.classList.add('hidden');
               if (viewModeSwitch) viewModeSwitch.classList.add('hidden');
-              if (btnScanEnhance) btnScanEnhance.classList.add('hidden');
+              if (inkModeSwitch) inkModeSwitch.classList.add('hidden');
+              if (btnWarmPaper) btnWarmPaper.classList.add('hidden');
               if (btnBatchOcr) btnBatchOcr.classList.add('hidden');
               btnToggleToc.classList.add('hidden');
               tocDrawer.classList.add('hidden');
@@ -3898,37 +5019,45 @@
       });
       pageJumpInput.addEventListener('change', () => goToPdfPage(pageJumpInput.value));
 
-      btnZoomOut.addEventListener('click', async () => {
+      btnZoomOut.addEventListener('click', () => {
         if (isPdfCleanModeActive()) {
           cleanFontSizePx = Math.max(13, cleanFontSizePx - 1);
           try { localStorage.setItem(CLEAN_FONT_STORAGE_KEY, String(cleanFontSizePx)); } catch (_) {}
           syncCleanFontUI();
           return;
         }
-        fitWidthActive = false;
-        currentZoom = Math.max(0.4, Math.round((currentZoom - 0.15) * 100) / 100);
-        if (currentDoc && currentDoc.file_type === 'pdf') await renderActivePdfPage();
-        else updateZoomUI();
-        scheduleSaveDocState();
+        if (currentDoc && currentDoc.file_type === 'pdf') {
+          applyPdfZoomChange(currentZoom - 0.15, false, false);
+        } else {
+          currentZoom = Math.max(0.5, Math.round((currentZoom - 0.15) * 100) / 100);
+          updateZoomUI();
+        }
+        scheduleSaveDocState(false);
       });
-      btnZoomIn.addEventListener('click', async () => {
+      btnZoomIn.addEventListener('click', () => {
         if (isPdfCleanModeActive()) {
           cleanFontSizePx = Math.min(30, cleanFontSizePx + 1);
           try { localStorage.setItem(CLEAN_FONT_STORAGE_KEY, String(cleanFontSizePx)); } catch (_) {}
           syncCleanFontUI();
           return;
         }
-        fitWidthActive = false;
-        currentZoom = Math.min(3.0, Math.round((currentZoom + 0.15) * 100) / 100);
-        if (currentDoc && currentDoc.file_type === 'pdf') await renderActivePdfPage();
-        else updateZoomUI();
-        scheduleSaveDocState();
+        if (currentDoc && currentDoc.file_type === 'pdf') {
+          applyPdfZoomChange(currentZoom + 0.15, false, false);
+        } else {
+          currentZoom = Math.min(2.5, Math.round((currentZoom + 0.15) * 100) / 100);
+          updateZoomUI();
+        }
+        scheduleSaveDocState(false);
       });
-      btnFitWidth.addEventListener('click', async () => {
-        fitWidthActive = true;
-        if (currentDoc && currentDoc.file_type === 'pdf') await renderActivePdfPage();
-        else { currentZoom = 1.0; updateZoomUI(); }
-        scheduleSaveDocState();
+      btnFitWidth.addEventListener('click', () => {
+        if (currentDoc && currentDoc.file_type === 'pdf') {
+          applyPdfZoomChange(1.0, true, false);
+        } else {
+          fitWidthActive = true;
+          currentZoom = 1.0;
+          updateZoomUI();
+        }
+        scheduleSaveDocState(false);
       });
 
       function setReaderViewMode(mode) {
@@ -3938,23 +5067,93 @@
         syncViewModeUI();
         if (currentDoc && currentDoc.file_type === 'pdf') {
           if (readerViewMode === 'clean') {
-            renderCleanReadingView();
+            renderCleanReadingView(true);
           } else {
-            renderPdfPageHighlights();
+            const slot = pageSlotsMap.get(currentPage);
+            if (slot && slot.slotEl) {
+              readerViewport.scrollTop = Math.max(0, slot.slotEl.offsetTop - 10);
+            }
+            pdfActiveObserverSet.add(currentPage);
+            schedulePdfRenderPump();
+            renderPdfPageHighlights(null, currentPage);
+            scheduleActivePageOcrCheck(currentDoc.id, currentPage);
           }
-          readerViewport.scrollTop = 0;
+          scheduleSaveDocState(true);
         }
       }
 
       if (btnModeOriginal) btnModeOriginal.addEventListener('click', () => setReaderViewMode('original'));
       if (btnModeClean) btnModeClean.addEventListener('click', () => setReaderViewMode('clean'));
 
-      if (btnScanEnhance) {
-        btnScanEnhance.addEventListener('click', () => {
-          scanEnhanceEnabled = !scanEnhanceEnabled;
-          try { localStorage.setItem(SCAN_ENHANCE_STORAGE_KEY, scanEnhanceEnabled ? '1' : '0'); } catch (_) {}
-          syncScanEnhanceUI();
-          showToast(scanEnhanceEnabled ? '✨ تم تفعيل توضيح وتباين الصفحة المصورة' : 'تم إيقاف وضع التوضيح');
+      if (inkModeSwitch) {
+        inkModeSwitch.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-ink-mode]');
+          if (!btn) return;
+          const nextMode = btn.getAttribute('data-ink-mode') || 'original';
+          if (!['original', 'ink_dark', 'ink_strong'].includes(nextMode)) return;
+          currentInkMode = nextMode;
+          syncInkModeUI();
+          if (currentDoc && currentDoc.file_type === 'pdf') {
+            pageSlotsMap.forEach((slot) => { slot.renderedKey = ''; });
+            renderGeneration += 1;
+            schedulePdfRenderPump();
+            scheduleSaveDocState(true);
+          }
+          const labels = {
+            original: 'تم الرجوع للعرض الأصلي للصورة',
+            ink_dark: '✨ تم تفعيل تغميق الحبر وتوضيح الحروف',
+            ink_strong: '✨ تم تفعيل الحبر القوي للصفحات الباهتة',
+          };
+          showToast(labels[nextMode] || 'تم التحديث');
+        });
+      }
+
+      if (btnWarmPaper) {
+        btnWarmPaper.addEventListener('click', () => {
+          warmPaperEnabled = !warmPaperEnabled;
+          syncWarmPaperUI();
+          if (currentDoc && currentDoc.file_type === 'pdf') {
+            if (!isPdfCleanModeActive()) {
+              pageSlotsMap.forEach((slot) => { slot.renderedKey = ''; });
+              renderGeneration += 1;
+              schedulePdfRenderPump();
+            }
+            scheduleSaveDocState(true);
+          }
+          showToast(warmPaperEnabled ? '📜 تم تفعيل الورق الدافئ المريح للعين' : 'تم إيقاف الورق الدافئ');
+        });
+      }
+
+      if (btnFocusMode) {
+        btnFocusMode.addEventListener('click', () => {
+          focusModeEnabled = !focusModeEnabled;
+          syncFocusModeUI();
+        });
+      }
+
+      if (btnCopyTesseractCmd) {
+        btnCopyTesseractCmd.addEventListener('click', async () => {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(tesseractCmdText);
+            } else {
+              const ta = document.createElement('textarea');
+              ta.value = tesseractCmdText;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+            }
+            showToast('📋 تم نسخ أمر التثبيت! شغّله في Terminal ثم أعد المحاولة');
+          } catch (_) {
+            showToast(tesseractCmdText, 4500);
+          }
+        });
+      }
+      if (btnDismissOcrBanner) {
+        btnDismissOcrBanner.addEventListener('click', () => {
+          ocrBannerDismissed = true;
+          if (scannedPageBanner) scannedPageBanner.classList.add('hidden');
         });
       }
 
@@ -3972,56 +5171,150 @@
           syncCleanFontUI();
         });
       }
+      if (btnCleanBold) {
+        btnCleanBold.addEventListener('click', () => {
+          cleanFontWeight = cleanFontWeight === 400 ? 500 : (cleanFontWeight === 500 ? 600 : 400);
+          try { localStorage.setItem(CLEAN_WEIGHT_STORAGE_KEY, String(cleanFontWeight)); } catch (_) {}
+          syncCleanFontUI();
+        });
+      }
 
-      if (btnCleanAiTypo) {
-        btnCleanAiTypo.addEventListener('click', async () => {
-          if (!currentDoc || currentDoc.file_type !== 'pdf' || cleanAiCleanupBusy) return;
-          const docId = currentDoc.id;
-          const pg = currentPage;
-          cleanAiCleanupBusy = true;
-          renderCleanReadingView();
-          try {
-            const res = await fetch(`/api/reader/documents/${docId}/pages/${pg}/ocr-cleanup`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ force: false }),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-            const key = `${docId}:${pg}`;
-            const prev = ocrPageCache.get(key) || {};
-            const updated = { ...prev, cleaned_paragraphs: data.cleaned_paragraphs || [] };
-            ocrPageCache.set(key, updated);
-            const activeParas = updated.cleaned_paragraphs.length > 0 ? updated.cleaned_paragraphs : (updated.paragraphs || []);
-            if (activeParas.length > 0) {
-              currentPagePlainText = activeParas.map((p) => p.text || '').join('\n');
+      if (cleanContent) {
+        cleanContent.addEventListener('click', async (e) => {
+          const aiBtn = e.target.closest('[data-clean-ai-page]');
+          if (aiBtn) {
+            if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+            const pg = parseInt(aiBtn.getAttribute('data-clean-ai-page'), 10) || currentPage;
+            if (cleanAiBusyPages.has(pg)) return;
+            const docId = currentDoc.id;
+            cleanAiBusyPages.add(pg);
+            hydrateCleanPageCard(pg, false);
+            try {
+              const res = await fetch(`/api/reader/documents/${docId}/pages/${pg}/ocr-cleanup`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ force: false }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+              const key = `${docId}:${pg}`;
+              const prev = ocrPageCache.get(key) || {};
+              const updated = { ...prev, cleaned_paragraphs: data.cleaned_paragraphs || [] };
+              ocrPageCache.set(key, updated);
+              showToast(data.cached ? '✓ النص المنضّف محمّل من الذاكرة' : '✨ تم تنضيف أخطاء الاسكانر بنجاح!');
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 4200);
+            } finally {
+              cleanAiBusyPages.delete(pg);
+              hydrateCleanPageCard(pg, true);
             }
-            showToast(data.cached ? '✓ النص المنضّف محمّل من الذاكرة' : '✨ تم تنضيف أخطاء الاسكانر بنجاح!');
-          } catch (err) {
-            showToast(`⚠️ ${err.message}`, 4200);
-          } finally {
-            cleanAiCleanupBusy = false;
-            renderCleanReadingView();
+            return;
+          }
+
+          const reBtn = e.target.closest('[data-reocr-page]');
+          if (reBtn) {
+            if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+            const pg = parseInt(reBtn.getAttribute('data-reocr-page'), 10) || currentPage;
+            if (reocrBusyPages.has(pg)) return;
+            const docId = currentDoc.id;
+            reocrBusyPages.add(pg);
+            hydrateCleanPageCard(pg, false);
+            try {
+              const data = await runSinglePageOcrRequest(docId, pg, true);
+              showToast(`🔄 تمت إعادة قراءة الصفحة (${data.elapsed_ms || 0}ms)`);
+              const slot = pageSlotsMap.get(pg);
+              if (slot && slot.state === 'rendered' && slot.viewport) {
+                renderOcrTextOverlay(data, slot.viewport, slot);
+                renderPdfPageHighlights(null, pg);
+              }
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 4200);
+            } finally {
+              reocrBusyPages.delete(pg);
+              hydrateCleanPageCard(pg, true);
+            }
           }
         });
       }
 
-      if (btnReocrPage) {
-        btnReocrPage.addEventListener('click', async () => {
-          if (!currentDoc || currentDoc.file_type !== 'pdf' || reocrBusy) return;
-          const docId = currentDoc.id;
-          const pg = currentPage;
-          reocrBusy = true;
-          renderCleanReadingView();
-          try {
-            const data = await runSinglePageOcrRequest(docId, pg, true);
-            showToast(`🔄 تمت إعادة قراءة الصفحة (${data.elapsed_ms || 0}ms)`);
-            await renderActivePdfPage();
-          } catch (err) {
-            showToast(`⚠️ ${err.message}`, 4200);
-          } finally {
-            reocrBusy = false;
-            renderCleanReadingView();
+      async function executeBookSearch() {
+        if (!currentDoc) return;
+        const q = String((bookSearchInput && bookSearchInput.value) || '').replace(/\s+/g, ' ').trim();
+        if (!q) {
+          closeSearchPopover();
+          return;
+        }
+        try {
+          if (searchResultsTitle) searchResultsTitle.textContent = `🔍 نتائج البحث عن "${q}"...`;
+          if (searchResultsList) searchResultsList.innerHTML = '<div style="font-size:0.78rem; color:#94a3b8; padding:8px;">جاري البحث...</div>';
+          if (searchResultsPopover) searchResultsPopover.classList.remove('hidden');
+
+          const res = await fetch(`/api/reader/documents/${currentDoc.id}/search?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+          let matches = Array.isArray(data.matches) ? data.matches.slice() : [];
+          if (currentDoc.file_type === 'pdf' && matches.length < 50 && pageMetaCache.size > 0) {
+            const needleLower = q.toLowerCase();
+            const seenPages = new Set(matches.map((m) => Number(m.page_num)));
+            const sortedMetaPages = Array.from(pageMetaCache.keys()).sort((a, b) => a - b);
+            for (const pg of sortedMetaPages) {
+              if (seenPages.has(pg)) continue;
+              const meta = pageMetaCache.get(pg);
+              const txt = meta && meta.plainText ? meta.plainText.replace(/\s+/g, ' ').trim() : '';
+              if (!txt) continue;
+              const idx = txt.toLowerCase().indexOf(needleLower);
+              if (idx >= 0) {
+                const start = Math.max(0, idx - 55);
+                const end = Math.min(txt.length, idx + q.length + 85);
+                matches.push({
+                  page_num: pg,
+                  snippet: `${start > 0 ? '...' : ''}${txt.slice(start, end).trim()}${end < txt.length ? '...' : ''}`,
+                });
+                if (matches.length >= 50) break;
+              }
+            }
+            matches.sort((a, b) => Number(a.page_num) - Number(b.page_num));
+          }
+
+          if (searchResultsTitle) searchResultsTitle.textContent = `🔍 نتائج البحث (${matches.length})`;
+          if (!searchResultsList) return;
+          if (matches.length === 0) {
+            searchResultsList.innerHTML = `<div style="font-size:0.78rem; color:#94a3b8; padding:10px; line-height:1.6;">لا توجد نتائج لـ "${escHtml(q)}" في الصفحات المقروءة بعد (بالنسبة لكتب الصور يبحث في الصفحات التي تم قراءتها بالـ OCR).</div>`;
+            return;
+          }
+          searchResultsList.innerHTML = matches.map((m) => `
+            <button type="button" class="search-match-item" data-search-page="${Number(m.page_num || 1)}">
+              <span class="search-match-pg">${currentDoc.file_type === 'pdf' ? `صفحة ${Number(m.page_num || 1)}` : 'مستند Word'}</span>
+              <span class="search-match-snip">${escHtml(m.snippet || '')}</span>
+            </button>
+          `).join('');
+        } catch (err) {
+          if (searchResultsList) {
+            searchResultsList.innerHTML = `<div style="font-size:0.78rem; color:#fca5a5; padding:8px;">⚠️ ${escHtml(err.message)}</div>`;
+          }
+        }
+      }
+      if (btnBookSearch) btnBookSearch.addEventListener('click', executeBookSearch);
+      if (bookSearchInput) {
+        bookSearchInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            executeBookSearch();
+          }
+        });
+      }
+      if (btnSearchClose) btnSearchClose.addEventListener('click', closeSearchPopover);
+      if (searchResultsList) {
+        searchResultsList.addEventListener('click', async (e) => {
+          const item = e.target.closest('[data-search-page]');
+          if (!item) return;
+          const pg = parseInt(item.getAttribute('data-search-page'), 10) || 1;
+          closeSearchPopover();
+          if (currentDoc && currentDoc.file_type === 'pdf') {
+            await goToPdfPage(pg, false);
+          } else if (docxContent) {
+            readerViewport.scrollTop = 0;
           }
         });
       }
@@ -4069,6 +5362,7 @@
             if (st.status === 'completed') {
               ocrPageCache.delete(`${docId}:${currentPage}`);
               await renderActivePdfPage();
+              if (isPdfCleanModeActive()) syncCleanCardsWindow();
             }
           }
         } catch (_) {}
@@ -4206,9 +5500,11 @@
         }
       });
 
-      // PDF.js TextLayer Selection Trap Listeners
-      pdfTextLayer.addEventListener('pointerdown', handlePdfTextLayerDown);
-      pdfTextLayer.addEventListener('mousedown', handlePdfTextLayerDown);
+      // PDF.js TextLayer Selection Trap Listeners (delegated per page slot)
+      if (pdfViewerRoot) {
+        pdfViewerRoot.addEventListener('pointerdown', handlePdfTextLayerDown);
+        pdfViewerRoot.addEventListener('mousedown', handlePdfTextLayerDown);
+      }
       document.addEventListener('selectionchange', handlePdfSelectionChange);
       document.addEventListener('mouseup', (e) => {
         const wasSelecting = isSelectingPdfText;
@@ -4225,6 +5521,29 @@
       });
       document.addEventListener('pointercancel', resetTextLayerSelectionTrap);
       window.addEventListener('blur', resetTextLayerSelectionTrap);
+
+      // Ctrl + Mouse Wheel smooth zoom (50% - 250%)
+      readerViewport.addEventListener('wheel', (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        const zoomIn = e.deltaY < 0;
+        if (isPdfCleanModeActive()) {
+          cleanFontSizePx = Math.max(13, Math.min(30, cleanFontSizePx + (zoomIn ? 1 : -1)));
+          try { localStorage.setItem(CLEAN_FONT_STORAGE_KEY, String(cleanFontSizePx)); } catch (_) {}
+          syncCleanFontUI();
+          return;
+        }
+        if (currentDoc && currentDoc.file_type === 'pdf') {
+          const factor = zoomIn ? 1.08 : 0.92;
+          applyPdfZoomChange(currentZoom * factor, false, true);
+          if (wheelZoomRenderTimer) clearTimeout(wheelZoomRenderTimer);
+          wheelZoomRenderTimer = setTimeout(() => {
+            renderGeneration += 1;
+            schedulePdfRenderPump();
+            scheduleSaveDocState(false);
+          }, 180);
+        }
+      }, { passive: false });
 
       // Document Reading Surface Listeners
       readerViewport.addEventListener('mouseup', handleDocumentMouseUp);
@@ -4243,6 +5562,12 @@
       function handleReaderScrollDismiss() {
         if (popoverState) {
           closePopover();
+        }
+        if (currentDoc && currentDoc.file_type === 'pdf' && !isPdfCleanModeActive()) {
+          if (scrollPageSyncTimer) clearTimeout(scrollPageSyncTimer);
+          scrollPageSyncTimer = setTimeout(() => {
+            syncCurrentPdfPageFromScroll();
+          }, 90);
         }
       }
       readerViewport.addEventListener('scroll', handleReaderScrollDismiss, { passive: true });
@@ -4286,18 +5611,28 @@
           try {
             let rectsObj = snap.rectsObj;
             let textVal = snap.selectedText;
+            let targetPg = snap.pageNum || currentPage;
             if (snap.mode === 'word') {
               textVal = snap.word;
               if (isPdfCleanModeActive()) {
-                rectsObj = extractBlockAnchorFromRange(snap.wordRange, snap.word, cleanContent, 'clean_ocr');
+                const startEl = snap.wordRange.startContainer.nodeType === 3
+                  ? snap.wordRange.startContainer.parentElement
+                  : snap.wordRange.startContainer;
+                const cardEl = startEl && startEl.closest('.clean-page-card[data-page-num]');
+                if (cardEl) targetPg = parseInt(cardEl.getAttribute('data-page-num'), 10) || targetPg;
+                const cardBodyEl = (cardEl && cardEl.querySelector('.clean-paper')) || cleanContent;
+                rectsObj = extractBlockAnchorFromRange(snap.wordRange, snap.word, cardBodyEl, 'clean_ocr', targetPg);
               } else if (currentDoc.file_type === 'pdf') {
-                rectsObj = extractNormalizedPdfRectsFromRange(snap.wordRange);
+                const slotCtx = getPdfSlotContextFromNode(snap.wordRange.startContainer);
+                if (slotCtx) targetPg = slotCtx.pageNum;
+                rectsObj = extractNormalizedPdfRectsFromRange(snap.wordRange, slotCtx);
               } else {
+                targetPg = 1;
                 rectsObj = extractDocxAnchorFromRange(snap.wordRange, snap.word);
               }
             }
             await saveNewHighlight({
-              pageNum: currentPage,
+              pageNum: targetPg,
               color,
               selectedText: textVal,
               rectsObj,
@@ -4368,6 +5703,8 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           if (popoverState) closePopover();
+          closeSearchPopover();
+          closeBatchPopover();
           resetTextLayerSelectionTrap();
           return;
         }

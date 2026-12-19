@@ -33,6 +33,7 @@ from app.services.reader_service import (
     list_reader_documents,
     list_reader_highlights,
     save_uploaded_reader_document,
+    search_reader_document,
     translate_reader_passage,
     update_reader_document_state,
     update_reader_highlight,
@@ -45,6 +46,10 @@ logger = logging.getLogger(__name__)
 class ReaderStateUpdateRequest(BaseModel):
     last_page: Optional[int] = Field(default=None, ge=1)
     last_zoom: Optional[float] = Field(default=None, ge=0.25, le=4.0)
+    clarity_boost: Optional[int | bool] = None
+    ink_mode: Optional[str] = None
+    warm_paper: Optional[int | bool] = None
+    view_mode: Optional[str] = None
 
 
 class ReaderHighlightCreateRequest(BaseModel):
@@ -170,11 +175,34 @@ def serve_reader_document_file_endpoint(doc_id: int):
 
 @router.patch("/documents/{doc_id}/state")
 def update_reader_document_state_endpoint(doc_id: int, req: ReaderStateUpdateRequest):
-    """Silently saves last opened page & zoom level."""
-    updated = update_reader_document_state(doc_id, last_page=req.last_page, last_zoom=req.last_zoom)
+    """Silently saves last opened page, zoom level, ink enhancement, warm paper, and view mode."""
+    try:
+        updated = update_reader_document_state(
+            doc_id,
+            last_page=req.last_page,
+            last_zoom=req.last_zoom,
+            clarity_boost=req.clarity_boost,
+            ink_mode=req.ink_mode,
+            warm_paper=req.warm_paper,
+            view_mode=req.view_mode,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not updated:
         raise HTTPException(status_code=404, detail="المستند غير موجود.")
     return updated
+
+
+@router.get("/documents/{doc_id}/search")
+def search_reader_document_endpoint(
+    doc_id: int,
+    q: str = Query(default="", max_length=200),
+):
+    """Searches processed OCR pages (PDF) or HTML content (DOCX) inside a document."""
+    result = search_reader_document(doc_id, q)
+    if result is None:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return result
 
 
 @router.delete("/documents/{doc_id}")

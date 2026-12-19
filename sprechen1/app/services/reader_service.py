@@ -38,6 +38,8 @@ MAX_READER_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB
 UPLOAD_CHUNK_BYTES = 1024 * 1024  # 1 MB streaming chunks
 ALLOWED_READER_EXTENSIONS = {".pdf", ".docx"}
 ALLOWED_HIGHLIGHT_COLORS = {"yellow", "green", "pink", "blue"}
+ALLOWED_INK_MODES = {"original", "ink_dark", "ink_strong"}
+ALLOWED_VIEW_MODES = {"original", "clean"}
 MAX_PASSAGE_CHARS = 2000
 
 GROQ_PASSAGE_MODELS = [
@@ -264,6 +266,10 @@ def inspect_pdf_page_count(file_path: Path) -> int:
 
 def _row_to_doc_dict(row: Any, include_html: bool = False) -> Dict[str, Any]:
     keys = row.keys()
+    raw_ink = str(row["ink_mode"] or "original") if "ink_mode" in keys else "original"
+    ink_mode = raw_ink if raw_ink in ALLOWED_INK_MODES else "original"
+    raw_view = str(row["view_mode"] or "original") if "view_mode" in keys else "original"
+    view_mode = raw_view if raw_view in ALLOWED_VIEW_MODES else "original"
     item: Dict[str, Any] = {
         "id": int(row["id"]),
         "title": str(row["title"]),
@@ -274,6 +280,10 @@ def _row_to_doc_dict(row: Any, include_html: bool = False) -> Dict[str, Any]:
         "page_count": int(row["page_count"]),
         "last_page": int(row["last_page"]),
         "last_zoom": float(row["last_zoom"]),
+        "clarity_boost": int(row["clarity_boost"] or 0) if "clarity_boost" in keys else 0,
+        "ink_mode": ink_mode,
+        "warm_paper": int(row["warm_paper"] or 0) if "warm_paper" in keys else 0,
+        "view_mode": view_mode,
         "highlights_count": int(row["highlights_count"]) if "highlights_count" in keys else 0,
         "created_at": str(row["created_at"]),
         "updated_at": str(row["updated_at"]),
@@ -377,6 +387,7 @@ def list_reader_documents() -> List[Dict[str, Any]]:
             SELECT
                 d.id, d.title, d.file_type, d.original_filename, d.stored_filename,
                 d.file_size_bytes, d.page_count, d.last_page, d.last_zoom,
+                d.clarity_boost, d.ink_mode, d.warm_paper, d.view_mode,
                 d.created_at, d.updated_at,
                 COUNT(h.id) AS highlights_count
             FROM reader_documents d
@@ -443,12 +454,32 @@ def update_reader_document_state(
     doc_id: int,
     last_page: Optional[int] = None,
     last_zoom: Optional[float] = None,
+    clarity_boost: Optional[int | bool] = None,
+    ink_mode: Optional[str] = None,
+    warm_paper: Optional[int | bool] = None,
+    view_mode: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Persists reading page & zoom state cleanly."""
+    """Persists reading page, zoom, ink mode, paper warmth, and view mode cleanly."""
+    clean_ink: Optional[str] = None
+    if ink_mode is not None:
+        clean_ink = str(ink_mode).strip().lower()
+        if clean_ink not in ALLOWED_INK_MODES:
+            raise ValueError("وضع الحبر غير صالح.")
+
+    clean_view: Optional[str] = None
+    if view_mode is not None:
+        clean_view = str(view_mode).strip().lower()
+        if clean_view not in ALLOWED_VIEW_MODES:
+            raise ValueError("وضع العرض غير صالح.")
+
     with get_db() as conn:
         _ensure_reader_tables(conn)
         row = conn.execute(
-            "SELECT id, page_count, last_page, last_zoom FROM reader_documents WHERE id = ?",
+            """
+            SELECT id, page_count, last_page, last_zoom, clarity_boost, ink_mode, warm_paper, view_mode
+            FROM reader_documents
+            WHERE id = ?
+            """,
             (doc_id,),
         ).fetchone()
         if not row:
@@ -460,20 +491,162 @@ def update_reader_document_state(
         next_zoom = float(row["last_zoom"])
         if last_zoom is not None:
             next_zoom = round(max(0.25, min(4.0, float(last_zoom))), 3)
+        next_clarity = (
+            int(bool(clarity_boost))
+            if clarity_boost is not None
+            else int(row["clarity_boost"] or 0)
+        )
+        raw_existing_ink = str(row["ink_mode"] or "original")
+        next_ink = (
+            clean_ink
+            if clean_ink is not None
+            else (raw_existing_ink if raw_existing_ink in ALLOWED_INK_MODES else "original")
+        )
+        next_warm = (
+            int(bool(warm_paper))
+            if warm_paper is not None
+            else int(row["warm_paper"] or 0)
+        )
+        raw_existing_view = str(row["view_mode"] or "original")
+        next_view = (
+            clean_view
+            if clean_view is not None
+            else (raw_existing_view if raw_existing_view in ALLOWED_VIEW_MODES else "original")
+        )
         now = _utc_now_iso()
         conn.execute(
             """
             UPDATE reader_documents
-            SET last_page = ?, last_zoom = ?, updated_at = ?
+            SET last_page = ?, last_zoom = ?, clarity_boost = ?, ink_mode = ?,
+                warm_paper = ?, view_mode = ?, updated_at = ?
             WHERE id = ?
             """,
-            (next_page, next_zoom, now, doc_id),
+            (next_page, next_zoom, next_clarity, next_ink, next_warm, next_view, now, doc_id),
         )
         return {
             "id": doc_id,
             "last_page": next_page,
             "last_zoom": next_zoom,
+            "clarity_boost": next_clarity,
+            "ink_mode": next_ink,
+            "warm_paper": next_warm,
+            "view_mode": next_view,
             "updated_at": now,
+        }
+
+
+def _collect_search_snippets(
+    text: str,
+    needle_lower: str,
+    needle_len: int,
+    page_num: int,
+    matches: List[Dict[str, Any]],
+    limit: int,
+) -> None:
+    if len(matches) >= limit:
+        return
+    clean = " ".join((text or "").split()).strip()
+    if not clean:
+        return
+    hay = clean.casefold()
+    cursor = 0
+    while len(matches) < limit:
+        idx = hay.find(needle_lower, cursor)
+        if idx < 0:
+            break
+        start = max(0, idx - 55)
+        end = min(len(clean), idx + needle_len + 85)
+        prefix = "..." if start > 0 else ""
+        suffix = "..." if end < len(clean) else ""
+        matches.append(
+            {
+                "page_num": int(page_num),
+                "snippet": f"{prefix}{clean[start:end].strip()}{suffix}",
+            }
+        )
+        cursor = idx + max(1, needle_len)
+
+
+def search_reader_document(doc_id: int, query: str, limit: int = 50) -> Optional[Dict[str, Any]]:
+    """Case-insensitive search across cached OCR pages (PDF) or HTML text (DOCX)."""
+    needle = " ".join((query or "").split()).strip()
+    safe_limit = max(1, min(50, int(limit or 50)))
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        doc_row = conn.execute(
+            "SELECT id, file_type, html_content FROM reader_documents WHERE id = ?",
+            (doc_id,),
+        ).fetchone()
+        if not doc_row:
+            return None
+        if not needle:
+            return {"doc_id": doc_id, "query": "", "matches": [], "total": 0}
+
+        needle_lower = needle.casefold()
+        needle_len = len(needle)
+        matches: List[Dict[str, Any]] = []
+        file_type = str(doc_row["file_type"] or "")
+
+        if file_type == "pdf":
+            ocr_rows = conn.execute(
+                """
+                SELECT page_num, clean_paragraphs_json, cleaned_ai_paragraphs_json
+                FROM reader_ocr_pages
+                WHERE doc_id = ?
+                ORDER BY page_num ASC
+                """,
+                (doc_id,),
+            ).fetchall()
+            for row in ocr_rows:
+                if len(matches) >= safe_limit:
+                    break
+                raw_ai = str(row["cleaned_ai_paragraphs_json"] or "").strip()
+                raw_clean = str(row["clean_paragraphs_json"] or "").strip()
+                paragraphs: List[Any] = []
+                for candidate in (raw_ai, raw_clean):
+                    if not candidate:
+                        continue
+                    try:
+                        parsed = json.loads(candidate)
+                        if isinstance(parsed, list) and parsed:
+                            paragraphs = parsed
+                            break
+                    except Exception:
+                        continue
+                page_text_parts = []
+                for p in paragraphs:
+                    if isinstance(p, dict):
+                        txt = str(p.get("text") or "").strip()
+                    else:
+                        txt = str(p or "").strip()
+                    if txt:
+                        page_text_parts.append(txt)
+                if page_text_parts:
+                    _collect_search_snippets(
+                        " ".join(page_text_parts),
+                        needle_lower,
+                        needle_len,
+                        int(row["page_num"]),
+                        matches,
+                        safe_limit,
+                    )
+        else:
+            raw_html = str(doc_row["html_content"] or "")
+            plain = html.unescape(re.sub(r"<[^>]+>", " ", raw_html))
+            _collect_search_snippets(
+                plain,
+                needle_lower,
+                needle_len,
+                1,
+                matches,
+                safe_limit,
+            )
+
+        return {
+            "doc_id": doc_id,
+            "query": needle,
+            "matches": matches,
+            "total": len(matches),
         }
 
 

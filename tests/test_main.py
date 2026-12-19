@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v75" in html
+    assert "v76" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v75"
+    assert client.get("/api/version").json()["current_tag"] == "v76"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v75"',
-        'data-src="/coach/?v=v75"',
-        'data-src="/sentences/?v=v75"',
-        'data-src="/audio-trimmer/?v=v75"',
-        'data-src="/reader/?v=v75"',
-        'data-src="/en/vocab/?v=v75"',
-        'data-src="/en/coach/?v=v75"',
+        'data-src="/vocab/?v=v76"',
+        'data-src="/coach/?v=v76"',
+        'data-src="/sentences/?v=v76"',
+        'data-src="/audio-trimmer/?v=v76"',
+        'data-src="/reader/?v=v76"',
+        'data-src="/en/vocab/?v=v76"',
+        'data-src="/en/coach/?v=v76"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v75"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v75"
+    assert launch_app.get_current_version() == "v76"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v76"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -464,6 +464,9 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
     captured_requests = []
 
     def mock_handler(request: httpx.Request) -> httpx.Response:
+        import gzip
+        import json as _json
+
         captured_requests.append((request.method, str(request.url), dict(request.headers)))
         if request.url.path == "/api/reader/documents/7/file":
             rng = request.headers.get("range", "")
@@ -478,6 +481,18 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
                         "Content-Length": "11",
                     },
                 )
+        if request.url.path == "/api/reader/documents" and request.method == "GET":
+            raw_json = _json.dumps({"items": [{"id": 1, "title": "Compressed List " + ("x" * 600)}]}).encode("utf-8")
+            gz_bytes = gzip.compress(raw_json)
+            return httpx.Response(
+                200,
+                content=gz_bytes,
+                headers={
+                    "Content-Type": "application/json",
+                    "Content-Encoding": "gzip",
+                    "Content-Length": str(len(gz_bytes)),
+                },
+            )
         return httpx.Response(200, json={"ok": True, "path": request.url.path})
 
     transport = httpx.MockTransport(mock_handler)
@@ -501,9 +516,9 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
         res_docs = client.get("/api/reader/documents")
         assert res_docs.status_code == 200
         assert "no-store" in res_docs.headers.get("cache-control", "")
-        assert res_docs.json()["path"] == "/api/reader/documents"
+        assert res_docs.json()["items"][0]["id"] == 1
 
-        # 3. Verify all OCR & batch proxy routes forward cleanly with Cache-Control: no-store
+        # 3. Verify all OCR, search & batch proxy routes forward cleanly with Cache-Control: no-store
         for method, proxy_url, expected_upstream in (
             ("GET", "/vocab/api/reader/documents/7/pages/1/ocr", "/api/reader/documents/7/pages/1/ocr"),
             ("POST", "/vocab/api/reader/documents/7/pages/1/ocr", "/api/reader/documents/7/pages/1/ocr"),
@@ -511,8 +526,10 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
             ("POST", "/vocab/api/reader/documents/7/ocr-batch", "/api/reader/documents/7/ocr-batch"),
             ("GET", "/vocab/api/reader/documents/7/ocr-batch/status", "/api/reader/documents/7/ocr-batch/status"),
             ("POST", "/vocab/api/reader/documents/7/ocr-batch/cancel", "/api/reader/documents/7/ocr-batch/cancel"),
+            ("GET", "/vocab/api/reader/documents/7/search?q=Test", "/api/reader/documents/7/search"),
             ("GET", "/api/reader/documents/7/pages/2/ocr", "/api/reader/documents/7/pages/2/ocr"),
             ("POST", "/api/reader/documents/7/ocr-batch", "/api/reader/documents/7/ocr-batch"),
+            ("GET", "/api/reader/documents/7/search?q=Test", "/api/reader/documents/7/search"),
         ):
             r_ocr = client.request(method, proxy_url, json={} if method == "POST" else None)
             assert r_ocr.status_code == 200
@@ -521,6 +538,22 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
 
     assert captured_requests[0][1].endswith("/api/reader/documents/7/file")
     assert captured_requests[0][2].get("range") == "bytes=0-10"
-    for tok in ("الصفحة الأصلية", "النص النضيف", "توضيح الصورة", "تجهيز صفحات", "quietPrewarmNextPage"):
+    for tok in (
+        "الصفحة الأصلية",
+        "النص النضيف",
+        "توضيح الصورة",
+        "تجهيز صفحات",
+        "quietPrewarmNextPage",
+        "ink_dark",
+        "ink_strong",
+        "warm_paper",
+        "getImageData",
+        "putImageData",
+        ".pdf-page-slot",
+        "IntersectionObserver",
+        "تثقيل الخط",
+        "btn-copy-tesseract-cmd",
+        "/search",
+    ):
         assert tok in r_page.text
 

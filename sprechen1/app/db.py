@@ -632,6 +632,19 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    existing_cols = {
+        str(row["name"]).lower()
+        for row in conn.execute("PRAGMA table_info(reader_documents)").fetchall()
+    }
+    migrations = [
+        ("clarity_boost", "ALTER TABLE reader_documents ADD COLUMN clarity_boost INTEGER NOT NULL DEFAULT 0"),
+        ("ink_mode", "ALTER TABLE reader_documents ADD COLUMN ink_mode TEXT NOT NULL DEFAULT 'original'"),
+        ("warm_paper", "ALTER TABLE reader_documents ADD COLUMN warm_paper INTEGER NOT NULL DEFAULT 0"),
+        ("view_mode", "ALTER TABLE reader_documents ADD COLUMN view_mode TEXT NOT NULL DEFAULT 'original'"),
+    ]
+    for col_name, ddl in migrations:
+        if col_name not in existing_cols:
+            conn.execute(ddl)
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS reader_highlights (

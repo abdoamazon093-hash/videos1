@@ -362,6 +362,24 @@ def test_reader_frontend_ui_local_pdfjs_and_js_syntax(client):
         "scan-enhanced",
         "/ocr-cleanup",
         "/ocr-batch",
+        "ink_dark",
+        "ink_strong",
+        "warm_paper",
+        "getImageData",
+        "putImageData",
+        "enhanceScannedCanvasInk",
+        "ورق دافئ",
+        "IntersectionObserver",
+        ".pdf-page-slot",
+        "evictPdfSlot",
+        "buildPdfPageSlots",
+        "activeSelectionTextLayerEl",
+        "ctrlKey",
+        "تثقيل الخط",
+        "cleanFontWeight",
+        "btn-focus-mode",
+        "/search",
+        "btn-copy-tesseract-cmd",
     ):
         assert ocr_tok in html
 
@@ -628,3 +646,130 @@ def test_reader_ocr_batch_validation_sequential_progress_and_cancel(client, tmp_
     assert st2["completed_pages"] < 4
 
     assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200
+
+
+def test_reader_state_persistence_and_search_pdf_docx(client):
+    import json
+    from app.db import get_db
+
+    c, _ = client
+
+    # 1. Upload a PDF book & verify defaults + persistence of ink/paper/view settings
+    pdf_bytes = _build_valid_pdf_bytes(num_pages=2)
+    up_pdf = c.post(
+        "/api/reader/documents",
+        data={"title": "Suchbuch PDF"},
+        files={"file": ("suchbuch.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert up_pdf.status_code == 200
+    pdf_doc = up_pdf.json()
+    pdf_id = pdf_doc["id"]
+    assert pdf_doc["clarity_boost"] == 0
+    assert pdf_doc["ink_mode"] == "original"
+    assert pdf_doc["warm_paper"] == 0
+    assert pdf_doc["view_mode"] == "original"
+
+    # Reject invalid ink_mode / view_mode cleanly
+    bad_ink = c.patch(f"/api/reader/documents/{pdf_id}/state", json={"ink_mode": "neon"})
+    assert bad_ink.status_code == 400
+    bad_view = c.patch(f"/api/reader/documents/{pdf_id}/state", json={"view_mode": "split"})
+    assert bad_view.status_code == 400
+
+    # Persist reading & ink settings via PATCH /state and confirm GET restores them
+    st_res = c.patch(
+        f"/api/reader/documents/{pdf_id}/state",
+        json={
+            "last_page": 2,
+            "last_zoom": 1.35,
+            "clarity_boost": 1,
+            "ink_mode": "ink_dark",
+            "warm_paper": 1,
+            "view_mode": "clean",
+        },
+    )
+    assert st_res.status_code == 200
+    st_json = st_res.json()
+    assert st_json["last_page"] == 2
+    assert st_json["last_zoom"] == 1.35
+    assert st_json["clarity_boost"] == 1
+    assert st_json["ink_mode"] == "ink_dark"
+    assert st_json["warm_paper"] == 1
+    assert st_json["view_mode"] == "clean"
+
+    got = c.get(f"/api/reader/documents/{pdf_id}").json()
+    assert got["last_page"] == 2
+    assert got["ink_mode"] == "ink_dark"
+    assert got["warm_paper"] == 1
+    assert got["view_mode"] == "clean"
+    assert got["clarity_boost"] == 1
+
+    # Switch to ink_strong and back via GET list check
+    assert c.patch(f"/api/reader/documents/{pdf_id}/state", json={"ink_mode": "ink_strong"}).status_code == 200
+    listed = c.get("/api/reader/documents").json()["items"]
+    match_doc = next(d for d in listed if d["id"] == pdf_id)
+    assert match_doc["ink_mode"] == "ink_strong"
+    assert match_doc["warm_paper"] == 1
+
+    # 2. Insert cached OCR pages (page 1 raw OCR, page 2 AI-cleaned override) and verify /search
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO reader_ocr_pages
+            (doc_id, page_num, words_json, clean_paragraphs_json, cleaned_ai_paragraphs_json, engine, created_at)
+            VALUES (?, ?, ?, ?, ?, 'tesseract-deu', '2026-01-01T00:00:00+00:00')
+            """,
+            (
+                pdf_id,
+                1,
+                "[]",
+                json.dumps([{"id": 1, "text": "Die Verantwortung liegt bei uns."}]),
+                "",
+            ),
+        )
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO reader_ocr_pages
+            (doc_id, page_num, words_json, clean_paragraphs_json, cleaned_ai_paragraphs_json, engine, created_at)
+            VALUES (?, ?, ?, ?, ?, 'tesseract-deu', '2026-01-01T00:00:00+00:00')
+            """,
+            (
+                pdf_id,
+                2,
+                "[]",
+                json.dumps([{"id": 1, "text": "Roher OCR Text mit Tippfehhler."}]),
+                json.dumps([{"id": 1, "text": "Unsere gemeinsame Verantwortung wächst überall im Land."}]),
+            ),
+        )
+
+    sr_pdf = c.get(f"/api/reader/documents/{pdf_id}/search?q=verantwortung")
+    assert sr_pdf.status_code == 200
+    sr_data = sr_pdf.json()
+    assert sr_data["total"] == 2
+    assert [m["page_num"] for m in sr_data["matches"]] == [1, 2]
+    assert "Verantwortung" in sr_data["matches"][0]["snippet"]
+    assert "überall" in sr_data["matches"][1]["snippet"]
+
+    sr_empty = c.get(f"/api/reader/documents/{pdf_id}/search?q=   ")
+    assert sr_empty.status_code == 200
+    assert sr_empty.json()["total"] == 0
+
+    # 3. Verify DOCX search + 404 for unknown document
+    docx_bytes = _build_valid_docx_bytes()
+    up_docx = c.post(
+        "/api/reader/documents",
+        data={"title": "Suchbuch Word"},
+        files={"file": ("suchbuch.docx", docx_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+    )
+    assert up_docx.status_code == 200
+    docx_id = up_docx.json()["id"]
+
+    sr_docx = c.get(f"/api/reader/documents/{docx_id}/search?q=verantwortung")
+    assert sr_docx.status_code == 200
+    assert sr_docx.json()["total"] == 1
+    assert sr_docx.json()["matches"][0]["page_num"] == 1
+    assert "Verantwortung" in sr_docx.json()["matches"][0]["snippet"]
+
+    assert c.get("/api/reader/documents/999999/search?q=test").status_code == 404
+
+    assert c.delete(f"/api/reader/documents/{pdf_id}").status_code == 200
+    assert c.delete(f"/api/reader/documents/{docx_id}").status_code == 200
