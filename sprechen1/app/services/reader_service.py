@@ -720,6 +720,7 @@ def delete_reader_document(doc_id: int) -> bool:
         if not row:
             return False
         stored_filename = str(row["stored_filename"] or "")
+        conn.execute("DELETE FROM reader_lesen_drawings WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_lesen_mistakes WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_lesen_analyses WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_answer_keys WHERE doc_id = ?", (doc_id,))
@@ -931,16 +932,15 @@ def list_reader_drawings(doc_id: int, page_num: Optional[int] = None) -> Optiona
         return [_row_to_drawing_dict(r) for r in rows]
 
 
-def create_reader_drawing(
-    doc_id: int,
-    page_num: int,
+def validate_drawing_payload(
     tool: str,
     color: str,
     stroke_width: float = 0.004,
     opacity: float = 1.0,
     points: Any = None,
-) -> Optional[Dict[str, Any]]:
-    """Validates and inserts a zoom-safe vector drawing stroke or shape into SQLite."""
+    max_stroke_width: float = 0.08,
+) -> tuple[str, str, float, float, List[List[float]], str]:
+    """Validates drawing tool, color, stroke width, opacity, and normalized points."""
     clean_tool = (tool or "").strip().lower()
     if clean_tool not in ALLOWED_DRAWING_TOOLS:
         raise ValueError("أداة الرسم غير صالحة. الأدوات المتاحة: pen, highlighter, line, rect, ellipse")
@@ -953,8 +953,8 @@ def create_reader_drawing(
         sw = float(stroke_width)
     except (TypeError, ValueError) as exc:
         raise ValueError("سمك الخط غير صالح.") from exc
-    if not math.isfinite(sw) or sw < 0.001 or sw > 0.08:
-        raise ValueError("سمك الخط يجب أن يكون بين 0.001 و 0.08.")
+    if not math.isfinite(sw) or sw < 0.001 or sw > max_stroke_width:
+        raise ValueError(f"سمك الخط يجب أن يكون بين 0.001 و {max_stroke_width}.")
 
     if isinstance(opacity, bool):
         raise ValueError("شفافية الرسم غير صالحة.")
@@ -965,11 +965,32 @@ def create_reader_drawing(
     if not math.isfinite(op) or op < 0.1 or op > 1.0:
         raise ValueError("شفافية الرسم يجب أن تكون بين 0.1 و 1.0.")
 
+    norm_points = _validate_and_normalize_drawing_points(clean_tool, points)
+    points_json = json.dumps(norm_points, separators=(",", ":"))
+    return clean_tool, clean_color, round(sw, 5), round(op, 4), norm_points, points_json
+
+
+def create_reader_drawing(
+    doc_id: int,
+    page_num: int,
+    tool: str,
+    color: str,
+    stroke_width: float = 0.004,
+    opacity: float = 1.0,
+    points: Any = None,
+) -> Optional[Dict[str, Any]]:
+    """Validates and inserts a zoom-safe vector drawing stroke or shape into SQLite."""
     if int(page_num or 0) < 1:
         raise ValueError("رقم الصفحة غير صالح.")
 
-    norm_points = _validate_and_normalize_drawing_points(clean_tool, points)
-    points_json = json.dumps(norm_points, separators=(",", ":"))
+    clean_tool, clean_color, sw, op, _norm_points, points_json = validate_drawing_payload(
+        tool=tool,
+        color=color,
+        stroke_width=stroke_width,
+        opacity=opacity,
+        points=points,
+        max_stroke_width=0.08,
+    )
     now = _utc_now_iso()
 
     with get_db() as conn:
@@ -987,7 +1008,7 @@ def create_reader_drawing(
                 doc_id, page_num, tool, color, stroke_width, opacity, points_json, created_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (doc_id, safe_page, clean_tool, clean_color, round(sw, 5), round(op, 4), points_json, now),
+            (doc_id, safe_page, clean_tool, clean_color, sw, op, points_json, now),
         )
         drawing_id = int(cur.lastrowid)
         conn.execute(

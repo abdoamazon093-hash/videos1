@@ -35,7 +35,37 @@ ROLE_COLOR_MAP = {
     "question_key": "blue",
     "evidence": "green",
     "trap": "red",
+    "evidence_trigger": "green",
+    "question_trigger": "yellow",
+    "trap_trigger": "red",
 }
+
+_TRIGGER_STOPWORDS = frozenset(
+    {
+        "der", "die", "das", "den", "dem", "des",
+        "ein", "eine", "einen", "einem", "einer", "eines",
+        "und", "oder", "ist", "sind", "war", "waren",
+        "hat", "haben", "wird", "werden", "zu", "zum", "zur",
+        "in", "im", "an", "am", "auf", "mit", "von", "vom",
+        "bei", "nach", "aus", "als", "wie", "es", "man", "sich",
+        "ich", "du", "wir", "ihr", "er", "sie", "fuer", "fur",
+        "b2", "teil", "dass",
+    }
+)
+
+_DECISIVE_TRIGGER_MARKERS = frozenset(
+    {
+        "keinesfalls", "keinerlei", "keineswegs", "nicht", "kein", "keine", "keinen", "keinem", "keiner",
+        "nie", "niemals", "doch", "jedoch", "allerdings", "dennoch", "trotzdem",
+        "deswegen", "deshalb", "darum", "daher", "dagegen", "dafuer", "hingegen",
+        "vielmehr", "obwohl", "obgleich", "weil", "denn", "naemlich", "wegen",
+        "trotz", "sondern", "weder", "noch", "nur", "erst", "bereits", "schon",
+        "kaum", "wenig", "selten", "immer", "oft", "meistens", "hoechstens",
+        "mindestens", "sogar", "etwa", "zwar", "ueberhaupt",
+    }
+)
+
+_SECTION_KEY_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
 GROQ_LESEN_MODELS = [
     m
@@ -547,10 +577,13 @@ def build_lesen_prompt(
                 "reliability_tier": "guaranteed",
                 "question_key_quote": "عبارة ألمانية مركّزة جداً وحرفية من السؤال (2 إلى 7 كلمات حاسمة فقط بدون ...)",
                 "question_key_page": page_start,
+                "question_triggers": ["1 إلى 3 كلمات حاسمة حرفياً من question_key_quote فقط"],
                 "evidence_quote": "عبارة ألمانية مركّزة جداً وحرفية من النص تثبت الحل (2 إلى 7 كلمات حاسمة فقط بدون ...)",
                 "evidence_page": page_end,
+                "evidence_triggers": ["1 إلى 3 كلمات حاسمة حرفياً من evidence_quote فقط"],
                 "trap_quote": "عبارة الفخ الحرفية المركّزة من النص (2 إلى 7 كلمات أو \"\" لو لا يوجد)",
                 "trap_page": page_end,
+                "trap_triggers": ["1 إلى 2 كلمة حاسمة حرفياً من trap_quote أو []"],
                 "paraphrase_bridge": {
                     "question_de": "تعبير السؤال بالألماني",
                     "text_de": "المرادف أو الصياغة المكافئة في النص بالألماني",
@@ -572,7 +605,7 @@ def build_lesen_prompt(
         "   - \"guaranteed\": مضمونة 90–100% (دليل قاطع وصريح).\n"
         "   - \"medium\": مساعدة نص ونص (استبعاد وتقريب أو سياق غير مباشر).\n"
         "   - \"trap_warning\": فخ شائع (يخدع بالكلمة المتكررة أو عكس المعنى).\n"
-        "3. الاقتباسات الألمانية (`question_key_quote`, `evidence_quote`, `trap_quote`) لازم تكون منسوخة **حرفياً بالنص** (Verbatim) بدون علامات `...` وبطول **مركّز جداً من 2 إلى 7 كلمات حاسمة فقط** (تجنب الجمل الطويلة متعددة السطور) ليقوم البرنامج بتلوين الكلمات المفتاحية بدقة على صفحة الكتاب.\n"
+        "3. الاقتباسات الألمانية (`question_key_quote`, `evidence_quote`, `trap_quote`) لازم تكون منسوخة **حرفياً بالنص** (Verbatim) بدون علامات `...` وبطول **مركّز جداً من 2 إلى 7 كلمات حاسمة فقط** (تجنب الجمل الطويلة متعددة السطور) ليقوم البرنامج بتلوين الكلمات المفتاحية بدقة على صفحة الكتاب، مع استخراج أهم 1 إلى 3 كلمات مفتاحية حاسمة داخل `evidence_triggers` و `question_triggers` و `trap_triggers` منسوخة حرفياً من نفس الاقتباس.\n"
         "4. اجعل `why_correct_ar` و `distractor_trap_ar` و `reusable_trick_ar` في **سطر واحد مختصر ومباشر** بدون إطالة أو حشو.\n"
         f"5. أرقام الصفحات (`question_key_page`, `evidence_page`, `trap_page`) يجب أن تكون أرقاماً صحيحة بين {page_start} و {page_end}.\n"
         "6. أعد النتيجة حصراً في **كتلة كود JSON واحدة صالحة فقط** (` ```json ... ``` `) مطابقاً للـ Schema التالي حرفياً، بدون أي كلام خارج الكتلة:\n\n"
@@ -688,27 +721,45 @@ def parse_external_lesen_json(raw_json: str) -> Dict[str, Any]:
             except Exception:
                 return None
 
-        normalized_items.append(
-            {
-                "q_num": q_num,
-                "answer": answer,
-                "reliability_tier": tier,
-                "question_key_quote": str(raw_item.get("question_key_quote") or "").strip(),
-                "question_key_page": _opt_int(raw_item.get("question_key_page")),
-                "evidence_quote": str(raw_item.get("evidence_quote") or "").strip(),
-                "evidence_page": _opt_int(raw_item.get("evidence_page")),
-                "trap_quote": str(raw_item.get("trap_quote") or "").strip(),
-                "trap_page": _opt_int(raw_item.get("trap_page")),
-                "paraphrase_bridge": {
-                    "question_de": str(bridge_raw.get("question_de") or "").strip(),
-                    "text_de": str(bridge_raw.get("text_de") or "").strip(),
-                    "relation_ar": str(bridge_raw.get("relation_ar") or "").strip(),
-                },
-                "why_correct_ar": why_correct_ar,
-                "distractor_trap_ar": str(raw_item.get("distractor_trap_ar") or "").strip(),
-                "reusable_trick_ar": str(raw_item.get("reusable_trick_ar") or "").strip(),
-            }
-        )
+        def _opt_str_list(val: Any, max_items: int = 3) -> List[str]:
+            if not isinstance(val, list):
+                return []
+            out_list: List[str] = []
+            seen_lower = set()
+            for entry in val:
+                s = " ".join(str(entry or "").split()).strip(" \t\r\n.,;!?\"'„“")
+                if not s or s.lower() in seen_lower:
+                    continue
+                seen_lower.add(s.lower())
+                out_list.append(s)
+                if len(out_list) >= max_items:
+                    break
+            return out_list
+
+        item_dict: Dict[str, Any] = {
+            "q_num": q_num,
+            "answer": answer,
+            "reliability_tier": tier,
+            "question_key_quote": str(raw_item.get("question_key_quote") or "").strip(),
+            "question_key_page": _opt_int(raw_item.get("question_key_page")),
+            "question_triggers": _opt_str_list(raw_item.get("question_triggers"), 3),
+            "evidence_quote": str(raw_item.get("evidence_quote") or "").strip(),
+            "evidence_page": _opt_int(raw_item.get("evidence_page")),
+            "evidence_triggers": _opt_str_list(raw_item.get("evidence_triggers"), 3),
+            "trap_quote": str(raw_item.get("trap_quote") or "").strip(),
+            "trap_page": _opt_int(raw_item.get("trap_page")),
+            "trap_triggers": _opt_str_list(raw_item.get("trap_triggers"), 2),
+            "paraphrase_bridge": {
+                "question_de": str(bridge_raw.get("question_de") or "").strip(),
+                "text_de": str(bridge_raw.get("text_de") or "").strip(),
+                "relation_ar": str(bridge_raw.get("relation_ar") or "").strip(),
+            },
+            "why_correct_ar": why_correct_ar,
+            "distractor_trap_ar": str(raw_item.get("distractor_trap_ar") or "").strip(),
+            "reusable_trick_ar": str(raw_item.get("reusable_trick_ar") or "").strip(),
+        }
+        populate_item_triggers(item_dict)
+        normalized_items.append(item_dict)
 
     strat_raw = parsed.get("teil_strategy")
     if not isinstance(strat_raw, dict):
@@ -746,6 +797,235 @@ def _tokenize_for_fuzzy(text: str) -> List[str]:
         if n:
             out.append(n)
     return out
+
+
+def _quote_word_tokens(quote: str) -> Tuple[List[str], List[str]]:
+    """Returns parallel lists of (raw_surface_words, normalized_tokens) for a quote."""
+    raw_words: List[str] = []
+    norm_tokens: List[str] = []
+    for raw in (quote or "").split():
+        n = _fuzzy_norm_token(raw)
+        if n:
+            cleaned_surface = raw.strip(".,;!?\"'„“‚‘()[]{}")
+            raw_words.append(cleaned_surface or raw)
+            norm_tokens.append(n)
+    return raw_words, norm_tokens
+
+
+def _find_token_span_in_quote(cand_tokens: List[str], quote_norm_tokens: List[str]) -> Optional[Tuple[int, int]]:
+    k = len(cand_tokens)
+    n = len(quote_norm_tokens)
+    if k == 0 or n == 0 or k > n:
+        return None
+    for i in range(n - k + 1):
+        ok = True
+        for offset in range(k):
+            ct = cand_tokens[offset]
+            qt = quote_norm_tokens[i + offset]
+            if ct != qt and difflib.SequenceMatcher(None, ct, qt).ratio() < 0.86:
+                ok = False
+                break
+        if ok:
+            return i, i + k
+    return None
+
+
+def _is_meaningful_trigger_tokens(cand_tokens: List[str], raw_cand: str) -> bool:
+    if not cand_tokens or len(cand_tokens) > 4:
+        return False
+    if not re.search(r"[A-Za-zÄÖÜäöüß]", raw_cand or ""):
+        return False
+    if len(cand_tokens) == 1:
+        tok = cand_tokens[0]
+        if len(tok) <= 1:
+            return False
+        if tok in _TRIGGER_STOPWORDS:
+            return False
+    return True
+
+
+def _extract_salient_tokens_from_chunk(
+    chunk_text: str,
+    quote_raw_words: List[str],
+    quote_norm_tokens: List[str],
+    limit: int = 2,
+) -> List[str]:
+    """Picks 1-2 decisive/content words from a longer German chunk that appear in quote."""
+    scored: List[Tuple[int, int, str]] = []
+    for raw in chunk_text.split():
+        n = _fuzzy_norm_token(raw)
+        if not n or len(n) <= 1 or n in _TRIGGER_STOPWORDS:
+            continue
+        if not re.search(r"[A-Za-zÄÖÜäöüß]", raw):
+            continue
+        span = _find_token_span_in_quote([n], quote_norm_tokens)
+        if not span:
+            continue
+        idx = span[0]
+        surface = quote_raw_words[idx]
+        if n in _DECISIVE_TRIGGER_MARKERS:
+            prio = 300 + len(n)
+        elif surface[:1].isupper() and len(n) >= 4:
+            prio = 200 + len(n)
+        elif len(n) >= 5:
+            prio = 100 + len(n)
+        else:
+            prio = len(n)
+        scored.append((prio, idx, surface))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    picked: List[str] = []
+    used = set()
+    for _prio, idx, surface in scored:
+        if idx in used:
+            continue
+        used.add(idx)
+        picked.append(surface)
+        if len(picked) >= limit:
+            break
+    return picked
+
+
+def _extract_triggers_for_quote(
+    quote: str,
+    bridge_text: str,
+    ar_texts: List[str],
+    existing: Optional[List[str]] = None,
+    max_count: int = 3,
+) -> List[str]:
+    """Deterministically extracts 1-3 decisive verbatim German trigger phrases for a quote."""
+    clean_quote = (quote or "").strip()
+    if not clean_quote:
+        return []
+
+    if isinstance(existing, list):
+        kept = [
+            " ".join(str(x or "").split()).strip(" \t\r\n.,;!?\"'„“")
+            for x in existing
+            if str(x or "").strip()
+        ]
+        if kept:
+            deduped: List[str] = []
+            seen = set()
+            for item in kept:
+                if item.lower() not in seen:
+                    seen.add(item.lower())
+                    deduped.append(item)
+                if len(deduped) >= max_count:
+                    break
+            return deduped
+
+    q_raw, q_norm = _quote_word_tokens(clean_quote)
+    if not q_norm:
+        return []
+
+    candidates: List[str] = []
+    # 1. Parenthesized German words/phrases inside Arabic explanations
+    for txt in ar_texts:
+        if not txt:
+            continue
+        for inside in re.findall(r"\(([^()]{1,100})\)", txt):
+            for piece in re.split(r"[/,;|،]+|\bأو\b", inside):
+                p = piece.strip(" \t\r\n.,;!?\"'„“:")
+                if p:
+                    candidates.append(p)
+
+    # 2. Paraphrase bridge chunks split on '...' / '…'
+    if bridge_text:
+        for chunk in re.split(r"\.\.\.|…|➔|->", bridge_text):
+            c = chunk.strip(" \t\r\n.,;!?\"'„“")
+            if not c:
+                continue
+            c_toks = _tokenize_for_fuzzy(c)
+            if 1 <= len(c_toks) <= 4:
+                candidates.append(c)
+            elif len(c_toks) > 4:
+                candidates.extend(_extract_salient_tokens_from_chunk(c, q_raw, q_norm, limit=2))
+
+    # 3. Unparenthesized German runs inside Arabic explanations
+    for txt in ar_texts:
+        if not txt:
+            continue
+        for m in re.finditer(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß0-9:-]*(?:\s+[A-Za-zÄÖÜäöüß0-9:-]+){0,3}", txt):
+            cand = m.group(0).strip(" \t\r\n.,;!?\"'„“:")
+            if cand:
+                candidates.append(cand)
+
+    accepted: List[str] = []
+    covered_indices = set()
+    seen_surface = set()
+
+    for cand in candidates:
+        c_toks = _tokenize_for_fuzzy(cand)
+        if not _is_meaningful_trigger_tokens(c_toks, cand):
+            continue
+        span = _find_token_span_in_quote(c_toks, q_norm)
+        if not span:
+            continue
+        s_idx, e_idx = span
+        span_set = set(range(s_idx, e_idx))
+        if span_set & covered_indices:
+            continue
+        surface = " ".join(q_raw[s_idx:e_idx]).strip()
+        if not surface or surface.lower() in seen_surface:
+            continue
+        seen_surface.add(surface.lower())
+        covered_indices.update(span_set)
+        accepted.append(surface)
+        if len(accepted) >= max_count:
+            return accepted
+
+    # 4. Salient content-word fallback for minimal/older JSON without bridge or parens
+    if not accepted:
+        fallback_picked = _extract_salient_tokens_from_chunk(clean_quote, q_raw, q_norm, limit=min(2, max_count))
+        for tok_surf in fallback_picked:
+            if tok_surf.lower() not in seen_surface:
+                seen_surface.add(tok_surf.lower())
+                accepted.append(tok_surf)
+            if len(accepted) >= max_count:
+                break
+
+    return accepted
+
+
+def extract_fallback_triggers_for_item(item: Dict[str, Any]) -> Dict[str, List[str]]:
+    """Computes evidence/question/trap triggers for an item using explicit values or deterministic fallback."""
+    bridge = item.get("paraphrase_bridge") if isinstance(item.get("paraphrase_bridge"), dict) else {}
+    why_ar = str(item.get("why_correct_ar") or "")
+    trap_ar = str(item.get("distractor_trap_ar") or "")
+    trick_ar = str(item.get("reusable_trick_ar") or "")
+    rel_ar = str(bridge.get("relation_ar") or "")
+
+    return {
+        "evidence_triggers": _extract_triggers_for_quote(
+            quote=str(item.get("evidence_quote") or ""),
+            bridge_text=str(bridge.get("text_de") or ""),
+            ar_texts=[why_ar, rel_ar, trick_ar],
+            existing=item.get("evidence_triggers"),
+            max_count=3,
+        ),
+        "question_triggers": _extract_triggers_for_quote(
+            quote=str(item.get("question_key_quote") or ""),
+            bridge_text=str(bridge.get("question_de") or ""),
+            ar_texts=[why_ar, rel_ar, trick_ar],
+            existing=item.get("question_triggers"),
+            max_count=3,
+        ),
+        "trap_triggers": _extract_triggers_for_quote(
+            quote=str(item.get("trap_quote") or ""),
+            bridge_text="",
+            ar_texts=[trap_ar, trick_ar],
+            existing=item.get("trap_triggers"),
+            max_count=2,
+        ),
+    }
+
+
+def populate_item_triggers(item: Dict[str, Any]) -> Dict[str, Any]:
+    extracted = extract_fallback_triggers_for_item(item)
+    item["evidence_triggers"] = extracted["evidence_triggers"]
+    item["question_triggers"] = extracted["question_triggers"]
+    item["trap_triggers"] = extracted["trap_triggers"]
+    return item
 
 
 def _merge_words_into_line_rects(matched_words: List[Dict[str, Any]]) -> List[Dict[str, float]]:
@@ -807,6 +1087,7 @@ def _merge_words_into_line_rects(matched_words: List[Dict[str, Any]]) -> List[Di
 def _best_window_match_on_page(
     quote_tokens: List[str],
     page_words: List[Dict[str, Any]],
+    min_score: float = 0.60,
 ) -> Tuple[float, List[Dict[str, Any]]]:
     if not quote_tokens or not page_words:
         return 0.0, []
@@ -828,6 +1109,7 @@ def _best_window_match_on_page(
         q0 = quote_tokens[0]
         best_s = 0.0
         best_w = None
+        min_single = max(0.72, min_score)
         for idx, tok in enumerate(p_norms):
             if tok == q0:
                 return 1.0, [valid_pairs[idx][1]]
@@ -835,7 +1117,7 @@ def _best_window_match_on_page(
             if s > best_s:
                 best_s = s
                 best_w = valid_pairs[idx][1]
-        return (best_s, [best_w]) if (best_s >= 0.72 and best_w) else (0.0, [])
+        return (best_s, [best_w]) if (best_s >= min_single and best_w) else (0.0, [])
 
     q_set = set(quote_tokens)
     q_first = quote_tokens[0]
@@ -874,9 +1156,65 @@ def _best_window_match_on_page(
                 best_score = score
                 best_span = (i, j)
 
-    if best_score < 0.60 or best_span[1] <= best_span[0]:
+    if best_score < min_score or best_span[1] <= best_span[0]:
         return 0.0, []
     return best_score, [valid_pairs[idx][1] for idx in range(best_span[0], best_span[1])]
+
+
+def _match_quote_to_page_words(
+    quote_text: str,
+    preferred_page: int,
+    page_words_map: Dict[int, List[Dict[str, Any]]],
+    page_start: int,
+    page_end: int,
+    min_score: float = 0.60,
+) -> Dict[str, Any]:
+    clean_q = (quote_text or "").strip()
+    if not clean_q:
+        return {"matched": False, "page_num": preferred_page, "rects": [], "matched_words": [], "score": 0.0}
+
+    q_tokens = _tokenize_for_fuzzy(clean_q)
+    if not q_tokens:
+        return {"matched": False, "page_num": preferred_page, "rects": [], "matched_words": [], "score": 0.0}
+
+    pref = preferred_page if page_start <= preferred_page <= page_end else page_start
+    ordered_pages = [pref] + [p for p in range(page_start, page_end + 1) if p != pref]
+
+    best_overall_score = 0.0
+    best_page = pref
+    best_words: List[Dict[str, Any]] = []
+
+    for pg in ordered_pages:
+        p_words = page_words_map.get(pg) or []
+        if not p_words:
+            continue
+        score, matched_words = _best_window_match_on_page(q_tokens, p_words, min_score=min_score)
+        if score >= 0.88 and pg == pref:
+            rects = _merge_words_into_line_rects(matched_words)
+            if rects:
+                return {
+                    "matched": True,
+                    "page_num": pg,
+                    "rects": rects,
+                    "matched_words": matched_words,
+                    "score": round(score, 3),
+                }
+        if score > best_overall_score:
+            best_overall_score = score
+            best_page = pg
+            best_words = matched_words
+
+    if best_overall_score >= min_score and best_words:
+        rects = _merge_words_into_line_rects(best_words)
+        if rects:
+            return {
+                "matched": True,
+                "page_num": best_page,
+                "rects": rects,
+                "matched_words": best_words,
+                "score": round(best_overall_score, 3),
+            }
+    return {"matched": False, "page_num": pref, "rects": [], "matched_words": [], "score": 0.0}
 
 
 def match_quote_to_page_rects(
@@ -891,45 +1229,139 @@ def match_quote_to_page_rects(
     Prefers `preferred_page`, falls back across `page_start..page_end`, and returns
     `matched: False` gracefully if no >=0.60 match exists (NEVER throws).
     """
-    clean_q = (quote_text or "").strip()
-    if not clean_q:
-        return {"matched": False, "page_num": preferred_page, "rects": [], "score": 0.0}
+    res = _match_quote_to_page_words(
+        quote_text=quote_text,
+        preferred_page=preferred_page,
+        page_words_map=page_words_map,
+        page_start=page_start,
+        page_end=page_end,
+        min_score=0.60,
+    )
+    return {
+        "matched": res["matched"],
+        "page_num": res["page_num"],
+        "rects": res["rects"],
+        "score": res["score"],
+    }
 
-    q_tokens = _tokenize_for_fuzzy(clean_q)
-    if not q_tokens:
-        return {"matched": False, "page_num": preferred_page, "rects": [], "score": 0.0}
 
-    pref = preferred_page if page_start <= preferred_page <= page_end else page_start
-    ordered_pages = [pref] + [p for p in range(page_start, page_end + 1) if p != pref]
-
-    best_overall_score = 0.0
-    best_page = pref
-    best_words: List[Dict[str, Any]] = []
-
-    for pg in ordered_pages:
-        p_words = page_words_map.get(pg) or []
-        if not p_words:
-            continue
-        score, matched_words = _best_window_match_on_page(q_tokens, p_words)
-        if score >= 0.88 and pg == pref:
+def _match_trigger_phrase_rects(
+    trigger_text: str,
+    parent_match: Dict[str, Any],
+    preferred_page: int,
+    page_words_map: Dict[int, List[Dict[str, Any]]],
+    page_start: int,
+    page_end: int,
+) -> Optional[Dict[str, Any]]:
+    """Matches a decisive trigger word/phrase inside parent sentence span first, else page word boxes."""
+    t_tokens = _tokenize_for_fuzzy(trigger_text)
+    if not t_tokens:
+        return None
+    if parent_match.get("matched") and parent_match.get("matched_words"):
+        score, matched_words = _best_window_match_on_page(
+            t_tokens,
+            parent_match["matched_words"],
+            min_score=0.72,
+        )
+        if score >= 0.72 and matched_words:
             rects = _merge_words_into_line_rects(matched_words)
             if rects:
-                return {"matched": True, "page_num": pg, "rects": rects, "score": round(score, 3)}
-        if score > best_overall_score:
-            best_overall_score = score
-            best_page = pg
-            best_words = matched_words
+                return {"page_num": int(parent_match["page_num"]), "rects": rects}
+        return None
 
-    if best_overall_score >= 0.60 and best_words:
-        rects = _merge_words_into_line_rects(best_words)
-        if rects:
-            return {
-                "matched": True,
-                "page_num": best_page,
-                "rects": rects,
-                "score": round(best_overall_score, 3),
-            }
-    return {"matched": False, "page_num": pref, "rects": [], "score": 0.0}
+    page_res = _match_quote_to_page_words(
+        quote_text=trigger_text,
+        preferred_page=preferred_page,
+        page_words_map=page_words_map,
+        page_start=page_start,
+        page_end=page_end,
+        min_score=0.75,
+    )
+    if page_res["matched"] and page_res["rects"]:
+        return {"page_num": int(page_res["page_num"]), "rects": page_res["rects"]}
+    return None
+
+
+def _build_highlights_for_analysis(
+    doc_id: int,
+    page_start: int,
+    page_end: int,
+    parsed_analysis: Dict[str, Any],
+    pdf_path: Path,
+    official_answers: Optional[Dict[int, str]] = None,
+) -> Tuple[List[Dict[str, Any]], int, int]:
+    page_words_map: Dict[int, List[Dict[str, Any]]] = {}
+    for pg in range(page_start, page_end + 1):
+        loaded = _load_page_words_and_text(doc_id, pdf_path, pg, allow_auto_ocr=True)
+        page_words_map[pg] = loaded["words"]
+
+    highlights: List[Dict[str, Any]] = []
+    matched_quotes_count = 0
+    total_quotes_count = 0
+    quote_specs = [
+        ("question_key", "question_key_quote", "question_key_page", "question_triggers", "question_trigger"),
+        ("evidence", "evidence_quote", "evidence_page", "evidence_triggers", "evidence_trigger"),
+        ("trap", "trap_quote", "trap_page", "trap_triggers", "trap_trigger"),
+    ]
+
+    for item in parsed_analysis.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        q_num = int(item["q_num"])
+        if official_answers and q_num in official_answers:
+            item["answer"] = official_answers[q_num]
+        populate_item_triggers(item)
+
+        for role, quote_field, page_field, trig_field, trig_role in quote_specs:
+            q_txt = str(item.get(quote_field) or "").strip()
+            if not q_txt:
+                continue
+            total_quotes_count += 1
+            pref_pg = int(item.get(page_field) or page_start)
+            match_res = _match_quote_to_page_words(
+                quote_text=q_txt,
+                preferred_page=pref_pg,
+                page_words_map=page_words_map,
+                page_start=page_start,
+                page_end=page_end,
+                min_score=0.60,
+            )
+            if match_res["matched"]:
+                matched_quotes_count += 1
+            highlights.append(
+                {
+                    "q_num": q_num,
+                    "role": role,
+                    "color": ROLE_COLOR_MAP[role],
+                    "page_num": match_res["page_num"],
+                    "quote": q_txt,
+                    "matched": bool(match_res["matched"]),
+                    "rects": match_res["rects"],
+                }
+            )
+            for trig_txt in (item.get(trig_field) or []):
+                trig_hit = _match_trigger_phrase_rects(
+                    trigger_text=trig_txt,
+                    parent_match=match_res,
+                    preferred_page=int(match_res["page_num"] or pref_pg),
+                    page_words_map=page_words_map,
+                    page_start=page_start,
+                    page_end=page_end,
+                )
+                if trig_hit:
+                    highlights.append(
+                        {
+                            "q_num": q_num,
+                            "role": trig_role,
+                            "color": ROLE_COLOR_MAP[trig_role],
+                            "page_num": trig_hit["page_num"],
+                            "quote": trig_txt,
+                            "matched": True,
+                            "rects": trig_hit["rects"],
+                        }
+                    )
+
+    return highlights, matched_quotes_count, total_quotes_count
 
 
 def _save_and_build_lesen_response(
@@ -946,52 +1378,14 @@ def _save_and_build_lesen_response(
         doc_id, modelltest_num if modelltest_num > 0 else None, teil_num
     )
 
-    page_words_map: Dict[int, List[Dict[str, Any]]] = {}
-    for pg in range(page_start, page_end + 1):
-        loaded = _load_page_words_and_text(doc_id, pdf_path, pg, allow_auto_ocr=True)
-        page_words_map[pg] = loaded["words"]
-
-    highlights: List[Dict[str, Any]] = []
-    matched_quotes_count = 0
-    total_quotes_count = 0
-
-    for item in parsed_analysis["items"]:
-        q_num = int(item["q_num"])
-        # Keep official answer lock if official key was attached for this test+Teil
-        if q_num in official_answers:
-            item["answer"] = official_answers[q_num]
-
-        quote_specs = [
-            ("question_key", "question_key_quote", "question_key_page"),
-            ("evidence", "evidence_quote", "evidence_page"),
-            ("trap", "trap_quote", "trap_page"),
-        ]
-        for role, quote_field, page_field in quote_specs:
-            q_txt = str(item.get(quote_field) or "").strip()
-            if not q_txt:
-                continue
-            total_quotes_count += 1
-            pref_pg = item.get(page_field) or page_start
-            match_res = match_quote_to_page_rects(
-                quote_text=q_txt,
-                preferred_page=int(pref_pg),
-                page_words_map=page_words_map,
-                page_start=page_start,
-                page_end=page_end,
-            )
-            if match_res["matched"]:
-                matched_quotes_count += 1
-            highlights.append(
-                {
-                    "q_num": q_num,
-                    "role": role,
-                    "color": ROLE_COLOR_MAP[role],
-                    "page_num": match_res["page_num"],
-                    "quote": q_txt,
-                    "matched": bool(match_res["matched"]),
-                    "rects": match_res["rects"],
-                }
-            )
+    highlights, matched_quotes_count, total_quotes_count = _build_highlights_for_analysis(
+        doc_id=doc_id,
+        page_start=page_start,
+        page_end=page_end,
+        parsed_analysis=parsed_analysis,
+        pdf_path=pdf_path,
+        official_answers=official_answers,
+    )
 
     now = _utc_now_iso()
     analysis_str = json.dumps(parsed_analysis, ensure_ascii=False)
@@ -1131,9 +1525,236 @@ def list_lesen_analyses(doc_id: int) -> List[Dict[str, Any]]:
 def delete_lesen_analysis(analysis_id: int) -> bool:
     with get_db() as conn:
         _ensure_reader_tables(conn)
+        conn.execute("DELETE FROM reader_lesen_drawings WHERE analysis_id = ?", (int(analysis_id),))
         conn.execute("DELETE FROM reader_lesen_mistakes WHERE analysis_id = ?", (int(analysis_id),))
         cur = conn.execute("DELETE FROM reader_lesen_analyses WHERE id = ?", (int(analysis_id),))
         return cur.rowcount > 0
+
+
+def refresh_lesen_analysis_triggers(analysis_id: int) -> Dict[str, Any]:
+    """Re-extracts triggers (including fallback for older saved JSONs) and refreshes trigger highlight boxes."""
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        row = conn.execute(
+            """
+            SELECT id, doc_id, modelltest_num, teil_num, page_start, page_end,
+                   used_answer_key, analysis_json, provider, created_at
+            FROM reader_lesen_analyses
+            WHERE id = ?
+            """,
+            (int(analysis_id),),
+        ).fetchone()
+    if not row:
+        raise KeyError("تحليل الجزء غير موجود.")
+
+    doc_id = int(row["doc_id"])
+    modelltest_num = int(row["modelltest_num"] or 0)
+    teil_num = int(row["teil_num"])
+    page_start = int(row["page_start"])
+    page_end = int(row["page_end"])
+    meta = _validate_teil_and_range(doc_id, teil_num, page_start, page_end)
+
+    try:
+        analysis_obj = json.loads(row["analysis_json"] or "{}")
+    except Exception as exc:
+        raise ValueError("بيانات التحليل المحفوظة غير صالحة.") from exc
+    if not isinstance(analysis_obj, dict) or not isinstance(analysis_obj.get("items"), list):
+        raise ValueError("بيانات التحليل المحفوظة تفتقد قائمة الأسئلة.")
+
+    highlights, matched_cnt, total_cnt = _build_highlights_for_analysis(
+        doc_id=doc_id,
+        page_start=page_start,
+        page_end=page_end,
+        parsed_analysis=analysis_obj,
+        pdf_path=meta["pdf_path"],
+    )
+    analysis_str = json.dumps(analysis_obj, ensure_ascii=False)
+    highlights_str = json.dumps(highlights, ensure_ascii=False)
+
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        conn.execute(
+            """
+            UPDATE reader_lesen_analyses
+            SET analysis_json = ?, highlights_json = ?
+            WHERE id = ?
+            """,
+            (analysis_str, highlights_str, int(analysis_id)),
+        )
+
+    return {
+        "id": int(analysis_id),
+        "doc_id": doc_id,
+        "modelltest_num": modelltest_num,
+        "teil_num": teil_num,
+        "page_start": page_start,
+        "page_end": page_end,
+        "cached": True,
+        "used_answer_key": bool(row["used_answer_key"]),
+        "provider": str(row["provider"] or "external_json_bridge"),
+        "analysis": analysis_obj,
+        "highlights": highlights,
+        "matched_highlights_count": matched_cnt,
+        "total_quotes_count": total_cnt,
+        "created_at": str(row["created_at"] or ""),
+    }
+
+
+def _validate_section_key(section_key: str) -> str:
+    clean = (section_key or "").strip()
+    if not _SECTION_KEY_RE.match(clean):
+        raise ValueError("معرف قسم الرسم غير صالح (section_key).")
+    return clean
+
+
+def _row_to_lesen_drawing_dict(row: Any) -> Dict[str, Any]:
+    raw_points = str(row["points_json"] or "[]")
+    try:
+        parsed_points = json.loads(raw_points)
+        if not isinstance(parsed_points, list):
+            parsed_points = []
+    except Exception:
+        parsed_points = []
+    return {
+        "id": int(row["id"]),
+        "doc_id": int(row["doc_id"]),
+        "analysis_id": int(row["analysis_id"]),
+        "section_key": str(row["section_key"]),
+        "tool": str(row["tool"]),
+        "color": str(row["color"]),
+        "stroke_width": float(row["stroke_width"]),
+        "opacity": float(row["opacity"]),
+        "points": parsed_points,
+        "created_at": str(row["created_at"]),
+    }
+
+
+def list_lesen_drawings(
+    analysis_id: int,
+    section_key: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Lists all vector drawings anchored to a Lesen analysis, optionally filtered by section_key."""
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        ana = conn.execute(
+            "SELECT id, doc_id FROM reader_lesen_analyses WHERE id = ?",
+            (int(analysis_id),),
+        ).fetchone()
+        if not ana:
+            raise KeyError("تحليل الجزء غير موجود.")
+        if section_key is not None and section_key.strip():
+            clean_sec = _validate_section_key(section_key)
+            rows = conn.execute(
+                """
+                SELECT id, doc_id, analysis_id, section_key, tool, color, stroke_width, opacity, points_json, created_at
+                FROM reader_lesen_drawings
+                WHERE analysis_id = ? AND section_key = ?
+                ORDER BY id ASC
+                """,
+                (int(analysis_id), clean_sec),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT id, doc_id, analysis_id, section_key, tool, color, stroke_width, opacity, points_json, created_at
+                FROM reader_lesen_drawings
+                WHERE analysis_id = ?
+                ORDER BY id ASC
+                """,
+                (int(analysis_id),),
+            ).fetchall()
+    items = [_row_to_lesen_drawing_dict(r) for r in rows]
+    return {
+        "analysis_id": int(analysis_id),
+        "doc_id": int(ana["doc_id"]),
+        "items": items,
+        "total": len(items),
+    }
+
+
+def create_lesen_drawing(
+    analysis_id: int,
+    section_key: str,
+    tool: str,
+    color: str,
+    stroke_width: float = 0.006,
+    opacity: float = 1.0,
+    points: Any = None,
+) -> Dict[str, Any]:
+    """Validates and inserts a vector drawing or highlight anchored to a Lesen card/section."""
+    from app.services.reader_service import validate_drawing_payload
+
+    clean_sec = _validate_section_key(section_key)
+    clean_tool, clean_color, sw, op, _norm_points, points_json = validate_drawing_payload(
+        tool=tool,
+        color=color,
+        stroke_width=stroke_width,
+        opacity=opacity,
+        points=points,
+        max_stroke_width=0.12,
+    )
+    now = _utc_now_iso()
+
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        ana = conn.execute(
+            "SELECT id, doc_id FROM reader_lesen_analyses WHERE id = ?",
+            (int(analysis_id),),
+        ).fetchone()
+        if not ana:
+            raise KeyError("تحليل الجزء غير موجود.")
+        doc_id = int(ana["doc_id"])
+        cur = conn.execute(
+            """
+            INSERT INTO reader_lesen_drawings (
+                doc_id, analysis_id, section_key, tool, color, stroke_width, opacity, points_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (doc_id, int(analysis_id), clean_sec, clean_tool, clean_color, sw, op, points_json, now),
+        )
+        drawing_id = int(cur.lastrowid)
+        row = conn.execute(
+            """
+            SELECT id, doc_id, analysis_id, section_key, tool, color, stroke_width, opacity, points_json, created_at
+            FROM reader_lesen_drawings
+            WHERE id = ?
+            """,
+            (drawing_id,),
+        ).fetchone()
+    return _row_to_lesen_drawing_dict(row)
+
+
+def delete_lesen_drawing(drawing_id: int) -> bool:
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        cur = conn.execute("DELETE FROM reader_lesen_drawings WHERE id = ?", (int(drawing_id),))
+        return cur.rowcount > 0
+
+
+def clear_lesen_drawings(
+    analysis_id: int,
+    section_key: Optional[str] = None,
+) -> int:
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        ana = conn.execute(
+            "SELECT id FROM reader_lesen_analyses WHERE id = ?",
+            (int(analysis_id),),
+        ).fetchone()
+        if not ana:
+            raise KeyError("تحليل الجزء غير موجود.")
+        if section_key is not None and section_key.strip():
+            clean_sec = _validate_section_key(section_key)
+            cur = conn.execute(
+                "DELETE FROM reader_lesen_drawings WHERE analysis_id = ? AND section_key = ?",
+                (int(analysis_id), clean_sec),
+            )
+        else:
+            cur = conn.execute(
+                "DELETE FROM reader_lesen_drawings WHERE analysis_id = ?",
+                (int(analysis_id),),
+            )
+        return int(cur.rowcount)
 
 
 def list_lesen_mistakes(doc_id: int) -> List[Dict[str, Any]]:

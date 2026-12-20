@@ -1070,10 +1070,13 @@ Hope this helps!
     # Official answer key locked Q1 to "b" even though pasted JSON had "c"!
     assert imp["analysis"]["items"][0]["answer"] == "b"
     # Fuzzy matcher matched Q1's question_key (even with wrong page hint 2 -> fallback to page 1!), evidence (page 2), and trap (page 2)!
-    matched_hls = [h for h in imp["highlights"] if h["matched"]]
+    matched_hls = [h for h in imp["highlights"] if h["matched"] and not h["role"].endswith("_trigger")]
     unmatched_hls = [h for h in imp["highlights"] if not h["matched"]]
     assert len(matched_hls) == 3
     assert len(unmatched_hls) == 2  # Q2 unmatched quotes preserved gracefully without failing import!
+    assert any(h["role"] == "question_trigger" and h["matched"] for h in imp["highlights"])
+    assert any(h["role"] == "evidence_trigger" and h["matched"] for h in imp["highlights"])
+    assert any(h["role"] == "trap_trigger" and h["matched"] for h in imp["highlights"])
     qk_hl = next(h for h in matched_hls if h["q_num"] == 1 and h["role"] == "question_key")
     assert qk_hl["page_num"] == 1  # off-by-one page fallback succeeded!
     assert qk_hl["color"] == "blue"
@@ -1601,3 +1604,307 @@ def test_reader_lesen_mistakes_toggle_list_and_cascade(client):
     assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200
     with get_db() as conn:
         assert conn.execute("SELECT COUNT(*) FROM reader_lesen_mistakes WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 0
+
+
+def _build_trigger_b2_exam_pdf_bytes() -> bytes:
+    import pymupdf
+
+    doc = pymupdf.open()
+    try:
+        p1 = doc.new_page(width=595, height=842)
+        p1.insert_text(
+            (50, 70),
+            "Lesen Teil 2 Text:\n"
+            "Statistisch bewiesen ist die Kombination Freitag und 13 keinesfalls.\n"
+            "Merkwuerdigerweise steigt die Zahl der Krankmeldungen.\n",
+            fontsize=12,
+        )
+        p2 = doc.new_page(width=595, height=842)
+        p2.insert_text(
+            (50, 70),
+            "Antworten:\n"
+            "c: Doch die Vorurteile gegenueber diesem Datum sitzen tief.\n"
+            "d: Deswegen gilt sie als Unglueckszahl.\n"
+            "g: Sie sind bis zu fuenfmal hoeher als im Monatsdurchschnitt.\n",
+            fontsize=12,
+        )
+        return doc.tobytes()
+    finally:
+        doc.close()
+
+
+def test_reader_lesen_triggers_explicit_fallback_and_refresh(client):
+    from app.db import get_db
+
+    c, _ = client
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Trigger Exam Buch"},
+        files={"file": ("triggers.pdf", _build_trigger_b2_exam_pdf_bytes(), "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    # 1. Explicit *_triggers fields in lesen_bridge_v1 JSON
+    explicit_json = json.dumps({
+        "schema_version": "lesen_bridge_v1",
+        "teil_num": 2,
+        "teil_strategy": {"summary_ar": "خطة", "guaranteed_methods": ["ركز"], "medium_methods": [], "common_traps": []},
+        "items": [
+            {
+                "q_num": 10,
+                "answer": "c",
+                "reliability_tier": "guaranteed",
+                "question_key_quote": "Doch die Vorurteile gegenueber diesem Datum sitzen tief.",
+                "question_key_page": 2,
+                "question_triggers": ["Doch", "diesem Datum"],
+                "evidence_quote": "Statistisch bewiesen ist die Kombination Freitag und 13 keinesfalls.",
+                "evidence_page": 1,
+                "evidence_triggers": ["keinesfalls"],
+                "trap_quote": "Deswegen gilt sie als Unglueckszahl.",
+                "trap_page": 2,
+                "trap_triggers": ["Deswegen"],
+                "why_correct_ar": "نفي قبل الفراغ وبعده Doch.",
+                "distractor_trap_ar": "فخ Deswegen.",
+                "reusable_trick_ar": "عكس النفي",
+            }
+        ],
+    })
+    imp1 = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={"teil_num": 2, "page_start": 1, "page_end": 2, "raw_json": explicit_json},
+    )
+    assert imp1.status_code == 200
+    d1 = imp1.json()
+    hls1 = d1["highlights"]
+    ev_sent = next(h for h in hls1 if h["q_num"] == 10 and h["role"] == "evidence")
+    ev_trig = next(h for h in hls1 if h["q_num"] == 10 and h["role"] == "evidence_trigger")
+    qk_trigs = [h for h in hls1 if h["q_num"] == 10 and h["role"] == "question_trigger"]
+    tr_trig = next(h for h in hls1 if h["q_num"] == 10 and h["role"] == "trap_trigger")
+    assert ev_trig["matched"] is True and ev_trig["color"] == "green" and ev_trig["quote"] == "keinesfalls"
+    assert ev_trig["rects"][0]["w"] < ev_sent["rects"][0]["w"]
+    assert {h["quote"] for h in qk_trigs} == {"Doch", "diesem Datum"}
+    assert all(h["color"] == "yellow" for h in qk_trigs)
+    assert tr_trig["matched"] is True and tr_trig["color"] == "red" and tr_trig["quote"] == "Deswegen"
+
+    # 2. Fallback extraction for older JSON without *_triggers + auto-refresh endpoint
+    legacy_analysis = {
+        "schema_version": "lesen_bridge_v1",
+        "teil_strategy": {"summary_ar": "خطة", "guaranteed_methods": [], "medium_methods": [], "common_traps": []},
+        "items": [
+            {
+                "q_num": 10,
+                "answer": "c",
+                "reliability_tier": "guaranteed",
+                "question_key_quote": "Doch die Vorurteile gegenueber diesem Datum sitzen tief.",
+                "question_key_page": 2,
+                "evidence_quote": "Statistisch bewiesen ist die Kombination Freitag und 13 keinesfalls.",
+                "evidence_page": 1,
+                "trap_quote": "Deswegen gilt sie als Unglueckszahl.",
+                "trap_page": 2,
+                "paraphrase_bridge": {
+                    "question_de": "Doch ... diesem Datum",
+                    "text_de": "keinesfalls ... Freitag und 13",
+                    "relation_ar": "عكس النفي",
+                },
+                "why_correct_ar": "نفي قاطع (keinesfalls) ثم عكس (Doch).",
+                "distractor_trap_ar": "فخ d (Deswegen): نتيجة خاطئة.",
+                "reusable_trick_ar": "راقب النفي",
+            },
+            {
+                "q_num": 11,
+                "answer": "g",
+                "reliability_tier": "guaranteed",
+                "question_key_quote": "Sie sind bis zu fuenfmal hoeher als im Monatsdurchschnitt.",
+                "question_key_page": 2,
+                "evidence_quote": "Merkwuerdigerweise steigt die Zahl der Krankmeldungen.",
+                "evidence_page": 1,
+                "trap_quote": "",
+                "trap_page": 1,
+                "paraphrase_bridge": {
+                    "question_de": "Sie sind ... fuenfmal hoeher",
+                    "text_de": "steigt die Zahl der Krankmeldungen",
+                    "relation_ar": "الجمع Sie sind يعود على Krankmeldungen.",
+                },
+                "why_correct_ar": "الضمير (Sie sind) يعود على (Krankmeldungen).",
+                "distractor_trap_ar": "",
+                "reusable_trick_ar": "طابق الجمع",
+            },
+        ],
+    }
+    # Simulate an existing DB row created prior to trigger-word upgrade
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE reader_lesen_analyses SET analysis_json = ?, highlights_json = ? WHERE id = ?",
+            (json.dumps(legacy_analysis, ensure_ascii=False), "[]", d1["id"]),
+        )
+
+    ref_res = c.post(f"/api/reader/lesen-analyses/{d1['id']}/refresh-triggers")
+    assert ref_res.status_code == 200
+    assert "no-store" in ref_res.headers.get("cache-control", "")
+    ref = ref_res.json()
+    q10_item = next(x for x in ref["analysis"]["items"] if x["q_num"] == 10)
+    q11_item = next(x for x in ref["analysis"]["items"] if x["q_num"] == 11)
+    assert "keinesfalls" in q10_item["evidence_triggers"]
+    assert "Doch" in q10_item["question_triggers"]
+    assert "diesem Datum" in q10_item["question_triggers"]
+    assert "Deswegen" in q10_item["trap_triggers"]
+    assert "Krankmeldungen" in q11_item["evidence_triggers"]
+    assert "Sie sind" in q11_item["question_triggers"]
+    assert any(h["q_num"] == 11 and h["role"] == "evidence_trigger" and h["quote"] == "Krankmeldungen" and h["matched"] for h in ref["highlights"])
+    assert any(h["q_num"] == 11 and h["role"] == "question_trigger" and h["quote"] == "Sie sind" and h["matched"] for h in ref["highlights"])
+    assert c.post("/api/reader/lesen-analyses/999999/refresh-triggers").status_code == 404
+
+
+def test_reader_lesen_drawings_crud_validation_and_cascade(client):
+    from app.db import get_db
+
+    c, _ = client
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Lesen Draw Buch"},
+        files={"file": ("ldraw.pdf", _build_trigger_b2_exam_pdf_bytes(), "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    imp = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={
+            "teil_num": 2,
+            "page_start": 1,
+            "page_end": 2,
+            "raw_json": json.dumps({
+                "schema_version": "lesen_bridge_v1",
+                "teil_num": 2,
+                "items": [{
+                    "q_num": 10,
+                    "answer": "c",
+                    "reliability_tier": "guaranteed",
+                    "question_key_quote": "Doch die Vorurteile gegenueber diesem Datum sitzen tief.",
+                    "question_key_page": 2,
+                    "evidence_quote": "Statistisch bewiesen ist die Kombination Freitag und 13 keinesfalls.",
+                    "evidence_page": 1,
+                    "why_correct_ar": "نفي قبل الفراغ.",
+                }],
+            }),
+        },
+    )
+    assert imp.status_code == 200
+    analysis_id = imp.json()["id"]
+
+    # Create strokes anchored per section_key (strategy, q_10, q_10_details)
+    specs = [
+        {"section_key": "strategy", "tool": "pen", "color": "indigo", "stroke_width": 0.009, "opacity": 1.0, "points": [[0.1, 0.2], [0.5, 0.3]]},
+        {"section_key": "q_10", "tool": "highlighter", "color": "lime", "stroke_width": 0.045, "opacity": 0.38, "points": [[0.2, 0.4], [0.6, 0.4]]},
+        {"section_key": "q_10", "tool": "ellipse", "color": "#ef4444", "stroke_width": 0.009, "opacity": 1.0, "points": [[0.15, 0.2], [0.35, 0.35]]},
+        {"section_key": "q_10_details", "tool": "line", "color": "teal", "stroke_width": 0.008, "opacity": 1.0, "points": [[0.1, 0.8], [0.9, 0.8]]},
+    ]
+    created_ids = []
+    for sp in specs:
+        res = c.post(f"/api/reader/lesen-analyses/{analysis_id}/drawings", json=sp)
+        assert res.status_code == 200, res.text
+        assert "no-store" in res.headers.get("cache-control", "")
+        b = res.json()
+        assert b["analysis_id"] == analysis_id
+        assert b["doc_id"] == doc_id
+        assert b["section_key"] == sp["section_key"]
+        created_ids.append(b["id"])
+
+    # List all and filter by section_key
+    g_all = c.get(f"/api/reader/lesen-analyses/{analysis_id}/drawings")
+    assert g_all.status_code == 200
+    assert "no-store" in g_all.headers.get("cache-control", "")
+    assert g_all.json()["total"] == 4
+
+    g_q10 = c.get(f"/api/reader/lesen-analyses/{analysis_id}/drawings?section_key=q_10")
+    assert g_q10.status_code == 200
+    assert g_q10.json()["total"] == 2
+
+    # Validation errors
+    assert c.post(f"/api/reader/lesen-analyses/{analysis_id}/drawings", json={"section_key": "bad key!", "tool": "pen", "color": "red", "points": [[0.1, 0.1]]}).status_code == 400
+    assert c.post(f"/api/reader/lesen-analyses/{analysis_id}/drawings", json={"section_key": "q_10", "tool": "pen", "color": "red", "points": [[1.4, 0.1]]}).status_code == 400
+    assert c.post("/api/reader/lesen-analyses/999999/drawings", json=specs[0]).status_code == 404
+    assert c.get("/api/reader/lesen-analyses/999999/drawings").status_code == 404
+
+    # Single delete & section clear
+    d_one = c.delete(f"/api/reader/lesen-drawings/{created_ids[0]}")
+    assert d_one.status_code == 200
+    assert "no-store" in d_one.headers.get("cache-control", "")
+    assert c.delete(f"/api/reader/lesen-drawings/{created_ids[0]}").status_code == 404
+
+    clr_q10 = c.delete(f"/api/reader/lesen-analyses/{analysis_id}/drawings?section_key=q_10")
+    assert clr_q10.status_code == 200
+    assert clr_q10.json()["deleted"] == 2
+    assert c.get(f"/api/reader/lesen-analyses/{analysis_id}/drawings").json()["total"] == 1
+
+    # Cascade delete on analysis delete
+    assert c.delete(f"/api/reader/lesen-analyses/{analysis_id}").status_code == 200
+    with get_db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM reader_lesen_drawings WHERE analysis_id = ?", (analysis_id,)).fetchone()[0] == 0
+
+    # Cascade delete on document delete
+    imp2 = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={
+            "teil_num": 2,
+            "page_start": 1,
+            "page_end": 2,
+            "raw_json": json.dumps({
+                "schema_version": "lesen_bridge_v1",
+                "teil_num": 2,
+                "items": [{"q_num": 10, "answer": "c", "why_correct_ar": "سبب"}],
+            }),
+        },
+    )
+    aid2 = imp2.json()["id"]
+    assert c.post(f"/api/reader/lesen-analyses/{aid2}/drawings", json=specs[0]).status_code == 200
+    assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200
+    with get_db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM reader_lesen_drawings WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 0
+
+
+def test_reader_lesen_drawer_upgrades_ui_and_js_syntax(client):
+    c, _ = client
+    res = c.get("/reader/")
+    assert res.status_code == 200
+    html = res.text
+
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert len(scripts) >= 1
+    for i, s in enumerate(scripts):
+        proc = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert proc.returncode == 0, f"reader.html script #{i} syntax error:\n{proc.stderr}"
+
+    for tok in (
+        "exam-hl-evidence-trigger",
+        "exam-hl-question-trigger",
+        "exam-hl-trap-trigger",
+        "lesen-eq-bar",
+        "trig-pill",
+        "trig-green",
+        "trig-yellow",
+        "trig-red",
+        "inline-trig-green",
+        "inline-trig-yellow",
+        "inline-trig-red",
+        "lk-jump-label",
+        "trig-jump-btn",
+        "خطة وتركات هذا الجزء",
+        "maybeRefreshLesenTriggers",
+        "/refresh-triggers",
+        "btn-lesen-draw-toggle",
+        "lesen-draw-bar",
+        "lesen-draw-toolbar",
+        "lesen-drawable",
+        "lesen-draw-svg",
+        "data-lesen-draw-tool",
+        "undoLastLesenDrawing",
+        "clearLesenAnalysisDrawings",
+        "extractLesenContextSentence",
+        "computeLesenDrawHighlightRects",
+        "GERMAN_LETTER_RE",
+        "sourceType === 'lesen_drawer'",
+    ):
+        assert tok in html, f"Missing expected Lesen upgrade token: {tok}"
+    assert "draw-mini-bar" not in html

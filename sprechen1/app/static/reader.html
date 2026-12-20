@@ -1366,6 +1366,47 @@
       background: rgba(248, 113, 113, 0.24);
       border-bottom: 1.5px solid #dc2626;
     }
+    .exam-hl-rect.exam-hl-sentence {
+      opacity: 0.70;
+    }
+    .exam-hl-rect.exam-hl-sentence.exam-hl-yellow,
+    .exam-hl-rect.exam-hl-sentence.exam-hl-blue {
+      opacity: 0.56;
+    }
+    .exam-hl-rect.exam-hl-sentence.exam-hl-isolated {
+      opacity: 1;
+    }
+    .exam-hl-rect.exam-hl-trigger {
+      border-radius: 999px;
+      box-sizing: content-box;
+      padding: 2px 4px;
+      margin: -2px 0 0 -4px;
+      z-index: 6;
+      opacity: 1;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+    }
+    .exam-hl-rect.exam-hl-trigger.exam-hl-evidence-trigger {
+      border: 2.2px solid #15803d;
+      background: rgba(34, 197, 94, 0.28);
+      border-radius: 999px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+    }
+    .exam-hl-rect.exam-hl-trigger.exam-hl-question-trigger {
+      border: 2.2px solid #b45309;
+      background: rgba(250, 204, 21, 0.42);
+      border-radius: 999px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+    }
+    .exam-hl-rect.exam-hl-trigger.exam-hl-trap-trigger {
+      border: 2.2px solid #b91c1c;
+      background: rgba(248, 113, 113, 0.28);
+      border-radius: 999px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+    }
+    .exam-hl-rect.exam-hl-trigger.exam-hl-isolated {
+      z-index: 7;
+      transform: scale(1.03);
+    }
     .pdfViewer .page .exam-highlight-layer.exam-hl-isolating .exam-hl-rect:not(.exam-hl-isolated),
     .pdfViewer .page .exam-highlight-layer.exam-hl-isolating .exam-hl-tag:not(.exam-hl-isolated) {
       opacity: 0.30;
@@ -1746,15 +1787,39 @@
       font-family: inherit;
       font-size: 0.75rem;
       font-weight: 700;
-      line-height: 1.5;
+      line-height: 1.55;
       border: 1px solid transparent;
-      display: block;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
     }
-    button.lk-scan-row {
+    .lk-jump-label {
+      background: transparent;
+      border: none;
+      padding: 0 2px;
+      margin: 0;
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 900;
+      color: inherit;
       cursor: pointer;
-      transition: filter 0.14s ease;
+      text-decoration: underline dotted rgba(15, 23, 42, 0.35);
+      text-underline-offset: 3px;
+      flex-shrink: 0;
     }
-    button.lk-scan-row:hover { filter: brightness(0.96); }
+    .lk-jump-label:hover {
+      filter: brightness(0.84);
+      text-decoration-style: solid;
+    }
+    .lk-quote-text {
+      flex: 1 1 130px;
+      min-width: 0;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
     .lk-scan-green { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
     .lk-scan-yellow { background: #fefce8; border-color: #fde68a; color: #713f12; }
     .lk-scan-red { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
@@ -1767,12 +1832,14 @@
       font-size: 0.75rem;
       font-weight: 700;
       line-height: 1.45;
+      user-select: text;
+      -webkit-user-select: text;
     }
     mark.lk-green {
       background: rgba(34, 197, 94, 0.24);
       border-bottom: 1.5px solid #16a34a;
       color: #052e16;
-      padding: 0 4px;
+      padding: 1px 4px;
       border-radius: 3px;
       font-weight: 800;
       direction: ltr;
@@ -1782,7 +1849,7 @@
       background: rgba(250, 204, 21, 0.36);
       border-bottom: 1.5px solid #ca8a04;
       color: #422006;
-      padding: 0 4px;
+      padding: 1px 4px;
       border-radius: 3px;
       font-weight: 800;
       direction: ltr;
@@ -1792,11 +1859,232 @@
       background: rgba(248, 113, 113, 0.24);
       border-bottom: 1.5px solid #dc2626;
       color: #450a0a;
-      padding: 0 4px;
+      padding: 1px 4px;
       border-radius: 3px;
       font-weight: 800;
       direction: ltr;
       unicode-bidi: isolate;
+    }
+    mark.lk-green.lk-soft-sentence {
+      background: rgba(34, 197, 94, 0.12);
+      border-bottom: 1.5px solid rgba(22, 163, 74, 0.55);
+      font-weight: 600;
+    }
+    mark.lk-yellow.lk-soft-sentence {
+      background: rgba(250, 204, 21, 0.18);
+      border-bottom: 1.5px solid rgba(202, 138, 4, 0.55);
+      font-weight: 600;
+    }
+    mark.lk-red.lk-soft-sentence {
+      background: rgba(248, 113, 113, 0.12);
+      border-bottom: 1.5px solid rgba(220, 38, 38, 0.55);
+      font-weight: 600;
+    }
+    .inline-trig-green,
+    .inline-trig-yellow,
+    .inline-trig-red {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 0 6px;
+      margin: 0 1px;
+      font-weight: 900;
+      line-height: 1.35;
+    }
+    .inline-trig-green {
+      background: rgba(34, 197, 94, 0.28);
+      border: 2px solid #15803d;
+      color: #052e16;
+    }
+    .inline-trig-yellow {
+      background: rgba(250, 204, 21, 0.42);
+      border: 2px solid #b45309;
+      color: #422006;
+    }
+    .inline-trig-red {
+      background: rgba(248, 113, 113, 0.28);
+      border: 2px solid #b91c1c;
+      color: #450a0a;
+    }
+    .lesen-eq-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 5px 8px;
+      direction: ltr;
+      text-align: left;
+    }
+    .trig-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      font-size: 0.75rem;
+      font-weight: 800;
+      line-height: 1.45;
+      cursor: text;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .trig-pill.trig-green {
+      background: rgba(34, 197, 94, 0.22);
+      border: 2px solid #15803d;
+      color: #052e16;
+    }
+    .trig-pill.trig-yellow {
+      background: rgba(250, 204, 21, 0.38);
+      border: 2px solid #b45309;
+      color: #422006;
+    }
+    .trig-pill.trig-red {
+      background: rgba(248, 113, 113, 0.22);
+      border: 2px solid #b91c1c;
+      color: #450a0a;
+    }
+    .trig-arrow {
+      font-weight: 900;
+      font-size: 0.85rem;
+      color: #4f46e5;
+      padding: 0 2px;
+      user-select: none;
+    }
+    .trig-sep {
+      font-weight: 900;
+      font-size: 0.8rem;
+      color: #b91c1c;
+      padding: 0 2px;
+      user-select: none;
+    }
+    .trig-jump-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 0.72rem;
+      font-weight: 900;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .trig-jump-btn:hover { transform: scale(1.1); filter: brightness(0.95); }
+    .trig-jump-btn.j-green { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .trig-jump-btn.j-yellow { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+    .trig-jump-btn.j-red { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .lesen-draw-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 6;
+      flex-shrink: 0;
+      background: #1e293b;
+      color: #f8fafc;
+      border-bottom: 1px solid #334155;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .lesen-draw-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .lesen-draw-btn {
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+    .lesen-draw-btn:hover { background: #334155; }
+    .lesen-draw-btn.active {
+      background: #4f46e5;
+      border-color: #818cf8;
+      color: #ffffff;
+    }
+    .lesen-draw-btn.is-eraser.active {
+      background: #dc2626;
+      border-color: #fca5a5;
+    }
+    .lesen-draw-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .lesen-drawable {
+      position: relative;
+    }
+    .lesen-q-main {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .lesen-strategy-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 5px;
+    }
+    .lesen-details-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 5px;
+    }
+    .lesen-draw-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      pointer-events: none;
+      overflow: hidden;
+      display: block;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .lesen-drawer.lesen-draw-active .lesen-draw-svg {
+      z-index: 8;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .lesen-drawer.lesen-draw-active.lesen-draw-eraser .lesen-draw-svg {
+      cursor: cell;
+    }
+    .lesen-drawer.lesen-draw-active .lesen-drawable {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .lesen-drawer.lesen-draw-active.lesen-draw-eraser .lesen-draw-svg .draw-item {
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+    .lesen-drawer.lesen-draw-active.lesen-draw-eraser .lesen-draw-svg .draw-item:hover {
+      opacity: 0.42 !important;
+      filter: drop-shadow(0 0 4px #ef4444);
+    }
+    #lesen-results-area {
+      user-select: text;
+      -webkit-user-select: text;
     }
     .lesen-details-box {
       border: 1px solid #e2e8f0;
@@ -2641,9 +2929,43 @@
         <div id="lesen-resize-handle" class="lesen-resize-handle" title="اسحب لتغيير عرض اللوحة"></div>
         <div class="drawer-header">
           <span>🧠 مدرب Lesen (B2) — JSON Bridge</span>
-          <button id="btn-close-lesen" type="button" class="drawer-close" aria-label="إغلاق مدرب Lesen">×</button>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <button id="btn-lesen-draw-toggle" type="button" class="mini-icon-btn" title="تفعيل/إيقاف الرسم داخل لوحة الحلول">✏️</button>
+            <button id="btn-close-lesen" type="button" class="drawer-close" aria-label="إغلاق مدرب Lesen">×</button>
+          </div>
         </div>
-        <div class="lesen-body-scroll">
+        <div id="lesen-draw-bar" class="lesen-draw-toolbar hidden" role="toolbar" aria-label="أدوات الرسم داخل لوحة Lesen">
+          <div class="lesen-draw-row">
+            <button type="button" class="lesen-draw-btn active" data-lesen-draw-tool="pen" title="قلم حر">✏️ قلم</button>
+            <button type="button" class="lesen-draw-btn" data-lesen-draw-tool="highlighter" title="هايلايتر حر">🖍️ هايلايتر</button>
+            <button type="button" class="lesen-draw-btn" data-lesen-draw-tool="ellipse" title="دائرة">⭕ دائرة</button>
+            <button type="button" class="lesen-draw-btn" data-lesen-draw-tool="line" title="خط">📏 خط</button>
+            <button type="button" class="lesen-draw-btn is-eraser" data-lesen-draw-tool="eraser" title="ممحاة">🧹 ممحاة</button>
+          </div>
+          <div class="lesen-draw-row" style="justify-content:space-between;">
+            <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+              <button id="btn-lesen-draw-color" type="button" class="lesen-draw-btn" title="اختيار لون من 15 لون">
+                <span id="lesen-draw-color-swatch" class="palette-swatch-dot" style="background:#ef4444;"></span>
+                <span>لون</span>
+              </button>
+              <button type="button" class="lesen-draw-btn" data-lesen-draw-width="thin" title="سمك رفيع">رفيع</button>
+              <button type="button" class="lesen-draw-btn active" data-lesen-draw-width="medium" title="سمك متوسط">متوسط</button>
+              <button type="button" class="lesen-draw-btn" data-lesen-draw-width="thick" title="سمك عريض">عريض</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px;">
+              <button id="btn-lesen-draw-undo" type="button" class="lesen-draw-btn" title="تراجع عن آخر رسم (Ctrl+Z)" disabled>↩ تراجع</button>
+              <button id="btn-lesen-draw-clear" type="button" class="lesen-draw-btn" style="color:#fecdd3; border-color:#be123c;" title="مسح رسومات اللوحة">🗑 مسح رسومات اللوحة</button>
+            </div>
+          </div>
+          <div id="lesen-draw-clear-confirm-box" class="draw-clear-confirm hidden">
+            <span style="font-size:0.71rem; font-weight:800; color:#fecdd3;">مسح كل رسومات هذا التحليل؟</span>
+            <div style="display:flex; gap:4px;">
+              <button id="btn-lesen-draw-clear-confirm" type="button" class="draw-tb-btn draw-confirm-yes">✓ نعم امسح</button>
+              <button id="btn-lesen-draw-clear-cancel" type="button" class="draw-tb-btn">✕ إلغاء</button>
+            </div>
+          </div>
+        </div>
+        <div id="lesen-body-scroll" class="lesen-body-scroll">
           <div id="lesen-filter-bar" class="lesen-filter-bar">
             <button id="btn-lesen-filter-all" type="button" class="lesen-filter-pill active" data-lesen-filter="all">📋 كل الأسئلة</button>
             <button id="btn-lesen-filter-mistakes" type="button" class="lesen-filter-pill is-mistakes" data-lesen-filter="mistakes">⚠️ غلطاتي (<span id="lesen-mistakes-count">0</span>)</button>
@@ -3031,6 +3353,16 @@
 
       const lesenDrawer = document.getElementById('lesen-drawer');
       const lesenResizeHandle = document.getElementById('lesen-resize-handle');
+      const btnLesenDrawToggle = document.getElementById('btn-lesen-draw-toggle');
+      const lesenDrawBar = document.getElementById('lesen-draw-bar');
+      const btnLesenDrawColor = document.getElementById('btn-lesen-draw-color');
+      const lesenDrawColorSwatch = document.getElementById('lesen-draw-color-swatch');
+      const btnLesenDrawUndo = document.getElementById('btn-lesen-draw-undo');
+      const btnLesenDrawClear = document.getElementById('btn-lesen-draw-clear');
+      const lesenDrawClearConfirmBox = document.getElementById('lesen-draw-clear-confirm-box');
+      const btnLesenDrawClearConfirm = document.getElementById('btn-lesen-draw-clear-confirm');
+      const btnLesenDrawClearCancel = document.getElementById('btn-lesen-draw-clear-cancel');
+      const lesenBodyScroll = document.getElementById('lesen-body-scroll');
       const btnCloseLesen = document.getElementById('btn-close-lesen');
       const lesenFilterBar = document.getElementById('lesen-filter-bar');
       const btnLesenFilterAll = document.getElementById('btn-lesen-filter-all');
@@ -3250,6 +3582,25 @@
       let lesenMistakesList = [];
       let lesenFilterMode = 'all';
       let lesenPageRangeEdited = false;
+      const refreshedTriggerAnalysisIds = new Set();
+      const lesenOpenDetailsKeys = new Set();
+      let lesenDrawModeActive = false;
+      let activeLesenDrawTool = 'pen';
+      let lastNonEraserLesenDrawTool = 'pen';
+      let activeLesenDrawWidthKey = 'medium';
+      let activeLesenDrawColor = 'red';
+      const lesenDrawingsMap = new Map();
+      let lesenDrawUndoStack = [];
+      let activeLesenDrawStrokeState = null;
+      const lesenErasingInFlightIds = new Set();
+      let lastLesenDrawCommitPromise = Promise.resolve();
+      let lesenDrawUndoBusy = false;
+      const LESEN_DRAW_WIDTH_PRESETS = {
+        thin: { pen: 0.005, highlighter: 0.024 },
+        medium: { pen: 0.009, highlighter: 0.042 },
+        thick: { pen: 0.015, highlighter: 0.065 },
+      };
+      const GERMAN_LETTER_RE = /[A-Za-zÄÖÜäöüß]/;
 
       let popoverState = null;
       let activeSelection = null;
@@ -5843,7 +6194,9 @@
           : (cleanCardEl ? parseInt(cleanCardEl.getAttribute('data-page-num'), 10) : currentPage);
 
         let contextSentence = mergedWord;
-        if (rootEl === docxContent || rootEl === cleanContent) {
+        if (rootEl === lesenResultsArea) {
+          contextSentence = extractLesenContextSentence(caret.node, mergedWord);
+        } else if (rootEl === docxContent || rootEl === cleanContent) {
           const blk = caret.node.parentElement && caret.node.parentElement.closest('[data-block-idx]');
           const fullText = blk ? blk.textContent : rootEl.textContent;
           contextSentence = extractSentenceFromText(fullText, mergedWord);
@@ -6020,9 +6373,15 @@
             `
             : '';
 
+          const isLesenSrc = st.sourceType === 'lesen_drawer';
+          const hlBadge = (isLesenSrc && st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ تم التظليل</span>' : '';
+
           bodyHtml = `
             <div class="pop-head">
-              <div class="pop-word font-ltr">${escHtml(st.word)}</div>
+              <div>
+                <div class="pop-word font-ltr">${escHtml(st.word)}</div>
+                ${hlBadge}
+              </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
             </div>
             <div class="pop-meaning-box">${trHtml}</div>
@@ -6037,10 +6396,10 @@
               </div>
             </div>
             ${popAllGridHtml}
-            ${popWordNoteInputHtml}
+            ${isLesenSrc ? '' : popWordNoteInputHtml}
             <div class="pop-actions">
-              <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
-              <button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1">📝 ملحوظة</button>
+              <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : (isLesenSrc ? '🔊 استماع' : '🔊 نطق')}</button>
+              ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1">📝 ملحوظة</button>`}
               <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
               <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
             </div>
@@ -6080,10 +6439,13 @@
             `
             : '';
 
+          const isLesenSrc = st.sourceType === 'lesen_drawer';
+          const hlBadge = (isLesenSrc && st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ تم التظليل</span>' : '';
+
           bodyHtml = `
             <div class="pop-head">
               <div>
-                <div style="font-size:0.7rem; color:#94a3b8; font-weight:700; margin-bottom:2px;">تحديد (${wordsCnt} كلمة)</div>
+                <div style="font-size:0.7rem; color:#94a3b8; font-weight:700; margin-bottom:2px;">تحديد (${wordsCnt} كلمة)${hlBadge}</div>
                 <div class="pop-snippet font-ltr">${escHtml(st.selectedText)}</div>
               </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
@@ -6100,11 +6462,11 @@
             </div>
             ${popAllGridHtml}
             ${trBox}
-            ${popPassageNoteInputHtml}
+            ${isLesenSrc ? '' : popPassageNoteInputHtml}
             <div class="pop-actions">
               ${showTranslateBtn ? `<button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1">${translateBtnLabel}</button>` : ''}
-              <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 استماع للقطعة'}</button>
-              <button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1">📝 ملحوظة</button>
+              <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : (isLesenSrc ? '🔊 استماع' : '🔊 استماع للقطعة')}</button>
+              ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1">📝 ملحوظة</button>`}
             </div>
             <div class="pop-actions">
               <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
@@ -6311,11 +6673,19 @@
       }
 
       function openWordPopover(wordInfo) {
-        const rectsObj = wordInfo.rectsObj !== undefined
-          ? wordInfo.rectsObj
-          : computeWordRectsObj(wordInfo.wordRange, wordInfo.word, wordInfo.pageNum || currentPage, wordInfo.anchorRect);
+        const isLesenSrc = wordInfo.sourceType === 'lesen_drawer';
+        const rectsObj = isLesenSrc
+          ? []
+          : (wordInfo.rectsObj !== undefined
+              ? wordInfo.rectsObj
+              : computeWordRectsObj(wordInfo.wordRange, wordInfo.word, wordInfo.pageNum || currentPage, wordInfo.anchorRect));
         const snap = {
           mode: 'word',
+          sourceType: wordInfo.sourceType || 'document',
+          lesenAnalysisId: wordInfo.lesenAnalysisId || null,
+          lesenSectionKey: wordInfo.lesenSectionKey || '',
+          lesenDrawSegments: Array.isArray(wordInfo.lesenDrawSegments) ? wordInfo.lesenDrawSegments : [],
+          justLesenHighlighted: false,
           word: wordInfo.word,
           text_de: wordInfo.word,
           context_de: wordInfo.contextSentence || wordInfo.word,
@@ -6995,6 +7365,11 @@
         lesenMistakesList = [];
         lesenFilterMode = 'all';
         lesenPageRangeEdited = false;
+        refreshedTriggerAnalysisIds.clear();
+        lesenOpenDetailsKeys.clear();
+        lesenDrawingsMap.clear();
+        lesenDrawUndoStack = [];
+        if (typeof setLesenDrawModeActive === 'function') setLesenDrawModeActive(false);
         if (lesenKeyStatus) lesenKeyStatus.textContent = '🔑 لم يتم ربط ملف الحلول بعد';
         if (lesenMtSelect) lesenMtSelect.innerHTML = '<option value="0">بدون مفتاح حل</option>';
         if (lesenSavedChipsBox) lesenSavedChipsBox.classList.add('hidden');
@@ -7029,6 +7404,10 @@
           if (!activeLesenAnalysis && !lesenPageRangeEdited) {
             syncDefaultLesenPageRange(currentPage);
           }
+          requestAnimationFrame(() => renderLesenDrawings());
+        } else {
+          if (lesenDrawModeActive) setLesenDrawModeActive(false);
+          if (popoverState && popoverState.sourceType === 'lesen_drawer') closePopover();
         }
       }
 
@@ -7125,17 +7504,28 @@
           const pageItems = hls.filter((h) => h && h.matched && Number(h.page_num) === Number(slot.pageNum));
           for (const h of pageItems) {
             const rects = Array.isArray(h.rects) ? h.rects : [];
-            const hlKey = `${h.q_num}:${h.role}`;
-            const colorCls = h.role === 'evidence'
+            const isTrigger = h.role === 'evidence_trigger' || h.role === 'question_trigger' || h.role === 'trap_trigger';
+            const baseRole = h.role === 'evidence_trigger'
+              ? 'evidence'
+              : (h.role === 'question_trigger' ? 'question_key' : (h.role === 'trap_trigger' ? 'trap' : h.role));
+            const hlKey = `${h.q_num}:${baseRole}`;
+            const colorCls = (baseRole === 'evidence')
               ? 'green'
-              : (h.role === 'trap' ? 'red' : (h.role === 'question_key' ? 'yellow' : (h.color === 'red' ? 'red' : (h.color === 'green' ? 'green' : 'yellow'))));
+              : (baseRole === 'trap' ? 'red' : (baseRole === 'question_key' ? 'yellow' : (h.color === 'red' ? 'red' : (h.color === 'green' ? 'green' : 'yellow'))));
+            const triggerCls = h.role === 'evidence_trigger'
+              ? 'exam-hl-evidence-trigger'
+              : (h.role === 'trap_trigger' ? 'exam-hl-trap-trigger' : 'exam-hl-question-trigger');
+
             let firstValidRect = null;
             for (const r of rects) {
               if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
               if (!firstValidRect) firstValidRect = r;
               const div = document.createElement('div');
-              div.className = `exam-hl-rect exam-hl-${colorCls}${flashKey === hlKey ? ' exam-hl-flash' : ''}`;
+              div.className = isTrigger
+                ? `exam-hl-rect exam-hl-trigger ${triggerCls}${flashKey === hlKey ? ' exam-hl-flash' : ''}`
+                : `exam-hl-rect exam-hl-${colorCls} exam-hl-sentence${flashKey === hlKey ? ' exam-hl-flash' : ''}`;
               div.setAttribute('data-exam-hl-key', hlKey);
+              if (isTrigger) div.setAttribute('data-exam-trigger', h.role);
               div.style.left = `${(r.x * 100).toFixed(4)}%`;
               div.style.top = `${(r.y * 100).toFixed(4)}%`;
               div.style.width = `${(r.w * 100).toFixed(4)}%`;
@@ -7143,7 +7533,7 @@
               layerEl.appendChild(div);
             }
 
-            if (firstValidRect) {
+            if (!isTrigger && firstValidRect) {
               const centerY = firstValidRect.y + (Number(firstValidRect.h || 0.015) / 2);
               const rawTop = Math.max(4, Math.min(maxTagTop, Math.round(centerY * pageH - 8)));
               const side = firstValidRect.x < 0.45 ? 'left' : 'right';
@@ -7202,6 +7592,56 @@
         syncExamHighlightsVisibilityUI();
       }
 
+      async function maybeRefreshLesenTriggers(entry) {
+        if (!entry || !entry.id) return entry;
+        const aid = Number(entry.id);
+        if (refreshedTriggerAnalysisIds.has(aid)) return entry;
+        const hls = Array.isArray(entry.highlights) ? entry.highlights : [];
+        const hasTriggerHl = hls.some((h) => h && typeof h.role === 'string' && h.role.endsWith('_trigger'));
+        const items = (entry.analysis && Array.isArray(entry.analysis.items)) ? entry.analysis.items : [];
+        const hasBaseQuotes = items.some((it) => it && (it.evidence_quote || it.question_key_quote || it.trap_quote));
+        if (hasTriggerHl || !hasBaseQuotes) return entry;
+
+        refreshedTriggerAnalysisIds.add(aid);
+        try {
+          const res = await fetch(`/api/reader/lesen-analyses/${aid}/refresh-triggers`, {
+            method: 'POST',
+            cache: 'no-store',
+          });
+          if (!res.ok) return entry;
+          const refreshed = await res.json();
+          const idx = lesenAnalysesList.findIndex((x) => Number(x.id) === aid);
+          if (idx >= 0) lesenAnalysesList[idx] = refreshed;
+          if (activeLesenAnalysis && Number(activeLesenAnalysis.id) === aid) {
+            activeLesenAnalysis = refreshed;
+            renderLesenSavedChips();
+            renderLesenCards();
+            renderPdfExamHighlights(null, null);
+            syncExamHighlightsVisibilityUI();
+          }
+          return refreshed;
+        } catch (_) {
+          return entry;
+        }
+      }
+
+      async function loadLesenDrawingsForAnalysis(analysisId, forceReload = false) {
+        const aid = Number(analysisId || 0);
+        if (!aid) return [];
+        if (!forceReload && lesenDrawingsMap.has(aid)) return lesenDrawingsMap.get(aid) || [];
+        try {
+          const res = await fetch(`/api/reader/lesen-analyses/${aid}/drawings`, { cache: 'no-store' });
+          if (!res.ok) return [];
+          const data = await res.json();
+          const items = Array.isArray(data.items) ? data.items : [];
+          lesenDrawingsMap.set(aid, items);
+          renderLesenDrawings(aid);
+          return items;
+        } catch (_) {
+          return [];
+        }
+      }
+
       function setActiveLesenAnalysis(analysisObj) {
         activeLesenAnalysis = analysisObj || null;
         renderLesenSavedChips();
@@ -7209,6 +7649,103 @@
         renderPdfExamHighlights(null, null);
         syncLesenFilterUI();
         syncExamHighlightsVisibilityUI();
+        syncLesenDrawToolbarUI();
+        if (activeLesenAnalysis && activeLesenAnalysis.id) {
+          loadLesenDrawingsForAnalysis(activeLesenAnalysis.id, false);
+          maybeRefreshLesenTriggers(activeLesenAnalysis);
+        }
+      }
+
+      function extractClientFallbackTriggers(item, kind) {
+        const explicitKey = kind === 'evidence'
+          ? 'evidence_triggers'
+          : (kind === 'trap' ? 'trap_triggers' : 'question_triggers');
+        if (Array.isArray(item[explicitKey]) && item[explicitKey].length > 0) {
+          return item[explicitKey].map((x) => String(x || '').trim()).filter(Boolean).slice(0, 3);
+        }
+        const quote = String(
+          kind === 'evidence'
+            ? (item.evidence_quote || '')
+            : (kind === 'trap' ? (item.trap_quote || '') : (item.question_key_quote || ''))
+        ).trim();
+        if (!quote) return [];
+        const bridge = item.paraphrase_bridge || {};
+        const bridgeRaw = kind === 'evidence'
+          ? String(bridge.text_de || '')
+          : (kind === 'question_key' ? String(bridge.question_de || '') : '');
+        const arText = kind === 'trap'
+          ? `${item.distractor_trap_ar || ''} ${item.reusable_trick_ar || ''}`
+          : `${item.why_correct_ar || ''} ${bridge.relation_ar || ''} ${item.reusable_trick_ar || ''}`;
+
+        const qLower = quote.toLowerCase();
+        const cands = [];
+        const parenRe = /\(([^()]{1,90})\)/g;
+        let pm;
+        while ((pm = parenRe.exec(arText)) !== null) {
+          for (const piece of pm[1].split(/[/,;|،]+|\bأو\b/)) {
+            const p = piece.trim().replace(/^[.,;!?:"'„“]+|[.,;!?:"'„“]+$/g, '');
+            if (p && GERMAN_LETTER_RE.test(p)) cands.push(p);
+          }
+        }
+        if (bridgeRaw) {
+          for (const chunk of bridgeRaw.split(/\.\.\.|…|➔|->/)) {
+            const c = chunk.trim().replace(/^[.,;!?"'„“]+|[.,;!?"'„“]+$/g, '');
+            const words = c.split(/\s+/).filter(Boolean);
+            if (c && words.length >= 1 && words.length <= 4 && GERMAN_LETTER_RE.test(c)) cands.push(c);
+          }
+        }
+        const out = [];
+        const seen = new Set();
+        for (const cand of cands) {
+          const cl = cand.toLowerCase();
+          if (cl.length <= 1 || seen.has(cl)) continue;
+          if (qLower.includes(cl)) {
+            seen.add(cl);
+            out.push(cand);
+            if (out.length >= (kind === 'trap' ? 2 : 3)) break;
+          }
+        }
+        return out;
+      }
+
+      function renderSentenceWithTriggersHtml(sentence, triggers, inlineCls) {
+        const raw = String(sentence || '');
+        if (!raw) return '';
+        const list = Array.isArray(triggers)
+          ? triggers.map((t) => String(t || '').trim()).filter(Boolean).sort((a, b) => b.length - a.length)
+          : [];
+        if (list.length === 0) return escHtml(raw);
+
+        const spans = [];
+        const rawLower = raw.toLowerCase();
+        for (const trig of list) {
+          const tl = trig.toLowerCase();
+          let searchFrom = 0;
+          while (searchFrom < rawLower.length) {
+            const idx = rawLower.indexOf(tl, searchFrom);
+            if (idx < 0) break;
+            const end = idx + trig.length;
+            const leftOk = idx === 0 || !/[A-Za-zÄÖÜäöüß0-9]/.test(raw[idx - 1]);
+            const rightOk = end >= raw.length || !/[A-Za-zÄÖÜäöüß0-9]/.test(raw[end]);
+            const overlaps = spans.some((s) => !(end <= s.start || idx >= s.end));
+            if (leftOk && rightOk && !overlaps) {
+              spans.push({ start: idx, end });
+              break;
+            }
+            searchFrom = idx + 1;
+          }
+        }
+        if (spans.length === 0) return escHtml(raw);
+        spans.sort((a, b) => a.start - b.start);
+        let html = '';
+        let pos = 0;
+        for (const sp of spans) {
+          if (sp.start > pos) html += escHtml(raw.slice(pos, sp.start));
+          html += `<span class="${inlineCls}">${escHtml(raw.slice(sp.start, sp.end))}</span>`;
+          pos = sp.end;
+        }
+        if (pos < raw.length) html += escHtml(raw.slice(pos));
+        return html;
       }
 
       function buildSingleLesenQuestionCardHtml(it, entry, hlLookup, showSourceBadge = false) {
@@ -7236,6 +7773,10 @@
         const trickText = String(it.reusable_trick_ar || bridge.relation_ar || '').trim();
         const isMistake = isQuestionMistakeMarked(entry.id, q);
 
+        const evTriggers = extractClientFallbackTriggers(it, 'evidence');
+        const qkTriggers = extractClientFallbackTriggers(it, 'question_key');
+        const trTriggers = extractClientFallbackTriggers(it, 'trap');
+
         const evPage = (evHl && evHl.page_num) || it.evidence_page || entry.page_start || currentPage;
         const qkPage = (qkHl && qkHl.page_num) || it.question_key_page || entry.page_start || currentPage;
         const trPage = (trHl && trHl.page_num) || it.trap_page || entry.page_end || entry.page_start || currentPage;
@@ -7244,37 +7785,74 @@
           ? `<span style="font-size:0.68rem; font-weight:800; color:#4338ca; background:#eef2ff; border:1px solid #c7d2fe; border-radius:999px; padding:1px 7px;">${entry.modelltest_num > 0 ? `MT${entry.modelltest_num} • ` : ''}Teil ${entry.teil_num} • ص${entry.page_start}${entry.page_end > entry.page_start ? '-' + entry.page_end : ''}</span>`
           : '';
 
+        const eqParts = [];
+        if (evTriggers.length > 0) {
+          eqParts.push(
+            evTriggers.map((t) => `<span class="trig-pill trig-green">${escHtml(t)}</span>`).join(' ')
+            + `<button type="button" class="trig-jump-btn j-green lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}" title="انتقل للدليل الأخضر على الصفحة">↗</button>`
+          );
+        }
+        if (evTriggers.length > 0 && qkTriggers.length > 0) {
+          eqParts.push('<span class="trig-arrow">➜</span>');
+        }
+        if (qkTriggers.length > 0) {
+          eqParts.push(
+            qkTriggers.map((t) => `<span class="trig-pill trig-yellow">${escHtml(t)}</span>`).join(' ')
+            + `<button type="button" class="trig-jump-btn j-yellow lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}" title="انتقل لمفتاح السؤال الأصفر على الصفحة">↗</button>`
+          );
+        }
+        if (trTriggers.length > 0) {
+          eqParts.push(
+            '<span class="trig-sep">✖</span>'
+            + trTriggers.map((t) => `<span class="trig-pill trig-red">${escHtml(t)}</span>`).join(' ')
+            + `<button type="button" class="trig-jump-btn j-red lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:trap`)}" data-jump-exam-page="${trPage}" data-jump-analysis-id="${entry.id}" title="انتقل لموضع الفخ الأحمر على الصفحة">↗</button>`
+          );
+        }
+        const eqBarHtml = eqParts.length > 0
+          ? `<div class="lesen-eq-bar" dir="ltr">${eqParts.join(' ')}</div>`
+          : '';
+
         const line1Html = evQuote
-          ? `<button type="button" class="lk-scan-row lk-scan-green" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}" title="انتقل للدليل الأخضر في الصفحة">
-              <span>🟢 بصّيت على إيه:</span> <mark class="lk-green">${escHtml(evQuote)}</mark>
-            </button>`
+          ? `<div class="lk-scan-row lk-scan-green">
+              <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}" title="انتقل للدليل الأخضر في الصفحة">🟢 بصّيت على إيه:</button>
+              <span class="lk-quote-text" dir="ltr"><mark class="lk-green lk-soft-sentence">${renderSentenceWithTriggersHtml(evQuote, evTriggers, 'inline-trig-green')}</mark></span>
+              <button type="button" class="trig-jump-btn j-green lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}" title="انتقل للدليل الأخضر في الصفحة">↗</button>
+            </div>`
           : (evHl && evHl.matched
-              ? `<button type="button" class="lk-scan-row lk-scan-green" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}">🟢 بصّيت على إيه: عرض الموضع على الصفحة (ص${evPage})</button>`
+              ? `<div class="lk-scan-row lk-scan-green">
+                  <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}">🟢 بصّيت على إيه: عرض الموضع على الصفحة (ص${evPage})</button>
+                </div>`
               : '');
 
         const line2Text = qkQuote || String(it.why_correct_ar || '').trim();
         const line2Html = line2Text
-          ? `<button type="button" class="lk-scan-row lk-scan-yellow" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}" title="انتقل لمفتاح السؤال الأصفر في الصفحة">
-              <span>🟡 عشان كده اخترنا ${escHtml(ansUpper)}:</span> ${qkQuote ? `<mark class="lk-yellow">${escHtml(qkQuote)}</mark>` : `<span>${escHtml(line2Text)}</span>`}
-            </button>`
+          ? `<div class="lk-scan-row lk-scan-yellow">
+              <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}" title="انتقل لمفتاح السؤال الأصفر في الصفحة">🟡 عشان كده اخترنا ${escHtml(ansUpper)}:</button>
+              <span class="lk-quote-text" dir="${qkQuote ? 'ltr' : 'rtl'}">${qkQuote ? `<mark class="lk-yellow lk-soft-sentence">${renderSentenceWithTriggersHtml(qkQuote, qkTriggers, 'inline-trig-yellow')}</mark>` : `<span>${escHtml(line2Text)}</span>`}</span>
+              <button type="button" class="trig-jump-btn j-yellow lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}" title="انتقل لمفتاح السؤال الأصفر في الصفحة">↗</button>
+            </div>`
           : '';
 
         const hasTrap = Boolean(trQuote || trapReason);
         const line3Html = hasTrap
-          ? `<button type="button" class="lk-scan-row lk-scan-red" data-jump-exam-key="${escHtml(`${q}:trap`)}" data-jump-exam-page="${trPage}" data-jump-analysis-id="${entry.id}" title="انتقل لموضع الفخ الأحمر في الصفحة">
-              <span>🔴 الفخ:</span> ${trQuote ? `<mark class="lk-red">${escHtml(trQuote)}</mark>` : ''} ${trapReason ? `<span>${escHtml(trapReason)}</span>` : ''}
-            </button>`
+          ? `<div class="lk-scan-row lk-scan-red">
+              <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:trap`)}" data-jump-exam-page="${trPage}" data-jump-analysis-id="${entry.id}" title="انتقل لموضع الفخ الأحمر في الصفحة">🔴 الفخ:</button>
+              <span class="lk-quote-text">${trQuote ? `<mark class="lk-red lk-soft-sentence" dir="ltr">${renderSentenceWithTriggersHtml(trQuote, trTriggers, 'inline-trig-red')}</mark> ` : ''}${trapReason ? `<span>${escHtml(trapReason)}</span>` : ''}</span>
+              <button type="button" class="trig-jump-btn j-red lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:trap`)}" data-jump-exam-page="${trPage}" data-jump-analysis-id="${entry.id}" title="انتقل لموضع الفخ الأحمر في الصفحة">↗</button>
+            </div>`
           : '';
 
         const line4Html = trickText
           ? `<div class="lk-purple-pill"><strong>🟣 التركة:</strong> ${escHtml(trickText)}</div>`
           : '';
 
+        const detailsKey = `${entry.id}:q_${q}`;
+        const detailsOpenAttr = lesenOpenDetailsKeys.has(detailsKey) ? ' open' : '';
         const hasDetails = Boolean(it.why_correct_ar || bridgeDeText || bridge.relation_ar || trapReason);
         const detailsHtml = hasDetails
-          ? `<details class="lesen-details-box">
+          ? `<details class="lesen-details-box" data-lesen-details-key="${escHtml(detailsKey)}"${detailsOpenAttr}>
               <summary>تفاصيل ▾</summary>
-              <div style="margin-top:5px; display:flex; flex-direction:column; gap:5px;">
+              <div class="lesen-details-inner lesen-drawable" data-lesen-section="q_${q}_details" data-lesen-analysis-id="${entry.id}">
                 ${it.why_correct_ar ? `<div><strong style="color:#4338ca;">💡 التوضيح:</strong> ${escHtml(it.why_correct_ar)}</div>` : ''}
                 ${(bridgeDeText || bridge.relation_ar) ? `
                   <div class="lesen-bridge-box" style="margin:0;">
@@ -7284,31 +7862,36 @@
                   </div>
                 ` : ''}
                 ${trapReason ? `<div><strong style="color:#991b1b;">⚠️ تفاصيل الفخ:</strong> ${escHtml(trapReason)}</div>` : ''}
+                <svg class="lesen-draw-svg" preserveAspectRatio="none" aria-hidden="true"></svg>
               </div>
             </details>`
           : '';
 
         return `
-          <div class="lesen-q-card" data-lesen-q="${q}" data-lesen-analysis-id="${entry.id}">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap;">
-              <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                <span style="background:#0f172a; color:#fff; border-radius:7px; padding:2px 8px; font-size:0.78rem; font-weight:900;">س${q} ← ${escHtml(ansUpper)}</span>
-                <span class="lesen-tier-pill lesen-tier-${tier}">${tierLabelMap[tier]}</span>
-                ${mtBadge}
+          <div class="lesen-q-card lesen-card" data-lesen-q="${q}" data-lesen-analysis-id="${entry.id}">
+            <div class="lesen-q-main lesen-drawable" data-lesen-section="q_${q}" data-lesen-analysis-id="${entry.id}">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                  <span style="background:#0f172a; color:#fff; border-radius:7px; padding:2px 8px; font-size:0.78rem; font-weight:900;">س${q} ← ${escHtml(ansUpper)}</span>
+                  <span class="lesen-tier-pill lesen-tier-${tier}">${tierLabelMap[tier]}</span>
+                  ${mtBadge}
+                </div>
+                <div style="display:flex; align-items:center; gap:4px;">
+                  <button type="button" class="lesen-mistake-btn${isMistake ? ' marked' : ''}" data-lesen-mistake-toggle="1" data-analysis-id="${entry.id}" data-q-num="${q}" title="حفظ السؤال في قائمة غلطاتي للمراجعة">${isMistake ? '✓ في غلطاتي' : '✗ غلطت فيه'}</button>
+                  ${clipSaveText ? `
+                    <button type="button" class="mini-icon-btn" data-lesen-tts="${escHtml(clipSaveText)}" title="نطق الجملة بالألماني">🔊</button>
+                    <button type="button" class="mini-icon-btn" data-lesen-clip="0" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في الحافظة">📋</button>
+                    <button type="button" class="mini-icon-btn" style="background:#f5f3ff; border-color:#c4b5fd; color:#6d28d9;" data-lesen-clip="1" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في مميز جداً">★</button>
+                  ` : ''}
+                </div>
               </div>
-              <div style="display:flex; align-items:center; gap:4px;">
-                <button type="button" class="lesen-mistake-btn${isMistake ? ' marked' : ''}" data-lesen-mistake-toggle="1" data-analysis-id="${entry.id}" data-q-num="${q}" title="حفظ السؤال في قائمة غلطاتي للمراجعة">${isMistake ? '✓ في غلطاتي' : '✗ غلطت فيه'}</button>
-                ${clipSaveText ? `
-                  <button type="button" class="mini-icon-btn" data-lesen-tts="${escHtml(clipSaveText)}" title="نطق الجملة بالألماني">🔊</button>
-                  <button type="button" class="mini-icon-btn" data-lesen-clip="0" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في الحافظة">📋</button>
-                  <button type="button" class="mini-icon-btn" style="background:#f5f3ff; border-color:#c4b5fd; color:#6d28d9;" data-lesen-clip="1" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في مميز جداً">★</button>
-                ` : ''}
-              </div>
+              ${eqBarHtml}
+              ${line1Html}
+              ${line2Html}
+              ${line3Html}
+              ${line4Html}
+              <svg class="lesen-draw-svg" preserveAspectRatio="none" aria-hidden="true"></svg>
             </div>
-            ${line1Html}
-            ${line2Html}
-            ${line3Html}
-            ${line4Html}
             ${detailsHtml}
           </div>
         `;
@@ -7324,11 +7907,13 @@
             return;
           }
           const cards = [];
+          const neededDrawIds = new Set();
           for (const mk of lesenMistakesList) {
             const ana = lesenAnalysesList.find((a) => Number(a.id) === Number(mk.analysis_id));
             if (!ana || !ana.analysis || !Array.isArray(ana.analysis.items)) continue;
             const item = ana.analysis.items.find((it) => Number(it.q_num) === Number(mk.q_num));
             if (!item) continue;
+            neededDrawIds.add(Number(ana.id));
             const hlMap = new Map();
             for (const h of (Array.isArray(ana.highlights) ? ana.highlights : [])) {
               hlMap.set(`${h.q_num}:${h.role}`, h);
@@ -7338,6 +7923,10 @@
           lesenResultsArea.innerHTML = cards.length > 0
             ? cards.join('')
             : '<div style="font-size:0.78rem; color:#64748b; text-align:center; padding:18px 8px; font-weight:700;">لا توجد أسئلة محددة في «غلطاتي» بعد.</div>';
+          renderLesenDrawings();
+          neededDrawIds.forEach((aid) => {
+            if (!lesenDrawingsMap.has(aid)) loadLesenDrawingsForAnalysis(aid, false);
+          });
           return;
         }
 
@@ -7360,18 +7949,23 @@
           ? `<ul style="margin:3px 0 6px; padding-right:18px; font-size:0.75rem; line-height:1.55;">${arr.map((x) => `<li>${escHtml(x)}</li>`).join('')}</ul>`
           : '<div style="font-size:0.73rem; color:#64748b; margin-bottom:4px;">—</div>';
 
+        const stratKey = `${entry.id}:strategy`;
+        const stratOpenAttr = lesenOpenDetailsKeys.has(stratKey) ? ' open' : '';
         let html = `
-          <details class="lesen-box">
+          <details class="lesen-box" data-lesen-details-key="${escHtml(stratKey)}"${stratOpenAttr}>
             <summary style="cursor:pointer; font-size:0.82rem; font-weight:900; color:#1e1b4b;">
-              🧭 خطة وتركات هذا الـ Teil (${entry.modelltest_num > 0 ? `MT${entry.modelltest_num} • ` : ''}Teil ${entry.teil_num})
+              🧭 خطة وتركات هذا الجزء (${entry.modelltest_num > 0 ? `MT${entry.modelltest_num} • ` : ''}Teil ${entry.teil_num})
             </summary>
-            ${strat.summary_ar ? `<div style="font-size:0.76rem; color:#334155; font-weight:700; line-height:1.6; margin-top:5px;">${escHtml(strat.summary_ar)}</div>` : ''}
-            <div style="font-size:0.75rem; font-weight:800; color:#166534;">🟢 طرق مضمونة (90–100%):</div>
-            ${listBullets(strat.guaranteed_methods)}
-            <div style="font-size:0.75rem; font-weight:800; color:#854d0e;">🟡 طرق مساعدة (نص ونص):</div>
-            ${listBullets(strat.medium_methods)}
-            <div style="font-size:0.75rem; font-weight:800; color:#991b1b;">🔴 أفخاخ شائعة في هذا الـ Teil:</div>
-            ${listBullets(strat.common_traps)}
+            <div class="lesen-strategy-inner lesen-drawable" data-lesen-section="strategy" data-lesen-analysis-id="${entry.id}">
+              ${strat.summary_ar ? `<div style="font-size:0.76rem; color:#334155; font-weight:700; line-height:1.6;">${escHtml(strat.summary_ar)}</div>` : ''}
+              <div style="font-size:0.75rem; font-weight:800; color:#166534;">🟢 طرق مضمونة (90–100%):</div>
+              ${listBullets(strat.guaranteed_methods)}
+              <div style="font-size:0.75rem; font-weight:800; color:#854d0e;">🟡 طرق مساعدة (نص ونص):</div>
+              ${listBullets(strat.medium_methods)}
+              <div style="font-size:0.75rem; font-weight:800; color:#991b1b;">🔴 أفخاخ شائعة في هذا الـ Teil:</div>
+              ${listBullets(strat.common_traps)}
+              <svg class="lesen-draw-svg" preserveAspectRatio="none" aria-hidden="true"></svg>
+            </div>
           </details>
         `;
 
@@ -7380,6 +7974,7 @@
         }
 
         lesenResultsArea.innerHTML = html;
+        renderLesenDrawings(entry.id);
       }
 
       async function loadLesenDataForDocument(docId) {
@@ -7408,6 +8003,12 @@
             showExamHighlights = false;
             lesenFilterMode = 'all';
             setActiveLesenAnalysis(matchCur || lesenAnalysesList[0] || null);
+            // Quietly refresh any other saved analyses that still lack trigger highlights
+            lesenAnalysesList.forEach((a) => {
+              if (!activeLesenAnalysis || Number(a.id) !== Number(activeLesenAnalysis.id)) {
+                maybeRefreshLesenTriggers(a);
+              }
+            });
           } else {
             syncLesenFilterUI();
           }
@@ -7648,7 +8249,9 @@
 
             showExamHighlights = true;
             lesenFilterMode = 'all';
+            lesenDrawingsMap.delete(Number(data.id));
             setActiveLesenAnalysis(data);
+            loadLesenDrawingsForAnalysis(data.id, true);
             if (lesenBridgeBody) lesenBridgeBody.classList.add('hidden');
             showToast(`✓ تم الحفظ وتلوين ${data.matched_highlights_count || 0} من ${data.total_quotes_count || 0} موضع على الصفحات`, 3600);
           } catch (err) {
@@ -7691,7 +8294,9 @@
             else lesenAnalysesList.push(data);
             showExamHighlights = true;
             lesenFilterMode = 'all';
+            lesenDrawingsMap.delete(Number(data.id));
             setActiveLesenAnalysis(data);
+            loadLesenDrawingsForAnalysis(data.id, true);
             if (lesenBridgeBody) lesenBridgeBody.classList.add('hidden');
             showToast(`⚡ تم التحليل وتلوين ${data.matched_highlights_count || 0} موضع`);
           } catch (err) {
@@ -7714,6 +8319,8 @@
             if (res.ok) {
               lesenAnalysesList = lesenAnalysesList.filter((x) => Number(x.id) !== id);
               lesenMistakesList = lesenMistakesList.filter((m) => Number(m.analysis_id) !== id);
+              lesenDrawingsMap.delete(id);
+              lesenDrawUndoStack = lesenDrawUndoStack.filter((op) => Number(op.drawing && op.drawing.analysis_id) !== id);
               if (activeLesenAnalysis && Number(activeLesenAnalysis.id) === id) {
                 showExamHighlights = false;
                 setActiveLesenAnalysis(lesenAnalysesList[0] || null);
@@ -7814,8 +8421,664 @@
             const aidAttr = jmpBtn.getAttribute('data-jump-analysis-id');
             const aid = aidAttr ? parseInt(aidAttr, 10) : null;
             await jumpToExamHighlight(key, pg, aid);
+            return;
+          }
+          if (lesenDrawModeActive) return;
+          if (Date.now() - lastSelectionHandledAt < 260) return;
+          const sel = window.getSelection();
+          if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+          if (e.target.closest('button, a, input, textarea, select, summary, .lesen-jump-trigger, .lk-jump-label, .trig-jump-btn, .lesen-mistake-btn, .mini-icon-btn')) return;
+
+          const wordInfo = detectClickedWordInfo(e.clientX, e.clientY, lesenResultsArea);
+          if (!wordInfo || !GERMAN_LETTER_RE.test(wordInfo.word)) {
+            closePopover();
+            return;
+          }
+          const ctx = getLesenDrawableContext(wordInfo.wordRange ? wordInfo.wordRange.startContainer : e.target);
+          const segments = (ctx && ctx.sectionEl && wordInfo.wordRange)
+            ? computeLesenDrawHighlightRects(wordInfo.wordRange, ctx.sectionEl)
+            : [];
+          lastSelectionHandledAt = Date.now();
+          openWordPopover({
+            ...wordInfo,
+            sourceType: 'lesen_drawer',
+            lesenAnalysisId: ctx ? ctx.analysisId : (activeLesenAnalysis && activeLesenAnalysis.id),
+            lesenSectionKey: ctx ? ctx.sectionKey : 'panel',
+            lesenDrawSegments: segments,
+          });
+        });
+
+        lesenResultsArea.addEventListener('mouseup', (e) => {
+          if (lesenDrawModeActive) return;
+          if (e.target && e.target.closest('button, a, input, textarea, select, summary')) return;
+          const sel = window.getSelection();
+          if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+          if (!lesenResultsArea.contains(sel.anchorNode)) return;
+          const selectedText = sel.toString().replace(/\s+/g, ' ').trim();
+          if (!selectedText || selectedText.length > 350 || !GERMAN_LETTER_RE.test(selectedText)) return;
+
+          lastSelectionHandledAt = Date.now();
+          const range = sel.getRangeAt(0);
+          const anchorRect = range.getBoundingClientRect();
+          const ctx = getLesenDrawableContext(sel.anchorNode);
+          const segments = (ctx && ctx.sectionEl)
+            ? computeLesenDrawHighlightRects(range, ctx.sectionEl)
+            : [];
+          const contextDe = extractLesenContextSentence(sel.anchorNode, selectedText.slice(0, 60));
+          const singleWord = isSingleGermanWord(selectedText);
+          if (singleWord) {
+            openWordPopover({
+              word: singleWord,
+              wordRange: range.cloneRange(),
+              anchorRect,
+              contextSentence: contextDe,
+              sourceType: 'lesen_drawer',
+              lesenAnalysisId: ctx ? ctx.analysisId : (activeLesenAnalysis && activeLesenAnalysis.id),
+              lesenSectionKey: ctx ? ctx.sectionKey : 'panel',
+              lesenDrawSegments: segments,
+            });
+            return;
+          }
+
+          const snap = {
+            mode: 'passage',
+            sourceType: 'lesen_drawer',
+            lesenAnalysisId: ctx ? ctx.analysisId : (activeLesenAnalysis && activeLesenAnalysis.id),
+            lesenSectionKey: ctx ? ctx.sectionKey : 'panel',
+            lesenDrawSegments: segments,
+            justLesenHighlighted: false,
+            selectedText,
+            text_de: selectedText,
+            context_de: contextDe,
+            rectsObj: [],
+            rects: [],
+            anchor: null,
+            is_single_word: false,
+            anchorRect,
+            contextSentence: contextDe,
+            trStatus: 'loading',
+            trData: null,
+            trPromise: null,
+            trError: '',
+            ttsPlaying: false,
+            clipBusy: false,
+          };
+          activeSelection = snap;
+          popoverState = snap;
+          renderPopover();
+          fetchPassageTranslationForPopover(snap, selectedText, contextDe);
+        });
+
+        lesenResultsArea.addEventListener('toggle', (e) => {
+          const det = e.target;
+          if (!det || det.tagName !== 'DETAILS') return;
+          const dKey = det.getAttribute('data-lesen-details-key');
+          if (dKey) {
+            if (det.open) lesenOpenDetailsKeys.add(dKey);
+            else lesenOpenDetailsKeys.delete(dKey);
+          }
+          if (det.open) {
+            requestAnimationFrame(() => renderLesenDrawings());
+          }
+        }, true);
+      }
+
+      if (lesenBodyScroll) {
+        lesenBodyScroll.addEventListener('scroll', () => {
+          if (popoverState && popoverState.sourceType === 'lesen_drawer') {
+            closePopover();
+          }
+        }, { passive: true });
+      }
+
+      function getLesenDrawableContext(node) {
+        const el = node && node.nodeType === 3 ? node.parentElement : node;
+        if (!el || !el.closest) return null;
+        const secEl = el.closest('.lesen-drawable[data-lesen-section]');
+        if (!secEl) return null;
+        const sectionKey = secEl.getAttribute('data-lesen-section') || '';
+        const analysisId = parseInt(secEl.getAttribute('data-lesen-analysis-id') || '0', 10) || (activeLesenAnalysis && activeLesenAnalysis.id) || 0;
+        return { sectionEl: secEl, sectionKey, analysisId };
+      }
+
+      function extractLesenContextSentence(node, needle) {
+        const el = node && node.nodeType === 3 ? node.parentElement : node;
+        if (!el || !el.closest) return needle;
+        const pill = el.closest('.trig-pill');
+        if (pill) {
+          const card = pill.closest('.lesen-q-card');
+          if (card) {
+            const targetSel = pill.classList.contains('trig-green')
+              ? '.lk-scan-green .lk-quote-text'
+              : (pill.classList.contains('trig-red') ? '.lk-scan-red .lk-quote-text' : '.lk-scan-yellow .lk-quote-text');
+            const quoteEl = card.querySelector(targetSel) || card.querySelector('.lk-quote-text');
+            if (quoteEl && quoteEl.textContent) {
+              return extractSentenceFromText(quoteEl.textContent, needle);
+            }
+          }
+        }
+        const blk = el.closest('.lk-quote-text, .lesen-bridge-de, .lk-purple-pill, li, .lesen-details-inner > div, .lesen-strategy-inner > div, .lesen-q-card');
+        const txt = (blk && blk.textContent) || needle;
+        return extractSentenceFromText(txt, needle);
+      }
+
+      function computeLesenDrawHighlightRects(range, sectionEl) {
+        if (!range || !sectionEl) return [];
+        const secRect = sectionEl.getBoundingClientRect();
+        if (!secRect || secRect.width <= 1 || secRect.height <= 1) return [];
+        const rawRects = Array.from(range.getClientRects ? range.getClientRects() : [])
+          .filter((r) => r && r.width >= 2 && r.height >= 2);
+        if (rawRects.length === 0) {
+          const b = range.getBoundingClientRect();
+          if (b && b.width >= 2 && b.height >= 2) rawRects.push(b);
+        }
+        if (rawRects.length === 0) return [];
+
+        const lineGroups = [];
+        for (const r of rawRects) {
+          const left = Math.max(secRect.left, Math.min(secRect.right, r.left));
+          const right = Math.max(secRect.left, Math.min(secRect.right, r.right));
+          const top = Math.max(secRect.top, Math.min(secRect.bottom, r.top));
+          const bottom = Math.max(secRect.top, Math.min(secRect.bottom, r.bottom));
+          if (right - left < 2 || bottom - top < 2) continue;
+          const existing = lineGroups.find((g) => Math.abs(g.top - top) < 6 && Math.abs(g.bottom - bottom) < 8);
+          if (existing) {
+            existing.left = Math.min(existing.left, left);
+            existing.right = Math.max(existing.right, right);
+            existing.top = Math.min(existing.top, top);
+            existing.bottom = Math.max(existing.bottom, bottom);
+          } else {
+            lineGroups.push({ left, right, top, bottom });
+          }
+        }
+
+        const clamp01 = (v) => Math.max(0, Math.min(1, Number(v.toFixed(5))));
+        return lineGroups.map((g) => {
+          const x0 = clamp01((g.left - secRect.left) / secRect.width);
+          const x1 = clamp01((g.right - secRect.left) / secRect.width);
+          const yc = clamp01((((g.top + g.bottom) / 2) - secRect.top) / secRect.height);
+          const sw = Math.max(0.015, Math.min(0.11, Number(((g.bottom - g.top) / secRect.width).toFixed(5))));
+          return {
+            points: [[x0, yc], [Math.max(x0 + 0.002, x1), yc]],
+            strokeWidth: sw,
+          };
+        });
+      }
+
+      function getLesenDrawableViewBoxSize(drawableEl) {
+        const w = Math.max(120, (drawableEl && drawableEl.clientWidth) || 380);
+        const h = Math.max(36, (drawableEl && drawableEl.clientHeight) || 140);
+        return {
+          vbW: 1000,
+          vbH: Math.max(80, Number(((h / w) * 1000).toFixed(2))),
+        };
+      }
+
+      function getLesenNormalizedPointFromEvent(drawableEl, clientX, clientY) {
+        if (!drawableEl) return null;
+        const rect = drawableEl.getBoundingClientRect();
+        if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+        const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+        return [Number(nx.toFixed(5)), Number(ny.toFixed(5))];
+      }
+
+      function renderLesenDrawings(targetAnalysisId = null, targetSectionKey = null) {
+        if (!lesenResultsArea) return;
+        const els = Array.from(lesenResultsArea.querySelectorAll('.lesen-drawable[data-lesen-section]'));
+        for (const el of els) {
+          const aid = parseInt(el.getAttribute('data-lesen-analysis-id') || '0', 10);
+          const sec = el.getAttribute('data-lesen-section') || '';
+          if (targetAnalysisId != null && aid !== Number(targetAnalysisId)) continue;
+          if (targetSectionKey != null && sec !== targetSectionKey) continue;
+          const svg = el.querySelector(':scope > .lesen-draw-svg');
+          if (!svg) continue;
+          if (el.clientWidth <= 0 || el.clientHeight <= 0) continue;
+
+          const { vbW, vbH } = getLesenDrawableViewBoxSize(el);
+          svg.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+          const pendingEls = Array.from(svg.querySelectorAll('[data-pending-stroke="1"]'));
+          svg.innerHTML = '';
+
+          const allForAna = lesenDrawingsMap.get(aid) || [];
+          const secDrawings = allForAna.filter((d) => String(d.section_key) === sec);
+          const frag = document.createDocumentFragment();
+          for (const d of secDrawings) {
+            const node = buildSvgElementForDrawing(d, vbW, vbH, false);
+            if (node) frag.appendChild(node);
+          }
+          svg.appendChild(frag);
+          if (activeLesenDrawStrokeState && activeLesenDrawStrokeState.drawableEl === el && activeLesenDrawStrokeState.previewEl) {
+            svg.appendChild(activeLesenDrawStrokeState.previewEl);
+          }
+          pendingEls.forEach((pEl) => {
+            if (!svg.contains(pEl)) svg.appendChild(pEl);
+          });
+        }
+      }
+
+      function syncLesenDrawToolbarUI() {
+        if (lesenDrawer) {
+          lesenDrawer.classList.toggle('lesen-draw-active', lesenDrawModeActive);
+          lesenDrawer.classList.toggle('lesen-draw-eraser', lesenDrawModeActive && activeLesenDrawTool === 'eraser');
+        }
+        if (btnLesenDrawToggle) {
+          btnLesenDrawToggle.classList.toggle('active', lesenDrawModeActive);
+          btnLesenDrawToggle.style.background = lesenDrawModeActive ? '#4f46e5' : '';
+          btnLesenDrawToggle.style.color = lesenDrawModeActive ? '#ffffff' : '';
+          btnLesenDrawToggle.style.borderColor = lesenDrawModeActive ? '#6366f1' : '';
+        }
+        if (lesenDrawBar) {
+          lesenDrawBar.classList.toggle('hidden', !lesenDrawModeActive);
+        }
+        if (!lesenDrawModeActive && lesenDrawClearConfirmBox) {
+          lesenDrawClearConfirmBox.classList.add('hidden');
+        }
+        document.querySelectorAll('[data-lesen-draw-tool]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-lesen-draw-tool') === activeLesenDrawTool);
+        });
+        document.querySelectorAll('[data-lesen-draw-width]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-lesen-draw-width') === activeLesenDrawWidthKey);
+        });
+        if (lesenDrawColorSwatch) {
+          lesenDrawColorSwatch.style.background = getColorEntry(activeLesenDrawColor).hex;
+        }
+        if (btnLesenDrawUndo) {
+          btnLesenDrawUndo.disabled = lesenDrawUndoStack.length === 0;
+        }
+        if (btnLesenDrawClear) {
+          btnLesenDrawClear.disabled = !activeLesenAnalysis;
+        }
+      }
+
+      function cancelActiveLesenDrawStroke() {
+        if (!activeLesenDrawStrokeState) return;
+        const st = activeLesenDrawStrokeState;
+        activeLesenDrawStrokeState = null;
+        if (st.previewEl && st.previewEl.parentNode) st.previewEl.parentNode.removeChild(st.previewEl);
+        try {
+          if (st.svgEl && st.pointerId != null && st.svgEl.hasPointerCapture(st.pointerId)) {
+            st.svgEl.releasePointerCapture(st.pointerId);
+          }
+        } catch (_) {}
+      }
+
+      function setLesenDrawModeActive(nextActive) {
+        const want = Boolean(nextActive);
+        if (want) {
+          closePopover();
+          closeColorPickerPopover();
+          try { window.getSelection().removeAllRanges(); } catch (_) {}
+          lesenDrawModeActive = true;
+        } else {
+          lesenDrawModeActive = false;
+          cancelActiveLesenDrawStroke();
+          if (lesenDrawClearConfirmBox) lesenDrawClearConfirmBox.classList.add('hidden');
+        }
+        syncLesenDrawToolbarUI();
+        if (want) requestAnimationFrame(() => renderLesenDrawings());
+      }
+
+      function commitLesenDrawingStroke(analysisId, payload, pendingEl = null, recordUndo = true) {
+        const aid = Number(analysisId || 0);
+        if (!aid) return Promise.resolve(null);
+        const task = (async () => {
+          try {
+            const res = await fetch(`/api/reader/lesen-analyses/${aid}/drawings`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+            if (pendingEl && pendingEl.parentNode) pendingEl.parentNode.removeChild(pendingEl);
+            const list = lesenDrawingsMap.get(aid) || [];
+            list.push(data);
+            lesenDrawingsMap.set(aid, list);
+            if (recordUndo) {
+              lesenDrawUndoStack.push({ action: 'create', drawing: data });
+              if (lesenDrawUndoStack.length > 100) lesenDrawUndoStack.shift();
+            }
+            renderLesenDrawings(aid, data.section_key);
+            syncLesenDrawToolbarUI();
+            return data;
+          } catch (err) {
+            if (pendingEl && pendingEl.parentNode) pendingEl.parentNode.removeChild(pendingEl);
+            showToast(`⚠️ تعذر حفظ الرسم: ${err.message}`, 3500);
+            return null;
+          }
+        })();
+        lastLesenDrawCommitPromise = task;
+        return task;
+      }
+
+      function hitTestLesenDrawing(analysisId, sectionKey, nx, ny) {
+        const list = lesenDrawingsMap.get(Number(analysisId)) || [];
+        return hitTestDrawingInList(
+          list,
+          (d) => String(d.section_key) === sectionKey,
+          nx,
+          ny,
+          0.024,
+          1.1
+        );
+      }
+
+      async function eraseLesenDrawingById(drawingId, recordUndo = true) {
+        const numId = Number(drawingId);
+        if (!Number.isFinite(numId) || lesenErasingInFlightIds.has(numId)) return;
+        let target = null;
+        for (const list of lesenDrawingsMap.values()) {
+          const found = list.find((x) => Number(x.id) === numId);
+          if (found) { target = found; break; }
+        }
+        if (!target) return;
+        const aid = Number(target.analysis_id);
+        lesenErasingInFlightIds.add(numId);
+        lesenDrawingsMap.set(aid, (lesenDrawingsMap.get(aid) || []).filter((x) => Number(x.id) !== numId));
+        renderLesenDrawings(aid, target.section_key);
+        if (recordUndo) {
+          lesenDrawUndoStack.push({ action: 'erase', drawing: target });
+          if (lesenDrawUndoStack.length > 100) lesenDrawUndoStack.shift();
+          syncLesenDrawToolbarUI();
+        }
+        try {
+          const res = await fetch(`/api/reader/lesen-drawings/${numId}`, { method: 'DELETE' });
+          if (!res.ok && res.status !== 404) {
+            const cur = lesenDrawingsMap.get(aid) || [];
+            cur.push(target);
+            lesenDrawingsMap.set(aid, cur);
+            renderLesenDrawings(aid, target.section_key);
+          }
+        } catch (_) {
+          const cur = lesenDrawingsMap.get(aid) || [];
+          cur.push(target);
+          lesenDrawingsMap.set(aid, cur);
+          renderLesenDrawings(aid, target.section_key);
+        } finally {
+          lesenErasingInFlightIds.delete(numId);
+        }
+      }
+
+      async function undoLastLesenDrawing() {
+        if (lesenDrawUndoBusy) return;
+        lesenDrawUndoBusy = true;
+        try {
+          await lastLesenDrawCommitPromise;
+          if (lesenDrawUndoStack.length === 0) return;
+          const op = lesenDrawUndoStack.pop();
+          syncLesenDrawToolbarUI();
+          if (op.action === 'create' && op.drawing) {
+            const id = Number(op.drawing.id);
+            const aid = Number(op.drawing.analysis_id);
+            const res = await fetch(`/api/reader/lesen-drawings/${id}`, { method: 'DELETE' });
+            if (res.ok || res.status === 404) {
+              lesenDrawingsMap.set(aid, (lesenDrawingsMap.get(aid) || []).filter((d) => Number(d.id) !== id));
+              renderLesenDrawings(aid, op.drawing.section_key);
+              showToast('↩ تم التراجع عن آخر رسم في اللوحة');
+            }
+          } else if (op.action === 'erase' && op.drawing) {
+            const d = op.drawing;
+            const restored = await commitLesenDrawingStroke(
+              d.analysis_id,
+              {
+                section_key: d.section_key,
+                tool: d.tool,
+                color: d.color,
+                stroke_width: d.stroke_width,
+                opacity: d.opacity,
+                points: d.points,
+              },
+              null,
+              false
+            );
+            if (restored) showToast('↩ تم استرجاع العنصر المحذوف');
+          }
+        } finally {
+          lesenDrawUndoBusy = false;
+          syncLesenDrawToolbarUI();
+        }
+      }
+
+      async function clearLesenAnalysisDrawings(analysisId) {
+        const aid = Number(analysisId || 0);
+        if (!aid) return;
+        try {
+          await lastLesenDrawCommitPromise;
+          const res = await fetch(`/api/reader/lesen-analyses/${aid}/drawings`, { method: 'DELETE' });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          lesenDrawingsMap.set(aid, []);
+          lesenDrawUndoStack = lesenDrawUndoStack.filter((op) => Number(op.drawing && op.drawing.analysis_id) !== aid);
+          if (lesenDrawClearConfirmBox) lesenDrawClearConfirmBox.classList.add('hidden');
+          renderLesenDrawings(aid);
+          syncLesenDrawToolbarUI();
+          showToast(`🗑 تم مسح رسومات اللوحة (${data.deleted || 0})`);
+        } catch (err) {
+          showToast(`⚠️ تعذر مسح الرسومات: ${err.message}`, 3500);
+        }
+      }
+
+      if (btnLesenDrawToggle) {
+        btnLesenDrawToggle.addEventListener('click', () => {
+          setLesenDrawModeActive(!lesenDrawModeActive);
+          if (lesenDrawModeActive) {
+            showToast('✏️ وضع الرسم داخل لوحة Lesen مفعّل — ارسم أو حدد بالكلام بعد الإغلاق');
           }
         });
+      }
+      document.querySelectorAll('[data-lesen-draw-tool]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tool = btn.getAttribute('data-lesen-draw-tool') || 'pen';
+          activeLesenDrawTool = tool;
+          if (tool !== 'eraser') lastNonEraserLesenDrawTool = tool;
+          if (lesenDrawClearConfirmBox) lesenDrawClearConfirmBox.classList.add('hidden');
+          syncLesenDrawToolbarUI();
+        });
+      });
+      document.querySelectorAll('[data-lesen-draw-width]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeLesenDrawWidthKey = btn.getAttribute('data-lesen-draw-width') || 'medium';
+          syncLesenDrawToolbarUI();
+        });
+      });
+      if (btnLesenDrawColor) {
+        btnLesenDrawColor.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openColorPickerPopover(btnLesenDrawColor, 'lesen_draw');
+        });
+      }
+      if (btnLesenDrawUndo) {
+        btnLesenDrawUndo.addEventListener('click', undoLastLesenDrawing);
+      }
+      if (btnLesenDrawClear) {
+        btnLesenDrawClear.addEventListener('click', () => {
+          if (!activeLesenAnalysis) return;
+          if (lesenDrawClearConfirmBox) lesenDrawClearConfirmBox.classList.toggle('hidden');
+        });
+      }
+      if (btnLesenDrawClearCancel && lesenDrawClearConfirmBox) {
+        btnLesenDrawClearCancel.addEventListener('click', () => lesenDrawClearConfirmBox.classList.add('hidden'));
+      }
+      if (btnLesenDrawClearConfirm) {
+        btnLesenDrawClearConfirm.addEventListener('click', () => {
+          if (activeLesenAnalysis) clearLesenAnalysisDrawings(activeLesenAnalysis.id);
+        });
+      }
+
+      if (lesenResultsArea) {
+        lesenResultsArea.addEventListener('pointerdown', (e) => {
+          if (!lesenDrawModeActive) return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          const svgEl = e.target && e.target.closest ? e.target.closest('.lesen-draw-svg') : null;
+          if (!svgEl) return;
+          const drawableEl = svgEl.closest('.lesen-drawable[data-lesen-section]');
+          if (!drawableEl) return;
+          const aid = parseInt(drawableEl.getAttribute('data-lesen-analysis-id') || '0', 10) || (activeLesenAnalysis && activeLesenAnalysis.id);
+          const sectionKey = drawableEl.getAttribute('data-lesen-section') || '';
+          if (!aid || !sectionKey) return;
+
+          e.preventDefault();
+          e.stopPropagation();
+
+          if (activeLesenDrawTool === 'eraser') {
+            activeLesenDrawStrokeState = {
+              mode: 'eraser',
+              analysisId: aid,
+              sectionKey,
+              drawableEl,
+              svgEl,
+              pointerId: e.pointerId,
+            };
+            const hitItem = e.target && e.target.closest ? e.target.closest('.draw-item[data-draw-id]') : null;
+            if (hitItem) {
+              const id = parseInt(hitItem.getAttribute('data-draw-id'), 10);
+              if (Number.isFinite(id)) {
+                eraseLesenDrawingById(id, true);
+                return;
+              }
+            }
+            const pt = getLesenNormalizedPointFromEvent(drawableEl, e.clientX, e.clientY);
+            if (pt) {
+              const matched = hitTestLesenDrawing(aid, sectionKey, pt[0], pt[1]);
+              if (matched) eraseLesenDrawingById(matched.id, true);
+            }
+            return;
+          }
+
+          const pt = getLesenNormalizedPointFromEvent(drawableEl, e.clientX, e.clientY);
+          if (!pt) return;
+          const { vbW, vbH } = getLesenDrawableViewBoxSize(drawableEl);
+          svgEl.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+
+          const preset = LESEN_DRAW_WIDTH_PRESETS[activeLesenDrawWidthKey] || LESEN_DRAW_WIDTH_PRESETS.medium;
+          const sw = activeLesenDrawTool === 'highlighter' ? preset.highlighter : preset.pen;
+          const op = activeLesenDrawTool === 'highlighter' ? 0.38 : 1.0;
+          const initPts = (activeLesenDrawTool === 'pen' || activeLesenDrawTool === 'highlighter') ? [pt] : [pt, pt];
+          const previewEl = buildSvgElementForDrawing({
+            tool: activeLesenDrawTool,
+            color: activeLesenDrawColor,
+            stroke_width: sw,
+            opacity: op,
+            points: initPts,
+          }, vbW, vbH, true);
+          if (!previewEl) return;
+          svgEl.appendChild(previewEl);
+          try { svgEl.setPointerCapture(e.pointerId); } catch (_) {}
+
+          activeLesenDrawStrokeState = {
+            mode: 'draw',
+            analysisId: aid,
+            sectionKey,
+            drawableEl,
+            svgEl,
+            pointerId: e.pointerId,
+            tool: activeLesenDrawTool,
+            color: activeLesenDrawColor,
+            strokeWidth: sw,
+            opacity: op,
+            points: initPts,
+            previewEl,
+          };
+        });
+
+        lesenResultsArea.addEventListener('pointermove', (e) => {
+          const st = activeLesenDrawStrokeState;
+          if (!st || st.pointerId !== e.pointerId) return;
+          e.preventDefault();
+          if (st.mode === 'eraser') {
+            const pt = getLesenNormalizedPointFromEvent(st.drawableEl, e.clientX, e.clientY);
+            if (!pt) return;
+            const matched = hitTestLesenDrawing(st.analysisId, st.sectionKey, pt[0], pt[1]);
+            if (matched) eraseLesenDrawingById(matched.id, true);
+            return;
+          }
+          const pt = getLesenNormalizedPointFromEvent(st.drawableEl, e.clientX, e.clientY);
+          if (!pt) return;
+          if (st.tool === 'pen' || st.tool === 'highlighter') {
+            const last = st.points[st.points.length - 1];
+            if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 0.003) return;
+            st.points.push(pt);
+          } else {
+            st.points[1] = pt;
+          }
+          const { vbW, vbH } = getLesenDrawableViewBoxSize(st.drawableEl);
+          if (st.tool === 'pen' || st.tool === 'highlighter') {
+            st.previewEl.setAttribute('d', buildSmoothSvgPathD(st.points, vbW, vbH));
+          } else if (st.tool === 'line' && st.points.length >= 2) {
+            st.previewEl.setAttribute('x1', (st.points[0][0] * vbW).toFixed(2));
+            st.previewEl.setAttribute('y1', (st.points[0][1] * vbH).toFixed(2));
+            st.previewEl.setAttribute('x2', (st.points[1][0] * vbW).toFixed(2));
+            st.previewEl.setAttribute('y2', (st.points[1][1] * vbH).toFixed(2));
+          } else if (st.tool === 'ellipse' && st.points.length >= 2) {
+            const x1 = st.points[0][0] * vbW;
+            const y1 = st.points[0][1] * vbH;
+            const x2 = st.points[1][0] * vbW;
+            const y2 = st.points[1][1] * vbH;
+            st.previewEl.setAttribute('cx', ((x1 + x2) / 2).toFixed(2));
+            st.previewEl.setAttribute('cy', ((y1 + y2) / 2).toFixed(2));
+            st.previewEl.setAttribute('rx', Math.max(0.5, Math.abs(x2 - x1) / 2).toFixed(2));
+            st.previewEl.setAttribute('ry', Math.max(0.5, Math.abs(y2 - y1) / 2).toFixed(2));
+          }
+        });
+
+        const finishLesenDrawPointer = (e, cancelled = false) => {
+          const st = activeLesenDrawStrokeState;
+          if (!st || st.pointerId !== e.pointerId) return;
+          activeLesenDrawStrokeState = null;
+          try {
+            if (st.svgEl && st.svgEl.hasPointerCapture(e.pointerId)) {
+              st.svgEl.releasePointerCapture(e.pointerId);
+            }
+          } catch (_) {}
+          if (st.mode === 'eraser') return;
+          if (cancelled) {
+            if (st.previewEl && st.previewEl.parentNode) st.previewEl.parentNode.removeChild(st.previewEl);
+            return;
+          }
+          const endPt = getLesenNormalizedPointFromEvent(st.drawableEl, e.clientX, e.clientY);
+          if (endPt) {
+            if (st.tool === 'pen' || st.tool === 'highlighter') {
+              const last = st.points[st.points.length - 1];
+              if (Math.hypot(endPt[0] - last[0], endPt[1] - last[1]) >= 0.001) st.points.push(endPt);
+            } else {
+              st.points[1] = endPt;
+            }
+          }
+          if (st.tool === 'line' || st.tool === 'rect' || st.tool === 'ellipse') {
+            const span = Math.hypot(st.points[1][0] - st.points[0][0], st.points[1][1] - st.points[0][1]);
+            if (span < 0.006) {
+              if (st.previewEl && st.previewEl.parentNode) st.previewEl.parentNode.removeChild(st.previewEl);
+              return;
+            }
+          }
+          if (st.previewEl) st.previewEl.setAttribute('data-pending-stroke', '1');
+          commitLesenDrawingStroke(
+            st.analysisId,
+            {
+              section_key: st.sectionKey,
+              tool: st.tool,
+              color: st.color,
+              stroke_width: st.strokeWidth,
+              opacity: st.opacity,
+              points: st.points,
+            },
+            st.previewEl,
+            true
+          );
+        };
+
+        lesenResultsArea.addEventListener('pointerup', (e) => finishLesenDrawPointer(e, false));
+        lesenResultsArea.addEventListener('pointercancel', (e) => finishLesenDrawPointer(e, true));
+
+        if (typeof ResizeObserver !== 'undefined') {
+          let lesenResizeRaf = 0;
+          const ro = new ResizeObserver(() => {
+            if (lesenResizeRaf) cancelAnimationFrame(lesenResizeRaf);
+            lesenResizeRaf = requestAnimationFrame(() => renderLesenDrawings());
+          });
+          ro.observe(lesenResultsArea);
+        }
       }
 
       if (pdfViewerRoot) {
@@ -8358,13 +9621,15 @@
         if (!colorPickerGrid) return;
         const activeKey = colorPickerTarget === 'note'
           ? getColorEntry(activeNoteColor || 'amber').key
-          : (colorPickerTarget === 'draw'
-              ? getColorEntry(activeDrawColor).key
-              : getColorEntry(activePenColor || activePenPaletteColor || 'yellow').key);
+          : (colorPickerTarget === 'lesen_draw'
+              ? getColorEntry(activeLesenDrawColor).key
+              : (colorPickerTarget === 'draw'
+                  ? getColorEntry(activeDrawColor).key
+                  : getColorEntry(activePenColor || activePenPaletteColor || 'yellow').key));
         if (colorPickerTitle) {
           colorPickerTitle.textContent = colorPickerTarget === 'note'
             ? '🎨 لون الملحوظة (15 لون)'
-            : (colorPickerTarget === 'draw'
+            : ((colorPickerTarget === 'draw' || colorPickerTarget === 'lesen_draw')
                 ? '🎨 لون الرسم (15 لون)'
                 : '🎨 لون التظليل (15 لون)');
         }
@@ -9169,13 +10434,13 @@
         return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
       }
 
-      function hitTestDrawingOnPage(pageNum, nx, ny) {
-        for (let i = drawingsList.length - 1; i >= 0; i--) {
-          const d = drawingsList[i];
-          if (Number(d.page_num) !== Number(pageNum)) continue;
+      function hitTestDrawingInList(list, predicateFn, nx, ny, minTol = 0.015, widthScale = 0.85) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const d = list[i];
+          if (!predicateFn(d)) continue;
           const pts = Array.isArray(d.points) ? d.points : [];
           if (pts.length === 0) continue;
-          const tol = Math.max(0.015, Number(d.stroke_width || 0.004) * 0.85);
+          const tol = Math.max(minTol, Number(d.stroke_width || 0.004) * widthScale);
           if (d.tool === 'pen' || d.tool === 'highlighter') {
             if (pts.length === 1) {
               if (Math.hypot(nx - pts[0][0], ny - pts[0][1]) <= tol) return d;
@@ -9222,6 +10487,17 @@
           }
         }
         return null;
+      }
+
+      function hitTestDrawingOnPage(pageNum, nx, ny) {
+        return hitTestDrawingInList(
+          drawingsList,
+          (d) => Number(d.page_num) === Number(pageNum),
+          nx,
+          ny,
+          0.015,
+          0.85
+        );
       }
 
       let lastDrawCommitPromise = Promise.resolve();
@@ -9450,8 +10726,14 @@
           if (colorPickerTarget === 'note') {
             activeNoteColor = picked;
             syncNoteToolbarUI();
+          } else if (colorPickerTarget === 'lesen_draw') {
+            activeLesenDrawColor = picked;
+            activeDrawColor = picked;
+            if (activeLesenDrawTool === 'eraser') activeLesenDrawTool = lastNonEraserLesenDrawTool || 'pen';
+            syncLesenDrawToolbarUI();
           } else if (colorPickerTarget === 'draw') {
             activeDrawColor = picked;
+            activeLesenDrawColor = picked;
             if (activeDrawTool === 'eraser') activeDrawTool = lastNonEraserDrawTool || 'pen';
             syncDrawToolbarUI();
           } else {
@@ -10164,7 +11446,8 @@
         }
         if (colorPickerPopover && !colorPickerPopover.classList.contains('hidden')) {
           const inPicker = colorPickerPopover.contains(e.target) ||
-            (btnUnifiedColorPicker && btnUnifiedColorPicker.contains(e.target));
+            (btnUnifiedColorPicker && btnUnifiedColorPicker.contains(e.target)) ||
+            (btnLesenDrawColor && btnLesenDrawColor.contains(e.target));
           if (!inPicker) closeColorPickerPopover();
         }
         const anyDropdownOpen = TOOLBAR_DROPDOWNS.some((d) => d.menu && !d.menu.classList.contains('hidden'));
@@ -10330,6 +11613,56 @@
         const hlDot = e.target.closest('[data-pop-hl]');
         if (hlDot) {
           const color = hlDot.getAttribute('data-pop-hl') || 'yellow';
+          if (snap.sourceType === 'lesen_drawer') {
+            const aid = Number(snap.lesenAnalysisId || (activeLesenAnalysis && activeLesenAnalysis.id) || 0);
+            const secKey = snap.lesenSectionKey || 'panel';
+            let segments = Array.isArray(snap.lesenDrawSegments) ? snap.lesenDrawSegments : [];
+            if (segments.length === 0 && snap.anchorRect && lesenResultsArea) {
+              const secEl = lesenResultsArea.querySelector(`.lesen-drawable[data-lesen-analysis-id="${aid}"][data-lesen-section="${secKey}"]`)
+                || lesenResultsArea.querySelector(`.lesen-drawable[data-lesen-section="${secKey}"]`);
+              if (secEl) {
+                const secRect = secEl.getBoundingClientRect();
+                if (secRect.width > 1 && secRect.height > 1) {
+                  const clamp01 = (v) => Math.max(0, Math.min(1, Number(v.toFixed(5))));
+                  const x0 = clamp01((snap.anchorRect.left - secRect.left) / secRect.width);
+                  const x1 = clamp01((snap.anchorRect.right - secRect.left) / secRect.width);
+                  const yc = clamp01((((snap.anchorRect.top + snap.anchorRect.bottom) / 2) - secRect.top) / secRect.height);
+                  const sw = Math.max(0.015, Math.min(0.11, Number(((snap.anchorRect.height || 18) / secRect.width).toFixed(5))));
+                  segments = [{ points: [[x0, yc], [Math.max(x0 + 0.002, x1), yc]], strokeWidth: sw }];
+                }
+              }
+            }
+            if (!aid || segments.length === 0) {
+              showToast('⚠️ تعذر تحديد موضع التظليل داخل اللوحة');
+              return;
+            }
+            try {
+              for (const seg of segments) {
+                await commitLesenDrawingStroke(
+                  aid,
+                  {
+                    section_key: secKey,
+                    tool: 'highlighter',
+                    color,
+                    stroke_width: seg.strokeWidth || 0.04,
+                    opacity: 0.38,
+                    points: seg.points,
+                  },
+                  null,
+                  true
+                );
+              }
+              try { window.getSelection().removeAllRanges(); } catch (_) {}
+              snap.justLesenHighlighted = true;
+              activeSelection = snap;
+              popoverState = snap;
+              renderPopover();
+              showToast('🖍️ تم حفظ التظليل داخل لوحة Lesen!');
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 3500);
+            }
+            return;
+          }
           try {
             let rectsObj = snap.rectsObj;
             let textVal = snap.mode === 'word' ? snap.word : (snap.text_de || snap.selectedText);
@@ -10443,10 +11776,11 @@
         if (Date.now() - lastSelectionHandledAt < 250) return;
         if (isEventInsidePopover(e)) return;
         if (readerViewport.contains(e.target)) return;
+        if (lesenResultsArea && lesenResultsArea.contains(e.target)) return;
         closePopover();
       });
 
-      // Keyboard navigation & Drawing Undo (Ctrl+Z) for PDF books
+      // Keyboard navigation & Drawing Undo (Ctrl+Z) for PDF books & Lesen drawer
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           if (popoverState) closePopover();
@@ -10456,7 +11790,11 @@
           closeSearchPopover();
           closeBatchPopover();
           resetTextLayerSelectionTrap();
-          if (activeDrawStrokeState) {
+          if (activeLesenDrawStrokeState) {
+            cancelActiveLesenDrawStroke();
+          } else if (lesenDrawModeActive) {
+            setLesenDrawModeActive(false);
+          } else if (activeDrawStrokeState) {
             cancelActiveDrawStroke();
           } else if (activeNoteCreationState) {
             cancelActiveNoteCreation();
@@ -10473,10 +11811,17 @@
         }
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
         if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && drawModeActive) {
-          e.preventDefault();
-          undoLastDrawing();
-          return;
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+          if (lesenDrawModeActive && lesenDrawer && !lesenDrawer.classList.contains('hidden')) {
+            e.preventDefault();
+            undoLastLesenDrawing();
+            return;
+          }
+          if (drawModeActive) {
+            e.preventDefault();
+            undoLastDrawing();
+            return;
+          }
         }
         if (currentDoc && currentDoc.file_type === 'pdf' && libraryOverlay.classList.contains('hidden')) {
           if (e.key === 'ArrowLeft') {

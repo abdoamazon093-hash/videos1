@@ -15,11 +15,16 @@ from pydantic import BaseModel, Field
 from app.services.reader_lesen import (
     analyze_lesen_with_groq,
     build_lesen_prompt,
+    clear_lesen_drawings,
+    create_lesen_drawing,
     delete_lesen_analysis,
+    delete_lesen_drawing,
     get_answer_key_for_document,
     import_lesen_json,
     list_lesen_analyses,
+    list_lesen_drawings,
     list_lesen_mistakes,
+    refresh_lesen_analysis_triggers,
     save_answer_key_for_document,
     toggle_lesen_mistake,
 )
@@ -148,6 +153,15 @@ class ReaderNoteUpdateRequest(BaseModel):
 class ReaderLesenMistakeToggleRequest(BaseModel):
     analysis_id: int = Field(..., ge=1)
     q_num: int = Field(..., ge=1)
+
+
+class ReaderLesenDrawingCreateRequest(BaseModel):
+    section_key: str = Field(..., min_length=1, max_length=64)
+    tool: str = Field(..., min_length=1, max_length=32)
+    color: str = Field(..., min_length=1, max_length=24)
+    stroke_width: float = Field(default=0.006)
+    opacity: float = Field(default=1.0)
+    points: Any
 
 
 @router.get("/documents")
@@ -932,6 +946,82 @@ def delete_reader_lesen_analysis_endpoint(analysis_id: int):
     if not delete_lesen_analysis(analysis_id):
         raise HTTPException(status_code=404, detail="تحليل الجزء غير موجود.")
     return {"deleted": True, "id": analysis_id}
+
+
+@router.post("/lesen-analyses/{analysis_id}/refresh-triggers")
+def refresh_reader_lesen_triggers_endpoint(analysis_id: int, response: Response):
+    """Auto-refreshes decisive trigger word boxes for already-saved Lesen analyses."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return refresh_lesen_analysis_triggers(analysis_id=analysis_id)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.get("/lesen-analyses/{analysis_id}/drawings")
+def list_reader_lesen_drawings_endpoint(
+    analysis_id: int,
+    response: Response,
+    section_key: Optional[str] = Query(default=None, max_length=64),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return list_lesen_drawings(analysis_id=analysis_id, section_key=section_key)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.post("/lesen-analyses/{analysis_id}/drawings")
+def create_reader_lesen_drawing_endpoint(
+    analysis_id: int,
+    req: ReaderLesenDrawingCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return create_lesen_drawing(
+            analysis_id=analysis_id,
+            section_key=req.section_key,
+            tool=req.tool,
+            color=req.color,
+            stroke_width=req.stroke_width,
+            opacity=req.opacity,
+            points=req.points,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.delete("/lesen-drawings/{drawing_id}")
+def delete_reader_lesen_drawing_endpoint(drawing_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_lesen_drawing(drawing_id=drawing_id):
+        raise HTTPException(status_code=404, detail="الرسم غير موجود.")
+    return {"deleted": True, "id": drawing_id}
+
+
+@router.delete("/lesen-analyses/{analysis_id}/drawings")
+def clear_reader_lesen_drawings_endpoint(
+    analysis_id: int,
+    response: Response,
+    section_key: Optional[str] = Query(default=None, max_length=64),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        deleted_count = clear_lesen_drawings(analysis_id=analysis_id, section_key=section_key)
+        return {"deleted": deleted_count, "analysis_id": analysis_id}
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
 
 
 @router.post("/documents/{doc_id}/lesen-analyze")
