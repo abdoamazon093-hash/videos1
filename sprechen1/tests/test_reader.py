@@ -973,6 +973,21 @@ def test_reader_lesen_coach_json_bridge_answer_key_and_ui(client, monkeypatch):
     assert "=== صفحة 1 ===" in pr["prompt_text"]
     assert "=== صفحة 2 ===" in pr["prompt_text"]
     assert "2 إلى 7 كلمات" in pr["prompt_text"]
+    for tok in (
+        '"trick_100"',
+        '"hint_50"',
+        '"comprehension"',
+        "ANTI-BS RULES",
+        "Wegen",
+        "reusable_trick_ar",
+        "evidence_triggers",
+        "question_triggers",
+        "schon",
+        "Zahl",
+        "paraphrase_bridge",
+        "اختياري",
+    ):
+        assert tok in pr["prompt_text"], f"Missing expected prompt honesty rule token: {tok}"
 
     # Reject invalid page span (> 4 pages or beyond page_count) with HTTP 400
     bad_range = c.post(
@@ -1360,9 +1375,17 @@ def test_reader_html_drawing_layer_and_15_colors_ui(client):
         "lk-green",
         "lk-yellow",
         "lk-red",
+        "lk-scan-reason",
         "lk-purple-pill",
-        "lesen-details-box",
-        "تفاصيل ▾",
+        "getLesenTierMeta",
+        "🟢 تركة 100%",
+        "🟡 تقريب 50%",
+        "⚪ فهم سياق",
+        "🟡 تقريب 50% + فخ",
+        "🟢 النص:",
+        "🟡 الإجابة:",
+        "💡 السبب:",
+        "🟣 القاعدة:",
         "showExamHighlights = false",
         "👁 إظهار الحلول",
         "✗ غلطت فيه",
@@ -1370,6 +1393,10 @@ def test_reader_html_drawing_layer_and_15_colors_ui(client):
         "lesen-mistakes/toggle",
     ):
         assert tok in html, f"Missing expected slim-toolbar/highlight token: {tok}"
+    assert "lesen-eq-bar" not in html
+    assert "trig-pill" not in html
+    assert "lesen-details-box" not in html
+    assert "الرابط اللغوي" not in html
 
     # Verify old multi-row draw-mini-bar and duplicate toolbar controls were removed cleanly
     assert "draw-mini-bar" not in html
@@ -1864,6 +1891,142 @@ def test_reader_lesen_drawings_crud_validation_and_cascade(client):
         assert conn.execute("SELECT COUNT(*) FROM reader_lesen_drawings WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 0
 
 
+def test_reader_lesen_honest_tiers_comprehension_and_stopword_filtering(client):
+    from app.db import get_db
+
+    c, _ = client
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Honest Tiers Exam Buch"},
+        files={"file": ("honest.pdf", _build_trigger_b2_exam_pdf_bytes(), "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    # 1. Explicit comprehension with [] triggers emits ZERO trigger circles while preserving soft sentence highlights
+    #    + explicit trick_100 strips every German stopword/filler word (schon, Zahl, in, an, der, die, das, etc.)
+    #    + hint_50 tier accepted cleanly
+    payload_json = json.dumps({
+        "schema_version": "lesen_bridge_v1",
+        "teil_num": 2,
+        "items": [
+            {
+                "q_num": 10,
+                "answer": "c",
+                "reliability_tier": "trick_100",
+                "question_key_quote": "Doch die Vorurteile gegenueber diesem Datum sitzen tief.",
+                "question_key_page": 2,
+                "question_triggers": ["der", "die", "das", "ein", "eine", "einem", "einen", "ist", "sind", "Doch"],
+                "evidence_quote": "Statistisch bewiesen ist die Kombination Freitag und 13 keinesfalls.",
+                "evidence_page": 1,
+                "evidence_triggers": [
+                    "schon", "auch", "und", "in", "an", "zu", "für", "mit", "von",
+                    "auf", "im", "am", "als", "bei", "aus", "nach", "vor", "über", "unter",
+                    "Zahl", "keinesfalls",
+                ],
+                "trap_quote": "",
+                "trap_triggers": [],
+                "why_correct_ar": "وجود keinesfalls مع Doch يحسم التناقض فوراً.",
+                "distractor_trap_ar": "",
+                "reusable_trick_ar": "النفي القاطع يتبعه تناقض بـ Doch.",
+            },
+            {
+                "q_num": 11,
+                "answer": "g",
+                "reliability_tier": "comprehension",
+                "question_key_quote": "Sie sind bis zu fuenfmal hoeher als im Monatsdurchschnitt.",
+                "question_key_page": 2,
+                "question_triggers": [],
+                "evidence_quote": "Merkwuerdigerweise steigt die Zahl der Krankmeldungen.",
+                "evidence_page": 1,
+                "evidence_triggers": [],
+                "trap_quote": "",
+                "trap_triggers": [],
+                "why_correct_ar": "معنى الفقرة يتكلم عن زيادة الإجازات المرضية خمس مرات.",
+                "distractor_trap_ar": "",
+                "reusable_trick_ar": "",
+            },
+            {
+                "q_num": 12,
+                "answer": "d",
+                "reliability_tier": "hint_50",
+                "question_key_quote": "Deswegen gilt sie als Unglueckszahl.",
+                "question_key_page": 2,
+                "question_triggers": ["Deswegen"],
+                "evidence_quote": "Statistisch bewiesen ist die Kombination Freitag und 13 keinesfalls.",
+                "evidence_page": 1,
+                "evidence_triggers": ["Statistisch"],
+                "why_correct_ar": "كلمة Deswegen تشير للنتيجة لكن يلزم تأكيد المعنى.",
+            },
+        ],
+    })
+    imp = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={"teil_num": 2, "page_start": 1, "page_end": 2, "raw_json": payload_json},
+    )
+    assert imp.status_code == 200
+    d = imp.json()
+    q10 = next(x for x in d["analysis"]["items"] if x["q_num"] == 10)
+    q11 = next(x for x in d["analysis"]["items"] if x["q_num"] == 11)
+    q12 = next(x for x in d["analysis"]["items"] if x["q_num"] == 12)
+    assert q10["reliability_tier"] == "trick_100"
+    assert q10["evidence_triggers"] == ["keinesfalls"]
+    assert q10["question_triggers"] == ["Doch"]
+    assert q11["reliability_tier"] == "comprehension"
+    assert q11["evidence_triggers"] == []
+    assert q11["question_triggers"] == []
+    assert q12["reliability_tier"] == "hint_50"
+
+    # Soft sentence highlights exist for Q11 comprehension, ZERO trigger highlights exist for Q11!
+    q11_hls = [h for h in d["highlights"] if h["q_num"] == 11]
+    assert any(h["role"] == "evidence" and h["matched"] for h in q11_hls)
+    assert any(h["role"] == "question_key" and h["matched"] for h in q11_hls)
+    assert not any(h["role"].endswith("_trigger") for h in q11_hls)
+
+    # 2. Comprehension item WITHOUT *_triggers keys + legacy item with "schon" and "Zahl"
+    legacy_mix = {
+        "schema_version": "lesen_bridge_v1",
+        "items": [
+            {
+                "q_num": 10,
+                "answer": "c",
+                "reliability_tier": "comprehension",
+                "question_key_quote": "Doch die Vorurteile gegenueber diesem Datum sitzen tief.",
+                "question_key_page": 2,
+                "evidence_quote": "Statistisch bewiesen ist die Kombination Freitag und 13 keinesfalls.",
+                "evidence_page": 1,
+                "why_correct_ar": "فهم سياق عام.",
+            },
+            {
+                "q_num": 11,
+                "answer": "g",
+                "reliability_tier": "medium",
+                "question_key_quote": "Sie sind bis zu fuenfmal hoeher als im Monatsdurchschnitt.",
+                "question_key_page": 2,
+                "evidence_quote": "Merkwuerdigerweise steigt die Zahl der Krankmeldungen.",
+                "evidence_page": 1,
+                "why_correct_ar": "كلمة (Zahl) أو (schon) لا يجوز تلوينها أبداً، المهم (Krankmeldungen).",
+            },
+        ],
+    }
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE reader_lesen_analyses SET analysis_json = ?, highlights_json = ? WHERE id = ?",
+            (json.dumps(legacy_mix, ensure_ascii=False), "[]", d["id"]),
+        )
+    ref_res = c.post(f"/api/reader/lesen-analyses/{d['id']}/refresh-triggers")
+    assert ref_res.status_code == 200
+    ref = ref_res.json()
+    ref_q10 = next(x for x in ref["analysis"]["items"] if x["q_num"] == 10)
+    ref_q11 = next(x for x in ref["analysis"]["items"] if x["q_num"] == 11)
+    assert ref_q10["evidence_triggers"] == []
+    assert ref_q10["question_triggers"] == []
+    assert not any(h["q_num"] == 10 and h["role"].endswith("_trigger") for h in ref["highlights"])
+    assert "Zahl" not in ref_q11["evidence_triggers"]
+    assert "schon" not in ref_q11["evidence_triggers"]
+    assert "Krankmeldungen" in ref_q11["evidence_triggers"]
+
+
 def test_reader_lesen_drawer_upgrades_ui_and_js_syntax(client):
     c, _ = client
     res = c.get("/reader/")
@@ -1880,16 +2043,29 @@ def test_reader_lesen_drawer_upgrades_ui_and_js_syntax(client):
         "exam-hl-evidence-trigger",
         "exam-hl-question-trigger",
         "exam-hl-trap-trigger",
-        "lesen-eq-bar",
-        "trig-pill",
-        "trig-green",
-        "trig-yellow",
-        "trig-red",
         "inline-trig-green",
         "inline-trig-yellow",
         "inline-trig-red",
         "lk-jump-label",
         "trig-jump-btn",
+        "lk-scan-reason",
+        "getLesenTierMeta",
+        "LESEN_TIER_META",
+        "lesen-tier-trick_100",
+        "lesen-tier-hint_50",
+        "lesen-tier-comprehension",
+        "lesen-tier-trap_warning",
+        "🟢 تركة 100%",
+        "🟡 تقريب 50%",
+        "⚪ فهم سياق",
+        "🟡 تقريب 50% + فخ",
+        "🟢 النص:",
+        "🟡 الإجابة:",
+        "💡 السبب:",
+        "🔴 الفخ:",
+        "🟣 القاعدة:",
+        "isMeaningfulLesenTrigger",
+        "LESEN_TRIGGER_STOPWORDS",
         "خطة وتركات هذا الجزء",
         "maybeRefreshLesenTriggers",
         "/refresh-triggers",
@@ -1907,4 +2083,101 @@ def test_reader_lesen_drawer_upgrades_ui_and_js_syntax(client):
         "sourceType === 'lesen_drawer'",
     ):
         assert tok in html, f"Missing expected Lesen upgrade token: {tok}"
-    assert "draw-mini-bar" not in html
+    for removed in (
+        "draw-mini-bar",
+        "lesen-eq-bar",
+        "trig-pill",
+        "الرابط اللغوي",
+        "lesen-details-box",
+    ):
+        assert removed not in html, f"Removed Lesen clutter token still present: {removed}"
+
+    # Execute actual card-rendering & tier-mapping JS functions in Node (zero browser needed)
+    main_script = scripts[-1]
+    fn_start = main_script.index("const LESEN_TIER_META =")
+    fn_end = main_script.index("function renderLesenCards()")
+    extracted_js = main_script[fn_start:fn_end]
+    node_harness = f"""
+const GERMAN_LETTER_RE = /[A-Za-zÄÖÜäöüß]/;
+const currentPage = 1;
+function escHtml(s) {{
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}}
+function isQuestionMistakeMarked() {{ return false; }}
+function renderPdfExamHighlights() {{}}
+function syncExamHighlightsVisibilityUI() {{}}
+function showToast() {{}}
+function renderLesenSavedChips() {{}}
+function syncLesenFilterUI() {{}}
+function syncLesenDrawToolbarUI() {{}}
+function loadLesenDrawingsForAnalysis() {{}}
+function maybeRefreshLesenTriggers() {{}}
+const refreshedTriggerAnalysisIds = new Set();
+let currentDoc = null;
+let pageSlotsMap = new Map();
+let showExamHighlights = false;
+let activeLesenAnalysis = null;
+let lesenAnalysesList = [];
+{extracted_js}
+const tiers = ['trick_100', 'guaranteed', 'hint_50', 'medium', 'comprehension', 'trap_warning'].map((t) => getLesenTierMeta(t).label);
+const compHtml = buildSingleLesenQuestionCardHtml({{
+  q_num: 14,
+  answer: 'f',
+  reliability_tier: 'comprehension',
+  evidence_quote: 'Viele Pendler nehmen schon das Rad.',
+  evidence_triggers: [],
+  question_key_quote: 'Fahrrad fahren im Alltag',
+  question_key_page: 1,
+  question_triggers: [],
+  why_correct_ar: 'الفقرة تتكلم عن ركوب الدراجة يومياً.',
+  distractor_trap_ar: '',
+  reusable_trick_ar: 'قاعدة مزيفة لا يجب أن تظهر',
+}}, {{ id: 7, page_start: 1, page_end: 2 }}, new Map(), false);
+const trickHtml = buildSingleLesenQuestionCardHtml({{
+  q_num: 10,
+  answer: 'c',
+  reliability_tier: 'trick_100',
+  evidence_quote: 'Statistisch ist die Zahl keinesfalls bewiesen.',
+  evidence_triggers: ['schon', 'Zahl', 'keinesfalls'],
+  question_key_quote: 'Doch die Vorurteile sitzen tief.',
+  question_triggers: ['Doch'],
+  why_correct_ar: 'نفي قاطع يتبعه Doch.',
+  distractor_trap_ar: 'فخ الكلمة المتكررة',
+  reusable_trick_ar: 'نفي + Doch = عكس مؤكد',
+}}, {{ id: 7, page_start: 1, page_end: 2 }}, new Map(), false);
+console.log(JSON.stringify({{ tiers, compHtml, trickHtml }}));
+"""
+    js_run = subprocess.run(["node", "-e", node_harness], text=True, capture_output=True)
+    assert js_run.returncode == 0, f"Node harness error:\n{js_run.stderr}"
+    parsed_js = json.loads(js_run.stdout)
+    assert parsed_js["tiers"] == [
+        "🟢 تركة 100%",
+        "🟢 تركة 100%",
+        "🟡 تقريب 50%",
+        "🟡 تقريب 50%",
+        "⚪ فهم سياق",
+        "🟡 تقريب 50% + فخ",
+    ]
+    comp_html = parsed_js["compHtml"]
+    assert "⚪ فهم سياق" in comp_html
+    assert "🟢 النص:" in comp_html
+    assert "🟡 الإجابة:" in comp_html
+    assert "💡 السبب:" in comp_html
+    assert "🟣 القاعدة:" not in comp_html
+    assert "قاعدة مزيفة" not in comp_html
+    assert "inline-trig-" not in comp_html
+    assert "🔴 الفخ:" not in comp_html
+
+    trick_html = parsed_js["trickHtml"]
+    assert "🟢 تركة 100%" in trick_html
+    assert "🟣 القاعدة:" in trick_html
+    assert "🔴 الفخ:" in trick_html
+    assert '<span class="inline-trig-green">keinesfalls</span>' in trick_html
+    assert "inline-trig-green\">Zahl" not in trick_html
+    assert '<span class="inline-trig-yellow">Doch</span>' in trick_html
+    assert "lesen-eq-bar" not in trick_html
+    assert "الرابط اللغوي" not in trick_html

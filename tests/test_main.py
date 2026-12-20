@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v82" in html
+    assert "v83" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v82"
+    assert client.get("/api/version").json()["current_tag"] == "v83"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v82"',
-        'data-src="/coach/?v=v82"',
-        'data-src="/sentences/?v=v82"',
-        'data-src="/audio-trimmer/?v=v82"',
-        'data-src="/reader/?v=v82"',
-        'data-src="/en/vocab/?v=v82"',
-        'data-src="/en/coach/?v=v82"',
+        'data-src="/vocab/?v=v83"',
+        'data-src="/coach/?v=v83"',
+        'data-src="/sentences/?v=v83"',
+        'data-src="/audio-trimmer/?v=v83"',
+        'data-src="/reader/?v=v83"',
+        'data-src="/en/vocab/?v=v83"',
+        'data-src="/en/coach/?v=v83"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v82"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v82"
+    assert launch_app.get_current_version() == "v83"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v83"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -629,8 +629,21 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
         "lk-green",
         "lk-yellow",
         "lk-red",
+        "lk-scan-reason",
         "lk-purple-pill",
-        "lesen-details-box",
+        "getLesenTierMeta",
+        "trick_100",
+        "hint_50",
+        "comprehension",
+        "🟢 تركة 100%",
+        "🟡 تقريب 50%",
+        "⚪ فهم سياق",
+        "🟡 تقريب 50% + فخ",
+        "🟢 النص:",
+        "🟡 الإجابة:",
+        "💡 السبب:",
+        "🟣 القاعدة:",
+        "isMeaningfulLesenTrigger",
         "showExamHighlights = false",
         "✗ غلطت فيه",
         "btn-lesen-filter-mistakes",
@@ -638,8 +651,6 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
         "exam-hl-evidence-trigger",
         "exam-hl-question-trigger",
         "exam-hl-trap-trigger",
-        "lesen-eq-bar",
-        "trig-pill",
         "btn-lesen-draw-toggle",
         "lesen-draw-svg",
         "/refresh-triggers",
@@ -647,7 +658,8 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
         "sourceType === 'lesen_drawer'",
     ):
         assert tok in r_page.text
-    assert "draw-mini-bar" not in r_page.text
+    for removed in ("draw-mini-bar", "lesen-eq-bar", "trig-pill", "الرابط اللغوي", "lesen-details-box"):
+        assert removed not in r_page.text
     portal_html = client.get("/").text
     for tab_id in ("tab-btn-vocab", "tab-btn-coach", "tab-btn-sentences", "tab-btn-audio-trimmer", "tab-btn-reader"):
         assert tab_id in portal_html

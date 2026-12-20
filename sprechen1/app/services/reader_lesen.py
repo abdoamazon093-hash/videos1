@@ -30,7 +30,15 @@ from app.services.reader_ocr import (
 logger = logging.getLogger("reader_lesen")
 
 MAX_LESEN_PAGE_SPAN = 4  # inclusive: page_end - page_start <= 3
-ALLOWED_RELIABILITY_TIERS = {"guaranteed", "medium", "trap_warning"}
+ALLOWED_RELIABILITY_TIERS = {
+    "trick_100",
+    "hint_50",
+    "comprehension",
+    # Legacy tiers preserved for 100% backwards compatibility with existing SQLite rows:
+    "guaranteed",
+    "medium",
+    "trap_warning",
+}
 ROLE_COLOR_MAP = {
     "question_key": "blue",
     "evidence": "green",
@@ -45,11 +53,14 @@ _TRIGGER_STOPWORDS = frozenset(
         "der", "die", "das", "den", "dem", "des",
         "ein", "eine", "einen", "einem", "einer", "eines",
         "und", "oder", "ist", "sind", "war", "waren",
-        "hat", "haben", "wird", "werden", "zu", "zum", "zur",
+        "hat", "haben", "wird", "werden", "wurde", "wurden",
+        "zu", "zum", "zur",
         "in", "im", "an", "am", "auf", "mit", "von", "vom",
         "bei", "nach", "aus", "als", "wie", "es", "man", "sich",
-        "ich", "du", "wir", "ihr", "er", "sie", "fuer", "fur",
-        "b2", "teil", "dass",
+        "ich", "du", "wir", "ihr", "er", "sie", "ihm", "ihn", "ihnen",
+        "fuer", "fur", "vor", "uber", "ueber", "unter", "durch", "um",
+        "auch", "schon", "noch", "so", "da", "dann", "bereits", "etwa",
+        "sehr", "viel", "mehr", "b2", "teil", "dass", "zahl",
     }
 )
 
@@ -57,11 +68,11 @@ _DECISIVE_TRIGGER_MARKERS = frozenset(
     {
         "keinesfalls", "keinerlei", "keineswegs", "nicht", "kein", "keine", "keinen", "keinem", "keiner",
         "nie", "niemals", "doch", "jedoch", "allerdings", "dennoch", "trotzdem",
-        "deswegen", "deshalb", "darum", "daher", "dagegen", "dafuer", "hingegen",
-        "vielmehr", "obwohl", "obgleich", "weil", "denn", "naemlich", "wegen",
-        "trotz", "sondern", "weder", "noch", "nur", "erst", "bereits", "schon",
-        "kaum", "wenig", "selten", "immer", "oft", "meistens", "hoechstens",
-        "mindestens", "sogar", "etwa", "zwar", "ueberhaupt",
+        "deswegen", "deshalb", "darum", "daher", "dagegen", "dafuer", "dafur", "hingegen",
+        "vielmehr", "obwohl", "obgleich", "weil", "denn", "naemlich", "namlich", "wegen",
+        "trotz", "sondern", "weder", "nur", "erst",
+        "kaum", "wenig", "selten", "immer", "meistens", "hoechstens", "hochstens",
+        "mindestens", "sogar", "zwar", "ueberhaupt", "uberhaupt",
     }
 )
 
@@ -566,49 +577,67 @@ def build_lesen_prompt(
         "teil_num": teil_num,
         "teil_strategy": {
             "summary_ar": "خلاصة استراتيجية حل هذا الجزء في جملتين بالعامية المصرية البسيطة...",
-            "guaranteed_methods": ["طريقة مضمونة 90-100% مثل..."],
-            "medium_methods": ["طريقة مساعدة نص ونص عند ضيق الوقت..."],
-            "common_traps": ["أشهر فخ في هذا الجزء مثل عكس النفي أو التشابه اللفظي..."],
+            "guaranteed_methods": ["فقط لو توجد تركة 100% ميكانيكية حقيقية في هذا الجزء (وإلا اتركها [])"],
+            "medium_methods": ["طرق التقريب 50% مثل متابعة التضاد أو تضييق المعنى..."],
+            "common_traps": ["أشهر فخ حقيقي في هذا الجزء إن وُجد (وإلا [])"],
         },
         "items": [
             {
                 "q_num": 1,
                 "answer": "b",
-                "reliability_tier": "guaranteed",
-                "question_key_quote": "عبارة ألمانية مركّزة جداً وحرفية من السؤال (2 إلى 7 كلمات حاسمة فقط بدون ...)",
+                "reliability_tier": "trick_100",
+                "question_key_quote": "عبارة ألمانية مركّزة جداً وحرفية من السؤال/الاختيار (2 إلى 7 كلمات حاسمة فقط بدون ...)",
                 "question_key_page": page_start,
-                "question_triggers": ["1 إلى 3 كلمات حاسمة حرفياً من question_key_quote فقط"],
+                "question_triggers": ["1 إلى 2 كلمة حاسمة حرفياً (أو [])"],
                 "evidence_quote": "عبارة ألمانية مركّزة جداً وحرفية من النص تثبت الحل (2 إلى 7 كلمات حاسمة فقط بدون ...)",
                 "evidence_page": page_end,
-                "evidence_triggers": ["1 إلى 3 كلمات حاسمة حرفياً من evidence_quote فقط"],
-                "trap_quote": "عبارة الفخ الحرفية المركّزة من النص (2 إلى 7 كلمات أو \"\" لو لا يوجد)",
+                "evidence_triggers": ["1 إلى 2 كلمة حاسمة حرفياً (أو [])"],
+                "trap_quote": "",
                 "trap_page": page_end,
-                "trap_triggers": ["1 إلى 2 كلمة حاسمة حرفياً من trap_quote أو []"],
-                "paraphrase_bridge": {
-                    "question_de": "تعبير السؤال بالألماني",
-                    "text_de": "المرادف أو الصياغة المكافئة في النص بالألماني",
-                    "relation_ar": "شرح الرابط اللغوي في جملة قصيرة جداً",
-                },
-                "why_correct_ar": "سطر واحد مختصر ومركز بالعامية المصرية يوضح سبب الحل...",
-                "distractor_trap_ar": "سطر واحد مختصر يوضح الفخ (أو فراغ لو غير منطبق)...",
-                "reusable_trick_ar": "سطر واحد مختصر بالقاعدة المتكررة في B2...",
-            }
+                "trap_triggers": [],
+                "why_correct_ar": "جملة واحدة مباشرة بالعامية المصرية (بحد أقصى ~20 كلمة) توضح سبب الحل.",
+                "distractor_trap_ar": "",
+                "reusable_trick_ar": "القاعدة الميكانيكية الدقيقة القابلة للتكرار فقط (أو \"\" لو غير موجودة).",
+            },
+            {
+                "q_num": 2,
+                "answer": "c",
+                "reliability_tier": "comprehension",
+                "question_key_quote": "عبارة ألمانية مركّزة جداً وحرفية من الاختيار (2 إلى 7 كلمات حاسمة فقط)",
+                "question_key_page": page_start,
+                "question_triggers": [],
+                "evidence_quote": "عبارة ألمانية مركّزة جداً وحرفية من النص (2 إلى 7 كلمات حاسمة فقط)",
+                "evidence_page": page_end,
+                "evidence_triggers": [],
+                "trap_quote": "",
+                "trap_page": page_end,
+                "trap_triggers": [],
+                "why_correct_ar": "جملة واحدة مباشرة بالعامية المصرية تشرح المعنى الصحيح (بحد أقصى ~20 كلمة).",
+                "distractor_trap_ar": "",
+                "reusable_trick_ar": "",
+            },
         ],
     }
 
     prompt_text = (
         f"أنت خبير ومدرب امتحان معهد جوته الألماني (Goethe-Institut B2 Lesen Exam Coach).\n"
-        f"المطلوب تحليل مركّز لـ: {meta['title']} ({mt_label}Teil {teil_num} — الصفحات {page_start} إلى {page_end}).\n\n"
-        "قواعد التحليل واللغة:\n"
-        "1. اشرح كل نقطة بالعامية المصرية البسيطة والواضحة للمتعلم، مع كتابة المصطلحات الألمانية بحروفها الدقيقة.\n"
-        "2. صنّف كل سؤال بدقة داخل `reliability_tier` إلى واحدة فقط من 3 فئات:\n"
-        "   - \"guaranteed\": مضمونة 90–100% (دليل قاطع وصريح).\n"
-        "   - \"medium\": مساعدة نص ونص (استبعاد وتقريب أو سياق غير مباشر).\n"
-        "   - \"trap_warning\": فخ شائع (يخدع بالكلمة المتكررة أو عكس المعنى).\n"
-        "3. الاقتباسات الألمانية (`question_key_quote`, `evidence_quote`, `trap_quote`) لازم تكون منسوخة **حرفياً بالنص** (Verbatim) بدون علامات `...` وبطول **مركّز جداً من 2 إلى 7 كلمات حاسمة فقط** (تجنب الجمل الطويلة متعددة السطور) ليقوم البرنامج بتلوين الكلمات المفتاحية بدقة على صفحة الكتاب، مع استخراج أهم 1 إلى 3 كلمات مفتاحية حاسمة داخل `evidence_triggers` و `question_triggers` و `trap_triggers` منسوخة حرفياً من نفس الاقتباس.\n"
-        "4. اجعل `why_correct_ar` و `distractor_trap_ar` و `reusable_trick_ar` في **سطر واحد مختصر ومباشر** بدون إطالة أو حشو.\n"
-        f"5. أرقام الصفحات (`question_key_page`, `evidence_page`, `trap_page`) يجب أن تكون أرقاماً صحيحة بين {page_start} و {page_end}.\n"
-        "6. أعد النتيجة حصراً في **كتلة كود JSON واحدة صالحة فقط** (` ```json ... ``` `) مطابقاً للـ Schema التالي حرفياً، بدون أي كلام خارج الكتلة:\n\n"
+        f"المطلوب تحليل أمين ومركّز لـ: {meta['title']} ({mt_label}Teil {teil_num} — الصفحات {page_start} إلى {page_end}).\n\n"
+        "قواعد الأمانة العلمية الصارمة والتحليل (ANTI-BS RULES):\n"
+        "1. اشرح بالعامية المصرية البسيطة والمباشرة، واكتب المصطلحات الألمانية بحروفها الدقيقة.\n"
+        "2. صنّف كل سؤال بأمانة صارمة داخل `reliability_tier` إلى واحدة فقط من 3 قيم:\n"
+        "   - \"trick_100\" (🟢 تركة 100%): فقط عندما تحسم إشارة ميكانيكية أو نحوية الإجابة بشكل شبه رياضي (مثل علامة الترقيم `:`، تطابق قاطع في جنس/جمع الضمير، أو قاعدة نفي/استثناء صارمة).\n"
+        "   - \"hint_50\" (🟡 تقريب 50%): إشارة تساعد في تضييق الاختيارات (مثل أداة تضاد، إعادة صياغة/مرادف، أو حقل دلالي)، لكنها ما زالت تحتاج تأكيد المعنى والسياق.\n"
+        "   - \"comprehension\" (⚪ فهم سياق): لا توجد أي تركة ميكانيكية — يُحل بفهم معنى الفقرة أو استبعاد الاختيارات الخاطئة فقط.\n"
+        "3. قواعد صارمة ضد التأليف والهلوسة:\n"
+        "   - **ممنوع تماماً** اختراع قاعدة وهمية بعد معرفة الإجابة (مثلاً: ممنوع ادعاء أن أي مفارقة تعني دائماً `Wegen` أو تأليف قاعدة عامة لسؤال فهم عادي).\n"
+        "   - في أسئلة `\"comprehension\"`: يجب أن تكون `reusable_trick_ar` عبارة عن `\"\"` (نص فارغ تماماً)، ويجب أن تكون `evidence_triggers` و `question_triggers` قوائم فارغة `[]` — لا تجبر نفسك على اختراع كلمات تركة وهمية أبداً!\n"
+        "   - في أسئلة `\"trick_100\"` و `\"hint_50\"`: ضع في `evidence_triggers` و `question_triggers` أهم **1 إلى 2 كلمة ألمانية حاسمة ومنسوخة حرفياً فقط** (ممنوع تماماً وضع كلمات الحشو أو الأدوات/حروف الجر مثل: `schon`, `auch`, `ein`, `eine`, `einem`, `einen`, `der`, `die`, `das`, `und`, `ist`, `sind` لوحدها، `in`, `an`, `zu`, `für`, `mit`, `von`, `auf`, `im`, `am`, `als`, `bei`, `aus`, `nach`, `vor`, `über`, `unter`, `Zahl`).\n"
+        "4. الاقتباسات الألمانية (`question_key_quote`, `evidence_quote`, `trap_quote`) يجب أن تكون منسوخة **حرفياً بالنص** (Verbatim) بدون علامات `...` وبطول **مركّز جداً من 2 إلى 7 كلمات حاسمة فقط** لتلوين الموضع على صفحة الكتاب.\n"
+        "5. اجعل `why_correct_ar` **جملة واحدة مباشرة بالعامية المصرية** (بحد أقصى ~20 كلمة، بدون حشو أو مقدمات).\n"
+        "6. اترك `distractor_trap_ar` فارغاً `\"\"` (وكذلك `trap_quote: \"\"` و `trap_triggers: []`) إلا إذا كان هناك فخ خطير ومضلل حقيقي.\n"
+        "7. حقل `paraphrase_bridge` **اختياري تماماً** (لا تكتبه في أسئلة الفهم أو عندما لا يضيف قيمة حقيقية).\n"
+        f"8. أرقام الصفحات (`question_key_page`, `evidence_page`, `trap_page`) يجب أن تكون أرقاماً صحيحة بين {page_start} و {page_end}.\n"
+        "9. أعد النتيجة حصراً في **كتلة كود JSON واحدة صالحة فقط** (` ```json ... ``` `) مطابقاً للـ Schema (`lesen_bridge_v1`) أعلاه بدون أي كلام خارج الكتلة:\n\n"
         f"```json\n{json.dumps(schema_example, ensure_ascii=False, indent=2)}\n```\n\n"
         f"{key_section}\n\n"
         "### نص صفحات الامتحان:\n"
@@ -706,9 +735,9 @@ def parse_external_lesen_json(raw_json: str) -> Dict[str, Any]:
         if not why_correct_ar:
             raise ValueError(f"السؤال رقم {q_num} ينقصه الشرح المطلوب في 'why_correct_ar'.")
 
-        tier = str(raw_item.get("reliability_tier") or "medium").strip().lower()
+        tier = str(raw_item.get("reliability_tier") or "comprehension").strip().lower()
         if tier not in ALLOWED_RELIABILITY_TIERS:
-            tier = "medium"
+            tier = "comprehension"
 
         bridge_raw = raw_item.get("paraphrase_bridge")
         if not isinstance(bridge_raw, dict):
@@ -721,14 +750,16 @@ def parse_external_lesen_json(raw_json: str) -> Dict[str, Any]:
             except Exception:
                 return None
 
-        def _opt_str_list(val: Any, max_items: int = 3) -> List[str]:
+        def _opt_str_list(val: Any, max_items: int = 3) -> Optional[List[str]]:
             if not isinstance(val, list):
-                return []
+                return None
             out_list: List[str] = []
             seen_lower = set()
             for entry in val:
                 s = " ".join(str(entry or "").split()).strip(" \t\r\n.,;!?\"'„“")
                 if not s or s.lower() in seen_lower:
+                    continue
+                if not _is_meaningful_trigger_tokens(_tokenize_for_fuzzy(s), s):
                     continue
                 seen_lower.add(s.lower())
                 out_list.append(s)
@@ -841,6 +872,12 @@ def _is_meaningful_trigger_tokens(cand_tokens: List[str], raw_cand: str) -> bool
             return False
         if tok in _TRIGGER_STOPWORDS:
             return False
+        return True
+    if all(tok in _TRIGGER_STOPWORDS for tok in cand_tokens):
+        # Preserve genuine plural/agreement pronoun+verb cues like "Sie sind"
+        if len(cand_tokens) == 2 and cand_tokens[0] == "sie" and cand_tokens[1] in {"sind", "haben", "werden", "waren"}:
+            return True
+        return False
     return True
 
 
@@ -854,7 +891,7 @@ def _extract_salient_tokens_from_chunk(
     scored: List[Tuple[int, int, str]] = []
     for raw in chunk_text.split():
         n = _fuzzy_norm_token(raw)
-        if not n or len(n) <= 1 or n in _TRIGGER_STOPWORDS:
+        if not n or len(n) <= 2 or n in _TRIGGER_STOPWORDS:
             continue
         if not re.search(r"[A-Za-zÄÖÜäöüß]", raw):
             continue
@@ -891,28 +928,37 @@ def _extract_triggers_for_quote(
     ar_texts: List[str],
     existing: Optional[List[str]] = None,
     max_count: int = 3,
+    allow_fallback: bool = True,
 ) -> List[str]:
-    """Deterministically extracts 1-3 decisive verbatim German trigger phrases for a quote."""
+    """
+    Matches explicit trigger phrases cleanly (filtering out stopwords/fillers) or,
+    when legacy JSON lacks *_triggers keys (`existing is None`), extracts decisive
+    triggers deterministically without filler stopwords.
+    Explicit `existing=[]` (e.g. comprehension items) always emits ZERO triggers.
+    """
     clean_quote = (quote or "").strip()
     if not clean_quote:
         return []
 
     if isinstance(existing, list):
-        kept = [
-            " ".join(str(x or "").split()).strip(" \t\r\n.,;!?\"'„“")
-            for x in existing
-            if str(x or "").strip()
-        ]
-        if kept:
-            deduped: List[str] = []
-            seen = set()
-            for item in kept:
-                if item.lower() not in seen:
-                    seen.add(item.lower())
-                    deduped.append(item)
-                if len(deduped) >= max_count:
-                    break
-            return deduped
+        deduped: List[str] = []
+        seen = set()
+        for x in existing:
+            s = " ".join(str(x or "").split()).strip(" \t\r\n.,;!?\"'„“")
+            if not s:
+                continue
+            toks = _tokenize_for_fuzzy(s)
+            if not _is_meaningful_trigger_tokens(toks, s):
+                continue
+            if s.lower() not in seen:
+                seen.add(s.lower())
+                deduped.append(s)
+            if len(deduped) >= max_count:
+                break
+        return deduped
+
+    if not allow_fallback:
+        return []
 
     q_raw, q_norm = _quote_word_tokens(clean_quote)
     if not q_norm:
@@ -994,6 +1040,8 @@ def extract_fallback_triggers_for_item(item: Dict[str, Any]) -> Dict[str, List[s
     trap_ar = str(item.get("distractor_trap_ar") or "")
     trick_ar = str(item.get("reusable_trick_ar") or "")
     rel_ar = str(bridge.get("relation_ar") or "")
+    tier = str(item.get("reliability_tier") or "").strip().lower()
+    allow_fallback = tier != "comprehension"
 
     return {
         "evidence_triggers": _extract_triggers_for_quote(
@@ -1002,6 +1050,7 @@ def extract_fallback_triggers_for_item(item: Dict[str, Any]) -> Dict[str, List[s
             ar_texts=[why_ar, rel_ar, trick_ar],
             existing=item.get("evidence_triggers"),
             max_count=3,
+            allow_fallback=allow_fallback,
         ),
         "question_triggers": _extract_triggers_for_quote(
             quote=str(item.get("question_key_quote") or ""),
@@ -1009,6 +1058,7 @@ def extract_fallback_triggers_for_item(item: Dict[str, Any]) -> Dict[str, List[s
             ar_texts=[why_ar, rel_ar, trick_ar],
             existing=item.get("question_triggers"),
             max_count=3,
+            allow_fallback=allow_fallback,
         ),
         "trap_triggers": _extract_triggers_for_quote(
             quote=str(item.get("trap_quote") or ""),
@@ -1016,6 +1066,7 @@ def extract_fallback_triggers_for_item(item: Dict[str, Any]) -> Dict[str, List[s
             ar_texts=[trap_ar, trick_ar],
             existing=item.get("trap_triggers"),
             max_count=2,
+            allow_fallback=True,
         ),
     }
 

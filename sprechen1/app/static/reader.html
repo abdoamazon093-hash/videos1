@@ -1639,9 +1639,12 @@
       font-size: 0.7rem;
       font-weight: 900;
     }
+    .lesen-tier-trick_100,
     .lesen-tier-guaranteed { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .lesen-tier-hint_50,
     .lesen-tier-medium { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
-    .lesen-tier-trap_warning { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .lesen-tier-comprehension { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .lesen-tier-trap_warning { background: linear-gradient(135deg, #fef3c7 0%, #fee2e2 100%); color: #991b1b; border: 1px solid #fca5a5; }
     .lesen-q-card {
       background: #ffffff;
       border: 1px solid var(--border);
@@ -1656,23 +1659,6 @@
     .lesen-q-card.card-flash {
       border-color: #4f46e5;
       box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.35);
-    }
-    .lesen-bridge-box {
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 8px;
-      padding: 7px 9px;
-      font-size: 0.76rem;
-    }
-    .lesen-bridge-de {
-      direction: ltr;
-      text-align: left;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-      font-weight: 700;
-      color: #1e3a8a;
-      margin: 4px 0;
-      font-size: 0.78rem;
-      line-height: 1.45;
     }
     .lesen-trap-box {
       background: #fef2f2;
@@ -1822,6 +1808,8 @@
     }
     .lk-scan-green { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
     .lk-scan-yellow { background: #fefce8; border-color: #fde68a; color: #713f12; }
+    .lk-scan-reason { background: #f8fafc; border-color: #e2e8f0; color: #1e293b; }
+    .lk-reason-label { font-weight: 900; color: #334155; flex-shrink: 0; }
     .lk-scan-red { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
     .lk-purple-pill {
       background: #f5f3ff;
@@ -1904,60 +1892,6 @@
       background: rgba(248, 113, 113, 0.28);
       border: 2px solid #b91c1c;
       color: #450a0a;
-    }
-    .lesen-eq-bar {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 5px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 5px 8px;
-      direction: ltr;
-      text-align: left;
-    }
-    .trig-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 1px 8px;
-      border-radius: 999px;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-      font-size: 0.75rem;
-      font-weight: 800;
-      line-height: 1.45;
-      cursor: text;
-      user-select: text;
-      -webkit-user-select: text;
-    }
-    .trig-pill.trig-green {
-      background: rgba(34, 197, 94, 0.22);
-      border: 2px solid #15803d;
-      color: #052e16;
-    }
-    .trig-pill.trig-yellow {
-      background: rgba(250, 204, 21, 0.38);
-      border: 2px solid #b45309;
-      color: #422006;
-    }
-    .trig-pill.trig-red {
-      background: rgba(248, 113, 113, 0.22);
-      border: 2px solid #b91c1c;
-      color: #450a0a;
-    }
-    .trig-arrow {
-      font-weight: 900;
-      font-size: 0.85rem;
-      color: #4f46e5;
-      padding: 0 2px;
-      user-select: none;
-    }
-    .trig-sep {
-      font-weight: 900;
-      font-size: 0.8rem;
-      color: #b91c1c;
-      padding: 0 2px;
-      user-select: none;
     }
     .trig-jump-btn {
       display: inline-flex;
@@ -2043,12 +1977,6 @@
       gap: 4px;
       margin-top: 5px;
     }
-    .lesen-details-inner {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      margin-top: 5px;
-    }
     .lesen-draw-svg {
       position: absolute;
       inset: 0;
@@ -2085,21 +2013,6 @@
     #lesen-results-area {
       user-select: text;
       -webkit-user-select: text;
-    }
-    .lesen-details-box {
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      border-radius: 8px;
-      padding: 5px 8px;
-      font-size: 0.74rem;
-      line-height: 1.55;
-      color: #334155;
-    }
-    .lesen-details-box summary {
-      cursor: pointer;
-      font-weight: 800;
-      color: #475569;
-      user-select: none;
     }
 
     /* DOCX Stage */
@@ -7473,6 +7386,62 @@
         });
       }
 
+      const LESEN_TIER_META = {
+        trick_100: { key: 'trick_100', cls: 'lesen-tier-trick_100', label: '🟢 تركة 100%' },
+        hint_50: { key: 'hint_50', cls: 'lesen-tier-hint_50', label: '🟡 تقريب 50%' },
+        comprehension: { key: 'comprehension', cls: 'lesen-tier-comprehension', label: '⚪ فهم سياق' },
+        trap_warning: { key: 'trap_warning', cls: 'lesen-tier-trap_warning', label: '🟡 تقريب 50% + فخ' },
+      };
+
+      function getLesenTierMeta(rawTier) {
+        const t = String(rawTier || '').trim().toLowerCase();
+        if (t === 'trick_100' || t === 'guaranteed') return LESEN_TIER_META.trick_100;
+        if (t === 'hint_50' || t === 'medium') return LESEN_TIER_META.hint_50;
+        if (t === 'trap_warning') return LESEN_TIER_META.trap_warning;
+        return LESEN_TIER_META.comprehension;
+      }
+
+      const LESEN_TRIGGER_STOPWORDS = new Set([
+        'der', 'die', 'das', 'den', 'dem', 'des',
+        'ein', 'eine', 'einen', 'einem', 'einer', 'eines',
+        'und', 'oder', 'ist', 'sind', 'war', 'waren',
+        'hat', 'haben', 'wird', 'werden', 'wurde', 'wurden',
+        'zu', 'zum', 'zur',
+        'in', 'im', 'an', 'am', 'auf', 'mit', 'von', 'vom',
+        'bei', 'nach', 'aus', 'als', 'wie', 'es', 'man', 'sich',
+        'ich', 'du', 'wir', 'ihr', 'er', 'sie', 'ihm', 'ihn', 'ihnen',
+        'fuer', 'fur', 'vor', 'uber', 'ueber', 'unter', 'durch', 'um',
+        'auch', 'schon', 'noch', 'so', 'da', 'dann', 'bereits', 'etwa',
+        'sehr', 'viel', 'mehr', 'b2', 'teil', 'dass', 'zahl',
+      ]);
+
+      function normalizeLesenTriggerToken(tok) {
+        return String(tok || '')
+          .toLowerCase()
+          .replace(/ä/g, 'a')
+          .replace(/ö/g, 'o')
+          .replace(/ü/g, 'u')
+          .replace(/ß/g, 'ss')
+          .replace(/[\W_]+/g, '');
+      }
+
+      function isMeaningfulLesenTrigger(raw) {
+        const clean = String(raw || '').trim();
+        if (!clean || !GERMAN_LETTER_RE.test(clean)) return false;
+        const toks = clean
+          .split(/\s+/)
+          .map(normalizeLesenTriggerToken)
+          .filter(Boolean);
+        if (toks.length === 0 || toks.length > 4) return false;
+        if (toks.length === 1) {
+          return toks[0].length > 1 && !LESEN_TRIGGER_STOPWORDS.has(toks[0]);
+        }
+        if (toks.every((t) => LESEN_TRIGGER_STOPWORDS.has(t))) {
+          return toks.length === 2 && toks[0] === 'sie' && (toks[1] === 'sind' || toks[1] === 'haben' || toks[1] === 'werden' || toks[1] === 'waren');
+        }
+        return true;
+      }
+
       function renderPdfExamHighlights(flashKey = null, targetPage = null) {
         if (!currentDoc || currentDoc.file_type !== 'pdf') return;
         const slotsToUpdate = targetPage != null
@@ -7481,6 +7450,13 @@
         const hls = activeLesenAnalysis && Array.isArray(activeLesenAnalysis.highlights)
           ? activeLesenAnalysis.highlights
           : [];
+        const itemByQ = new Map();
+        const anaItems = activeLesenAnalysis && activeLesenAnalysis.analysis && Array.isArray(activeLesenAnalysis.analysis.items)
+          ? activeLesenAnalysis.analysis.items
+          : [];
+        for (const it of anaItems) {
+          if (it && it.q_num != null) itemByQ.set(Number(it.q_num), it);
+        }
 
         for (const slot of slotsToUpdate) {
           if (!slot.examHlLayerEl) continue;
@@ -7505,6 +7481,17 @@
           for (const h of pageItems) {
             const rects = Array.isArray(h.rects) ? h.rects : [];
             const isTrigger = h.role === 'evidence_trigger' || h.role === 'question_trigger' || h.role === 'trap_trigger';
+            if (isTrigger) {
+              if (!isMeaningfulLesenTrigger(h.quote || '')) continue;
+              const srcItem = itemByQ.get(Number(h.q_num));
+              if (srcItem) {
+                const trigField = h.role === 'evidence_trigger'
+                  ? 'evidence_triggers'
+                  : (h.role === 'trap_trigger' ? 'trap_triggers' : 'question_triggers');
+                if (Array.isArray(srcItem[trigField]) && srcItem[trigField].length === 0) continue;
+                if (getLesenTierMeta(srcItem.reliability_tier).key === 'comprehension' && h.role !== 'trap_trigger') continue;
+              }
+            }
             const baseRole = h.role === 'evidence_trigger'
               ? 'evidence'
               : (h.role === 'question_trigger' ? 'question_key' : (h.role === 'trap_trigger' ? 'trap' : h.role));
@@ -7599,8 +7586,11 @@
         const hls = Array.isArray(entry.highlights) ? entry.highlights : [];
         const hasTriggerHl = hls.some((h) => h && typeof h.role === 'string' && h.role.endsWith('_trigger'));
         const items = (entry.analysis && Array.isArray(entry.analysis.items)) ? entry.analysis.items : [];
+        const hasExplicitTriggerKeys = items.some(
+          (it) => it && (Array.isArray(it.evidence_triggers) || Array.isArray(it.question_triggers) || Array.isArray(it.trap_triggers))
+        );
         const hasBaseQuotes = items.some((it) => it && (it.evidence_quote || it.question_key_quote || it.trap_quote));
-        if (hasTriggerHl || !hasBaseQuotes) return entry;
+        if (hasTriggerHl || hasExplicitTriggerKeys || !hasBaseQuotes) return entry;
 
         refreshedTriggerAnalysisIds.add(aid);
         try {
@@ -7657,12 +7647,18 @@
       }
 
       function extractClientFallbackTriggers(item, kind) {
+        if (!item) return [];
         const explicitKey = kind === 'evidence'
           ? 'evidence_triggers'
           : (kind === 'trap' ? 'trap_triggers' : 'question_triggers');
-        if (Array.isArray(item[explicitKey]) && item[explicitKey].length > 0) {
-          return item[explicitKey].map((x) => String(x || '').trim()).filter(Boolean).slice(0, 3);
+        if (Array.isArray(item[explicitKey])) {
+          return item[explicitKey]
+            .map((x) => String(x || '').trim())
+            .filter((x) => isMeaningfulLesenTrigger(x))
+            .slice(0, kind === 'trap' ? 2 : 3);
         }
+        const tierMeta = getLesenTierMeta(item.reliability_tier);
+        if (tierMeta.key === 'comprehension' && kind !== 'trap') return [];
         const quote = String(
           kind === 'evidence'
             ? (item.evidence_quote || '')
@@ -7699,6 +7695,7 @@
         for (const cand of cands) {
           const cl = cand.toLowerCase();
           if (cl.length <= 1 || seen.has(cl)) continue;
+          if (!isMeaningfulLesenTrigger(cand)) continue;
           if (qLower.includes(cl)) {
             seen.add(cl);
             out.push(cand);
@@ -7751,26 +7748,20 @@
       function buildSingleLesenQuestionCardHtml(it, entry, hlLookup, showSourceBadge = false) {
         const q = it.q_num;
         const ansUpper = String(it.answer || '').toUpperCase();
-        const tier = ['guaranteed', 'medium', 'trap_warning'].includes(it.reliability_tier) ? it.reliability_tier : 'medium';
-        const tierLabelMap = {
-          guaranteed: '🟢 مضمونة',
-          medium: '🟡 نص ونص',
-          trap_warning: '🔴 فخ',
-        };
+        const tierMeta = getLesenTierMeta(it.reliability_tier);
         const bridge = it.paraphrase_bridge || {};
-        const bridgeDeText = [bridge.question_de, bridge.text_de].filter(Boolean).join(' ➔ ');
-        const clipSaveText = bridge.text_de || it.evidence_quote || bridge.question_de || '';
-        const clipArMeaning = bridge.relation_ar || it.why_correct_ar || '';
+        const evQuote = String(it.evidence_quote || bridge.text_de || '').trim();
+        const qkQuote = String(it.question_key_quote || bridge.question_de || '').trim();
+        const trQuote = String(it.trap_quote || '').trim();
+        const whyText = String(it.why_correct_ar || '').trim();
+        const trapReason = String(it.distractor_trap_ar || '').trim();
+        const trickText = String(it.reusable_trick_ar || '').trim();
+        const clipSaveText = evQuote || qkQuote || bridge.text_de || bridge.question_de || '';
+        const clipArMeaning = whyText || String(bridge.relation_ar || '').trim();
 
         const evHl = hlLookup.get(`${q}:evidence`);
         const qkHl = hlLookup.get(`${q}:question_key`);
         const trHl = hlLookup.get(`${q}:trap`);
-
-        const evQuote = String(it.evidence_quote || bridge.text_de || '').trim();
-        const qkQuote = String(it.question_key_quote || bridge.question_de || '').trim();
-        const trQuote = String(it.trap_quote || '').trim();
-        const trapReason = String(it.distractor_trap_ar || '').trim();
-        const trickText = String(it.reusable_trick_ar || bridge.relation_ar || '').trim();
         const isMistake = isQuestionMistakeMarked(entry.id, q);
 
         const evTriggers = extractClientFallbackTriggers(it, 'evidence');
@@ -7785,86 +7776,48 @@
           ? `<span style="font-size:0.68rem; font-weight:800; color:#4338ca; background:#eef2ff; border:1px solid #c7d2fe; border-radius:999px; padding:1px 7px;">${entry.modelltest_num > 0 ? `MT${entry.modelltest_num} • ` : ''}Teil ${entry.teil_num} • ص${entry.page_start}${entry.page_end > entry.page_start ? '-' + entry.page_end : ''}</span>`
           : '';
 
-        const eqParts = [];
-        if (evTriggers.length > 0) {
-          eqParts.push(
-            evTriggers.map((t) => `<span class="trig-pill trig-green">${escHtml(t)}</span>`).join(' ')
-            + `<button type="button" class="trig-jump-btn j-green lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}" title="انتقل للدليل الأخضر على الصفحة">↗</button>`
-          );
-        }
-        if (evTriggers.length > 0 && qkTriggers.length > 0) {
-          eqParts.push('<span class="trig-arrow">➜</span>');
-        }
-        if (qkTriggers.length > 0) {
-          eqParts.push(
-            qkTriggers.map((t) => `<span class="trig-pill trig-yellow">${escHtml(t)}</span>`).join(' ')
-            + `<button type="button" class="trig-jump-btn j-yellow lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}" title="انتقل لمفتاح السؤال الأصفر على الصفحة">↗</button>`
-          );
-        }
-        if (trTriggers.length > 0) {
-          eqParts.push(
-            '<span class="trig-sep">✖</span>'
-            + trTriggers.map((t) => `<span class="trig-pill trig-red">${escHtml(t)}</span>`).join(' ')
-            + `<button type="button" class="trig-jump-btn j-red lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:trap`)}" data-jump-exam-page="${trPage}" data-jump-analysis-id="${entry.id}" title="انتقل لموضع الفخ الأحمر على الصفحة">↗</button>`
-          );
-        }
-        const eqBarHtml = eqParts.length > 0
-          ? `<div class="lesen-eq-bar" dir="ltr">${eqParts.join(' ')}</div>`
-          : '';
-
-        const line1Html = evQuote
+        const row1Html = evQuote
           ? `<div class="lk-scan-row lk-scan-green">
-              <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}" title="انتقل للدليل الأخضر في الصفحة">🟢 بصّيت على إيه:</button>
+              <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}" title="انتقل إلى دليل النص الأخضر على الصفحة">🟢 النص:</button>
               <span class="lk-quote-text" dir="ltr"><mark class="lk-green lk-soft-sentence">${renderSentenceWithTriggersHtml(evQuote, evTriggers, 'inline-trig-green')}</mark></span>
-              <button type="button" class="trig-jump-btn j-green lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}" title="انتقل للدليل الأخضر في الصفحة">↗</button>
+              <button type="button" class="trig-jump-btn j-green lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}" title="انتقل إلى دليل النص الأخضر على الصفحة">↗</button>
             </div>`
           : (evHl && evHl.matched
               ? `<div class="lk-scan-row lk-scan-green">
-                  <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}">🟢 بصّيت على إيه: عرض الموضع على الصفحة (ص${evPage})</button>
+                  <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}">🟢 النص: عرض الموضع على الصفحة (ص${evPage})</button>
                 </div>`
               : '');
 
-        const line2Text = qkQuote || String(it.why_correct_ar || '').trim();
-        const line2Html = line2Text
+        const row2Html = qkQuote
           ? `<div class="lk-scan-row lk-scan-yellow">
-              <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}" title="انتقل لمفتاح السؤال الأصفر في الصفحة">🟡 عشان كده اخترنا ${escHtml(ansUpper)}:</button>
-              <span class="lk-quote-text" dir="${qkQuote ? 'ltr' : 'rtl'}">${qkQuote ? `<mark class="lk-yellow lk-soft-sentence">${renderSentenceWithTriggersHtml(qkQuote, qkTriggers, 'inline-trig-yellow')}</mark>` : `<span>${escHtml(line2Text)}</span>`}</span>
-              <button type="button" class="trig-jump-btn j-yellow lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}" title="انتقل لمفتاح السؤال الأصفر في الصفحة">↗</button>
+              <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}" title="انتقل إلى موضع الإجابة/السؤال الأصفر على الصفحة">🟡 الإجابة:</button>
+              <span class="lk-quote-text" dir="ltr"><mark class="lk-yellow lk-soft-sentence">${renderSentenceWithTriggersHtml(qkQuote, qkTriggers, 'inline-trig-yellow')}</mark></span>
+              <button type="button" class="trig-jump-btn j-yellow lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}" title="انتقل إلى موضع الإجابة/السؤال الأصفر على الصفحة">↗</button>
+            </div>`
+          : (qkHl && qkHl.matched
+              ? `<div class="lk-scan-row lk-scan-yellow">
+                  <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}">🟡 الإجابة: عرض الموضع على الصفحة (ص${qkPage})</button>
+                </div>`
+              : '');
+
+        const row3Html = whyText
+          ? `<div class="lk-scan-row lk-scan-reason">
+              <span class="lk-reason-label">💡 السبب:</span>
+              <span class="lk-quote-text" dir="rtl">${escHtml(whyText)}</span>
             </div>`
           : '';
 
         const hasTrap = Boolean(trQuote || trapReason);
-        const line3Html = hasTrap
+        const row4Html = hasTrap
           ? `<div class="lk-scan-row lk-scan-red">
-              <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:trap`)}" data-jump-exam-page="${trPage}" data-jump-analysis-id="${entry.id}" title="انتقل لموضع الفخ الأحمر في الصفحة">🔴 الفخ:</button>
-              <span class="lk-quote-text">${trQuote ? `<mark class="lk-red lk-soft-sentence" dir="ltr">${renderSentenceWithTriggersHtml(trQuote, trTriggers, 'inline-trig-red')}</mark> ` : ''}${trapReason ? `<span>${escHtml(trapReason)}</span>` : ''}</span>
-              <button type="button" class="trig-jump-btn j-red lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:trap`)}" data-jump-exam-page="${trPage}" data-jump-analysis-id="${entry.id}" title="انتقل لموضع الفخ الأحمر في الصفحة">↗</button>
+              <button type="button" class="lk-jump-label lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:trap`)}" data-jump-exam-page="${trPage}" data-jump-analysis-id="${entry.id}" title="انتقل لموضع الفخ الأحمر على الصفحة">🔴 الفخ:</button>
+              <span class="lk-quote-text">${trQuote ? `<mark class="lk-red lk-soft-sentence" dir="ltr">${renderSentenceWithTriggersHtml(trQuote, trTriggers, 'inline-trig-red')}</mark> ` : ''}${trapReason ? `<span dir="rtl">${escHtml(trapReason)}</span>` : ''}</span>
+              <button type="button" class="trig-jump-btn j-red lesen-jump-trigger" data-jump-exam-key="${escHtml(`${q}:trap`)}" data-jump-exam-page="${trPage}" data-jump-analysis-id="${entry.id}" title="انتقل لموضع الفخ الأحمر على الصفحة">↗</button>
             </div>`
           : '';
 
-        const line4Html = trickText
-          ? `<div class="lk-purple-pill"><strong>🟣 التركة:</strong> ${escHtml(trickText)}</div>`
-          : '';
-
-        const detailsKey = `${entry.id}:q_${q}`;
-        const detailsOpenAttr = lesenOpenDetailsKeys.has(detailsKey) ? ' open' : '';
-        const hasDetails = Boolean(it.why_correct_ar || bridgeDeText || bridge.relation_ar || trapReason);
-        const detailsHtml = hasDetails
-          ? `<details class="lesen-details-box" data-lesen-details-key="${escHtml(detailsKey)}"${detailsOpenAttr}>
-              <summary>تفاصيل ▾</summary>
-              <div class="lesen-details-inner lesen-drawable" data-lesen-section="q_${q}_details" data-lesen-analysis-id="${entry.id}">
-                ${it.why_correct_ar ? `<div><strong style="color:#4338ca;">💡 التوضيح:</strong> ${escHtml(it.why_correct_ar)}</div>` : ''}
-                ${(bridgeDeText || bridge.relation_ar) ? `
-                  <div class="lesen-bridge-box" style="margin:0;">
-                    <span style="font-weight:900; color:#1e40af;">🔗 الرابط اللغوي:</span>
-                    ${bridgeDeText ? `<div class="lesen-bridge-de">${escHtml(bridgeDeText)}</div>` : ''}
-                    ${bridge.relation_ar ? `<div>${escHtml(bridge.relation_ar)}</div>` : ''}
-                  </div>
-                ` : ''}
-                ${trapReason ? `<div><strong style="color:#991b1b;">⚠️ تفاصيل الفخ:</strong> ${escHtml(trapReason)}</div>` : ''}
-                <svg class="lesen-draw-svg" preserveAspectRatio="none" aria-hidden="true"></svg>
-              </div>
-            </details>`
+        const row5Html = (trickText && tierMeta.key !== 'comprehension')
+          ? `<div class="lk-purple-pill"><strong>🟣 القاعدة:</strong> ${escHtml(trickText)}</div>`
           : '';
 
         return `
@@ -7873,7 +7826,7 @@
               <div style="display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap;">
                 <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
                   <span style="background:#0f172a; color:#fff; border-radius:7px; padding:2px 8px; font-size:0.78rem; font-weight:900;">س${q} ← ${escHtml(ansUpper)}</span>
-                  <span class="lesen-tier-pill lesen-tier-${tier}">${tierLabelMap[tier]}</span>
+                  <span class="lesen-tier-pill ${tierMeta.cls}">${tierMeta.label}</span>
                   ${mtBadge}
                 </div>
                 <div style="display:flex; align-items:center; gap:4px;">
@@ -7885,14 +7838,13 @@
                   ` : ''}
                 </div>
               </div>
-              ${eqBarHtml}
-              ${line1Html}
-              ${line2Html}
-              ${line3Html}
-              ${line4Html}
+              ${row1Html}
+              ${row2Html}
+              ${row3Html}
+              ${row4Html}
+              ${row5Html}
               <svg class="lesen-draw-svg" preserveAspectRatio="none" aria-hidden="true"></svg>
             </div>
-            ${detailsHtml}
           </div>
         `;
       }
@@ -7958,9 +7910,9 @@
             </summary>
             <div class="lesen-strategy-inner lesen-drawable" data-lesen-section="strategy" data-lesen-analysis-id="${entry.id}">
               ${strat.summary_ar ? `<div style="font-size:0.76rem; color:#334155; font-weight:700; line-height:1.6;">${escHtml(strat.summary_ar)}</div>` : ''}
-              <div style="font-size:0.75rem; font-weight:800; color:#166534;">🟢 طرق مضمونة (90–100%):</div>
+              <div style="font-size:0.75rem; font-weight:800; color:#166534;">🟢 طرق تركة 100% (ميكانيكية):</div>
               ${listBullets(strat.guaranteed_methods)}
-              <div style="font-size:0.75rem; font-weight:800; color:#854d0e;">🟡 طرق مساعدة (نص ونص):</div>
+              <div style="font-size:0.75rem; font-weight:800; color:#854d0e;">🟡 طرق تقريب 50% (تضييق):</div>
               ${listBullets(strat.medium_methods)}
               <div style="font-size:0.75rem; font-weight:800; color:#991b1b;">🔴 أفخاخ شائعة في هذا الـ Teil:</div>
               ${listBullets(strat.common_traps)}
@@ -8544,20 +8496,7 @@
       function extractLesenContextSentence(node, needle) {
         const el = node && node.nodeType === 3 ? node.parentElement : node;
         if (!el || !el.closest) return needle;
-        const pill = el.closest('.trig-pill');
-        if (pill) {
-          const card = pill.closest('.lesen-q-card');
-          if (card) {
-            const targetSel = pill.classList.contains('trig-green')
-              ? '.lk-scan-green .lk-quote-text'
-              : (pill.classList.contains('trig-red') ? '.lk-scan-red .lk-quote-text' : '.lk-scan-yellow .lk-quote-text');
-            const quoteEl = card.querySelector(targetSel) || card.querySelector('.lk-quote-text');
-            if (quoteEl && quoteEl.textContent) {
-              return extractSentenceFromText(quoteEl.textContent, needle);
-            }
-          }
-        }
-        const blk = el.closest('.lk-quote-text, .lesen-bridge-de, .lk-purple-pill, li, .lesen-details-inner > div, .lesen-strategy-inner > div, .lesen-q-card');
+        const blk = el.closest('.lk-quote-text, .lk-purple-pill, li, .lesen-strategy-inner > div, .lesen-q-card');
         const txt = (blk && blk.textContent) || needle;
         return extractSentenceFromText(txt, needle);
       }
