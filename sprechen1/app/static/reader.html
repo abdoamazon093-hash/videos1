@@ -23,7 +23,18 @@
       --hl-yellow: rgba(254, 240, 138, 0.72);
       --hl-green: rgba(134, 239, 172, 0.68);
       --hl-pink: rgba(249, 168, 212, 0.68);
-      --hl-blue: rgba(147, 197, 253, 0.68);
+      --hl-blue: rgba(125, 211, 252, 0.68);
+      --hl-orange: rgba(251, 146, 60, 0.56);
+      --hl-red: rgba(239, 68, 68, 0.44);
+      --hl-purple: rgba(168, 85, 247, 0.46);
+      --hl-teal: rgba(20, 184, 166, 0.50);
+      --hl-lime: rgba(163, 230, 53, 0.62);
+      --hl-indigo: rgba(99, 102, 241, 0.44);
+      --hl-amber: rgba(245, 158, 11, 0.56);
+      --hl-coral: rgba(251, 113, 133, 0.54);
+      --hl-cyan: rgba(34, 211, 238, 0.58);
+      --hl-brown: rgba(161, 98, 7, 0.42);
+      --hl-black: rgba(31, 41, 55, 0.34);
     }
 
     * { box-sizing: border-box; }
@@ -298,7 +309,151 @@
     .pen-dot-yellow { background: #fde047; }
     .pen-dot-green { background: #4ade80; }
     .pen-dot-pink { background: #f472b6; }
-    .pen-dot-blue { background: #60a5fa; }
+    .pen-dot-blue { background: #38bdf8; }
+
+    .palette-trigger-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .palette-trigger-btn:hover { background: #334155; border-color: #818cf8; }
+    .palette-trigger-btn.active { border-color: #818cf8; box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.45); }
+    .palette-swatch-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      flex-shrink: 0;
+    }
+
+    .color-picker-popover {
+      position: fixed;
+      z-index: 980;
+      width: 224px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 12px;
+      padding: 10px;
+      box-shadow: 0 18px 40px rgba(2, 6, 23, 0.55);
+      direction: rtl;
+    }
+    .color-picker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+    }
+    .color-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .color-picker-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+      justify-self: center;
+    }
+    .color-picker-swatch:hover { transform: scale(1.14); border-color: #ffffff; }
+    .color-picker-swatch.active { border-color: #ffffff; box-shadow: 0 0 0 2.5px #818cf8; transform: scale(1.08); }
+
+    /* Compact Inline Drawing Mini-Bar (Hidden in normal reading mode) */
+    .draw-mini-bar {
+      background: #111827;
+      color: #f8fafc;
+      border-bottom: 1px solid #334155;
+      padding: 5px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      z-index: 58;
+      box-shadow: 0 4px 12px rgba(2, 6, 23, 0.24);
+      flex-shrink: 0;
+    }
+    .draw-tools-group,
+    .draw-width-group,
+    .draw-actions-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .draw-width-group {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      padding: 2px;
+    }
+    .draw-tb-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .draw-tb-btn:hover:not(:disabled) { background: #334155; border-color: #64748b; color: #fff; }
+    .draw-tb-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .draw-tb-btn.active { background: var(--indigo); border-color: #818cf8; color: #fff; }
+    .draw-tb-btn.draw-eraser-btn.active { background: #be123c; border-color: #fb7185; color: #fff; }
+    .draw-tb-btn.draw-danger-btn { border-color: #7f1d1d; color: #fecdd3; }
+    .draw-tb-btn.draw-danger-btn:hover:not(:disabled) { background: #9f1239; color: #fff; }
+    .draw-tb-btn.draw-confirm-yes { background: #dc2626; border-color: #f87171; color: #fff; }
+    .draw-tb-btn.draw-confirm-yes:hover { background: #b91c1c; }
+    .draw-width-btn {
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .draw-width-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .draw-width-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .draw-clear-confirm {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(159, 18, 57, 0.25);
+      border: 1px solid #fb7185;
+      border-radius: 7px;
+      padding: 2px 6px;
+    }
 
     .hl-count-pill {
       background: #fbbf24;
@@ -442,7 +597,29 @@
     .hl-drawer-card.color-yellow { border-right-color: #eab308; }
     .hl-drawer-card.color-green { border-right-color: #22c55e; }
     .hl-drawer-card.color-pink { border-right-color: #ec4899; }
-    .hl-drawer-card.color-blue { border-right-color: #3b82f6; }
+    .hl-drawer-card.color-blue { border-right-color: #0284c7; }
+    .hl-drawer-card.color-orange { border-right-color: #ea580c; }
+    .hl-drawer-card.color-red { border-right-color: #dc2626; }
+    .hl-drawer-card.color-purple { border-right-color: #9333ea; }
+    .hl-drawer-card.color-teal { border-right-color: #0d9488; }
+    .hl-drawer-card.color-lime { border-right-color: #65a30d; }
+    .hl-drawer-card.color-indigo { border-right-color: #4f46e5; }
+    .hl-drawer-card.color-amber { border-right-color: #d97706; }
+    .hl-drawer-card.color-coral { border-right-color: #e11d48; }
+    .hl-drawer-card.color-cyan { border-right-color: #0891b2; }
+    .hl-drawer-card.color-brown { border-right-color: #854d0e; }
+    .hl-drawer-card.color-black { border-right-color: #111827; }
+    .hl-filter-dot {
+      width: 19px;
+      height: 19px;
+      padding: 0;
+      border-radius: 999px;
+      border: 2px solid rgba(15, 23, 42, 0.22);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .hl-filter-dot:hover { transform: scale(1.12); }
+    .hl-filter-dot.active { border-color: #0f172a; box-shadow: 0 0 0 2px #818cf8; transform: scale(1.1); }
     .hl-drawer-card:hover {
       border-color: var(--indigo);
       box-shadow: 0 2px 8px rgba(79, 70, 229, 0.12);
@@ -704,6 +881,68 @@
     .hl-rect.hl-green { background: var(--hl-green); }
     .hl-rect.hl-pink { background: var(--hl-pink); }
     .hl-rect.hl-blue { background: var(--hl-blue); }
+    .hl-rect.hl-orange { background: var(--hl-orange); }
+    .hl-rect.hl-red { background: var(--hl-red); }
+    .hl-rect.hl-purple { background: var(--hl-purple); }
+    .hl-rect.hl-teal { background: var(--hl-teal); }
+    .hl-rect.hl-lime { background: var(--hl-lime); }
+    .hl-rect.hl-indigo { background: var(--hl-indigo); }
+    .hl-rect.hl-amber { background: var(--hl-amber); }
+    .hl-rect.hl-coral { background: var(--hl-coral); }
+    .hl-rect.hl-cyan { background: var(--hl-cyan); }
+    .hl-rect.hl-brown { background: var(--hl-brown); }
+    .hl-rect.hl-black { background: var(--hl-black); }
+
+    /* Persistent Vector SVG Drawing Layer */
+    .pdfViewer .page .draw-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      pointer-events: none;
+      overflow: hidden;
+      display: block;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .pdfViewer .page .draw-layer.hidden {
+      display: none;
+    }
+    body:not(.draw-mode-active) .pdfViewer .page .draw-layer * {
+      pointer-events: none !important;
+    }
+    body.draw-mode-active .pdfViewer .page .draw-layer {
+      z-index: 6;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    body.draw-mode-active.draw-tool-eraser .pdfViewer .page .draw-layer {
+      cursor: cell;
+    }
+    body.draw-mode-active .pdfViewer .page .textLayer,
+    body.draw-mode-active .pdfViewer .page .textLayer *,
+    body.draw-mode-active .pdfViewer .page .highlight-layer,
+    body.draw-mode-active .pdfViewer .page .highlight-layer .hl-rect,
+    body.draw-mode-active .pdfViewer .page .exam-highlight-layer,
+    body.draw-mode-active .pdfViewer .page .exam-hl-tag {
+      pointer-events: none !important;
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
+    .draw-stroke-highlighter {
+      mix-blend-mode: multiply;
+    }
+    body.draw-mode-active.draw-tool-eraser .draw-item {
+      pointer-events: stroke;
+      cursor: pointer;
+      transition: opacity 0.1s ease, filter 0.1s ease;
+    }
+    body.draw-mode-active.draw-tool-eraser .draw-item:hover {
+      opacity: 0.42 !important;
+      filter: drop-shadow(0 0 4px #ef4444);
+    }
 
     .hl-flash {
       animation: hlPulse 1.5s ease-out;
@@ -1092,6 +1331,17 @@
     mark.docx-hl.hl-green { background: var(--hl-green); }
     mark.docx-hl.hl-pink { background: var(--hl-pink); }
     mark.docx-hl.hl-blue { background: var(--hl-blue); }
+    mark.docx-hl.hl-orange { background: var(--hl-orange); }
+    mark.docx-hl.hl-red { background: var(--hl-red); }
+    mark.docx-hl.hl-purple { background: var(--hl-purple); }
+    mark.docx-hl.hl-teal { background: var(--hl-teal); }
+    mark.docx-hl.hl-lime { background: var(--hl-lime); }
+    mark.docx-hl.hl-indigo { background: var(--hl-indigo); }
+    mark.docx-hl.hl-amber { background: var(--hl-amber); }
+    mark.docx-hl.hl-coral { background: var(--hl-coral); }
+    mark.docx-hl.hl-cyan { background: var(--hl-cyan); }
+    mark.docx-hl.hl-brown { background: var(--hl-brown); }
+    mark.docx-hl.hl-black { background: var(--hl-black); }
 
     /* Library & Upload Overlay / Start Screen */
     .library-overlay {
@@ -1335,6 +1585,16 @@
     }
     .pop-color-dot:hover { transform: scale(1.14); border-color: #ffffff; }
     .pop-color-dot.active { border-color: #ffffff; box-shadow: 0 0 0 2px #818cf8; }
+    .pop-all-colors-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      padding: 7px 9px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      justify-items: center;
+    }
 
     .pop-note-row {
       display: flex;
@@ -1766,8 +2026,14 @@
           <button type="button" class="pen-dot-btn pen-dot-yellow" data-pen-mode="yellow" title="تظليل أصفر فوري عند السحب"></button>
           <button type="button" class="pen-dot-btn pen-dot-green" data-pen-mode="green" title="تظليل أخضر فوري عند السحب"></button>
           <button type="button" class="pen-dot-btn pen-dot-pink" data-pen-mode="pink" title="تظليل وردي فوري عند السحب"></button>
-          <button type="button" class="pen-dot-btn pen-dot-blue" data-pen-mode="blue" title="تظليل أزرق فوري عند السحب"></button>
+          <button type="button" class="pen-dot-btn pen-dot-blue" data-pen-mode="blue" title="تظليل أزرق سماوي فوري عند السحب"></button>
+          <button id="btn-pen-palette" type="button" class="palette-trigger-btn" title="اختيار من 15 لون للتظليل الفوري">
+            <span id="pen-palette-swatch" class="palette-swatch-dot" style="background:#fde047;"></span>
+            <span>🎨 15 لون</span>
+          </button>
         </div>
+
+        <button id="btn-toggle-draw-mode" type="button" class="tb-btn hidden focus-optional" title="تفعيل وضع الرسم والهايلايتر الحر على صفحات الـ PDF">✏️ رسم</button>
 
         <button id="btn-auto-tts" type="button" class="tb-btn focus-optional" title="نطق تلقائي للكلمة عند الضغط عليها">🔊 تلقائي</button>
         <button id="btn-toggle-highlights" type="button" class="tb-btn focus-optional" title="عرض كل التظليلات المحفوظة في الكتاب">
@@ -1778,6 +2044,41 @@
         <button id="btn-focus-mode" type="button" class="tb-btn" title="وضع التركيز — إخفاء الأدوات الثانوية">⛶ تركيز</button>
       </div>
     </header>
+
+    <!-- Compact Drawing & Freehand Highlighter Mini-Bar (Only visible in Drawing Mode) -->
+    <div id="draw-mini-bar" class="draw-mini-bar hidden" role="toolbar" aria-label="أدوات الرسم والهايلايتر الحر">
+      <div class="draw-tools-group" role="group" aria-label="أدوات الرسم">
+        <button type="button" class="draw-tb-btn active" data-draw-tool="pen" title="قلم حر">✏️ قلم</button>
+        <button type="button" class="draw-tb-btn" data-draw-tool="highlighter" title="هايلايتر حر فوق النص">🖍️ هايلايتر حر</button>
+        <button type="button" class="draw-tb-btn" data-draw-tool="line" title="خط مستقيم">📏 خط</button>
+        <button type="button" class="draw-tb-btn" data-draw-tool="rect" title="إطار مستطيل">⬜ إطار</button>
+        <button type="button" class="draw-tb-btn" data-draw-tool="ellipse" title="دائرة أو شكل بيضاوي">⭕ دائرة</button>
+        <button type="button" class="draw-tb-btn draw-eraser-btn" data-draw-tool="eraser" title="ممحاة (اضغط أو مرّر لحذف الخط)">🧹 ممحاة</button>
+      </div>
+
+      <div class="draw-width-group" role="group" aria-label="سمك الخط">
+        <button type="button" class="draw-width-btn" data-draw-width="thin" title="سمك رفيع">رفيع</button>
+        <button type="button" class="draw-width-btn active" data-draw-width="medium" title="سمك متوسط">متوسط</button>
+        <button type="button" class="draw-width-btn" data-draw-width="thick" title="سمك عريض">عريض</button>
+      </div>
+
+      <button id="btn-draw-color-picker" type="button" class="palette-trigger-btn" title="اختيار لون الرسم من 15 لون">
+        <span id="draw-color-swatch" class="palette-swatch-dot" style="background:#ef4444;"></span>
+        <span>🎨 15 لون</span>
+      </button>
+
+      <div class="draw-actions-group">
+        <button id="btn-draw-undo" type="button" class="draw-tb-btn" title="تراجع عن آخر خطوة (Ctrl+Z)" disabled>↩ تراجع</button>
+        <button id="btn-draw-visibility" type="button" class="draw-tb-btn" title="إخفاء أو إظهار الرسومات على الصفحات">👁 إخفاء الرسومات</button>
+        <button id="btn-draw-clear-page" type="button" class="draw-tb-btn draw-danger-btn" title="مسح كل رسومات الصفحة الحالية">🗑 مسح الصفحة</button>
+        <span id="draw-clear-confirm-box" class="draw-clear-confirm hidden">
+          <span id="draw-clear-confirm-label" style="font-size:0.72rem; font-weight:800; color:#fecdd3;">مسح صفحة 1؟</span>
+          <button id="btn-draw-clear-confirm" type="button" class="draw-tb-btn draw-confirm-yes">✓ نعم امسح</button>
+          <button id="btn-draw-clear-cancel" type="button" class="draw-tb-btn">✕ إلغاء</button>
+        </span>
+        <button id="btn-draw-exit" type="button" class="draw-tb-btn" title="الرجوع لوضع التحديد والقراءة">✓ تحديد</button>
+      </div>
+    </div>
 
     <!-- Main Body -->
     <div class="reader-body">
@@ -2017,6 +2318,15 @@
     </div>
   </div>
 
+  <!-- Unified 15-Color Picker Popover (5x3 Grid) -->
+  <div id="color-picker-popover" class="color-picker-popover hidden" role="dialog" aria-label="اختيار لون من 15 لون">
+    <div class="color-picker-head">
+      <span id="color-picker-title">🎨 اختر اللون (15 لون)</span>
+      <button id="btn-color-picker-close" type="button" class="pop-close" aria-label="إغلاق">✕</button>
+    </div>
+    <div id="color-picker-grid" class="color-picker-grid"></div>
+  </div>
+
   <!-- Toast -->
   <div id="reader-toast" class="reader-toast hidden"></div>
 
@@ -2079,6 +2389,24 @@
       const searchResultsList = document.getElementById('search-results-list');
       const btnSearchClose = document.getElementById('btn-search-close');
       const btnAutoTts = document.getElementById('btn-auto-tts');
+      const btnPenPalette = document.getElementById('btn-pen-palette');
+      const penPaletteSwatch = document.getElementById('pen-palette-swatch');
+      const btnToggleDrawMode = document.getElementById('btn-toggle-draw-mode');
+      const drawMiniBar = document.getElementById('draw-mini-bar');
+      const btnDrawColorPicker = document.getElementById('btn-draw-color-picker');
+      const drawColorSwatch = document.getElementById('draw-color-swatch');
+      const btnDrawUndo = document.getElementById('btn-draw-undo');
+      const btnDrawVisibility = document.getElementById('btn-draw-visibility');
+      const btnDrawClearPage = document.getElementById('btn-draw-clear-page');
+      const drawClearConfirmBox = document.getElementById('draw-clear-confirm-box');
+      const drawClearConfirmLabel = document.getElementById('draw-clear-confirm-label');
+      const btnDrawClearConfirm = document.getElementById('btn-draw-clear-confirm');
+      const btnDrawClearCancel = document.getElementById('btn-draw-clear-cancel');
+      const btnDrawExit = document.getElementById('btn-draw-exit');
+      const colorPickerPopover = document.getElementById('color-picker-popover');
+      const colorPickerTitle = document.getElementById('color-picker-title');
+      const btnColorPickerClose = document.getElementById('btn-color-picker-close');
+      const colorPickerGrid = document.getElementById('color-picker-grid');
       const btnToggleHighlights = document.getElementById('btn-toggle-highlights');
       const highlightsCountBadge = document.getElementById('highlights-count-badge');
       const btnLesenCoach = document.getElementById('btn-lesen-coach');
@@ -2164,6 +2492,74 @@
 
       let highlightsList = [];
       let hlFilterColor = 'all';
+      let drawingsList = [];
+      let drawModeActive = false;
+      let activeDrawTool = 'pen';
+      let activeDrawWidthKey = 'medium';
+      let activePenPaletteColor = 'yellow';
+      let activeDrawColor = 'red';
+      let drawingsVisible = true;
+      let drawUndoStack = [];
+      let activeDrawStrokeState = null;
+      const erasingInFlightIds = new Set();
+      let colorPickerTarget = 'pen';
+
+      const READER_COLORS = [
+        { key: 'yellow', hex: '#fde047', hlBg: 'rgba(254, 240, 138, 0.72)', border: '#eab308', label: 'أصفر' },
+        { key: 'green',  hex: '#4ade80', hlBg: 'rgba(134, 239, 172, 0.68)', border: '#22c55e', label: 'أخضر' },
+        { key: 'pink',   hex: '#f472b6', hlBg: 'rgba(249, 168, 212, 0.68)', border: '#ec4899', label: 'وردي' },
+        { key: 'blue',   hex: '#38bdf8', hlBg: 'rgba(125, 211, 252, 0.68)', border: '#0284c7', label: 'أزرق سماوي' },
+        { key: 'orange', hex: '#fb923c', hlBg: 'rgba(251, 146, 60, 0.56)',  border: '#ea580c', label: 'برتقالي' },
+        { key: 'red',    hex: '#ef4444', hlBg: 'rgba(239, 68, 68, 0.44)',   border: '#dc2626', label: 'أحمر' },
+        { key: 'purple', hex: '#a855f7', hlBg: 'rgba(168, 85, 247, 0.46)',  border: '#9333ea', label: 'بنفسجي' },
+        { key: 'teal',   hex: '#14b8a6', hlBg: 'rgba(20, 184, 166, 0.50)',  border: '#0d9488', label: 'فيروزي' },
+        { key: 'lime',   hex: '#a3e635', hlBg: 'rgba(163, 230, 53, 0.62)',  border: '#65a30d', label: 'ليموني' },
+        { key: 'indigo', hex: '#6366f1', hlBg: 'rgba(99, 102, 241, 0.44)',  border: '#4f46e5', label: 'نيلي' },
+        { key: 'amber',  hex: '#f59e0b', hlBg: 'rgba(245, 158, 11, 0.56)',  border: '#d97706', label: 'ذهبي' },
+        { key: 'coral',  hex: '#fb7185', hlBg: 'rgba(251, 113, 133, 0.54)', border: '#e11d48', label: 'مرجاني' },
+        { key: 'cyan',   hex: '#22d3ee', hlBg: 'rgba(34, 211, 238, 0.58)',  border: '#0891b2', label: 'سماوي فاتح' },
+        { key: 'brown',  hex: '#a16207', hlBg: 'rgba(161, 98, 7, 0.42)',    border: '#854d0e', label: 'بني' },
+        { key: 'black',  hex: '#1f2937', hlBg: 'rgba(31, 41, 55, 0.34)',    border: '#111827', label: 'أسود' },
+      ];
+      const READER_COLOR_MAP = new Map(READER_COLORS.map((c) => [c.key, c]));
+      const DRAW_WIDTH_PRESETS = {
+        thin: { pen: 0.0025, highlighter: 0.012 },
+        medium: { pen: 0.0045, highlighter: 0.022 },
+        thick: { pen: 0.0085, highlighter: 0.036 },
+      };
+
+      function hexToRgbaSafe(hex, alpha = 0.48) {
+        const clean = String(hex || '').replace('#', '').trim();
+        if (!/^[0-9a-fA-F]{6}$/.test(clean)) return `rgba(254, 240, 138, ${alpha})`;
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function getColorEntry(colorVal) {
+        const raw = String(colorVal || 'yellow').trim().toLowerCase();
+        if (READER_COLOR_MAP.has(raw)) {
+          const entry = READER_COLOR_MAP.get(raw);
+          return { ...entry, clsKey: entry.key };
+        }
+        const byHex = READER_COLORS.find((c) => c.hex.toLowerCase() === raw);
+        if (byHex) {
+          return { ...byHex, clsKey: byHex.key };
+        }
+        if (/^#[0-9a-f]{6}$/.test(raw)) {
+          return {
+            key: raw,
+            clsKey: 'custom',
+            hex: raw,
+            hlBg: hexToRgbaSafe(raw, 0.46),
+            border: raw,
+            label: raw,
+          };
+        }
+        const fallback = READER_COLOR_MAP.get('yellow');
+        return { ...fallback, clsKey: 'yellow' };
+      }
       let renderGeneration = 0;
       let stateSaveTimer = null;
       let toastTimer = null;
@@ -2645,7 +3041,7 @@
               <div>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px;">
                   <span class="type-badge ${isPdf ? 'pdf' : 'docx'}">${isPdf ? 'PDF' : 'Word'}</span>
-                  <span style="font-size:0.74rem; font-weight:800; color:#4338ca;">🖍️ ${b.highlights_count || 0}</span>
+                  <span style="font-size:0.74rem; font-weight:800; color:#4338ca;">🖍️ ${b.highlights_count || 0}${b.drawings_count ? ` • ✏️ ${b.drawings_count}` : ''}</span>
                 </div>
                 <div class="book-card-title">${escHtml(b.title)}</div>
                 <div class="book-card-meta" style="margin-top:4px;">
@@ -2760,6 +3156,9 @@
         if (!force && isSelectingPdfText && activeSelectionTextLayerEl && activeSelectionTextLayerEl === slot.textLayerEl) {
           return;
         }
+        if (!force && activeDrawStrokeState && activeDrawStrokeState.slot === slot) {
+          return;
+        }
         if (slot.renderTask) {
           try { slot.renderTask.cancel(); } catch (_) {}
           slot.renderTask = null;
@@ -2778,6 +3177,7 @@
         if (slot.hlLayerEl) slot.hlLayerEl.innerHTML = '';
         if (slot.examHlLayerEl) slot.examHlLayerEl.innerHTML = '';
         if (slot.textLayerEl) slot.textLayerEl.innerHTML = '';
+        if (slot.drawLayerEl) slot.drawLayerEl.innerHTML = '';
         slot.endOfContentEl = null;
         slot.state = 'idle';
         slot.renderedKey = '';
@@ -2788,6 +3188,11 @@
       async function cleanupActivePdf() {
         renderGeneration += 1;
         resetTextLayerSelectionTrap();
+        if (typeof cancelActiveDrawStroke === 'function') cancelActiveDrawStroke();
+        if (typeof setDrawModeActive === 'function') setDrawModeActive(false);
+        drawingsList = [];
+        drawUndoStack = [];
+        erasingInFlightIds.clear();
         stopBatchStatusPolling();
         closeBatchPopover();
         closeSearchPopover();
@@ -2861,11 +3266,13 @@
           showLibraryOverlay(false);
 
           if (doc.file_type === 'pdf') {
+            loadDrawingsForDocument(doc.id);
             docxStage.classList.add('hidden');
             if (viewModeSwitch) viewModeSwitch.classList.remove('hidden');
             if (btnBatchOcr) btnBatchOcr.classList.remove('hidden');
             if (btnWarmPaper) btnWarmPaper.classList.remove('hidden');
             if (btnLesenCoach) btnLesenCoach.classList.remove('hidden');
+            if (btnToggleDrawMode) btnToggleDrawMode.classList.remove('hidden');
             pdfNavGroup.classList.remove('hidden');
             syncViewModeUI();
             pageTotalLabel.textContent = `/ ${doc.page_count || 1}`;
@@ -2907,6 +3314,7 @@
             if (btnWarmPaper) btnWarmPaper.classList.add('hidden');
             if (btnBatchOcr) btnBatchOcr.classList.add('hidden');
             if (btnLesenCoach) btnLesenCoach.classList.add('hidden');
+            if (btnToggleDrawMode) btnToggleDrawMode.classList.add('hidden');
             if (btnToggleExamHl) btnToggleExamHl.classList.add('hidden');
             if (lesenDrawer) lesenDrawer.classList.add('hidden');
             pdfNavGroup.classList.add('hidden');
@@ -3432,6 +3840,9 @@
         pageJumpInput.value = String(pg);
         btnPrevPage.disabled = pg <= 1;
         btnNextPage.disabled = pg >= maxP;
+        if (drawClearConfirmLabel) {
+          drawClearConfirmLabel.textContent = `مسح رسومات صفحة ${pg}؟`;
+        }
         if (!lesenPageRangeEdited) {
           syncDefaultLesenPageRange(pg);
         }
@@ -3757,6 +4168,7 @@
 
           renderPdfPageHighlights(null, targetPage);
           renderPdfExamHighlights(null, targetPage);
+          if (typeof renderPdfPageDrawings === 'function') renderPdfPageDrawings(targetPage);
           if (targetPage === currentPage && !isPdfCleanModeActive()) {
             scheduleActivePageOcrCheck(docId, targetPage);
           }
@@ -3884,6 +4296,7 @@
             <div class="highlight-layer"></div>
             <div class="exam-highlight-layer${examHighlightsVisible ? '' : ' hidden'}"></div>
             <div class="textLayer" dir="ltr"></div>
+            <svg class="draw-layer${drawingsVisible ? '' : ' hidden'}" viewBox="0 0 1000 ${(defaultAspect * 1000).toFixed(2)}" preserveAspectRatio="none"></svg>
           `;
           frag.appendChild(slotEl);
           pageSlotsMap.set(p, {
@@ -3893,6 +4306,7 @@
             hlLayerEl: slotEl.querySelector('.highlight-layer'),
             examHlLayerEl: slotEl.querySelector('.exam-highlight-layer'),
             textLayerEl: slotEl.querySelector('.textLayer'),
+            drawLayerEl: slotEl.querySelector('.draw-layer'),
             endOfContentEl: null,
             state: 'idle',
             renderTask: null,
@@ -4068,7 +4482,9 @@
           r.setStart(seg.node, seg.localStart);
           r.setEnd(seg.node, seg.localEnd);
           const mark = document.createElement('mark');
-          mark.className = `docx-hl hl-${hl.color || 'yellow'}`;
+          const cEntry = getColorEntry(hl.color || 'yellow');
+          mark.className = `docx-hl hl-${cEntry.clsKey}`;
+          mark.style.backgroundColor = cEntry.hlBg;
           mark.setAttribute('data-hl-id', String(hl.id));
           try {
             r.surroundContents(mark);
@@ -4243,7 +4659,9 @@
             for (const r of rects) {
               if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
               const div = document.createElement('div');
-              div.className = `hl-rect hl-${hl.color || 'yellow'}${flashId && Number(hl.id) === Number(flashId) ? ' hl-flash' : ''}`;
+              const cEntry = getColorEntry(hl.color || 'yellow');
+              div.className = `hl-rect hl-${cEntry.clsKey}${flashId && Number(hl.id) === Number(flashId) ? ' hl-flash' : ''}`;
+              div.style.backgroundColor = cEntry.hlBg;
               div.setAttribute('data-hl-id', String(hl.id));
               div.style.left = `${(r.x * 100).toFixed(4)}%`;
               div.style.top = `${(r.y * 100).toFixed(4)}%`;
@@ -4415,8 +4833,9 @@
             html += `<div class="hl-page-group-hdr">📄 صفحة ${pg} (${items.length})</div>`;
           }
           for (const hl of items) {
+            const cEntry = getColorEntry(hl.color || 'yellow');
             html += `
-              <div class="hl-drawer-card color-${escHtml(hl.color)}" data-jump-hl="${hl.id}">
+              <div class="hl-drawer-card color-${escHtml(cEntry.clsKey)}" style="border-right-color:${escHtml(cEntry.border)};" data-jump-hl="${hl.id}">
                 <div class="hl-drawer-quote font-ltr">${escHtml(hl.selected_text)}</div>
                 <div class="hl-drawer-actions">
                   <div style="display:flex; gap:4px;">
@@ -4858,6 +5277,12 @@
             trHtml = '<div style="color:#fda4af; font-size:0.78rem;">تعذر جلب الترجمة الآن.</div>';
           }
 
+          const popAllGridHtml = st.colorsExpanded
+            ? `<div class="pop-all-colors-grid">${READER_COLORS.map((c) =>
+                `<button type="button" class="pop-color-dot" style="background:${c.hex};" data-pop-hl="${c.key}" title="${escHtml(c.label)}"></button>`
+              ).join('')}</div>`
+            : '';
+
           bodyHtml = `
             <div class="pop-head">
               <div class="pop-word font-ltr">${escHtml(st.word)}</div>
@@ -4870,9 +5295,11 @@
                 <button type="button" class="pop-color-dot" style="background:#fde047;" data-pop-hl="yellow" title="أصفر"></button>
                 <button type="button" class="pop-color-dot" style="background:#4ade80;" data-pop-hl="green" title="أخضر"></button>
                 <button type="button" class="pop-color-dot" style="background:#f472b6;" data-pop-hl="pink" title="وردي"></button>
-                <button type="button" class="pop-color-dot" style="background:#60a5fa;" data-pop-hl="blue" title="أزرق"></button>
+                <button type="button" class="pop-color-dot" style="background:#38bdf8;" data-pop-hl="blue" title="أزرق سماوي"></button>
+                <button type="button" class="palette-trigger-btn ${st.colorsExpanded ? 'active' : ''}" data-pop-toggle-colors="1" title="اختيار من 15 لون">🎨 15 لون</button>
               </div>
             </div>
+            ${popAllGridHtml}
             <div class="pop-actions">
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
               <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
@@ -4899,6 +5326,12 @@
           const showTranslateBtn = st.trStatus === 'idle' || st.trStatus === 'error';
           const translateBtnLabel = st.trStatus === 'error' ? '🔄 إعادة ترجمة القطعة' : '🌐 ترجمة القطعة في السياق';
 
+          const popAllGridHtml = st.colorsExpanded
+            ? `<div class="pop-all-colors-grid">${READER_COLORS.map((c) =>
+                `<button type="button" class="pop-color-dot" style="background:${c.hex};" data-pop-hl="${c.key}" title="تظليل ${escHtml(c.label)}"></button>`
+              ).join('')}</div>`
+            : '';
+
           bodyHtml = `
             <div class="pop-head">
               <div>
@@ -4913,9 +5346,11 @@
                 <button type="button" class="pop-color-dot" style="background:#fde047;" data-pop-hl="yellow" title="تظليل أصفر"></button>
                 <button type="button" class="pop-color-dot" style="background:#4ade80;" data-pop-hl="green" title="تظليل أخضر"></button>
                 <button type="button" class="pop-color-dot" style="background:#f472b6;" data-pop-hl="pink" title="تظليل وردي"></button>
-                <button type="button" class="pop-color-dot" style="background:#60a5fa;" data-pop-hl="blue" title="تظليل أزرق"></button>
+                <button type="button" class="pop-color-dot" style="background:#38bdf8;" data-pop-hl="blue" title="تظليل أزرق سماوي"></button>
+                <button type="button" class="palette-trigger-btn ${st.colorsExpanded ? 'active' : ''}" data-pop-toggle-colors="1" title="اختيار من 15 لون">🎨 15 لون</button>
               </div>
             </div>
+            ${popAllGridHtml}
             ${trBox}
             <div class="pop-actions">
               ${showTranslateBtn ? `<button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1">${translateBtnLabel}</button>` : ''}
@@ -4949,6 +5384,12 @@
             ? `<button type="button" class="pop-btn" style="background:#334155;" data-pop-inspect-word="1">🔍 كلمة: <span class="font-ltr">${escHtml(st.clickedWordInfo.word)}</span></button>`
             : '';
           const hlBadge = st.justHighlighted ? '<span class="pop-hl-badge">✓ تم التظليل</span>' : '';
+          const activeColorEntry = getColorEntry(hl.color || 'yellow');
+          const recolorAllGridHtml = st.colorsExpanded
+            ? `<div class="pop-all-colors-grid">${READER_COLORS.map((c) =>
+                `<button type="button" class="pop-color-dot ${activeColorEntry.key === c.key ? 'active' : ''}" style="background:${c.hex};" data-pop-recolor="${c.key}" title="${escHtml(c.label)}"></button>`
+              ).join('')}</div>`
+            : '';
 
           bodyHtml = `
             <div class="pop-head">
@@ -4965,9 +5406,14 @@
                 <button type="button" class="pop-color-dot ${hl.color === 'yellow' ? 'active' : ''}" style="background:#fde047;" data-pop-recolor="yellow" title="أصفر"></button>
                 <button type="button" class="pop-color-dot ${hl.color === 'green' ? 'active' : ''}" style="background:#4ade80;" data-pop-recolor="green" title="أخضر"></button>
                 <button type="button" class="pop-color-dot ${hl.color === 'pink' ? 'active' : ''}" style="background:#f472b6;" data-pop-recolor="pink" title="وردي"></button>
-                <button type="button" class="pop-color-dot ${hl.color === 'blue' ? 'active' : ''}" style="background:#60a5fa;" data-pop-recolor="blue" title="أزرق"></button>
+                <button type="button" class="pop-color-dot ${hl.color === 'blue' ? 'active' : ''}" style="background:#38bdf8;" data-pop-recolor="blue" title="أزرق سماوي"></button>
+                <button type="button" class="palette-trigger-btn ${st.colorsExpanded ? 'active' : ''}" data-pop-toggle-colors="1" title="اختيار من 15 لون">
+                  <span class="palette-swatch-dot" style="background:${escHtml(activeColorEntry.hex)};"></span>
+                  <span>15 لون</span>
+                </button>
               </div>
             </div>
+            ${recolorAllGridHtml}
             <div class="pop-note-row">
               <input type="text" class="pop-note-input" data-pop-note-input="1" value="${escHtml(hl.note || '')}" placeholder="ملاحظة سريعة (اختياري)..." maxlength="240" />
               <button type="button" class="pop-note-save" data-pop-save-note="1">💾 حفظ</button>
@@ -5263,6 +5709,7 @@
       }
 
       function handlePdfTextLayerDown(e) {
+        if (drawModeActive) return;
         if (!currentDoc || currentDoc.file_type !== 'pdf' || isPdfCleanModeActive()) return;
         if (e.button !== undefined && e.button !== 0) return;
 
@@ -5413,6 +5860,7 @@
       }
 
       async function handleDocumentMouseUp(e) {
+        if (drawModeActive) return;
         if (!currentDoc) return;
         if (e && e.target && readerPopover && readerPopover.contains(e.target)) return;
         const activeRoot = getActiveTextRoot();
@@ -5555,6 +6003,7 @@
       }
 
       function handleDocumentClick(e) {
+        if (drawModeActive) return;
         if (!currentDoc) return;
         if (Date.now() - lastSelectionHandledAt < 260) return;
         const sel = window.getSelection();
@@ -5660,6 +6109,7 @@
               if (btnWarmPaper) btnWarmPaper.classList.add('hidden');
               if (btnBatchOcr) btnBatchOcr.classList.add('hidden');
               if (btnLesenCoach) btnLesenCoach.classList.add('hidden');
+              if (btnToggleDrawMode) btnToggleDrawMode.classList.add('hidden');
               if (btnToggleExamHl) btnToggleExamHl.classList.add('hidden');
               if (lesenDrawer) lesenDrawer.classList.add('hidden');
               btnToggleToc.classList.add('hidden');
@@ -6464,6 +6914,7 @@
         syncViewModeUI();
         if (currentDoc && currentDoc.file_type === 'pdf') {
           if (readerViewMode === 'clean') {
+            if (typeof setDrawModeActive === 'function') setDrawModeActive(false);
             renderCleanReadingView(true);
           } else {
             const slot = pageSlotsMap.get(currentPage);
@@ -6473,6 +6924,7 @@
             pdfActiveObserverSet.add(currentPage);
             schedulePdfRenderPump();
             renderPdfPageHighlights(null, currentPage);
+            if (typeof renderPdfPageDrawings === 'function') renderPdfPageDrawings(currentPage);
             scheduleActivePageOcrCheck(currentDoc.id, currentPage);
           }
           scheduleSaveDocState(true);
@@ -6827,13 +7279,804 @@
         });
       }
 
+      function renderHighlightFilterPills() {
+        if (!hlColorFilters) return;
+        const allActive = hlFilterColor === 'all' ? 'active' : '';
+        const dotsHtml = READER_COLORS.map((c) => {
+          const isAct = hlFilterColor === c.key ? 'active' : '';
+          return `<button type="button" class="hl-filter-dot ${isAct}" style="background:${c.hex};" data-hl-filter="${c.key}" title="${escHtml(c.label)}"></button>`;
+        }).join('');
+        hlColorFilters.innerHTML = `<button type="button" class="hl-filter-pill ${allActive}" data-hl-filter="all">الكل</button>${dotsHtml}`;
+      }
+      renderHighlightFilterPills();
+
+      function syncPenModeUI() {
+        const effectivePen = drawModeActive ? '' : activePenColor;
+        document.querySelectorAll('[data-pen-mode]').forEach((b) => {
+          const modeVal = b.getAttribute('data-pen-mode') || '';
+          b.classList.toggle('active', !drawModeActive && modeVal === effectivePen);
+        });
+        const swatchEntry = getColorEntry(activePenColor || activePenPaletteColor || 'yellow');
+        if (penPaletteSwatch) penPaletteSwatch.style.background = swatchEntry.hex;
+        if (btnPenPalette) {
+          const isCustomActive = !drawModeActive && Boolean(activePenColor) && !['yellow', 'green', 'pink', 'blue'].includes(activePenColor);
+          btnPenPalette.classList.toggle('active', isCustomActive);
+        }
+      }
+
+      function closeColorPickerPopover() {
+        if (colorPickerPopover) colorPickerPopover.classList.add('hidden');
+      }
+
+      function renderColorPickerPopoverGrid() {
+        if (!colorPickerGrid) return;
+        const activeKey = colorPickerTarget === 'draw'
+          ? getColorEntry(activeDrawColor).key
+          : getColorEntry(activePenColor || activePenPaletteColor || 'yellow').key;
+        if (colorPickerTitle) {
+          colorPickerTitle.textContent = colorPickerTarget === 'draw'
+            ? '🎨 لون الرسم (15 لون)'
+            : '🎨 لون التظليل (15 لون)';
+        }
+        colorPickerGrid.innerHTML = READER_COLORS.map((c) => `
+          <button type="button"
+            class="color-picker-swatch ${activeKey === c.key ? 'active' : ''}"
+            style="background:${c.hex};"
+            data-pick-color="${c.key}"
+            title="${escHtml(c.label)}"
+            aria-label="${escHtml(c.label)}"></button>
+        `).join('');
+      }
+
+      function openColorPickerPopover(anchorBtn, target) {
+        if (!colorPickerPopover || !anchorBtn) return;
+        const sameTargetOpen = !colorPickerPopover.classList.contains('hidden') && colorPickerTarget === target;
+        if (sameTargetOpen) {
+          closeColorPickerPopover();
+          return;
+        }
+        colorPickerTarget = target;
+        renderColorPickerPopoverGrid();
+        colorPickerPopover.classList.remove('hidden');
+
+        const z = portalZoomScale || 1.0;
+        const rect = anchorBtn.getBoundingClientRect();
+        const popW = colorPickerPopover.offsetWidth || 224;
+        const popH = colorPickerPopover.offsetHeight || 165;
+        const vw = (window.innerWidth || 1024) / z;
+        const vh = (window.innerHeight || 768) / z;
+        const pad = 8;
+        let left = (rect.left / z) + (rect.width / (2 * z)) - (popW / 2);
+        left = Math.max(pad, Math.min(vw - popW - pad, left));
+        let top = (rect.bottom / z) + 8;
+        if (top + popH > vh - pad) {
+          top = Math.max(pad, (rect.top / z) - popH - 8);
+        }
+        colorPickerPopover.style.left = `${Math.round(left)}px`;
+        colorPickerPopover.style.top = `${Math.round(top)}px`;
+      }
+
+      // ======================================================================
+      // Persistent Vector SVG Drawing & Freehand Highlighter Layer (Zoom-Safe)
+      // ======================================================================
+
+      function getSlotViewBoxSize(slot) {
+        const ar = (slot && slot.aspectRatio) || (pdfDefaultBaseHeight / Math.max(1, pdfDefaultBaseWidth)) || 1.414;
+        return {
+          vbW: 1000,
+          vbH: Math.max(100, Number((ar * 1000).toFixed(2))),
+        };
+      }
+
+      function buildSmoothSvgPathD(points, vbW, vbH) {
+        if (!Array.isArray(points) || points.length === 0) return '';
+        if (points.length === 1) {
+          const x = (Number(points[0][0]) * vbW).toFixed(2);
+          const y = (Number(points[0][1]) * vbH).toFixed(2);
+          const x2 = (Number(points[0][0]) * vbW + 0.05).toFixed(2);
+          return `M ${x} ${y} L ${x2} ${y}`;
+        }
+        if (points.length === 2) {
+          const x0 = (Number(points[0][0]) * vbW).toFixed(2);
+          const y0 = (Number(points[0][1]) * vbH).toFixed(2);
+          const x1 = (Number(points[1][0]) * vbW).toFixed(2);
+          const y1 = (Number(points[1][1]) * vbH).toFixed(2);
+          return `M ${x0} ${y0} L ${x1} ${y1}`;
+        }
+        let d = `M ${(Number(points[0][0]) * vbW).toFixed(2)} ${(Number(points[0][1]) * vbH).toFixed(2)}`;
+        for (let i = 1; i < points.length - 1; i++) {
+          const x1 = Number(points[i][0]) * vbW;
+          const y1 = Number(points[i][1]) * vbH;
+          const x2 = Number(points[i + 1][0]) * vbW;
+          const y2 = Number(points[i + 1][1]) * vbH;
+          const mx = (x1 + x2) / 2;
+          const my = (y1 + y2) / 2;
+          d += ` Q ${x1.toFixed(2)} ${y1.toFixed(2)} ${mx.toFixed(2)} ${my.toFixed(2)}`;
+        }
+        const last = points[points.length - 1];
+        d += ` L ${(Number(last[0]) * vbW).toFixed(2)} ${(Number(last[1]) * vbH).toFixed(2)}`;
+        return d;
+      }
+
+      function createSvgElement(tag, attrs = {}) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v !== undefined && v !== null) el.setAttribute(k, String(v));
+        }
+        return el;
+      }
+
+      function buildSvgElementForDrawing(d, vbW, vbH, isPreview = false) {
+        if (!d || !Array.isArray(d.points) || d.points.length === 0) return null;
+        const cEntry = getColorEntry(d.color);
+        const swSvg = Math.max(0.6, Number(d.stroke_width || 0.004) * vbW);
+        const op = Math.max(0.1, Math.min(1.0, Number(d.opacity ?? 1.0)));
+        const pts = d.points;
+        const cls = `draw-item${d.tool === 'highlighter' ? ' draw-stroke-highlighter' : ''}`;
+        let el = null;
+
+        if (d.tool === 'pen' || d.tool === 'highlighter') {
+          const pathD = buildSmoothSvgPathD(pts, vbW, vbH);
+          if (!pathD) return null;
+          el = createSvgElement('path', {
+            class: cls,
+            d: pathD,
+            fill: 'none',
+            stroke: cEntry.hex,
+            'stroke-width': swSvg.toFixed(2),
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+            opacity: String(op),
+          });
+        } else if (d.tool === 'line' && pts.length >= 2) {
+          el = createSvgElement('line', {
+            class: cls,
+            x1: (Number(pts[0][0]) * vbW).toFixed(2),
+            y1: (Number(pts[0][1]) * vbH).toFixed(2),
+            x2: (Number(pts[1][0]) * vbW).toFixed(2),
+            y2: (Number(pts[1][1]) * vbH).toFixed(2),
+            stroke: cEntry.hex,
+            'stroke-width': swSvg.toFixed(2),
+            'stroke-linecap': 'round',
+            opacity: String(op),
+          });
+        } else if (d.tool === 'rect' && pts.length >= 2) {
+          const x1 = Number(pts[0][0]) * vbW;
+          const y1 = Number(pts[0][1]) * vbH;
+          const x2 = Number(pts[1][0]) * vbW;
+          const y2 = Number(pts[1][1]) * vbH;
+          el = createSvgElement('rect', {
+            class: cls,
+            x: Math.min(x1, x2).toFixed(2),
+            y: Math.min(y1, y2).toFixed(2),
+            width: Math.max(0.5, Math.abs(x2 - x1)).toFixed(2),
+            height: Math.max(0.5, Math.abs(y2 - y1)).toFixed(2),
+            fill: 'none',
+            stroke: cEntry.hex,
+            'stroke-width': swSvg.toFixed(2),
+            'stroke-linejoin': 'round',
+            opacity: String(op),
+          });
+        } else if (d.tool === 'ellipse' && pts.length >= 2) {
+          const x1 = Number(pts[0][0]) * vbW;
+          const y1 = Number(pts[0][1]) * vbH;
+          const x2 = Number(pts[1][0]) * vbW;
+          const y2 = Number(pts[1][1]) * vbH;
+          el = createSvgElement('ellipse', {
+            class: cls,
+            cx: ((x1 + x2) / 2).toFixed(2),
+            cy: ((y1 + y2) / 2).toFixed(2),
+            rx: Math.max(0.5, Math.abs(x2 - x1) / 2).toFixed(2),
+            ry: Math.max(0.5, Math.abs(y2 - y1) / 2).toFixed(2),
+            fill: 'none',
+            stroke: cEntry.hex,
+            'stroke-width': swSvg.toFixed(2),
+            opacity: String(op),
+          });
+        }
+
+        if (el && !isPreview && d.id != null) {
+          el.setAttribute('data-draw-id', String(d.id));
+        }
+        return el;
+      }
+
+      function renderPdfPageDrawings(targetPage = null) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+        const slotsToUpdate = targetPage != null
+          ? [pageSlotsMap.get(Number(targetPage))].filter(Boolean)
+          : Array.from(pageSlotsMap.values()).filter((s) => s && s.state === 'rendered');
+        for (const slot of slotsToUpdate) {
+          if (!slot.drawLayerEl) continue;
+          const { vbW, vbH } = getSlotViewBoxSize(slot);
+          slot.drawLayerEl.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+          slot.drawLayerEl.classList.toggle('hidden', !drawingsVisible);
+
+          const pendingEls = Array.from(slot.drawLayerEl.querySelectorAll('[data-pending-stroke="1"]'));
+          slot.drawLayerEl.innerHTML = '';
+          const pageDrawings = drawingsList.filter((d) => Number(d.page_num) === Number(slot.pageNum));
+          const frag = document.createDocumentFragment();
+          for (const d of pageDrawings) {
+            const el = buildSvgElementForDrawing(d, vbW, vbH, false);
+            if (el) frag.appendChild(el);
+          }
+          slot.drawLayerEl.appendChild(frag);
+          if (activeDrawStrokeState && activeDrawStrokeState.slot === slot && activeDrawStrokeState.previewEl) {
+            slot.drawLayerEl.appendChild(activeDrawStrokeState.previewEl);
+          }
+          pendingEls.forEach((pEl) => {
+            if (!slot.drawLayerEl.contains(pEl)) slot.drawLayerEl.appendChild(pEl);
+          });
+        }
+      }
+
+      function hideDrawClearConfirm() {
+        if (drawClearConfirmBox) drawClearConfirmBox.classList.add('hidden');
+      }
+
+      function syncDrawToolbarUI() {
+        const isPdf = Boolean(currentDoc && currentDoc.file_type === 'pdf');
+        const activeOn = drawModeActive && isPdf && !isPdfCleanModeActive();
+        document.body.classList.toggle('draw-mode-active', activeOn);
+        document.body.classList.toggle('draw-tool-eraser', activeOn && activeDrawTool === 'eraser');
+        if (btnToggleDrawMode) btnToggleDrawMode.classList.toggle('active', activeOn);
+        if (drawMiniBar) drawMiniBar.classList.toggle('hidden', !activeOn);
+        if (!activeOn) hideDrawClearConfirm();
+
+        document.querySelectorAll('[data-draw-tool]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-draw-tool') === activeDrawTool);
+        });
+        document.querySelectorAll('[data-draw-width]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-draw-width') === activeDrawWidthKey);
+        });
+        if (drawColorSwatch) {
+          drawColorSwatch.style.background = getColorEntry(activeDrawColor).hex;
+        }
+        if (btnDrawUndo) {
+          btnDrawUndo.disabled = drawUndoStack.length === 0;
+        }
+        if (btnDrawVisibility) {
+          btnDrawVisibility.classList.toggle('active', !drawingsVisible);
+          btnDrawVisibility.textContent = drawingsVisible ? '👁 إخفاء الرسومات' : '🙈 إظهار الرسومات';
+        }
+        if (drawClearConfirmLabel) {
+          drawClearConfirmLabel.textContent = `مسح رسومات صفحة ${currentPage}؟`;
+        }
+      }
+
+      function cancelActiveDrawStroke() {
+        if (!activeDrawStrokeState) return;
+        const st = activeDrawStrokeState;
+        activeDrawStrokeState = null;
+        if (st.previewEl && st.previewEl.parentNode) {
+          st.previewEl.parentNode.removeChild(st.previewEl);
+        }
+        try {
+          if (st.svgEl && st.pointerId != null && st.svgEl.hasPointerCapture(st.pointerId)) {
+            st.svgEl.releasePointerCapture(st.pointerId);
+          }
+        } catch (_) {}
+      }
+
+      function setDrawModeActive(nextActive) {
+        const want = Boolean(nextActive);
+        if (want && (!currentDoc || currentDoc.file_type !== 'pdf')) return;
+        if (want) {
+          closePopover();
+          closeSearchPopover();
+          closeBatchPopover();
+          closeColorPickerPopover();
+          try { window.getSelection().removeAllRanges(); } catch (_) {}
+          resetTextLayerSelectionTrap();
+          if (isPdfCleanModeActive()) {
+            setReaderViewMode('original');
+          }
+          drawModeActive = true;
+          activePenColor = '';
+        } else {
+          drawModeActive = false;
+          cancelActiveDrawStroke();
+          hideDrawClearConfirm();
+        }
+        syncPenModeUI();
+        syncDrawToolbarUI();
+      }
+
+      async function loadDrawingsForDocument(docId) {
+        if (!currentDoc || Number(currentDoc.id) !== Number(docId) || currentDoc.file_type !== 'pdf') return;
+        try {
+          const res = await fetch(`/api/reader/documents/${docId}/drawings`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!currentDoc || Number(currentDoc.id) !== Number(docId)) return;
+          drawingsList = Array.isArray(data.items) ? data.items : [];
+          renderPdfPageDrawings(null);
+        } catch (_) {}
+      }
+
+      function getNormalizedPointFromEvent(slot, clientX, clientY) {
+        if (!slot || !slot.slotEl) return null;
+        const rect = slot.slotEl.getBoundingClientRect();
+        if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+        const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+        return [Number(nx.toFixed(5)), Number(ny.toFixed(5))];
+      }
+
+      function distPointToSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq <= 1e-10) return Math.hypot(px - x1, py - y1);
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      function hitTestDrawingOnPage(pageNum, nx, ny) {
+        for (let i = drawingsList.length - 1; i >= 0; i--) {
+          const d = drawingsList[i];
+          if (Number(d.page_num) !== Number(pageNum)) continue;
+          const pts = Array.isArray(d.points) ? d.points : [];
+          if (pts.length === 0) continue;
+          const tol = Math.max(0.015, Number(d.stroke_width || 0.004) * 0.85);
+          if (d.tool === 'pen' || d.tool === 'highlighter') {
+            if (pts.length === 1) {
+              if (Math.hypot(nx - pts[0][0], ny - pts[0][1]) <= tol) return d;
+            } else {
+              for (let k = 0; k < pts.length - 1; k++) {
+                if (distPointToSegment(nx, ny, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]) <= tol) {
+                  return d;
+                }
+              }
+            }
+          } else if (d.tool === 'line' && pts.length >= 2) {
+            if (distPointToSegment(nx, ny, pts[0][0], pts[0][1], pts[1][0], pts[1][1]) <= tol) return d;
+          } else if (d.tool === 'rect' && pts.length >= 2) {
+            const minX = Math.min(pts[0][0], pts[1][0]);
+            const maxX = Math.max(pts[0][0], pts[1][0]);
+            const minY = Math.min(pts[0][1], pts[1][1]);
+            const maxY = Math.max(pts[0][1], pts[1][1]);
+            if (
+              distPointToSegment(nx, ny, minX, minY, maxX, minY) <= tol ||
+              distPointToSegment(nx, ny, maxX, minY, maxX, maxY) <= tol ||
+              distPointToSegment(nx, ny, maxX, maxY, minX, maxY) <= tol ||
+              distPointToSegment(nx, ny, minX, maxY, minX, minY) <= tol
+            ) {
+              return d;
+            }
+          } else if (d.tool === 'ellipse' && pts.length >= 2) {
+            const cx = (pts[0][0] + pts[1][0]) / 2;
+            const cy = (pts[0][1] + pts[1][1]) / 2;
+            const rx = Math.abs(pts[1][0] - pts[0][0]) / 2;
+            const ry = Math.abs(pts[1][1] - pts[0][1]) / 2;
+            if (rx < 0.001 && ry < 0.001) {
+              if (Math.hypot(nx - cx, ny - cy) <= tol) return d;
+            } else {
+              for (let s = 0; s < 32; s++) {
+                const a1 = (s / 32) * Math.PI * 2;
+                const a2 = ((s + 1) / 32) * Math.PI * 2;
+                const ex1 = cx + rx * Math.cos(a1);
+                const ey1 = cy + ry * Math.sin(a1);
+                const ex2 = cx + rx * Math.cos(a2);
+                const ey2 = cy + ry * Math.sin(a2);
+                if (distPointToSegment(nx, ny, ex1, ey1, ex2, ey2) <= tol) return d;
+              }
+            }
+          }
+        }
+        return null;
+      }
+
+      let lastDrawCommitPromise = Promise.resolve();
+      let drawUndoBusy = false;
+
+      function commitDrawingStroke(docId, payload, pendingEl = null, recordUndo = true) {
+        const task = (async () => {
+          try {
+            const res = await fetch(`/api/reader/documents/${docId}/drawings`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+            if (pendingEl && pendingEl.parentNode) pendingEl.parentNode.removeChild(pendingEl);
+            if (!currentDoc || Number(currentDoc.id) !== Number(docId)) return null;
+            drawingsList.push(data);
+            if (recordUndo) {
+              drawUndoStack.push({ action: 'create', drawing: data });
+              if (drawUndoStack.length > 100) drawUndoStack.shift();
+            }
+            renderPdfPageDrawings(data.page_num);
+            syncDrawToolbarUI();
+            return data;
+          } catch (err) {
+            if (pendingEl && pendingEl.parentNode) pendingEl.parentNode.removeChild(pendingEl);
+            showToast(`⚠️ تعذر حفظ الرسم: ${err.message}`, 3500);
+            return null;
+          }
+        })();
+        lastDrawCommitPromise = task;
+        return task;
+      }
+
+      async function eraseDrawingById(drawingId, recordUndo = true) {
+        const numId = Number(drawingId);
+        if (!Number.isFinite(numId) || erasingInFlightIds.has(numId)) return;
+        const target = drawingsList.find((x) => Number(x.id) === numId);
+        if (!target) return;
+        erasingInFlightIds.add(numId);
+        drawingsList = drawingsList.filter((x) => Number(x.id) !== numId);
+        renderPdfPageDrawings(target.page_num);
+        if (recordUndo) {
+          drawUndoStack.push({ action: 'erase', drawing: target });
+          if (drawUndoStack.length > 100) drawUndoStack.shift();
+          syncDrawToolbarUI();
+        }
+        try {
+          const res = await fetch(`/api/reader/drawings/${numId}`, { method: 'DELETE' });
+          if (!res.ok && res.status !== 404) {
+            drawingsList.push(target);
+            renderPdfPageDrawings(target.page_num);
+          }
+        } catch (_) {
+          drawingsList.push(target);
+          renderPdfPageDrawings(target.page_num);
+        } finally {
+          erasingInFlightIds.delete(numId);
+        }
+      }
+
+      function eraseDrawingAtPointer(slot, clientX, clientY, targetEl) {
+        if (!slot) return;
+        const hitItem = targetEl && targetEl.closest ? targetEl.closest('.draw-item[data-draw-id]') : null;
+        if (hitItem) {
+          const id = parseInt(hitItem.getAttribute('data-draw-id'), 10);
+          if (Number.isFinite(id)) {
+            eraseDrawingById(id, true);
+            return;
+          }
+        }
+        const pt = getNormalizedPointFromEvent(slot, clientX, clientY);
+        if (!pt) return;
+        const matched = hitTestDrawingOnPage(slot.pageNum, pt[0], pt[1]);
+        if (matched) eraseDrawingById(matched.id, true);
+      }
+
+      async function undoLastDrawing() {
+        if (drawUndoBusy || !currentDoc) return;
+        drawUndoBusy = true;
+        try {
+          await lastDrawCommitPromise;
+          if (drawUndoStack.length === 0) return;
+          const op = drawUndoStack.pop();
+          syncDrawToolbarUI();
+          if (op.action === 'create' && op.drawing) {
+            const id = Number(op.drawing.id);
+            const pg = op.drawing.page_num;
+            const res = await fetch(`/api/reader/drawings/${id}`, { method: 'DELETE' });
+            if (res.ok || res.status === 404) {
+              drawingsList = drawingsList.filter((d) => Number(d.id) !== id);
+              renderPdfPageDrawings(pg);
+              showToast('↩ تم التراجع عن آخر رسم');
+            }
+          } else if (op.action === 'erase' && op.drawing) {
+            const d = op.drawing;
+            const restored = await commitDrawingStroke(
+              currentDoc.id,
+              {
+                page_num: d.page_num,
+                tool: d.tool,
+                color: d.color,
+                stroke_width: d.stroke_width,
+                opacity: d.opacity,
+                points: d.points,
+              },
+              null,
+              false
+            );
+            if (restored) showToast('↩ تم استرجاع العنصر المحذوف');
+          }
+        } finally {
+          drawUndoBusy = false;
+          syncDrawToolbarUI();
+        }
+      }
+
+      async function clearPageDrawings(pageNum) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+        const pg = Math.max(1, Number(pageNum || currentPage || 1));
+        try {
+          await lastDrawCommitPromise;
+          const res = await fetch(`/api/reader/documents/${currentDoc.id}/drawings?page_num=${pg}`, {
+            method: 'DELETE',
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          drawingsList = drawingsList.filter((d) => Number(d.page_num) !== pg);
+          drawUndoStack = drawUndoStack.filter((op) => Number(op.drawing && op.drawing.page_num) !== pg);
+          hideDrawClearConfirm();
+          renderPdfPageDrawings(pg);
+          syncDrawToolbarUI();
+          showToast(`🗑 تم مسح رسومات صفحة ${pg} (${data.deleted || 0})`);
+        } catch (err) {
+          showToast(`⚠️ تعذر مسح الصفحة: ${err.message}`, 3500);
+        }
+      }
+
+      function updateDrawStrokePreview(st) {
+        if (!st || !st.previewEl || !st.slot) return;
+        const { vbW, vbH } = getSlotViewBoxSize(st.slot);
+        if (st.tool === 'pen' || st.tool === 'highlighter') {
+          st.previewEl.setAttribute('d', buildSmoothSvgPathD(st.points, vbW, vbH));
+        } else if (st.tool === 'line' && st.points.length >= 2) {
+          st.previewEl.setAttribute('x1', (st.points[0][0] * vbW).toFixed(2));
+          st.previewEl.setAttribute('y1', (st.points[0][1] * vbH).toFixed(2));
+          st.previewEl.setAttribute('x2', (st.points[1][0] * vbW).toFixed(2));
+          st.previewEl.setAttribute('y2', (st.points[1][1] * vbH).toFixed(2));
+        } else if (st.tool === 'rect' && st.points.length >= 2) {
+          const x1 = st.points[0][0] * vbW;
+          const y1 = st.points[0][1] * vbH;
+          const x2 = st.points[1][0] * vbW;
+          const y2 = st.points[1][1] * vbH;
+          st.previewEl.setAttribute('x', Math.min(x1, x2).toFixed(2));
+          st.previewEl.setAttribute('y', Math.min(y1, y2).toFixed(2));
+          st.previewEl.setAttribute('width', Math.max(0.5, Math.abs(x2 - x1)).toFixed(2));
+          st.previewEl.setAttribute('height', Math.max(0.5, Math.abs(y2 - y1)).toFixed(2));
+        } else if (st.tool === 'ellipse' && st.points.length >= 2) {
+          const x1 = st.points[0][0] * vbW;
+          const y1 = st.points[0][1] * vbH;
+          const x2 = st.points[1][0] * vbW;
+          const y2 = st.points[1][1] * vbH;
+          st.previewEl.setAttribute('cx', ((x1 + x2) / 2).toFixed(2));
+          st.previewEl.setAttribute('cy', ((y1 + y2) / 2).toFixed(2));
+          st.previewEl.setAttribute('rx', Math.max(0.5, Math.abs(x2 - x1) / 2).toFixed(2));
+          st.previewEl.setAttribute('ry', Math.max(0.5, Math.abs(y2 - y1) / 2).toFixed(2));
+        }
+      }
+
       document.querySelectorAll('[data-pen-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
           activePenColor = btn.getAttribute('data-pen-mode') || '';
-          document.querySelectorAll('[data-pen-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+          if (activePenColor) activePenPaletteColor = activePenColor;
+          setDrawModeActive(false);
+          closeColorPickerPopover();
+          syncPenModeUI();
           if (activePenColor) showToast('🖍️ وضع التظليل الفوري مفعّل: اسحب على النص للتظليل مباشرة');
         });
       });
+
+      if (btnPenPalette) {
+        btnPenPalette.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openColorPickerPopover(btnPenPalette, 'pen');
+        });
+      }
+      if (btnDrawColorPicker) {
+        btnDrawColorPicker.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openColorPickerPopover(btnDrawColorPicker, 'draw');
+        });
+      }
+      if (btnColorPickerClose) {
+        btnColorPickerClose.addEventListener('click', closeColorPickerPopover);
+      }
+      if (colorPickerPopover) {
+        for (const evtName of ['pointerdown', 'mousedown']) {
+          colorPickerPopover.addEventListener(evtName, (e) => e.stopPropagation());
+        }
+      }
+      if (colorPickerGrid) {
+        colorPickerGrid.addEventListener('click', (e) => {
+          const sw = e.target.closest('[data-pick-color]');
+          if (!sw) return;
+          const picked = sw.getAttribute('data-pick-color') || 'yellow';
+          if (colorPickerTarget === 'draw') {
+            activeDrawColor = picked;
+            if (activeDrawTool === 'eraser') activeDrawTool = 'pen';
+            syncDrawToolbarUI();
+          } else {
+            activePenPaletteColor = picked;
+            activePenColor = picked;
+            setDrawModeActive(false);
+            syncPenModeUI();
+            showToast('🖍️ وضع التظليل الفوري مفعّل: اسحب على النص للتظليل مباشرة');
+          }
+          closeColorPickerPopover();
+        });
+      }
+
+      if (btnToggleDrawMode) {
+        btnToggleDrawMode.addEventListener('click', () => {
+          setDrawModeActive(!drawModeActive);
+          if (drawModeActive) {
+            showToast('✏️ وضع الرسم مفعّل — اضغط Ctrl+Z للتراجع أو ✓ تحديد للعودة للقراءة');
+          }
+        });
+      }
+      if (btnDrawExit) {
+        btnDrawExit.addEventListener('click', () => setDrawModeActive(false));
+      }
+      document.querySelectorAll('[data-draw-tool]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeDrawTool = btn.getAttribute('data-draw-tool') || 'pen';
+          hideDrawClearConfirm();
+          syncDrawToolbarUI();
+        });
+      });
+      document.querySelectorAll('[data-draw-width]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeDrawWidthKey = btn.getAttribute('data-draw-width') || 'medium';
+          syncDrawToolbarUI();
+        });
+      });
+      if (btnDrawUndo) {
+        btnDrawUndo.addEventListener('click', undoLastDrawing);
+      }
+      if (btnDrawVisibility) {
+        btnDrawVisibility.addEventListener('click', () => {
+          drawingsVisible = !drawingsVisible;
+          renderPdfPageDrawings(null);
+          syncDrawToolbarUI();
+          showToast(drawingsVisible ? '👁 تم إظهار الرسومات' : '🙈 تم إخفاء الرسومات مؤقتاً');
+        });
+      }
+      if (btnDrawClearPage) {
+        btnDrawClearPage.addEventListener('click', () => {
+          if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+          if (drawClearConfirmLabel) {
+            drawClearConfirmLabel.textContent = `مسح رسومات صفحة ${currentPage}؟`;
+          }
+          if (drawClearConfirmBox) drawClearConfirmBox.classList.remove('hidden');
+        });
+      }
+      if (btnDrawClearCancel) {
+        btnDrawClearCancel.addEventListener('click', hideDrawClearConfirm);
+      }
+      if (btnDrawClearConfirm) {
+        btnDrawClearConfirm.addEventListener('click', () => clearPageDrawings(currentPage));
+      }
+
+      if (pdfViewerRoot) {
+        pdfViewerRoot.addEventListener('pointerdown', (e) => {
+          if (!drawModeActive || !currentDoc || currentDoc.file_type !== 'pdf' || isPdfCleanModeActive()) return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          const svgEl = e.target && e.target.closest ? e.target.closest('.draw-layer') : null;
+          if (!svgEl) return;
+          const slot = getPdfSlotContextFromNode(svgEl);
+          if (!slot || !slot.drawLayerEl) return;
+          e.preventDefault();
+          e.stopPropagation();
+
+          if (!drawingsVisible && activeDrawTool !== 'eraser') {
+            drawingsVisible = true;
+            renderPdfPageDrawings(null);
+            syncDrawToolbarUI();
+          }
+
+          if (activeDrawTool === 'eraser') {
+            activeDrawStrokeState = {
+              mode: 'eraser',
+              slot,
+              svgEl: slot.drawLayerEl,
+              pointerId: e.pointerId,
+            };
+            eraseDrawingAtPointer(slot, e.clientX, e.clientY, e.target);
+            return;
+          }
+
+          const pt = getNormalizedPointFromEvent(slot, e.clientX, e.clientY);
+          if (!pt) return;
+          const { vbW, vbH } = getSlotViewBoxSize(slot);
+          slot.drawLayerEl.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+
+          const preset = DRAW_WIDTH_PRESETS[activeDrawWidthKey] || DRAW_WIDTH_PRESETS.medium;
+          const sw = activeDrawTool === 'highlighter' ? preset.highlighter : preset.pen;
+          const op = activeDrawTool === 'highlighter' ? 0.38 : 1.0;
+          const initPts = (activeDrawTool === 'pen' || activeDrawTool === 'highlighter') ? [pt] : [pt, pt];
+          const previewSpec = {
+            tool: activeDrawTool,
+            color: activeDrawColor,
+            stroke_width: sw,
+            opacity: op,
+            points: initPts,
+          };
+          const previewEl = buildSvgElementForDrawing(previewSpec, vbW, vbH, true);
+          if (!previewEl) return;
+          slot.drawLayerEl.appendChild(previewEl);
+          try { slot.drawLayerEl.setPointerCapture(e.pointerId); } catch (_) {}
+
+          activeDrawStrokeState = {
+            mode: 'draw',
+            docId: currentDoc.id,
+            pageNum: slot.pageNum,
+            slot,
+            svgEl: slot.drawLayerEl,
+            pointerId: e.pointerId,
+            tool: activeDrawTool,
+            color: activeDrawColor,
+            strokeWidth: sw,
+            opacity: op,
+            points: initPts,
+            previewEl,
+          };
+        });
+
+        pdfViewerRoot.addEventListener('pointermove', (e) => {
+          const st = activeDrawStrokeState;
+          if (!st || st.pointerId !== e.pointerId) return;
+          e.preventDefault();
+          if (st.mode === 'eraser') {
+            const slotUnder = getPdfSlotFromPoint(e.clientX, e.clientY) || st.slot;
+            eraseDrawingAtPointer(slotUnder, e.clientX, e.clientY, e.target);
+            return;
+          }
+          const pt = getNormalizedPointFromEvent(st.slot, e.clientX, e.clientY);
+          if (!pt) return;
+          if (st.tool === 'pen' || st.tool === 'highlighter') {
+            const last = st.points[st.points.length - 1];
+            if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 0.002) return;
+            st.points.push(pt);
+          } else {
+            st.points[1] = pt;
+          }
+          updateDrawStrokePreview(st);
+        });
+
+        const finishDrawPointer = (e, cancelled = false) => {
+          const st = activeDrawStrokeState;
+          if (!st || st.pointerId !== e.pointerId) return;
+          activeDrawStrokeState = null;
+          try {
+            if (st.svgEl && st.svgEl.hasPointerCapture(e.pointerId)) {
+              st.svgEl.releasePointerCapture(e.pointerId);
+            }
+          } catch (_) {}
+          if (st.mode === 'eraser') return;
+
+          if (cancelled) {
+            if (st.previewEl && st.previewEl.parentNode) st.previewEl.parentNode.removeChild(st.previewEl);
+            return;
+          }
+          const endPt = getNormalizedPointFromEvent(st.slot, e.clientX, e.clientY);
+          if (endPt) {
+            if (st.tool === 'pen' || st.tool === 'highlighter') {
+              const last = st.points[st.points.length - 1];
+              if (Math.hypot(endPt[0] - last[0], endPt[1] - last[1]) >= 0.0005) {
+                st.points.push(endPt);
+              }
+            } else {
+              st.points[1] = endPt;
+            }
+            updateDrawStrokePreview(st);
+          }
+
+          if (st.tool === 'line' || st.tool === 'rect' || st.tool === 'ellipse') {
+            const span = Math.hypot(st.points[1][0] - st.points[0][0], st.points[1][1] - st.points[0][1]);
+            if (span < 0.004) {
+              if (st.previewEl && st.previewEl.parentNode) st.previewEl.parentNode.removeChild(st.previewEl);
+              return;
+            }
+          }
+          if (st.previewEl) st.previewEl.setAttribute('data-pending-stroke', '1');
+          commitDrawingStroke(
+            st.docId,
+            {
+              page_num: st.pageNum,
+              tool: st.tool,
+              color: st.color,
+              stroke_width: st.strokeWidth,
+              opacity: st.opacity,
+              points: st.points,
+            },
+            st.previewEl,
+            true
+          );
+        };
+
+        pdfViewerRoot.addEventListener('pointerup', (e) => finishDrawPointer(e, false));
+        pdfViewerRoot.addEventListener('pointercancel', (e) => finishDrawPointer(e, true));
+      }
 
       btnAutoTts.addEventListener('click', () => {
         autoTtsEnabled = !autoTtsEnabled;
@@ -6959,6 +8202,12 @@
         if (popoverState && !isEventInsidePopover(e)) {
           closePopover();
         }
+        if (colorPickerPopover && !colorPickerPopover.classList.contains('hidden')) {
+          const inPicker = colorPickerPopover.contains(e.target) ||
+            (btnPenPalette && btnPenPalette.contains(e.target)) ||
+            (btnDrawColorPicker && btnDrawColorPicker.contains(e.target));
+          if (!inPicker) closeColorPickerPopover();
+        }
       }
       document.addEventListener('pointerdown', handleGlobalPointerOrMouseDown, true);
       document.addEventListener('mousedown', handleGlobalPointerOrMouseDown, true);
@@ -6993,6 +8242,11 @@
 
         if (e.target.closest('[data-pop-close]')) {
           closePopover();
+          return;
+        }
+        if (e.target.closest('[data-pop-toggle-colors]')) {
+          snap.colorsExpanded = !snap.colorsExpanded;
+          renderPopover();
           return;
         }
         if (e.target.closest('[data-pop-tts]')) {
@@ -7137,17 +8391,29 @@
         closePopover();
       });
 
-      // Keyboard navigation for PDF books
+      // Keyboard navigation & Drawing Undo (Ctrl+Z) for PDF books
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           if (popoverState) closePopover();
+          closeColorPickerPopover();
+          hideDrawClearConfirm();
           closeSearchPopover();
           closeBatchPopover();
           resetTextLayerSelectionTrap();
+          if (activeDrawStrokeState) {
+            cancelActiveDrawStroke();
+          } else if (drawModeActive) {
+            setDrawModeActive(false);
+          }
           return;
         }
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-        if (tag === 'input' || tag === 'textarea') return;
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && drawModeActive) {
+          e.preventDefault();
+          undoLastDrawing();
+          return;
+        }
         if (currentDoc && currentDoc.file_type === 'pdf' && libraryOverlay.classList.contains('hidden')) {
           if (e.key === 'ArrowLeft') {
             e.preventDefault();

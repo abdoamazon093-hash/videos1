@@ -1135,3 +1135,183 @@ Hope this helps!
     with get_db() as conn:
         assert conn.execute("SELECT COUNT(*) FROM reader_answer_keys WHERE doc_id IN (?, ?)", (doc_id, scan_id)).fetchone()[0] == 0
         assert conn.execute("SELECT COUNT(*) FROM reader_lesen_analyses WHERE doc_id IN (?, ?)", (doc_id, scan_id)).fetchone()[0] == 0
+
+
+def test_reader_drawings_crud_validation_cascade_and_15_colors(client):
+    from app.db import get_db
+    from app.services import reader_service as rs
+
+    c, _ = client
+
+    # 1. Upload 2-page PDF
+    pdf_bytes = _build_valid_pdf_bytes(num_pages=2)
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Drawing Test Buch"},
+        files={"file": ("draw_test.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+    assert up.json()["drawings_count"] == 0
+
+    # 2. Verify all 15 named colors + valid #RRGGBB hex work on highlights (POST + PATCH)
+    all_15_colors = [
+        "yellow", "green", "pink", "blue", "orange",
+        "red", "purple", "teal", "lime", "indigo",
+        "amber", "coral", "cyan", "brown", "black",
+    ]
+    created_hl_ids = []
+    for idx, col in enumerate(all_15_colors):
+        r_hl = c.post(
+            f"/api/reader/documents/{doc_id}/highlights",
+            json={
+                "page_num": 1,
+                "color": col,
+                "selected_text": f"Wort {idx}",
+                "rects_json": [{"x": 0.1, "y": 0.1 + idx * 0.03, "w": 0.2, "h": 0.02}],
+            },
+        )
+        assert r_hl.status_code == 200, f"Color {col} failed: {r_hl.text}"
+        assert r_hl.json()["color"] == col
+        created_hl_ids.append(r_hl.json()["id"])
+
+    # Hex color support + PATCH recolor to another of the 15 colors and hex
+    r_hex_hl = c.patch(f"/api/reader/highlights/{created_hl_ids[0]}", json={"color": "#A855F7"})
+    assert r_hex_hl.status_code == 200
+    assert r_hex_hl.json()["color"] == "#a855f7"
+    r_named_hl = c.patch(f"/api/reader/highlights/{created_hl_ids[0]}", json={"color": "coral"})
+    assert r_named_hl.status_code == 200
+    assert r_named_hl.json()["color"] == "coral"
+    assert c.post(
+        f"/api/reader/documents/{doc_id}/highlights",
+        json={"page_num": 1, "color": "invalid_neon", "selected_text": "bad", "rects_json": []},
+    ).status_code == 400
+
+    # 3. Create drawings with all 5 tools across page 1 & page 2
+    strokes_spec = [
+        {"page_num": 1, "tool": "pen", "color": "red", "stroke_width": 0.0045, "opacity": 1.0, "points": [[0.1, 0.2], [0.25, 0.22], [0.4, 0.3]]},
+        {"page_num": 1, "tool": "highlighter", "color": "yellow", "stroke_width": 0.022, "opacity": 0.38, "points": [[0.12, 0.45], [0.55, 0.45]]},
+        {"page_num": 1, "tool": "line", "color": "#6366f1", "stroke_width": 0.005, "opacity": 1.0, "points": [[0.2, 0.6], [0.7, 0.6]]},
+        {"page_num": 1, "tool": "rect", "color": "teal", "stroke_width": 0.004, "opacity": 1.0, "points": [[0.15, 0.65], [0.45, 0.8]]},
+        {"page_num": 2, "tool": "ellipse", "color": "orange", "stroke_width": 0.006, "opacity": 0.9, "points": [[0.3, 0.3], [0.6, 0.5]]},
+    ]
+    created_ids = []
+    for spec in strokes_spec:
+        res = c.post(f"/api/reader/documents/{doc_id}/drawings", json=spec)
+        assert res.status_code == 200, res.text
+        assert "no-store" in res.headers.get("cache-control", "")
+        body = res.json()
+        assert body["doc_id"] == doc_id
+        assert body["tool"] == spec["tool"]
+        assert body["color"] == spec["color"].lower()
+        assert body["points"] == spec["points"]
+        created_ids.append(body["id"])
+
+    # Verify document metadata exposes drawings_count
+    doc_detail = c.get(f"/api/reader/documents/{doc_id}").json()
+    assert doc_detail["drawings_count"] == 5
+
+    # Verify GET all & page-filtered
+    g_all = c.get(f"/api/reader/documents/{doc_id}/drawings")
+    assert g_all.status_code == 200
+    assert "no-store" in g_all.headers.get("cache-control", "")
+    assert g_all.json()["total"] == 5
+    assert [x["id"] for x in g_all.json()["items"]] == created_ids
+
+    g_p2 = c.get(f"/api/reader/documents/{doc_id}/drawings?page_num=2")
+    assert g_p2.status_code == 200
+    assert g_p2.json()["total"] == 1
+    assert g_p2.json()["items"][0]["tool"] == "ellipse"
+
+    # 4. Validation rejections (HTTP 400)
+    bad_payloads = [
+        {"page_num": 1, "tool": "spray", "color": "red", "stroke_width": 0.004, "opacity": 1.0, "points": [[0.1, 0.1]]},
+        {"page_num": 1, "tool": "pen", "color": "notacolor", "stroke_width": 0.004, "opacity": 1.0, "points": [[0.1, 0.1]]},
+        {"page_num": 1, "tool": "pen", "color": "red", "stroke_width": 0.004, "opacity": 1.0, "points": []},
+        {"page_num": 1, "tool": "pen", "color": "red", "stroke_width": 0.004, "opacity": 1.0, "points": [[1.2, 0.5]]},
+        {"page_num": 1, "tool": "pen", "color": "red", "stroke_width": 0.004, "opacity": 1.0, "points": [[-0.01, 0.5]]},
+        {"page_num": 1, "tool": "line", "color": "red", "stroke_width": 0.004, "opacity": 1.0, "points": [[0.2, 0.2]]},
+        {"page_num": 1, "tool": "pen", "color": "red", "stroke_width": 0.2, "opacity": 1.0, "points": [[0.2, 0.2]]},
+        {"page_num": 1, "tool": "pen", "color": "red", "stroke_width": 0.004, "opacity": 0.02, "points": [[0.2, 0.2]]},
+    ]
+    for bad in bad_payloads:
+        assert c.post(f"/api/reader/documents/{doc_id}/drawings", json=bad).status_code == 400
+
+    # 5. Single stroke delete (Eraser / Undo) + single-page clear (?page_num=1)
+    del_one = c.delete(f"/api/reader/drawings/{created_ids[0]}")
+    assert del_one.status_code == 200
+    assert "no-store" in del_one.headers.get("cache-control", "")
+    assert del_one.json()["deleted"] is True
+    assert c.delete(f"/api/reader/drawings/{created_ids[0]}").status_code == 404
+
+    clear_p1 = c.delete(f"/api/reader/documents/{doc_id}/drawings?page_num=1")
+    assert clear_p1.status_code == 200
+    assert "no-store" in clear_p1.headers.get("cache-control", "")
+    assert clear_p1.json()["deleted"] == 3  # 4 created on page 1 minus 1 already deleted
+    rem = c.get(f"/api/reader/documents/{doc_id}/drawings").json()
+    assert rem["total"] == 1
+    assert rem["items"][0]["page_num"] == 2
+
+    # 6. Deleting document cascade-deletes reader_drawings & reader_highlights
+    assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200
+    with get_db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM reader_drawings WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM reader_highlights WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 0
+    assert c.get(f"/api/reader/documents/{doc_id}/drawings").status_code == 404
+    assert len(rs.ALLOWED_HIGHLIGHT_COLORS) == 15
+
+
+def test_reader_html_drawing_layer_and_15_colors_ui(client):
+    c, _ = client
+    res = c.get("/reader/")
+    assert res.status_code == 200
+    html = res.text
+
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert len(scripts) >= 1
+    for i, s in enumerate(scripts):
+        proc = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert proc.returncode == 0, f"reader.html script #{i} syntax error:\n{proc.stderr}"
+
+    for tok in (
+        "READER_COLORS",
+        "#fde047",
+        "#4ade80",
+        "#f472b6",
+        "#38bdf8",
+        "#fb923c",
+        "#ef4444",
+        "#a855f7",
+        "#14b8a6",
+        "#a3e635",
+        "#6366f1",
+        "#f59e0b",
+        "#fb7185",
+        "#22d3ee",
+        "#a16207",
+        "#1f2937",
+        "🎨 15 لون",
+        "btn-toggle-draw-mode",
+        "draw-mini-bar",
+        'data-draw-tool="pen"',
+        'data-draw-tool="highlighter"',
+        'data-draw-tool="line"',
+        'data-draw-tool="rect"',
+        'data-draw-tool="ellipse"',
+        'data-draw-tool="eraser"',
+        'data-draw-width="thin"',
+        'data-draw-width="medium"',
+        'data-draw-width="thick"',
+        "btn-draw-undo",
+        "btn-draw-visibility",
+        "btn-draw-clear-page",
+        "btn-draw-clear-confirm",
+        "renderPdfPageDrawings",
+        "undoLastDrawing",
+        "mix-blend-mode: multiply",
+        "stroke-linecap",
+        "stroke-linejoin",
+        "draw-layer",
+        "body:not(.draw-mode-active) .pdfViewer .page .draw-layer *",
+    ):
+        assert tok in html, f"Missing expected drawing/palette token: {tok}"

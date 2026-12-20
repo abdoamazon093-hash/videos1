@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -33,13 +33,17 @@ from app.services.reader_service import (
     ALLOWED_READER_EXTENSIONS,
     MAX_READER_UPLOAD_BYTES,
     UPLOAD_CHUNK_BYTES,
+    clear_reader_page_drawings,
+    create_reader_drawing,
     create_reader_highlight,
     delete_reader_document,
+    delete_reader_drawing,
     delete_reader_highlight,
     get_reader_document,
     get_reader_document_file,
     get_reader_files_dir,
     list_reader_documents,
+    list_reader_drawings,
     list_reader_highlights,
     save_uploaded_reader_document,
     search_reader_document,
@@ -72,6 +76,15 @@ class ReaderHighlightCreateRequest(BaseModel):
 class ReaderHighlightUpdateRequest(BaseModel):
     color: Optional[str] = None
     note: Optional[str] = Field(default=None, max_length=1000)
+
+
+class ReaderDrawingCreateRequest(BaseModel):
+    page_num: int = Field(default=1, ge=1)
+    tool: str = Field(..., min_length=1, max_length=32)
+    color: str = Field(..., min_length=1, max_length=24)
+    stroke_width: float = Field(default=0.004)
+    opacity: float = Field(default=1.0)
+    points: Any
 
 
 class ReaderPassageTranslateRequest(BaseModel):
@@ -283,6 +296,67 @@ def delete_reader_highlight_endpoint(highlight_id: int):
     if not delete_reader_highlight(highlight_id):
         raise HTTPException(status_code=404, detail="التظليل غير موجود.")
     return {"deleted": True, "id": highlight_id}
+
+
+@router.get("/documents/{doc_id}/drawings")
+def list_reader_drawings_endpoint(
+    doc_id: int,
+    response: Response,
+    page_num: Optional[int] = Query(default=None, ge=1),
+):
+    response.headers["Cache-Control"] = "no-store"
+    items = list_reader_drawings(doc_id, page_num=page_num)
+    if items is None:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return {"doc_id": doc_id, "items": items, "total": len(items)}
+
+
+@router.post("/documents/{doc_id}/drawings")
+def create_reader_drawing_endpoint(
+    doc_id: int,
+    req: ReaderDrawingCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        created = create_reader_drawing(
+            doc_id=doc_id,
+            page_num=req.page_num,
+            tool=req.tool,
+            color=req.color,
+            stroke_width=req.stroke_width,
+            opacity=req.opacity,
+            points=req.points,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not created:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return created
+
+
+@router.delete("/drawings/{drawing_id}")
+def delete_reader_drawing_endpoint(drawing_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_reader_drawing(drawing_id):
+        raise HTTPException(status_code=404, detail="الرسم غير موجود.")
+    return {"deleted": True, "id": drawing_id}
+
+
+@router.delete("/documents/{doc_id}/drawings")
+def clear_reader_page_drawings_endpoint(
+    doc_id: int,
+    response: Response,
+    page_num: int = Query(..., ge=1),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        deleted_count = clear_reader_page_drawings(doc_id, page_num=page_num)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if deleted_count is None:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return {"deleted": deleted_count, "doc_id": doc_id, "page_num": page_num}
 
 
 @router.post("/translate-passage")

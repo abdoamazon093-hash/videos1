@@ -664,6 +664,24 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
     )
     conn.execute(
         """
+        CREATE TABLE IF NOT EXISTS reader_drawings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id INTEGER NOT NULL,
+            page_num INTEGER NOT NULL DEFAULT 1,
+            tool TEXT NOT NULL,
+            color TEXT NOT NULL,
+            stroke_width REAL NOT NULL DEFAULT 0.004,
+            opacity REAL NOT NULL DEFAULT 1.0,
+            points_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_drawings_doc_page ON reader_drawings(doc_id, page_num)"
+    )
+    conn.execute(
+        """
         CREATE TABLE IF NOT EXISTS reader_passage_translations (
             passage_hash TEXT PRIMARY KEY,
             text_de TEXT NOT NULL,

@@ -7,6 +7,7 @@ import hashlib
 import html
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -37,7 +38,26 @@ logger = logging.getLogger("reader_service")
 MAX_READER_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB
 UPLOAD_CHUNK_BYTES = 1024 * 1024  # 1 MB streaming chunks
 ALLOWED_READER_EXTENSIONS = {".pdf", ".docx"}
-ALLOWED_HIGHLIGHT_COLORS = {"yellow", "green", "pink", "blue"}
+READER_COLOR_PALETTE: Dict[str, str] = {
+    "yellow": "#fde047",
+    "green": "#4ade80",
+    "pink": "#f472b6",
+    "blue": "#38bdf8",
+    "orange": "#fb923c",
+    "red": "#ef4444",
+    "purple": "#a855f7",
+    "teal": "#14b8a6",
+    "lime": "#a3e635",
+    "indigo": "#6366f1",
+    "amber": "#f59e0b",
+    "coral": "#fb7185",
+    "cyan": "#22d3ee",
+    "brown": "#a16207",
+    "black": "#1f2937",
+}
+ALLOWED_HIGHLIGHT_COLORS = frozenset(READER_COLOR_PALETTE.keys())
+ALLOWED_DRAWING_TOOLS = frozenset({"pen", "highlighter", "line", "rect", "ellipse"})
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 ALLOWED_INK_MODES = {"original", "ink_dark", "ink_strong"}
 ALLOWED_VIEW_MODES = {"original", "clean"}
 MAX_PASSAGE_CHARS = 2000
@@ -285,12 +305,46 @@ def _row_to_doc_dict(row: Any, include_html: bool = False) -> Dict[str, Any]:
         "warm_paper": int(row["warm_paper"] or 0) if "warm_paper" in keys else 0,
         "view_mode": view_mode,
         "highlights_count": int(row["highlights_count"]) if "highlights_count" in keys else 0,
+        "drawings_count": int(row["drawings_count"]) if "drawings_count" in keys else 0,
         "created_at": str(row["created_at"]),
         "updated_at": str(row["updated_at"]),
     }
     if include_html:
         item["html_content"] = str(row["html_content"] or "")
     return item
+
+
+def _validate_reader_color(color: Optional[str], default: Optional[str] = None) -> str:
+    """Validates one of the 15 named palette keys or a #RRGGBB hex string."""
+    raw = (color or "").strip().lower()
+    if not raw:
+        if default is not None:
+            return default
+        raise ValueError("يرجى تحديد لون صالح.")
+    if raw in ALLOWED_HIGHLIGHT_COLORS or _HEX_COLOR_RE.match(raw):
+        return raw
+    raise ValueError("اللون غير مدعوم. اختر أحد الألوان الـ 15 المتاحة أو صيغة #RRGGBB.")
+
+
+def _row_to_drawing_dict(row: Any) -> Dict[str, Any]:
+    raw_points = str(row["points_json"] or "[]")
+    try:
+        parsed_points = json.loads(raw_points)
+        if not isinstance(parsed_points, list):
+            parsed_points = []
+    except Exception:
+        parsed_points = []
+    return {
+        "id": int(row["id"]),
+        "doc_id": int(row["doc_id"]),
+        "page_num": int(row["page_num"]),
+        "tool": str(row["tool"]),
+        "color": str(row["color"]),
+        "stroke_width": float(row["stroke_width"]),
+        "opacity": float(row["opacity"]),
+        "points": parsed_points,
+        "created_at": str(row["created_at"]),
+    }
 
 
 def _row_to_highlight_dict(row: Any) -> Dict[str, Any]:
@@ -366,7 +420,7 @@ def save_uploaded_reader_document(
             doc_id = int(cur.lastrowid)
             row = conn.execute(
                 """
-                SELECT d.*, 0 AS highlights_count
+                SELECT d.*, 0 AS highlights_count, 0 AS drawings_count
                 FROM reader_documents d
                 WHERE d.id = ?
                 """,
@@ -389,10 +443,9 @@ def list_reader_documents() -> List[Dict[str, Any]]:
                 d.file_size_bytes, d.page_count, d.last_page, d.last_zoom,
                 d.clarity_boost, d.ink_mode, d.warm_paper, d.view_mode,
                 d.created_at, d.updated_at,
-                COUNT(h.id) AS highlights_count
+                (SELECT COUNT(*) FROM reader_highlights h WHERE h.doc_id = d.id) AS highlights_count,
+                (SELECT COUNT(*) FROM reader_drawings dr WHERE dr.doc_id = d.id) AS drawings_count
             FROM reader_documents d
-            LEFT JOIN reader_highlights h ON h.doc_id = d.id
-            GROUP BY d.id
             ORDER BY d.updated_at DESC, d.id DESC
             """
         ).fetchall()
@@ -405,7 +458,10 @@ def get_reader_document(doc_id: int) -> Optional[Dict[str, Any]]:
         _ensure_reader_tables(conn)
         row = conn.execute(
             """
-            SELECT d.*, (SELECT COUNT(*) FROM reader_highlights h WHERE h.doc_id = d.id) AS highlights_count
+            SELECT
+                d.*,
+                (SELECT COUNT(*) FROM reader_highlights h WHERE h.doc_id = d.id) AS highlights_count,
+                (SELECT COUNT(*) FROM reader_drawings dr WHERE dr.doc_id = d.id) AS drawings_count
             FROM reader_documents d
             WHERE d.id = ?
             """,
@@ -665,6 +721,7 @@ def delete_reader_document(doc_id: int) -> bool:
         conn.execute("DELETE FROM reader_lesen_analyses WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_answer_keys WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_ocr_pages WHERE doc_id = ?", (doc_id,))
+        conn.execute("DELETE FROM reader_drawings WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_highlights WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_documents WHERE id = ?", (doc_id,))
     if stored_filename:
@@ -721,9 +778,7 @@ def create_reader_highlight(
     rects_json: Any,
     note: str = "",
 ) -> Optional[Dict[str, Any]]:
-    clean_color = (color or "yellow").strip().lower()
-    if clean_color not in ALLOWED_HIGHLIGHT_COLORS:
-        raise ValueError("لون التظليل غير مدعوم. الألوان المتاحة: yellow, green, pink, blue")
+    clean_color = _validate_reader_color(color, default="yellow")
     clean_text = " ".join((selected_text or "").split()).strip()
     if not clean_text:
         raise ValueError("النص المحدد للتظليل فارغ.")
@@ -772,9 +827,7 @@ def update_reader_highlight(
     updates: List[str] = []
     params: List[Any] = []
     if color is not None:
-        clean_color = color.strip().lower()
-        if clean_color not in ALLOWED_HIGHLIGHT_COLORS:
-            raise ValueError("لون التظليل غير مدعوم. الألوان المتاحة: yellow, green, pink, blue")
+        clean_color = _validate_reader_color(color)
         updates.append("color = ?")
         params.append(clean_color)
     if note is not None:
@@ -807,6 +860,167 @@ def delete_reader_highlight(highlight_id: int) -> bool:
         _ensure_reader_tables(conn)
         cur = conn.execute("DELETE FROM reader_highlights WHERE id = ?", (highlight_id,))
         return cur.rowcount > 0
+
+
+def _validate_and_normalize_drawing_points(tool: str, points: Any) -> List[List[float]]:
+    """Validates non-empty normalized [x, y] pairs in [0.0, 1.0] for drawing strokes/shapes."""
+    parsed = points
+    if isinstance(points, str):
+        try:
+            parsed = json.loads(points.strip())
+        except Exception as exc:
+            raise ValueError("صيغة نقاط الرسم غير صالحة.") from exc
+    if not isinstance(parsed, list) or len(parsed) == 0:
+        raise ValueError("يجب أن يحتوي الرسم على نقاط إحداثية غير فارغة.")
+    if len(parsed) > 20000:
+        raise ValueError("عدد نقاط الرسم يتجاوز الحد المسموح.")
+    if tool in ("line", "rect", "ellipse") and len(parsed) != 2:
+        raise ValueError("الأشكال الهندسية تتطلب نقطتين [بداية، نهاية].")
+
+    normalized: List[List[float]] = []
+    for pt in parsed:
+        if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+            raise ValueError("كل نقطة يجب أن تكون بصيغة [x, y].")
+        raw_x, raw_y = pt[0], pt[1]
+        if isinstance(raw_x, bool) or isinstance(raw_y, bool):
+            raise ValueError("إحداثيات النقاط يجب أن تكون أرقاماً.")
+        try:
+            fx = float(raw_x)
+            fy = float(raw_y)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("إحداثيات النقاط يجب أن تكون أرقاماً صالحة.") from exc
+        if not (math.isfinite(fx) and math.isfinite(fy)):
+            raise ValueError("إحداثيات النقاط غير صالحة.")
+        if fx < 0.0 or fx > 1.0 or fy < 0.0 or fy > 1.0:
+            raise ValueError("إحداثيات الرسم يجب أن تكون مطبّعة بين 0.0 و 1.0.")
+        normalized.append([round(fx, 5), round(fy, 5)])
+    return normalized
+
+
+def list_reader_drawings(doc_id: int, page_num: Optional[int] = None) -> Optional[List[Dict[str, Any]]]:
+    """Lists saved vector drawings for a document ordered by id ASC, optionally filtered by page_num."""
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        exists = conn.execute("SELECT 1 FROM reader_documents WHERE id = ?", (doc_id,)).fetchone()
+        if not exists:
+            return None
+        if page_num is not None:
+            rows = conn.execute(
+                """
+                SELECT id, doc_id, page_num, tool, color, stroke_width, opacity, points_json, created_at
+                FROM reader_drawings
+                WHERE doc_id = ? AND page_num = ?
+                ORDER BY id ASC
+                """,
+                (doc_id, int(page_num)),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT id, doc_id, page_num, tool, color, stroke_width, opacity, points_json, created_at
+                FROM reader_drawings
+                WHERE doc_id = ?
+                ORDER BY id ASC
+                """,
+                (doc_id,),
+            ).fetchall()
+        return [_row_to_drawing_dict(r) for r in rows]
+
+
+def create_reader_drawing(
+    doc_id: int,
+    page_num: int,
+    tool: str,
+    color: str,
+    stroke_width: float = 0.004,
+    opacity: float = 1.0,
+    points: Any = None,
+) -> Optional[Dict[str, Any]]:
+    """Validates and inserts a zoom-safe vector drawing stroke or shape into SQLite."""
+    clean_tool = (tool or "").strip().lower()
+    if clean_tool not in ALLOWED_DRAWING_TOOLS:
+        raise ValueError("أداة الرسم غير صالحة. الأدوات المتاحة: pen, highlighter, line, rect, ellipse")
+
+    clean_color = _validate_reader_color(color)
+
+    if isinstance(stroke_width, bool):
+        raise ValueError("سمك الخط غير صالح.")
+    try:
+        sw = float(stroke_width)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("سمك الخط غير صالح.") from exc
+    if not math.isfinite(sw) or sw < 0.001 or sw > 0.08:
+        raise ValueError("سمك الخط يجب أن يكون بين 0.001 و 0.08.")
+
+    if isinstance(opacity, bool):
+        raise ValueError("شفافية الرسم غير صالحة.")
+    try:
+        op = float(opacity)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("شفافية الرسم غير صالحة.") from exc
+    if not math.isfinite(op) or op < 0.1 or op > 1.0:
+        raise ValueError("شفافية الرسم يجب أن تكون بين 0.1 و 1.0.")
+
+    if int(page_num or 0) < 1:
+        raise ValueError("رقم الصفحة غير صالح.")
+
+    norm_points = _validate_and_normalize_drawing_points(clean_tool, points)
+    points_json = json.dumps(norm_points, separators=(",", ":"))
+    now = _utc_now_iso()
+
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        doc = conn.execute(
+            "SELECT id, page_count FROM reader_documents WHERE id = ?",
+            (doc_id,),
+        ).fetchone()
+        if not doc:
+            return None
+        safe_page = max(1, min(max(1, int(doc["page_count"])), int(page_num)))
+        cur = conn.execute(
+            """
+            INSERT INTO reader_drawings (
+                doc_id, page_num, tool, color, stroke_width, opacity, points_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (doc_id, safe_page, clean_tool, clean_color, round(sw, 5), round(op, 4), points_json, now),
+        )
+        drawing_id = int(cur.lastrowid)
+        conn.execute(
+            "UPDATE reader_documents SET updated_at = ? WHERE id = ?",
+            (now, doc_id),
+        )
+        row = conn.execute(
+            """
+            SELECT id, doc_id, page_num, tool, color, stroke_width, opacity, points_json, created_at
+            FROM reader_drawings
+            WHERE id = ?
+            """,
+            (drawing_id,),
+        ).fetchone()
+        return _row_to_drawing_dict(row)
+
+
+def delete_reader_drawing(drawing_id: int) -> bool:
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        cur = conn.execute("DELETE FROM reader_drawings WHERE id = ?", (drawing_id,))
+        return cur.rowcount > 0
+
+
+def clear_reader_page_drawings(doc_id: int, page_num: int) -> Optional[int]:
+    if int(page_num or 0) < 1:
+        raise ValueError("رقم الصفحة غير صالح.")
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        exists = conn.execute("SELECT 1 FROM reader_documents WHERE id = ?", (doc_id,)).fetchone()
+        if not exists:
+            return None
+        cur = conn.execute(
+            "DELETE FROM reader_drawings WHERE doc_id = ? AND page_num = ?",
+            (doc_id, int(page_num)),
+        )
+        return int(cur.rowcount)
 
 
 def _get_cached_passage_translation(passage_hash: str) -> Optional[Dict[str, str]]:
