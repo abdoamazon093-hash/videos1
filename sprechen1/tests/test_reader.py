@@ -972,6 +972,7 @@ def test_reader_lesen_coach_json_bridge_answer_key_and_ui(client, monkeypatch):
     assert 'الإجابة الرسمية = "b"' in pr["prompt_text"]
     assert "=== صفحة 1 ===" in pr["prompt_text"]
     assert "=== صفحة 2 ===" in pr["prompt_text"]
+    assert "2 إلى 7 كلمات" in pr["prompt_text"]
 
     # Reject invalid page span (> 4 pages or beyond page_count) with HTTP 400
     bad_range = c.post(
@@ -1335,13 +1336,35 @@ def test_reader_html_drawing_layer_and_15_colors_ui(client):
         "applyExamHighlightIsolation",
         "exam-hl-isolating",
         "exam-hl-isolated",
-        "opacity: 0.35",
-        "rgba(74, 222, 128, 0.24)",
-        "rgba(56, 189, 248, 0.24)",
+        "opacity: 0.30",
+        "rgba(34, 197, 94, 0.24)",
+        "rgba(250, 204, 21, 0.32)",
         "rgba(248, 113, 113, 0.24)",
         "position: sticky",
         "btn-close-lesen",
         "btn-lesen-clear-json",
+        "notes-layer",
+        "notes-arrows-svg",
+        "btn-quick-callout",
+        'data-note-tool="callout"',
+        'data-note-tool="text"',
+        "btn-notes-visibility",
+        "data-pop-toggle-word-note",
+        "data-pop-word-note-input",
+        "data-pop-word-note-save",
+        "buildArrowSvgGroupForNote",
+        "updatePageNote",
+        "lk-green",
+        "lk-yellow",
+        "lk-red",
+        "lk-purple-pill",
+        "lesen-details-box",
+        "تفاصيل ▾",
+        "showExamHighlights = false",
+        "👁 إظهار الحلول",
+        "✗ غلطت فيه",
+        "btn-lesen-filter-mistakes",
+        "lesen-mistakes/toggle",
     ):
         assert tok in html, f"Missing expected slim-toolbar/highlight token: {tok}"
 
@@ -1356,3 +1379,225 @@ def test_reader_html_drawing_layer_and_15_colors_ui(client):
     assert header_html.count('class="unified-color-btn"') == 1
     assert header_html.count(">تحديد<") == 1
     assert "z-index: 100;" in html
+
+
+def test_reader_notes_crud_validation_and_cascade_delete(client):
+    from app.db import get_db
+
+    c, _ = client
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Notes Test Buch"},
+        files={"file": ("notes_test.pdf", _build_valid_pdf_bytes(num_pages=3), "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    # 1. Create all 3 note types: callout, text, word_note
+    payloads = [
+        {
+            "page_num": 1,
+            "note_type": "callout",
+            "anchor_x": 0.42,
+            "anchor_y": 0.31,
+            "box_x": 0.05,
+            "box_y": 0.28,
+            "color": "amber",
+            "word_text": "",
+            "body": "ملحوظة مهمة بالـ سهم هنا",
+        },
+        {
+            "page_num": 1,
+            "note_type": "text",
+            "anchor_x": 0.72,
+            "anchor_y": 0.55,
+            "box_x": 0.72,
+            "box_y": 0.55,
+            "color": "#4ade80",
+            "word_text": "",
+            "body": "Freie Notiz auf Seite 1",
+        },
+        {
+            "page_num": 2,
+            "note_type": "word_note",
+            "anchor_x": 0.33,
+            "anchor_y": 0.62,
+            "box_x": 0.015,
+            "box_y": 0.62,
+            "color": "purple",
+            "word_text": "Verantwortung",
+            "body": "معناها هنا المسؤولية الاجتماعية",
+        },
+    ]
+    created_ids = []
+    for p in payloads:
+        res = c.post(f"/api/reader/documents/{doc_id}/notes", json=p)
+        assert res.status_code == 200, res.text
+        assert "no-store" in res.headers.get("cache-control", "")
+        row = res.json()
+        assert row["doc_id"] == doc_id
+        assert row["note_type"] == p["note_type"]
+        assert row["anchor_x"] == pytest.approx(p["anchor_x"])
+        assert row["box_x"] == pytest.approx(p["box_x"])
+        assert row["color"] == p["color"].lower()
+        assert row["word_text"] == p["word_text"]
+        assert row["body"] == p["body"]
+        created_ids.append(row["id"])
+
+    # 2. List all & filter by page_num (ordered by id ASC)
+    g_all = c.get(f"/api/reader/documents/{doc_id}/notes")
+    assert g_all.status_code == 200
+    assert "no-store" in g_all.headers.get("cache-control", "")
+    assert g_all.json()["total"] == 3
+    assert [n["id"] for n in g_all.json()["items"]] == created_ids
+
+    g_p2 = c.get(f"/api/reader/documents/{doc_id}/notes?page_num=2")
+    assert g_p2.status_code == 200
+    assert g_p2.json()["total"] == 1
+    assert g_p2.json()["items"][0]["word_text"] == "Verantwortung"
+
+    # 3. PATCH body, color, and dragged box coordinates
+    patched = c.patch(
+        f"/api/reader/notes/{created_ids[0]}",
+        json={"body": "تعديل الملحوظة", "color": "teal", "box_x": 0.88, "box_y": 0.44},
+    )
+    assert patched.status_code == 200
+    assert "no-store" in patched.headers.get("cache-control", "")
+    pdata = patched.json()
+    assert pdata["body"] == "تعديل الملحوظة"
+    assert pdata["color"] == "teal"
+    assert pdata["box_x"] == pytest.approx(0.88)
+    assert pdata["box_y"] == pytest.approx(0.44)
+    assert pdata["anchor_x"] == pytest.approx(0.42)
+
+    # 4. Validation errors (400 / 422 / 404)
+    assert c.post(
+        f"/api/reader/documents/{doc_id}/notes",
+        json={"page_num": 1, "note_type": "invalid", "anchor_x": 0.2, "anchor_y": 0.2, "box_x": 0.2, "box_y": 0.2, "body": "x"},
+    ).status_code == 400
+    assert c.post(
+        f"/api/reader/documents/{doc_id}/notes",
+        json={"page_num": 1, "note_type": "callout", "anchor_x": 1.4, "anchor_y": 0.2, "box_x": 0.2, "box_y": 0.2, "body": "x"},
+    ).status_code == 400
+    assert c.post(
+        f"/api/reader/documents/{doc_id}/notes",
+        json={"page_num": 1, "note_type": "callout", "anchor_x": 0.2, "anchor_y": 0.2, "box_x": 0.2, "box_y": 0.2, "color": "badcolor", "body": "x"},
+    ).status_code == 400
+    assert c.post(
+        f"/api/reader/documents/{doc_id}/notes",
+        json={"page_num": 1, "note_type": "callout", "anchor_x": 0.2, "anchor_y": 0.2, "box_x": 0.2, "box_y": 0.2, "body": "   "},
+    ).status_code == 400
+    assert c.patch(f"/api/reader/notes/{created_ids[0]}", json={"body": "  "}).status_code == 400
+    assert c.patch(f"/api/reader/notes/{created_ids[0]}", json={"box_x": -0.1}).status_code == 400
+    assert c.patch("/api/reader/notes/999999", json={"body": "hi"}).status_code == 404
+
+    # 5. Delete single note & cascade delete remaining notes with document
+    del_one = c.delete(f"/api/reader/notes/{created_ids[1]}")
+    assert del_one.status_code == 200
+    assert "no-store" in del_one.headers.get("cache-control", "")
+    assert c.delete(f"/api/reader/notes/{created_ids[1]}").status_code == 404
+    assert c.get(f"/api/reader/documents/{doc_id}/notes").json()["total"] == 2
+
+    assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200
+    assert c.get(f"/api/reader/documents/{doc_id}/notes").status_code == 404
+    with get_db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM reader_notes WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 0
+
+
+def test_reader_lesen_mistakes_toggle_list_and_cascade(client):
+    from app.db import get_db
+
+    c, _ = client
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Mistakes Tracker Buch"},
+        files={"file": ("mistakes.pdf", _build_digital_b2_exam_pdf_bytes(), "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    sample_json = json.dumps({
+        "schema_version": "lesen_bridge_v1",
+        "modelltest_num": 2,
+        "teil_num": 1,
+        "teil_strategy": {"summary_ar": "خطة", "guaranteed_methods": ["طريقة"], "medium_methods": [], "common_traps": []},
+        "items": [
+            {
+                "q_num": 1,
+                "answer": "b",
+                "reliability_tier": "guaranteed",
+                "question_key_quote": "wegen der Heizkosten",
+                "question_key_page": 1,
+                "evidence_quote": "ins geheizte Buero zurueck",
+                "evidence_page": 2,
+                "trap_quote": "nur eine kurze Phase",
+                "trap_page": 2,
+                "why_correct_ar": "عشان رجعت المكتب.",
+                "distractor_trap_ar": "فترة قصيرة فخ.",
+                "reusable_trick_ar": "السبب المادي",
+            },
+            {
+                "q_num": 2,
+                "answer": "a",
+                "reliability_tier": "medium",
+                "question_key_quote": "Homeoffice im Winter",
+                "question_key_page": 1,
+                "evidence_quote": "zu Hause gefroren",
+                "evidence_page": 2,
+                "why_correct_ar": "كانت سقعانة في البيت.",
+                "distractor_trap_ar": "",
+                "reusable_trick_ar": "راقب النتيجة",
+            },
+        ],
+    })
+    imp = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={"teil_num": 1, "page_start": 1, "page_end": 2, "modelltest_num": 2, "raw_json": sample_json},
+    )
+    assert imp.status_code == 200
+    analysis_id = imp.json()["id"]
+
+    # Initially 0 mistakes
+    g0 = c.get(f"/api/reader/documents/{doc_id}/lesen-mistakes")
+    assert g0.status_code == 200
+    assert "no-store" in g0.headers.get("cache-control", "")
+    assert g0.json()["total"] == 0
+
+    # Toggle q1 ON, q2 ON
+    t1 = c.post(f"/api/reader/documents/{doc_id}/lesen-mistakes/toggle", json={"analysis_id": analysis_id, "q_num": 1})
+    assert t1.status_code == 200
+    assert "no-store" in t1.headers.get("cache-control", "")
+    assert t1.json()["marked"] is True
+    assert t1.json()["total_mistakes"] == 1
+
+    t2 = c.post(f"/api/reader/documents/{doc_id}/lesen-mistakes/toggle", json={"analysis_id": analysis_id, "q_num": 2})
+    assert t2.status_code == 200
+    assert t2.json()["marked"] is True
+    assert t2.json()["total_mistakes"] == 2
+
+    g1 = c.get(f"/api/reader/documents/{doc_id}/lesen-mistakes")
+    assert g1.status_code == 200
+    assert g1.json()["total"] == 2
+    assert [(x["q_num"], x["modelltest_num"], x["teil_num"]) for x in g1.json()["items"]] == [(1, 2, 1), (2, 2, 1)]
+
+    # Toggle q1 OFF
+    t1_off = c.post(f"/api/reader/documents/{doc_id}/lesen-mistakes/toggle", json={"analysis_id": analysis_id, "q_num": 1})
+    assert t1_off.status_code == 200
+    assert t1_off.json()["marked"] is False
+    assert t1_off.json()["total_mistakes"] == 1
+
+    # Deleting analysis cascade-deletes its mistakes
+    assert c.delete(f"/api/reader/lesen-analyses/{analysis_id}").status_code == 200
+    assert c.get(f"/api/reader/documents/{doc_id}/lesen-mistakes").json()["total"] == 0
+
+    # Re-import, mark q1, then delete document -> cascade-deletes reader_lesen_mistakes
+    imp2 = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={"teil_num": 1, "page_start": 1, "page_end": 2, "modelltest_num": 2, "raw_json": sample_json},
+    )
+    assert imp2.status_code == 200
+    aid2 = imp2.json()["id"]
+    assert c.post(f"/api/reader/documents/{doc_id}/lesen-mistakes/toggle", json={"analysis_id": aid2, "q_num": 1}).json()["marked"] is True
+    assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200
+    with get_db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM reader_lesen_mistakes WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 0

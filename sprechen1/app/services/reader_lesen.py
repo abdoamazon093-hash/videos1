@@ -545,36 +545,37 @@ def build_lesen_prompt(
                 "q_num": 1,
                 "answer": "b",
                 "reliability_tier": "guaranteed",
-                "question_key_quote": "عبارة ألمانية قصيرة حرفية من السؤال (3 إلى 9 كلمات بدون حذف)",
+                "question_key_quote": "عبارة ألمانية مركّزة جداً وحرفية من السؤال (2 إلى 7 كلمات حاسمة فقط بدون ...)",
                 "question_key_page": page_start,
-                "evidence_quote": "عبارة ألمانية قصيرة حرفية من النص تثبت الحل (3 إلى 12 كلمة بدون ...)",
+                "evidence_quote": "عبارة ألمانية مركّزة جداً وحرفية من النص تثبت الحل (2 إلى 7 كلمات حاسمة فقط بدون ...)",
                 "evidence_page": page_end,
-                "trap_quote": "عبارة ألمانية حرفية تمثل الفخ أو المشتّت في النص (أو \"\" لو لا يوجد)",
+                "trap_quote": "عبارة الفخ الحرفية المركّزة من النص (2 إلى 7 كلمات أو \"\" لو لا يوجد)",
                 "trap_page": page_end,
                 "paraphrase_bridge": {
                     "question_de": "تعبير السؤال بالألماني",
                     "text_de": "المرادف أو الصياغة المكافئة في النص بالألماني",
-                    "relation_ar": "شرح الرابط اللغوي بالعربي البسيط",
+                    "relation_ar": "شرح الرابط اللغوي في جملة قصيرة جداً",
                 },
-                "why_correct_ar": "ليه الإجابة دي صح بالعامية المصرية الواضحة مع الاستشهاد بالعبارة الألمانية...",
-                "distractor_trap_ar": "ليه الاختيار الخاطئ فخ (أو فراغ لو غير منطبق)...",
-                "reusable_trick_ar": "قاعدة / تركة تتكرر في امتحان B2 وتقدر تطبقها في أسئلة تانية...",
+                "why_correct_ar": "سطر واحد مختصر ومركز بالعامية المصرية يوضح سبب الحل...",
+                "distractor_trap_ar": "سطر واحد مختصر يوضح الفخ (أو فراغ لو غير منطبق)...",
+                "reusable_trick_ar": "سطر واحد مختصر بالقاعدة المتكررة في B2...",
             }
         ],
     }
 
     prompt_text = (
         f"أنت خبير ومدرب امتحان معهد جوته الألماني (Goethe-Institut B2 Lesen Exam Coach).\n"
-        f"المطلوب تحليل عميق لـ: {meta['title']} ({mt_label}Teil {teil_num} — الصفحات {page_start} إلى {page_end}).\n\n"
+        f"المطلوب تحليل مركّز لـ: {meta['title']} ({mt_label}Teil {teil_num} — الصفحات {page_start} إلى {page_end}).\n\n"
         "قواعد التحليل واللغة:\n"
-        "1. اشرح كل نقطة بالعامية المصرية البسيطة والواضحة للمتعلم، مع كتابة المصطلحات والجمل الألمانية بحروفها الدقيقة.\n"
+        "1. اشرح كل نقطة بالعامية المصرية البسيطة والواضحة للمتعلم، مع كتابة المصطلحات الألمانية بحروفها الدقيقة.\n"
         "2. صنّف كل سؤال بدقة داخل `reliability_tier` إلى واحدة فقط من 3 فئات:\n"
         "   - \"guaranteed\": مضمونة 90–100% (دليل قاطع وصريح).\n"
         "   - \"medium\": مساعدة نص ونص (استبعاد وتقريب أو سياق غير مباشر).\n"
         "   - \"trap_warning\": فخ شائع (يخدع بالكلمة المتكررة أو عكس المعنى).\n"
-        "3. الاقتباسات الألمانية (`question_key_quote`, `evidence_quote`, `trap_quote`) لازم تكون منسوخة **حرفياً بالنص** (Verbatim) من صفحة الامتحان بدون أي اختصار أو علامات `...` وبطول مثالي 3 إلى 12 كلمة ليقوم البرنامج بتلوينها تلقائياً على صورة الكتاب.\n"
-        f"4. أرقام الصفحات (`question_key_page`, `evidence_page`, `trap_page`) يجب أن تكون أرقاماً صحيحة بين {page_start} و {page_end}.\n"
-        "5. أعد النتيجة حصراً في **كتلة كود JSON واحدة صالحة فقط** (` ```json ... ``` `) مطابقاً للـ Schema التالي حرفياً، بدون أي كلام خارج الكتلة:\n\n"
+        "3. الاقتباسات الألمانية (`question_key_quote`, `evidence_quote`, `trap_quote`) لازم تكون منسوخة **حرفياً بالنص** (Verbatim) بدون علامات `...` وبطول **مركّز جداً من 2 إلى 7 كلمات حاسمة فقط** (تجنب الجمل الطويلة متعددة السطور) ليقوم البرنامج بتلوين الكلمات المفتاحية بدقة على صفحة الكتاب.\n"
+        "4. اجعل `why_correct_ar` و `distractor_trap_ar` و `reusable_trick_ar` في **سطر واحد مختصر ومباشر** بدون إطالة أو حشو.\n"
+        f"5. أرقام الصفحات (`question_key_page`, `evidence_page`, `trap_page`) يجب أن تكون أرقاماً صحيحة بين {page_start} و {page_end}.\n"
+        "6. أعد النتيجة حصراً في **كتلة كود JSON واحدة صالحة فقط** (` ```json ... ``` `) مطابقاً للـ Schema التالي حرفياً، بدون أي كلام خارج الكتلة:\n\n"
         f"```json\n{json.dumps(schema_example, ensure_ascii=False, indent=2)}\n```\n\n"
         f"{key_section}\n\n"
         "### نص صفحات الامتحان:\n"
@@ -1130,8 +1131,98 @@ def list_lesen_analyses(doc_id: int) -> List[Dict[str, Any]]:
 def delete_lesen_analysis(analysis_id: int) -> bool:
     with get_db() as conn:
         _ensure_reader_tables(conn)
+        conn.execute("DELETE FROM reader_lesen_mistakes WHERE analysis_id = ?", (int(analysis_id),))
         cur = conn.execute("DELETE FROM reader_lesen_analyses WHERE id = ?", (int(analysis_id),))
         return cur.rowcount > 0
+
+
+def list_lesen_mistakes(doc_id: int) -> List[Dict[str, Any]]:
+    """Lists all bookmarked mistake questions across a document."""
+    meta = _get_doc_meta(doc_id)
+    if not meta:
+        raise KeyError("المستند غير موجود.")
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        rows = conn.execute(
+            """
+            SELECT
+                m.id, m.doc_id, m.analysis_id, m.q_num, m.created_at,
+                COALESCE(a.modelltest_num, 0) AS modelltest_num,
+                COALESCE(a.teil_num, 0) AS teil_num,
+                COALESCE(a.page_start, 1) AS page_start,
+                COALESCE(a.page_end, 1) AS page_end
+            FROM reader_lesen_mistakes m
+            LEFT JOIN reader_lesen_analyses a ON a.id = m.analysis_id
+            WHERE m.doc_id = ?
+            ORDER BY m.id ASC
+            """,
+            (doc_id,),
+        ).fetchall()
+    return [
+        {
+            "id": int(r["id"]),
+            "doc_id": int(r["doc_id"]),
+            "analysis_id": int(r["analysis_id"]),
+            "q_num": int(r["q_num"]),
+            "modelltest_num": int(r["modelltest_num"] or 0),
+            "teil_num": int(r["teil_num"] or 0),
+            "page_start": int(r["page_start"] or 1),
+            "page_end": int(r["page_end"] or 1),
+            "created_at": str(r["created_at"] or ""),
+        }
+        for r in rows
+    ]
+
+
+def toggle_lesen_mistake(doc_id: int, analysis_id: int, q_num: int) -> Dict[str, Any]:
+    """Toggles a question mistake bookmark in SQLite for quick mistake review."""
+    meta = _get_doc_meta(doc_id)
+    if not meta:
+        raise KeyError("المستند غير موجود.")
+    if int(q_num or 0) < 1:
+        raise ValueError("رقم السؤال غير صالح.")
+
+    now = _utc_now_iso()
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        ana = conn.execute(
+            "SELECT id FROM reader_lesen_analyses WHERE id = ? AND doc_id = ?",
+            (int(analysis_id), doc_id),
+        ).fetchone()
+        if not ana:
+            raise KeyError("تحليل الجزء غير موجود.")
+
+        existing = conn.execute(
+            """
+            SELECT id FROM reader_lesen_mistakes
+            WHERE doc_id = ? AND analysis_id = ? AND q_num = ?
+            """,
+            (doc_id, int(analysis_id), int(q_num)),
+        ).fetchone()
+        if existing:
+            conn.execute("DELETE FROM reader_lesen_mistakes WHERE id = ?", (int(existing["id"]),))
+            marked = False
+        else:
+            conn.execute(
+                """
+                INSERT INTO reader_lesen_mistakes (doc_id, analysis_id, q_num, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (doc_id, int(analysis_id), int(q_num), now),
+            )
+            marked = True
+
+        total = conn.execute(
+            "SELECT COUNT(*) FROM reader_lesen_mistakes WHERE doc_id = ?",
+            (doc_id,),
+        ).fetchone()[0]
+    return {
+        "doc_id": doc_id,
+        "analysis_id": int(analysis_id),
+        "q_num": int(q_num),
+        "marked": marked,
+        "total_mistakes": int(total),
+    }
 
 
 # ============================================================================

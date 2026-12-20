@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v80" in html
+    assert "v81" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v80"
+    assert client.get("/api/version").json()["current_tag"] == "v81"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v80"',
-        'data-src="/coach/?v=v80"',
-        'data-src="/sentences/?v=v80"',
-        'data-src="/audio-trimmer/?v=v80"',
-        'data-src="/reader/?v=v80"',
-        'data-src="/en/vocab/?v=v80"',
-        'data-src="/en/coach/?v=v80"',
+        'data-src="/vocab/?v=v81"',
+        'data-src="/coach/?v=v81"',
+        'data-src="/sentences/?v=v81"',
+        'data-src="/audio-trimmer/?v=v81"',
+        'data-src="/reader/?v=v81"',
+        'data-src="/en/vocab/?v=v81"',
+        'data-src="/en/coach/?v=v81"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v80"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v80"
+    assert launch_app.get_current_version() == "v81"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v81"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -540,14 +540,27 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
             ("POST", "/vocab/api/reader/documents/7/drawings", "/api/reader/documents/7/drawings"),
             ("DELETE", "/vocab/api/reader/drawings/99", "/api/reader/drawings/99"),
             ("DELETE", "/vocab/api/reader/documents/7/drawings?page_num=2", "/api/reader/documents/7/drawings"),
+            ("GET", "/vocab/api/reader/documents/7/notes", "/api/reader/documents/7/notes"),
+            ("GET", "/vocab/api/reader/documents/7/notes?page_num=2", "/api/reader/documents/7/notes"),
+            ("POST", "/vocab/api/reader/documents/7/notes", "/api/reader/documents/7/notes"),
+            ("PATCH", "/vocab/api/reader/notes/55", "/api/reader/notes/55"),
+            ("DELETE", "/vocab/api/reader/notes/55", "/api/reader/notes/55"),
+            ("GET", "/vocab/api/reader/documents/7/lesen-mistakes", "/api/reader/documents/7/lesen-mistakes"),
+            ("POST", "/vocab/api/reader/documents/7/lesen-mistakes/toggle", "/api/reader/documents/7/lesen-mistakes/toggle"),
             ("GET", "/api/reader/documents/7/drawings", "/api/reader/documents/7/drawings"),
             ("POST", "/api/reader/documents/7/drawings", "/api/reader/documents/7/drawings"),
             ("DELETE", "/api/reader/drawings/99", "/api/reader/drawings/99"),
+            ("GET", "/api/reader/documents/7/notes", "/api/reader/documents/7/notes"),
+            ("POST", "/api/reader/documents/7/notes", "/api/reader/documents/7/notes"),
+            ("PATCH", "/api/reader/notes/55", "/api/reader/notes/55"),
+            ("DELETE", "/api/reader/notes/55", "/api/reader/notes/55"),
+            ("GET", "/api/reader/documents/7/lesen-mistakes", "/api/reader/documents/7/lesen-mistakes"),
+            ("POST", "/api/reader/documents/7/lesen-mistakes/toggle", "/api/reader/documents/7/lesen-mistakes/toggle"),
             ("GET", "/api/reader/documents/7/pages/2/ocr", "/api/reader/documents/7/pages/2/ocr"),
             ("POST", "/api/reader/documents/7/ocr-batch", "/api/reader/documents/7/ocr-batch"),
             ("GET", "/api/reader/documents/7/search?q=Test", "/api/reader/documents/7/search"),
         ):
-            r_ocr = client.request(method, proxy_url, json={} if method == "POST" else None)
+            r_ocr = client.request(method, proxy_url, json={} if method in ("POST", "PATCH") else None)
             assert r_ocr.status_code == 200
             assert "no-store" in r_ocr.headers.get("cache-control", "")
             assert r_ocr.json()["path"] == expected_upstream
@@ -600,7 +613,24 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
         "draw-layer",
         "renderPdfPageDrawings",
         "undoLastDrawing",
+        "notes-layer",
+        "notes-arrows-svg",
+        "btn-quick-callout",
+        "btn-notes-visibility",
+        "data-pop-toggle-word-note",
+        "lk-green",
+        "lk-yellow",
+        "lk-red",
+        "lk-purple-pill",
+        "lesen-details-box",
+        "showExamHighlights = false",
+        "✗ غلطت فيه",
+        "btn-lesen-filter-mistakes",
+        "lesen-mistakes/toggle",
     ):
         assert tok in r_page.text
     assert "draw-mini-bar" not in r_page.text
+    portal_html = client.get("/").text
+    for tab_id in ("tab-btn-vocab", "tab-btn-coach", "tab-btn-sentences", "tab-btn-audio-trimmer", "tab-btn-reader"):
+        assert tab_id in portal_html
 

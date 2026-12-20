@@ -743,6 +743,40 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
         ON reader_lesen_analyses(doc_id, teil_num, page_start, page_end)
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_notes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id INTEGER NOT NULL,
+            page_num INTEGER NOT NULL DEFAULT 1,
+            note_type TEXT NOT NULL DEFAULT 'callout',
+            anchor_x REAL NOT NULL,
+            anchor_y REAL NOT NULL,
+            box_x REAL NOT NULL,
+            box_y REAL NOT NULL,
+            color TEXT NOT NULL DEFAULT 'amber',
+            word_text TEXT DEFAULT '',
+            body TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_notes_doc_page ON reader_notes(doc_id, page_num)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_lesen_mistakes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id INTEGER NOT NULL,
+            analysis_id INTEGER NOT NULL,
+            q_num INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(doc_id, analysis_id, q_num)
+        )
+        """
+    )
 
 
 if __name__ == "__main__":

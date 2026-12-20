@@ -57,6 +57,8 @@ READER_COLOR_PALETTE: Dict[str, str] = {
 }
 ALLOWED_HIGHLIGHT_COLORS = frozenset(READER_COLOR_PALETTE.keys())
 ALLOWED_DRAWING_TOOLS = frozenset({"pen", "highlighter", "line", "rect", "ellipse"})
+ALLOWED_NOTE_TYPES = frozenset({"callout", "text", "word_note"})
+MAX_NOTE_BODY_CHARS = 2000
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 ALLOWED_INK_MODES = {"original", "ink_dark", "ink_strong"}
 ALLOWED_VIEW_MODES = {"original", "clean"}
@@ -718,9 +720,11 @@ def delete_reader_document(doc_id: int) -> bool:
         if not row:
             return False
         stored_filename = str(row["stored_filename"] or "")
+        conn.execute("DELETE FROM reader_lesen_mistakes WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_lesen_analyses WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_answer_keys WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_ocr_pages WHERE doc_id = ?", (doc_id,))
+        conn.execute("DELETE FROM reader_notes WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_drawings WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_highlights WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_documents WHERE id = ?", (doc_id,))
@@ -1021,6 +1025,227 @@ def clear_reader_page_drawings(doc_id: int, page_num: int) -> Optional[int]:
             (doc_id, int(page_num)),
         )
         return int(cur.rowcount)
+
+
+def _validate_norm_coord(val: Any, label: str = "coordinate") -> float:
+    """Validates a finite float coordinate normalized to [0.0, 1.0]."""
+    if isinstance(val, bool):
+        raise ValueError(f"إحداثي غير صالح ({label}).")
+    try:
+        fval = float(val)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"إحداثي غير صالح ({label}).") from exc
+    if not math.isfinite(fval) or fval < 0.0 or fval > 1.0:
+        raise ValueError(f"الإحداثيات يجب أن تكون بين 0.0 و 1.0 ({label}).")
+    return round(fval, 5)
+
+
+def _row_to_note_dict(row: Any) -> Dict[str, Any]:
+    return {
+        "id": int(row["id"]),
+        "doc_id": int(row["doc_id"]),
+        "page_num": int(row["page_num"]),
+        "note_type": str(row["note_type"]),
+        "anchor_x": float(row["anchor_x"]),
+        "anchor_y": float(row["anchor_y"]),
+        "box_x": float(row["box_x"]),
+        "box_y": float(row["box_y"]),
+        "color": str(row["color"]),
+        "word_text": str(row["word_text"] or ""),
+        "body": str(row["body"] or ""),
+        "created_at": str(row["created_at"]),
+        "updated_at": str(row["updated_at"]),
+    }
+
+
+def list_reader_notes(doc_id: int, page_num: Optional[int] = None) -> Optional[List[Dict[str, Any]]]:
+    """Lists saved page notes & callouts for a document ordered by id ASC."""
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        exists = conn.execute("SELECT 1 FROM reader_documents WHERE id = ?", (doc_id,)).fetchone()
+        if not exists:
+            return None
+        if page_num is not None:
+            rows = conn.execute(
+                """
+                SELECT id, doc_id, page_num, note_type, anchor_x, anchor_y, box_x, box_y,
+                       color, word_text, body, created_at, updated_at
+                FROM reader_notes
+                WHERE doc_id = ? AND page_num = ?
+                ORDER BY id ASC
+                """,
+                (doc_id, int(page_num)),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT id, doc_id, page_num, note_type, anchor_x, anchor_y, box_x, box_y,
+                       color, word_text, body, created_at, updated_at
+                FROM reader_notes
+                WHERE doc_id = ?
+                ORDER BY id ASC
+                """,
+                (doc_id,),
+            ).fetchall()
+        return [_row_to_note_dict(r) for r in rows]
+
+
+def create_reader_note(
+    doc_id: int,
+    page_num: int,
+    note_type: str,
+    anchor_x: float,
+    anchor_y: float,
+    box_x: float,
+    box_y: float,
+    color: str = "amber",
+    word_text: str = "",
+    body: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Validates and inserts a zoom-safe page note or arrow callout into SQLite."""
+    clean_type = (note_type or "callout").strip().lower()
+    if clean_type not in ALLOWED_NOTE_TYPES:
+        raise ValueError("نوع الملحوظة غير صالح. الأنواع المتاحة: callout, text, word_note")
+    if int(page_num or 0) < 1:
+        raise ValueError("رقم الصفحة غير صالح.")
+
+    ax = _validate_norm_coord(anchor_x, "anchor_x")
+    ay = _validate_norm_coord(anchor_y, "anchor_y")
+    bx = _validate_norm_coord(box_x, "box_x")
+    by = _validate_norm_coord(box_y, "box_y")
+    clean_color = _validate_reader_color(color, default="amber")
+    clean_word = " ".join((word_text or "").split()).strip()[:240]
+    clean_body = (body or "").strip()[:MAX_NOTE_BODY_CHARS]
+    if not clean_body:
+        raise ValueError("نص الملحوظة لا يمكن أن يكون فارغاً.")
+
+    now = _utc_now_iso()
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        doc = conn.execute(
+            "SELECT id, page_count FROM reader_documents WHERE id = ?",
+            (doc_id,),
+        ).fetchone()
+        if not doc:
+            return None
+        safe_page = max(1, min(max(1, int(doc["page_count"])), int(page_num)))
+        cur = conn.execute(
+            """
+            INSERT INTO reader_notes (
+                doc_id, page_num, note_type, anchor_x, anchor_y, box_x, box_y,
+                color, word_text, body, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                doc_id,
+                safe_page,
+                clean_type,
+                ax,
+                ay,
+                bx,
+                by,
+                clean_color,
+                clean_word,
+                clean_body,
+                now,
+                now,
+            ),
+        )
+        note_id = int(cur.lastrowid)
+        conn.execute(
+            "UPDATE reader_documents SET updated_at = ? WHERE id = ?",
+            (now, doc_id),
+        )
+        row = conn.execute(
+            """
+            SELECT id, doc_id, page_num, note_type, anchor_x, anchor_y, box_x, box_y,
+                   color, word_text, body, created_at, updated_at
+            FROM reader_notes
+            WHERE id = ?
+            """,
+            (note_id,),
+        ).fetchone()
+        return _row_to_note_dict(row)
+
+
+def update_reader_note(
+    note_id: int,
+    body: Optional[str] = None,
+    color: Optional[str] = None,
+    box_x: Optional[float] = None,
+    box_y: Optional[float] = None,
+    anchor_x: Optional[float] = None,
+    anchor_y: Optional[float] = None,
+) -> Optional[Dict[str, Any]]:
+    """Updates note text, color, or normalized coordinates cleanly."""
+    updates: List[str] = []
+    params: List[Any] = []
+
+    if body is not None:
+        clean_body = str(body).strip()[:MAX_NOTE_BODY_CHARS]
+        if not clean_body:
+            raise ValueError("نص الملحوظة لا يمكن أن يكون فارغاً.")
+        updates.append("body = ?")
+        params.append(clean_body)
+    if color is not None:
+        updates.append("color = ?")
+        params.append(_validate_reader_color(color))
+    if box_x is not None:
+        updates.append("box_x = ?")
+        params.append(_validate_norm_coord(box_x, "box_x"))
+    if box_y is not None:
+        updates.append("box_y = ?")
+        params.append(_validate_norm_coord(box_y, "box_y"))
+    if anchor_x is not None:
+        updates.append("anchor_x = ?")
+        params.append(_validate_norm_coord(anchor_x, "anchor_x"))
+    if anchor_y is not None:
+        updates.append("anchor_y = ?")
+        params.append(_validate_norm_coord(anchor_y, "anchor_y"))
+
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        row = conn.execute(
+            """
+            SELECT id, doc_id, page_num, note_type, anchor_x, anchor_y, box_x, box_y,
+                   color, word_text, body, created_at, updated_at
+            FROM reader_notes
+            WHERE id = ?
+            """,
+            (note_id,),
+        ).fetchone()
+        if not row:
+            return None
+        if updates:
+            now = _utc_now_iso()
+            updates.append("updated_at = ?")
+            params.append(now)
+            params.append(note_id)
+            conn.execute(
+                f"UPDATE reader_notes SET {', '.join(updates)} WHERE id = ?",
+                params,
+            )
+            conn.execute(
+                "UPDATE reader_documents SET updated_at = ? WHERE id = ?",
+                (now, int(row["doc_id"])),
+            )
+            row = conn.execute(
+                """
+                SELECT id, doc_id, page_num, note_type, anchor_x, anchor_y, box_x, box_y,
+                       color, word_text, body, created_at, updated_at
+                FROM reader_notes
+                WHERE id = ?
+                """,
+                (note_id,),
+            ).fetchone()
+        return _row_to_note_dict(row)
+
+
+def delete_reader_note(note_id: int) -> bool:
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        cur = conn.execute("DELETE FROM reader_notes WHERE id = ?", (note_id,))
+        return cur.rowcount > 0
 
 
 def _get_cached_passage_translation(passage_hash: str) -> Optional[Dict[str, str]]:

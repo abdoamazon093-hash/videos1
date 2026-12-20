@@ -19,7 +19,9 @@ from app.services.reader_lesen import (
     get_answer_key_for_document,
     import_lesen_json,
     list_lesen_analyses,
+    list_lesen_mistakes,
     save_answer_key_for_document,
+    toggle_lesen_mistake,
 )
 from app.services.reader_ocr import (
     cancel_ocr_batch,
@@ -36,20 +38,24 @@ from app.services.reader_service import (
     clear_reader_page_drawings,
     create_reader_drawing,
     create_reader_highlight,
+    create_reader_note,
     delete_reader_document,
     delete_reader_drawing,
     delete_reader_highlight,
+    delete_reader_note,
     get_reader_document,
     get_reader_document_file,
     get_reader_files_dir,
     list_reader_documents,
     list_reader_drawings,
     list_reader_highlights,
+    list_reader_notes,
     save_uploaded_reader_document,
     search_reader_document,
     translate_reader_passage,
     update_reader_document_state,
     update_reader_highlight,
+    update_reader_note,
 )
 
 router = APIRouter(prefix="/api/reader", tags=["reader"])
@@ -116,6 +122,32 @@ class ReaderLesenImportJsonRequest(BaseModel):
     page_end: int
     modelltest_num: Optional[int] = None
     raw_json: str = ""
+
+
+class ReaderNoteCreateRequest(BaseModel):
+    page_num: int = Field(default=1, ge=1)
+    note_type: str = Field(default="callout", max_length=24)
+    anchor_x: float
+    anchor_y: float
+    box_x: float
+    box_y: float
+    color: str = Field(default="amber", max_length=24)
+    word_text: str = Field(default="", max_length=240)
+    body: str = Field(..., min_length=1, max_length=2000)
+
+
+class ReaderNoteUpdateRequest(BaseModel):
+    body: Optional[str] = Field(default=None, max_length=2000)
+    color: Optional[str] = Field(default=None, max_length=24)
+    box_x: Optional[float] = None
+    box_y: Optional[float] = None
+    anchor_x: Optional[float] = None
+    anchor_y: Optional[float] = None
+
+
+class ReaderLesenMistakeToggleRequest(BaseModel):
+    analysis_id: int = Field(..., ge=1)
+    q_num: int = Field(..., ge=1)
 
 
 @router.get("/documents")
@@ -408,6 +440,112 @@ async def run_reader_page_ocr_endpoint(
         raise HTTPException(status_code=503, detail=str(re_err))
 
 
+# ============================================================================
+# Persistent On-Page Notes, Arrow Callouts & Lesen Mistake Bookmarks
+# ============================================================================
+
+
+@router.get("/documents/{doc_id}/notes")
+def list_reader_notes_endpoint(
+    doc_id: int,
+    response: Response,
+    page_num: Optional[int] = Query(default=None, ge=1),
+):
+    response.headers["Cache-Control"] = "no-store"
+    items = list_reader_notes(doc_id, page_num=page_num)
+    if items is None:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return {"doc_id": doc_id, "items": items, "total": len(items)}
+
+
+@router.post("/documents/{doc_id}/notes")
+def create_reader_note_endpoint(
+    doc_id: int,
+    req: ReaderNoteCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        created = create_reader_note(
+            doc_id=doc_id,
+            page_num=req.page_num,
+            note_type=req.note_type,
+            anchor_x=req.anchor_x,
+            anchor_y=req.anchor_y,
+            box_x=req.box_x,
+            box_y=req.box_y,
+            color=req.color,
+            word_text=req.word_text,
+            body=req.body,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not created:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return created
+
+
+@router.patch("/notes/{note_id}")
+def update_reader_note_endpoint(
+    note_id: int,
+    req: ReaderNoteUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        updated = update_reader_note(
+            note_id=note_id,
+            body=req.body,
+            color=req.color,
+            box_x=req.box_x,
+            box_y=req.box_y,
+            anchor_x=req.anchor_x,
+            anchor_y=req.anchor_y,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not updated:
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return updated
+
+
+@router.delete("/notes/{note_id}")
+def delete_reader_note_endpoint(note_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_reader_note(note_id):
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return {"deleted": True, "id": note_id}
+
+
+@router.get("/documents/{doc_id}/lesen-mistakes")
+def list_reader_lesen_mistakes_endpoint(doc_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        items = list_lesen_mistakes(doc_id=doc_id)
+        return {"doc_id": doc_id, "items": items, "total": len(items)}
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.post("/documents/{doc_id}/lesen-mistakes/toggle")
+def toggle_reader_lesen_mistake_endpoint(
+    doc_id: int,
+    req: ReaderLesenMistakeToggleRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return toggle_lesen_mistake(
+            doc_id=doc_id,
+            analysis_id=req.analysis_id,
+            q_num=req.q_num,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
 @router.post("/documents/{doc_id}/pages/{page_num}/ocr-cleanup")
 async def cleanup_reader_page_ocr_endpoint(
     doc_id: int,
@@ -429,6 +567,112 @@ async def cleanup_reader_page_ocr_endpoint(
         raise HTTPException(status_code=503, detail=str(re_err))
 
 
+# ============================================================================
+# Persistent On-Page Notes, Arrow Callouts & Lesen Mistake Bookmarks
+# ============================================================================
+
+
+@router.get("/documents/{doc_id}/notes")
+def list_reader_notes_endpoint(
+    doc_id: int,
+    response: Response,
+    page_num: Optional[int] = Query(default=None, ge=1),
+):
+    response.headers["Cache-Control"] = "no-store"
+    items = list_reader_notes(doc_id, page_num=page_num)
+    if items is None:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return {"doc_id": doc_id, "items": items, "total": len(items)}
+
+
+@router.post("/documents/{doc_id}/notes")
+def create_reader_note_endpoint(
+    doc_id: int,
+    req: ReaderNoteCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        created = create_reader_note(
+            doc_id=doc_id,
+            page_num=req.page_num,
+            note_type=req.note_type,
+            anchor_x=req.anchor_x,
+            anchor_y=req.anchor_y,
+            box_x=req.box_x,
+            box_y=req.box_y,
+            color=req.color,
+            word_text=req.word_text,
+            body=req.body,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not created:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return created
+
+
+@router.patch("/notes/{note_id}")
+def update_reader_note_endpoint(
+    note_id: int,
+    req: ReaderNoteUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        updated = update_reader_note(
+            note_id=note_id,
+            body=req.body,
+            color=req.color,
+            box_x=req.box_x,
+            box_y=req.box_y,
+            anchor_x=req.anchor_x,
+            anchor_y=req.anchor_y,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not updated:
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return updated
+
+
+@router.delete("/notes/{note_id}")
+def delete_reader_note_endpoint(note_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_reader_note(note_id):
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return {"deleted": True, "id": note_id}
+
+
+@router.get("/documents/{doc_id}/lesen-mistakes")
+def list_reader_lesen_mistakes_endpoint(doc_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        items = list_lesen_mistakes(doc_id=doc_id)
+        return {"doc_id": doc_id, "items": items, "total": len(items)}
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.post("/documents/{doc_id}/lesen-mistakes/toggle")
+def toggle_reader_lesen_mistake_endpoint(
+    doc_id: int,
+    req: ReaderLesenMistakeToggleRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return toggle_lesen_mistake(
+            doc_id=doc_id,
+            analysis_id=req.analysis_id,
+            q_num=req.q_num,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
 @router.post("/documents/{doc_id}/ocr-batch")
 def start_reader_ocr_batch_endpoint(doc_id: int, req: ReaderOcrBatchRequest):
     """Starts single-thread sequential background OCR for up to 50 pages."""
@@ -445,6 +689,112 @@ def start_reader_ocr_batch_endpoint(doc_id: int, req: ReaderOcrBatchRequest):
         raise HTTPException(status_code=400, detail=str(ve))
     except RuntimeError as re_err:
         raise HTTPException(status_code=503, detail=str(re_err))
+
+
+# ============================================================================
+# Persistent On-Page Notes, Arrow Callouts & Lesen Mistake Bookmarks
+# ============================================================================
+
+
+@router.get("/documents/{doc_id}/notes")
+def list_reader_notes_endpoint(
+    doc_id: int,
+    response: Response,
+    page_num: Optional[int] = Query(default=None, ge=1),
+):
+    response.headers["Cache-Control"] = "no-store"
+    items = list_reader_notes(doc_id, page_num=page_num)
+    if items is None:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return {"doc_id": doc_id, "items": items, "total": len(items)}
+
+
+@router.post("/documents/{doc_id}/notes")
+def create_reader_note_endpoint(
+    doc_id: int,
+    req: ReaderNoteCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        created = create_reader_note(
+            doc_id=doc_id,
+            page_num=req.page_num,
+            note_type=req.note_type,
+            anchor_x=req.anchor_x,
+            anchor_y=req.anchor_y,
+            box_x=req.box_x,
+            box_y=req.box_y,
+            color=req.color,
+            word_text=req.word_text,
+            body=req.body,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not created:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return created
+
+
+@router.patch("/notes/{note_id}")
+def update_reader_note_endpoint(
+    note_id: int,
+    req: ReaderNoteUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        updated = update_reader_note(
+            note_id=note_id,
+            body=req.body,
+            color=req.color,
+            box_x=req.box_x,
+            box_y=req.box_y,
+            anchor_x=req.anchor_x,
+            anchor_y=req.anchor_y,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not updated:
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return updated
+
+
+@router.delete("/notes/{note_id}")
+def delete_reader_note_endpoint(note_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_reader_note(note_id):
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return {"deleted": True, "id": note_id}
+
+
+@router.get("/documents/{doc_id}/lesen-mistakes")
+def list_reader_lesen_mistakes_endpoint(doc_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        items = list_lesen_mistakes(doc_id=doc_id)
+        return {"doc_id": doc_id, "items": items, "total": len(items)}
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.post("/documents/{doc_id}/lesen-mistakes/toggle")
+def toggle_reader_lesen_mistake_endpoint(
+    doc_id: int,
+    req: ReaderLesenMistakeToggleRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return toggle_lesen_mistake(
+            doc_id=doc_id,
+            analysis_id=req.analysis_id,
+            q_num=req.q_num,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
 
 
 @router.get("/documents/{doc_id}/ocr-batch/status")
@@ -604,3 +954,109 @@ async def analyze_reader_lesen_groq_endpoint(doc_id: int, req: ReaderLesenPrompt
         raise HTTPException(status_code=400, detail=str(ve))
     except RuntimeError as re_err:
         raise HTTPException(status_code=503, detail=str(re_err))
+
+
+# ============================================================================
+# Persistent On-Page Notes, Arrow Callouts & Lesen Mistake Bookmarks
+# ============================================================================
+
+
+@router.get("/documents/{doc_id}/notes")
+def list_reader_notes_endpoint(
+    doc_id: int,
+    response: Response,
+    page_num: Optional[int] = Query(default=None, ge=1),
+):
+    response.headers["Cache-Control"] = "no-store"
+    items = list_reader_notes(doc_id, page_num=page_num)
+    if items is None:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return {"doc_id": doc_id, "items": items, "total": len(items)}
+
+
+@router.post("/documents/{doc_id}/notes")
+def create_reader_note_endpoint(
+    doc_id: int,
+    req: ReaderNoteCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        created = create_reader_note(
+            doc_id=doc_id,
+            page_num=req.page_num,
+            note_type=req.note_type,
+            anchor_x=req.anchor_x,
+            anchor_y=req.anchor_y,
+            box_x=req.box_x,
+            box_y=req.box_y,
+            color=req.color,
+            word_text=req.word_text,
+            body=req.body,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not created:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return created
+
+
+@router.patch("/notes/{note_id}")
+def update_reader_note_endpoint(
+    note_id: int,
+    req: ReaderNoteUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        updated = update_reader_note(
+            note_id=note_id,
+            body=req.body,
+            color=req.color,
+            box_x=req.box_x,
+            box_y=req.box_y,
+            anchor_x=req.anchor_x,
+            anchor_y=req.anchor_y,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not updated:
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return updated
+
+
+@router.delete("/notes/{note_id}")
+def delete_reader_note_endpoint(note_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_reader_note(note_id):
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return {"deleted": True, "id": note_id}
+
+
+@router.get("/documents/{doc_id}/lesen-mistakes")
+def list_reader_lesen_mistakes_endpoint(doc_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        items = list_lesen_mistakes(doc_id=doc_id)
+        return {"doc_id": doc_id, "items": items, "total": len(items)}
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.post("/documents/{doc_id}/lesen-mistakes/toggle")
+def toggle_reader_lesen_mistake_endpoint(
+    doc_id: int,
+    req: ReaderLesenMistakeToggleRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return toggle_lesen_mistake(
+            doc_id=doc_id,
+            analysis_id=req.analysis_id,
+            q_num=req.q_num,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))

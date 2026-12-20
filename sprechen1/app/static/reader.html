@@ -1099,6 +1099,230 @@
       filter: drop-shadow(0 0 4px #ef4444);
     }
 
+    /* Persistent On-Page Notes & Arrow Callouts Layer */
+    .pdfViewer .page .notes-arrows-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      pointer-events: none;
+      overflow: visible;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .pdfViewer .page .notes-arrows-svg.hidden {
+      display: none;
+    }
+    .pdfViewer .page .notes-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 7;
+      pointer-events: none;
+      overflow: visible;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .pdfViewer .page .notes-layer.hidden {
+      display: none;
+    }
+    body.note-mode-active .pdfViewer .page .notes-layer {
+      z-index: 8;
+      pointer-events: auto;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    body.note-mode-active .pdfViewer .page .textLayer,
+    body.note-mode-active .pdfViewer .page .textLayer *,
+    body.note-mode-active .pdfViewer .page .highlight-layer,
+    body.note-mode-active .pdfViewer .page .highlight-layer .hl-rect,
+    body.note-mode-active .pdfViewer .page .exam-highlight-layer,
+    body.note-mode-active .pdfViewer .page .exam-hl-tag {
+      pointer-events: none !important;
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
+    .page-note-card,
+    .word-note-chip,
+    .note-inline-editor {
+      position: absolute;
+      pointer-events: auto;
+      font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+      direction: rtl;
+      text-align: right;
+      box-sizing: border-box;
+    }
+    .page-note-card {
+      min-width: 118px;
+      max-width: 215px;
+      padding: 5px 8px;
+      border-radius: 9px;
+      border: 1.5px solid #d97706;
+      background: rgba(255, 251, 235, 0.96);
+      color: #0f172a;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+      font-size: 11.5px;
+      line-height: 1.45;
+      cursor: grab;
+      z-index: 8;
+      transition: box-shadow 0.14s ease;
+    }
+    .page-note-card:hover {
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+      z-index: 10;
+    }
+    .page-note-card.is-dragging {
+      cursor: grabbing;
+      opacity: 0.94;
+      z-index: 12;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.26);
+    }
+    .page-note-card.is-editing {
+      cursor: default;
+      min-width: 195px;
+      max-width: 250px;
+      padding: 7px 8px;
+      z-index: 14;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .page-note-card.align-left { transform: translate(0, -50%); }
+    .page-note-card.align-right { transform: translate(-100%, -50%); }
+    .page-note-card.align-center { transform: translate(-50%, -50%); }
+    .page-note-word-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      color: #334155;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      border-radius: 999px;
+      padding: 0 6px;
+      margin-bottom: 3px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      direction: ltr;
+    }
+    .page-note-body {
+      font-weight: 700;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+    .word-note-chip {
+      transform: translateY(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1.5px solid #d97706;
+      background: rgba(255, 251, 235, 0.96);
+      color: #0f172a;
+      font-size: 10.5px;
+      font-weight: 800;
+      max-width: 82px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 2px 7px rgba(15, 23, 42, 0.18);
+      cursor: pointer;
+      z-index: 8;
+    }
+    .word-note-chip:hover {
+      transform: translateY(-50%) scale(1.06);
+      z-index: 10;
+    }
+    .note-inline-editor {
+      min-width: 205px;
+      max-width: 255px;
+      padding: 7px 8px;
+      border-radius: 10px;
+      border: 1.5px solid #d97706;
+      background: #fffbeb;
+      color: #0f172a;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.25);
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .note-inline-editor.align-left { transform: translate(0, -50%); }
+    .note-inline-editor.align-right { transform: translate(-100%, -50%); }
+    .note-inline-editor.align-center { transform: translate(-50%, -50%); }
+    .note-editor-input {
+      width: 100%;
+      min-height: 46px;
+      max-height: 140px;
+      resize: vertical;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 5px 7px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.92);
+      outline: none;
+    }
+    .note-editor-input:focus {
+      border-color: #4f46e5;
+    }
+    .note-editor-colors {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+    .note-color-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(15, 23, 42, 0.25);
+      padding: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .note-color-dot.active {
+      border-color: #0f172a;
+      box-shadow: 0 0 0 1.5px #4f46e5;
+      transform: scale(1.14);
+    }
+    .note-editor-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .note-mini-btn {
+      height: 23px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .note-mini-btn:hover { background: #f1f5f9; }
+    .note-mini-btn.save {
+      background: #059669;
+      border-color: #059669;
+      color: #ffffff;
+    }
+    .note-mini-btn.save:hover { background: #047857; }
+    .note-mini-btn.del {
+      background: #fff1f2;
+      border-color: #fecdd3;
+      color: #be123c;
+    }
+    .note-mini-btn.del:hover { background: #ffe4e6; }
+
     .hl-flash {
       animation: hlPulse 1.5s ease-out;
     }
@@ -1127,27 +1351,32 @@
       transition: opacity 0.16s ease, box-shadow 0.16s ease;
     }
     .exam-hl-rect.exam-hl-blue {
-      background: rgba(56, 189, 248, 0.24);
-      border-bottom: 1.5px solid rgba(2, 132, 199, 0.78);
+      background: rgba(250, 204, 21, 0.32);
+      border-bottom: 1.5px solid #ca8a04;
+    }
+    .exam-hl-rect.exam-hl-yellow {
+      background: rgba(250, 204, 21, 0.32);
+      border-bottom: 1.5px solid #ca8a04;
     }
     .exam-hl-rect.exam-hl-green {
-      background: rgba(74, 222, 128, 0.24);
-      border-bottom: 1.5px solid rgba(22, 163, 74, 0.78);
+      background: rgba(34, 197, 94, 0.24);
+      border-bottom: 1.5px solid #16a34a;
     }
     .exam-hl-rect.exam-hl-red {
       background: rgba(248, 113, 113, 0.24);
-      border-bottom: 1.5px dashed rgba(220, 38, 38, 0.78);
+      border-bottom: 1.5px solid #dc2626;
     }
     .pdfViewer .page .exam-highlight-layer.exam-hl-isolating .exam-hl-rect:not(.exam-hl-isolated),
     .pdfViewer .page .exam-highlight-layer.exam-hl-isolating .exam-hl-tag:not(.exam-hl-isolated) {
-      opacity: 0.35;
+      opacity: 0.30;
     }
     .exam-hl-rect.exam-hl-isolated {
       opacity: 1;
       z-index: 5;
     }
-    .exam-hl-rect.exam-hl-isolated.exam-hl-blue {
-      box-shadow: 0 0 0 1.5px rgba(2, 132, 199, 0.9);
+    .exam-hl-rect.exam-hl-isolated.exam-hl-blue,
+    .exam-hl-rect.exam-hl-isolated.exam-hl-yellow {
+      box-shadow: 0 0 0 1.5px rgba(202, 138, 4, 0.92);
     }
     .exam-hl-rect.exam-hl-isolated.exam-hl-green {
       box-shadow: 0 0 0 1.5px rgba(22, 163, 74, 0.9);
@@ -1183,9 +1412,10 @@
       right: 4px;
       left: auto;
     }
-    .exam-hl-tag.tag-blue { background: #0284c7; }
-    .exam-hl-tag.tag-green { background: #16a34a; }
-    .exam-hl-tag.tag-red { background: #dc2626; }
+    .exam-hl-tag.tag-blue,
+    .exam-hl-tag.tag-yellow { background: #ca8a04; color: #ffffff; }
+    .exam-hl-tag.tag-green { background: #16a34a; color: #ffffff; }
+    .exam-hl-tag.tag-red { background: #dc2626; color: #ffffff; }
     .exam-hl-tag:hover,
     .exam-hl-tag.exam-hl-isolated {
       opacity: 1;
@@ -1451,6 +1681,137 @@
       direction: ltr;
       text-align: left;
       max-width: 100%;
+    }
+    .lesen-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 9px;
+    }
+    .lesen-filter-pill {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .lesen-filter-pill:hover { background: #e2e8f0; }
+    .lesen-filter-pill.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+    .lesen-filter-pill.is-mistakes.active {
+      background: #e11d48;
+      border-color: #be123c;
+      color: #ffffff;
+    }
+    .lesen-mistake-btn {
+      height: 23px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid #fecdd3;
+      background: #fff1f2;
+      color: #be123c;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .lesen-mistake-btn:hover { background: #ffe4e6; }
+    .lesen-mistake-btn.marked {
+      background: #e11d48;
+      border-color: #be123c;
+      color: #ffffff;
+    }
+    .lk-scan-row {
+      width: 100%;
+      text-align: right;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: 1.5;
+      border: 1px solid transparent;
+      display: block;
+    }
+    button.lk-scan-row {
+      cursor: pointer;
+      transition: filter 0.14s ease;
+    }
+    button.lk-scan-row:hover { filter: brightness(0.96); }
+    .lk-scan-green { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+    .lk-scan-yellow { background: #fefce8; border-color: #fde68a; color: #713f12; }
+    .lk-scan-red { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
+    .lk-purple-pill {
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      color: #4c1d95;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+    mark.lk-green {
+      background: rgba(34, 197, 94, 0.24);
+      border-bottom: 1.5px solid #16a34a;
+      color: #052e16;
+      padding: 0 4px;
+      border-radius: 3px;
+      font-weight: 800;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    mark.lk-yellow {
+      background: rgba(250, 204, 21, 0.36);
+      border-bottom: 1.5px solid #ca8a04;
+      color: #422006;
+      padding: 0 4px;
+      border-radius: 3px;
+      font-weight: 800;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    mark.lk-red {
+      background: rgba(248, 113, 113, 0.24);
+      border-bottom: 1.5px solid #dc2626;
+      color: #450a0a;
+      padding: 0 4px;
+      border-radius: 3px;
+      font-weight: 800;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    .lesen-details-box {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 0.74rem;
+      line-height: 1.55;
+      color: #334155;
+    }
+    .lesen-details-box summary {
+      cursor: pointer;
+      font-weight: 800;
+      color: #475569;
+      user-select: none;
     }
 
     /* DOCX Stage */
@@ -2182,8 +2543,10 @@
             <span id="draw-active-icon">✏️</span>
             <span>رسم</span>
           </button>
-          <button id="btn-dd-draw" type="button" class="tb-btn split-caret-btn tb-dd-trigger" aria-haspopup="true" aria-expanded="false" title="أدوات وسمك الرسم">▾</button>
+          <button id="btn-dd-draw" type="button" class="tb-btn split-caret-btn tb-dd-trigger" aria-haspopup="true" aria-expanded="false" title="أدوات وسمك الرسم والملاحظات">▾</button>
         </div>
+
+        <button id="btn-quick-callout" type="button" class="tb-btn tb-icon-only hidden" title="↗ سهم وملحوظة — اسحب من الكلمة إلى الهامش لكتابة ملحوظة">↗</button>
 
         <button id="btn-unified-color-picker" type="button" class="unified-color-btn" title="اختيار لون من 15 لون">
           <span id="unified-color-swatch" class="palette-swatch-dot" style="background:#fde047;"></span>
@@ -2194,7 +2557,7 @@
         <button id="btn-draw-undo" type="button" class="tb-btn tb-icon-only hidden" title="تراجع عن آخر رسم (Ctrl+Z)" disabled>↩</button>
 
         <button id="btn-lesen-coach" type="button" class="tb-btn hidden" title="مدرب Lesen (B2) — تحليل عميق وتلوين الحلول بدون استهلاك API">🧠 Lesen</button>
-        <button id="btn-toggle-exam-hl" type="button" class="tb-btn tb-icon-only hidden active" title="👁 هايلايت الحلول — إظهار / إخفاء تلوين أسئلة وإثباتات الامتحان على الصفحات">👁</button>
+        <button id="btn-toggle-exam-hl" type="button" class="tb-btn hidden" title="👁 هايلايت الحلول — إظهار / إخفاء تلوين أسئلة وإثباتات الامتحان على الصفحات">👁 إظهار الحلول</button>
       </div>
 
       <div class="tb-section">
@@ -2281,6 +2644,10 @@
           <button id="btn-close-lesen" type="button" class="drawer-close" aria-label="إغلاق مدرب Lesen">×</button>
         </div>
         <div class="lesen-body-scroll">
+          <div id="lesen-filter-bar" class="lesen-filter-bar">
+            <button id="btn-lesen-filter-all" type="button" class="lesen-filter-pill active" data-lesen-filter="all">📋 كل الأسئلة</button>
+            <button id="btn-lesen-filter-mistakes" type="button" class="lesen-filter-pill is-mistakes" data-lesen-filter="mistakes">⚠️ غلطاتي (<span id="lesen-mistakes-count">0</span>)</button>
+          </div>
           <!-- Answer Key Strip -->
           <div class="lesen-box">
             <div class="lesen-key-bar">
@@ -2510,14 +2877,16 @@
     </div>
   </div>
 
-  <div id="dd-draw-popover" class="tb-dropdown-menu hidden" role="menu" aria-label="أدوات الرسم">
-    <span class="dd-section-label">✏️ أدوات الرسم والهايلايتر الحر</span>
-    <div class="dd-tool-grid" role="group" aria-label="أدوات الرسم">
+  <div id="dd-draw-popover" class="tb-dropdown-menu hidden" role="menu" aria-label="أدوات الرسم والملاحظات">
+    <span class="dd-section-label">✏️ أدوات الرسم والملاحظات</span>
+    <div class="dd-tool-grid" role="group" aria-label="أدوات الرسم والملاحظات">
       <button type="button" class="draw-tb-btn active" data-draw-tool="pen" title="قلم حر">✏️ قلم</button>
       <button type="button" class="draw-tb-btn" data-draw-tool="highlighter" title="هايلايتر حر فوق النص">🖍️ هايلايتر حر</button>
       <button type="button" class="draw-tb-btn" data-draw-tool="line" title="خط مستقيم">📏 خط</button>
       <button type="button" class="draw-tb-btn" data-draw-tool="rect" title="إطار مستطيل">⬜ إطار</button>
       <button type="button" class="draw-tb-btn" data-draw-tool="ellipse" title="دائرة أو شكل بيضاوي">⭕ دائرة</button>
+      <button type="button" class="draw-tb-btn" data-note-tool="callout" title="اسحب سهماً من أي كلمة إلى الهامش واكتب ملحوظة">↗ سهم وملحوظة</button>
+      <button type="button" class="draw-tb-btn" data-note-tool="text" title="اضغط في أي مكان لكتابة نص حر">📝 نص حر</button>
       <button type="button" class="draw-tb-btn draw-eraser-btn" data-draw-tool="eraser" title="ممحاة (اضغط أو مرّر لحذف الخط)">🧹 ممحاة</button>
     </div>
 
@@ -2530,6 +2899,7 @@
 
     <div class="dd-divider"></div>
     <button id="btn-draw-visibility" type="button" class="dd-menu-btn" title="إخفاء أو إظهار الرسومات على الصفحات">👁 إخفاء الرسومات</button>
+    <button id="btn-notes-visibility" type="button" class="dd-menu-btn" title="إخفاء أو إظهار الملاحظات والأسهم على الصفحات">👁 إخفاء الملاحظات</button>
     <button id="btn-draw-clear-page" type="button" class="dd-menu-btn draw-danger-btn" title="مسح كل رسومات الصفحة الحالية">🗑 مسح رسومات الصفحة</button>
     <div id="draw-clear-confirm-box" class="draw-clear-confirm hidden">
       <span id="draw-clear-confirm-label" style="font-size:0.72rem; font-weight:800; color:#fecdd3;">مسح صفحة 1؟</span>
@@ -2632,11 +3002,13 @@
       const drawSplitGroup = document.getElementById('draw-split-group');
       const btnToggleDrawMode = document.getElementById('btn-toggle-draw-mode');
       const drawActiveIcon = document.getElementById('draw-active-icon');
+      const btnQuickCallout = document.getElementById('btn-quick-callout');
       const btnUnifiedColorPicker = document.getElementById('btn-unified-color-picker');
       const unifiedColorSwatch = document.getElementById('unified-color-swatch');
       const btnQuickEraser = document.getElementById('btn-quick-eraser');
       const btnDrawUndo = document.getElementById('btn-draw-undo');
       const btnDrawVisibility = document.getElementById('btn-draw-visibility');
+      const btnNotesVisibility = document.getElementById('btn-notes-visibility');
       const btnDrawClearPage = document.getElementById('btn-draw-clear-page');
       const drawClearConfirmBox = document.getElementById('draw-clear-confirm-box');
       const drawClearConfirmLabel = document.getElementById('draw-clear-confirm-label');
@@ -2660,6 +3032,10 @@
       const lesenDrawer = document.getElementById('lesen-drawer');
       const lesenResizeHandle = document.getElementById('lesen-resize-handle');
       const btnCloseLesen = document.getElementById('btn-close-lesen');
+      const lesenFilterBar = document.getElementById('lesen-filter-bar');
+      const btnLesenFilterAll = document.getElementById('btn-lesen-filter-all');
+      const btnLesenFilterMistakes = document.getElementById('btn-lesen-filter-mistakes');
+      const lesenMistakesCount = document.getElementById('lesen-mistakes-count');
       const lesenKeyStatus = document.getElementById('lesen-key-status');
       const btnUploadLoesungen = document.getElementById('btn-upload-loesungen');
       const btnToggleManualKey = document.getElementById('btn-toggle-manual-key');
@@ -2743,6 +3119,14 @@
       let drawUndoStack = [];
       let activeDrawStrokeState = null;
       const erasingInFlightIds = new Set();
+      let notesList = [];
+      let notesVisible = true;
+      let activeNoteTool = '';
+      let activeNoteColor = 'amber';
+      let editingNoteId = null;
+      const expandedWordNoteIds = new Set();
+      let activeNoteCreationState = null;
+      let activeNoteDragState = null;
       let colorPickerTarget = 'pen';
       let toolbarCollapsed = false;
       try { toolbarCollapsed = localStorage.getItem(TOOLBAR_COLLAPSED_STORAGE_KEY) === '1'; } catch (_) {}
@@ -2859,10 +3243,12 @@
       let prewarmInFlightKey = null;
       let batchPollTimer = null;
 
-      let examHighlightsVisible = true;
+      let showExamHighlights = false;
       let lesenAnswerKeyInfo = null;
       let lesenAnalysesList = [];
       let activeLesenAnalysis = null;
+      let lesenMistakesList = [];
+      let lesenFilterMode = 'all';
       let lesenPageRangeEdited = false;
 
       let popoverState = null;
@@ -3046,6 +3432,7 @@
         if (pdfNavGroup) pdfNavGroup.classList.toggle('hidden', !isPdf);
         if (readerToolsGroup) readerToolsGroup.classList.toggle('hidden', !hasDoc);
         if (drawSplitGroup) drawSplitGroup.classList.toggle('hidden', !isPdf);
+        if (btnQuickCallout) btnQuickCallout.classList.toggle('hidden', !isPdf);
         if (btnQuickEraser) btnQuickEraser.classList.toggle('hidden', !isPdf);
         if (btnDrawUndo) btnDrawUndo.classList.toggle('hidden', !isPdf);
         if (btnLesenCoach) btnLesenCoach.classList.toggle('hidden', !isPdf);
@@ -3490,6 +3877,12 @@
         if (!force && activeDrawStrokeState && activeDrawStrokeState.slot === slot) {
           return;
         }
+        if (!force && activeNoteDragState && activeNoteDragState.slot === slot) {
+          return;
+        }
+        if (!force && activeNoteCreationState && activeNoteCreationState.slot === slot) {
+          return;
+        }
         if (slot.renderTask) {
           try { slot.renderTask.cancel(); } catch (_) {}
           slot.renderTask = null;
@@ -3509,6 +3902,8 @@
         if (slot.examHlLayerEl) slot.examHlLayerEl.innerHTML = '';
         if (slot.textLayerEl) slot.textLayerEl.innerHTML = '';
         if (slot.drawLayerEl) slot.drawLayerEl.innerHTML = '';
+        if (slot.notesArrowsSvgEl) slot.notesArrowsSvgEl.innerHTML = '';
+        if (slot.notesLayerEl) slot.notesLayerEl.innerHTML = '';
         slot.endOfContentEl = null;
         slot.state = 'idle';
         slot.renderedKey = '';
@@ -3520,10 +3915,16 @@
         renderGeneration += 1;
         resetTextLayerSelectionTrap();
         if (typeof cancelActiveDrawStroke === 'function') cancelActiveDrawStroke();
+        if (typeof cancelActiveNoteCreation === 'function') cancelActiveNoteCreation();
+        activeNoteDragState = null;
         if (typeof setDrawModeActive === 'function') setDrawModeActive(false);
+        if (typeof setNoteToolActive === 'function') setNoteToolActive('');
         drawingsList = [];
         drawUndoStack = [];
         erasingInFlightIds.clear();
+        notesList = [];
+        editingNoteId = null;
+        expandedWordNoteIds.clear();
         stopBatchStatusPolling();
         closeBatchPopover();
         closeSearchPopover();
@@ -3597,6 +3998,7 @@
 
           if (doc.file_type === 'pdf') {
             loadDrawingsForDocument(doc.id);
+            loadNotesForDocument(doc.id);
             docxStage.classList.add('hidden');
             syncViewModeUI();
             pageTotalLabel.textContent = `/ ${doc.page_count || 1}`;
@@ -4487,6 +4889,7 @@
           renderPdfPageHighlights(null, targetPage);
           renderPdfExamHighlights(null, targetPage);
           if (typeof renderPdfPageDrawings === 'function') renderPdfPageDrawings(targetPage);
+          if (typeof renderPdfPageNotes === 'function') renderPdfPageNotes(targetPage);
           if (targetPage === currentPage && !isPdfCleanModeActive()) {
             scheduleActivePageOcrCheck(docId, targetPage);
           }
@@ -4612,9 +5015,11 @@
             <div class="pdf-slot-placeholder-msg">صفحة ${p}</div>
             <div class="canvasWrapper"></div>
             <div class="highlight-layer"></div>
-            <div class="exam-highlight-layer${examHighlightsVisible ? '' : ' hidden'}"></div>
+            <div class="exam-highlight-layer${showExamHighlights ? '' : ' hidden'}"></div>
             <div class="textLayer" dir="ltr"></div>
             <svg class="draw-layer${drawingsVisible ? '' : ' hidden'}" viewBox="0 0 1000 ${(defaultAspect * 1000).toFixed(2)}" preserveAspectRatio="none"></svg>
+            <svg class="notes-arrows-svg${notesVisible ? '' : ' hidden'}" viewBox="0 0 1000 ${(defaultAspect * 1000).toFixed(2)}" preserveAspectRatio="none"></svg>
+            <div class="notes-layer${notesVisible ? '' : ' hidden'}"></div>
           `;
           frag.appendChild(slotEl);
           pageSlotsMap.set(p, {
@@ -4625,6 +5030,8 @@
             examHlLayerEl: slotEl.querySelector('.exam-highlight-layer'),
             textLayerEl: slotEl.querySelector('.textLayer'),
             drawLayerEl: slotEl.querySelector('.draw-layer'),
+            notesArrowsSvgEl: slotEl.querySelector('.notes-arrows-svg'),
+            notesLayerEl: slotEl.querySelector('.notes-layer'),
             endOfContentEl: null,
             state: 'idle',
             renderTask: null,
@@ -4704,6 +5111,7 @@
         }
 
         renderPdfExamHighlights(null, null);
+        if (typeof renderPdfPageNotes === 'function') renderPdfPageNotes(null);
 
         if (!skipHeavyRender) {
           renderGeneration += 1;
@@ -5603,6 +6011,15 @@
               ).join('')}</div>`
             : '';
 
+          const popWordNoteInputHtml = st.noteInputOpen
+            ? `
+              <div class="pop-note-row">
+                <input type="text" class="pop-note-input" data-pop-word-note-input="1" value="${escHtml(st.noteDraft || '')}" placeholder="اكتب ملحوظة على الكلمة (عربي / ألماني)..." maxlength="500" dir="auto" />
+                <button type="button" class="pop-note-save" data-pop-word-note-save="1">✓ حفظ</button>
+              </div>
+            `
+            : '';
+
           bodyHtml = `
             <div class="pop-head">
               <div class="pop-word font-ltr">${escHtml(st.word)}</div>
@@ -5620,8 +6037,10 @@
               </div>
             </div>
             ${popAllGridHtml}
+            ${popWordNoteInputHtml}
             <div class="pop-actions">
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
+              <button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1">📝 ملحوظة</button>
               <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
               <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
             </div>
@@ -5652,6 +6071,15 @@
               ).join('')}</div>`
             : '';
 
+          const popPassageNoteInputHtml = st.noteInputOpen
+            ? `
+              <div class="pop-note-row">
+                <input type="text" class="pop-note-input" data-pop-word-note-input="1" value="${escHtml(st.noteDraft || '')}" placeholder="اكتب ملحوظة على التحديد (عربي / ألماني)..." maxlength="500" dir="auto" />
+                <button type="button" class="pop-note-save" data-pop-word-note-save="1">✓ حفظ</button>
+              </div>
+            `
+            : '';
+
           bodyHtml = `
             <div class="pop-head">
               <div>
@@ -5672,9 +6100,11 @@
             </div>
             ${popAllGridHtml}
             ${trBox}
+            ${popPassageNoteInputHtml}
             <div class="pop-actions">
               ${showTranslateBtn ? `<button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1">${translateBtnLabel}</button>` : ''}
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 استماع للقطعة'}</button>
+              <button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1">📝 ملحوظة</button>
             </div>
             <div class="pop-actions">
               <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
@@ -6029,11 +6459,12 @@
       }
 
       function handlePdfTextLayerDown(e) {
-        if (drawModeActive) return;
+        if (drawModeActive || activeNoteTool) return;
         if (!currentDoc || currentDoc.file_type !== 'pdf' || isPdfCleanModeActive()) return;
         if (e.button !== undefined && e.button !== 0) return;
 
         const targetEl = e.target && e.target.nodeType === 3 ? e.target.parentElement : e.target;
+        if (targetEl && targetEl.closest && targetEl.closest('.notes-layer')) return;
         const layerEl = targetEl && targetEl.closest ? targetEl.closest('.textLayer') : null;
         if (!layerEl) return;
 
@@ -6180,9 +6611,9 @@
       }
 
       async function handleDocumentMouseUp(e) {
-        if (drawModeActive) return;
+        if (drawModeActive || activeNoteTool) return;
         if (!currentDoc) return;
-        if (e && e.target && readerPopover && readerPopover.contains(e.target)) return;
+        if (e && e.target && ((readerPopover && readerPopover.contains(e.target)) || (e.target.closest && e.target.closest('.notes-layer')))) return;
         const activeRoot = getActiveTextRoot();
         if (!activeRoot) return;
         const isPdfCanvasLayer = currentDoc.file_type === 'pdf' && !isPdfCleanModeActive();
@@ -6323,18 +6754,19 @@
       }
 
       function handleDocumentClick(e) {
-        if (drawModeActive) return;
+        if (drawModeActive || activeNoteTool) return;
         if (!currentDoc) return;
         if (Date.now() - lastSelectionHandledAt < 260) return;
         const sel = window.getSelection();
         if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
 
-        // Ignore clicks on external links, action controls, or Lesen exam corner badges
+        // Ignore clicks on external links, action controls, page notes, or Lesen exam corner badges
         if (e.target.closest && (
           e.target.closest('a[href]') ||
           e.target.closest('.clean-page-head') ||
           e.target.closest('.scanned-notice') ||
-          e.target.closest('.exam-hl-tag')
+          e.target.closest('.exam-hl-tag') ||
+          e.target.closest('.notes-layer')
         )) return;
 
         if (currentDoc.file_type === 'pdf' && !isPdfCleanModeActive()) {
@@ -6524,23 +6956,44 @@
       function syncExamHighlightsVisibilityUI() {
         if (btnToggleExamHl) {
           btnToggleExamHl.classList.toggle('hidden', !activeLesenAnalysis || !currentDoc || currentDoc.file_type !== 'pdf');
-          btnToggleExamHl.classList.toggle('active', examHighlightsVisible);
-          btnToggleExamHl.textContent = examHighlightsVisible ? '👁' : '🙈';
-          btnToggleExamHl.title = examHighlightsVisible
+          btnToggleExamHl.classList.toggle('active', showExamHighlights);
+          btnToggleExamHl.textContent = showExamHighlights ? '👁 إخفاء الحلول' : '👁 إظهار الحلول';
+          btnToggleExamHl.title = showExamHighlights
             ? '👁 هايلايت الحلول — إخفاء تلوين أسئلة وإثباتات الامتحان'
-            : '🙈 إظهار هايلايت الحلول — عرض تلوين أسئلة وإثباتات الامتحان';
+            : '👁 هايلايت الحلول — إظهار تلوين أسئلة وإثباتات الامتحان';
         }
         pageSlotsMap.forEach((slot) => {
           if (slot && slot.examHlLayerEl) {
-            slot.examHlLayerEl.classList.toggle('hidden', !examHighlightsVisible || !activeLesenAnalysis);
+            slot.examHlLayerEl.classList.toggle('hidden', !showExamHighlights || !activeLesenAnalysis);
           }
         });
       }
 
+      function syncLesenFilterUI() {
+        if (lesenMistakesCount) {
+          lesenMistakesCount.textContent = String(lesenMistakesList.length);
+        }
+        if (btnLesenFilterAll) {
+          btnLesenFilterAll.classList.toggle('active', lesenFilterMode === 'all');
+        }
+        if (btnLesenFilterMistakes) {
+          btnLesenFilterMistakes.classList.toggle('active', lesenFilterMode === 'mistakes');
+        }
+      }
+
+      function isQuestionMistakeMarked(analysisId, qNum) {
+        return lesenMistakesList.some(
+          (m) => Number(m.analysis_id) === Number(analysisId) && Number(m.q_num) === Number(qNum)
+        );
+      }
+
       function resetLesenState() {
+        showExamHighlights = false;
         lesenAnswerKeyInfo = null;
         lesenAnalysesList = [];
         activeLesenAnalysis = null;
+        lesenMistakesList = [];
+        lesenFilterMode = 'all';
         lesenPageRangeEdited = false;
         if (lesenKeyStatus) lesenKeyStatus.textContent = '🔑 لم يتم ربط ملف الحلول بعد';
         if (lesenMtSelect) lesenMtSelect.innerHTML = '<option value="0">بدون مفتاح حل</option>';
@@ -6559,6 +7012,7 @@
         pageSlotsMap.forEach((slot) => {
           if (slot && slot.examHlLayerEl) slot.examHlLayerEl.innerHTML = '';
         });
+        syncLesenFilterUI();
         syncExamHighlightsVisibilityUI();
       }
 
@@ -6654,7 +7108,7 @@
           const layerEl = slot.examHlLayerEl;
           layerEl.innerHTML = '';
           layerEl.classList.remove('exam-hl-isolating');
-          layerEl.classList.toggle('hidden', !examHighlightsVisible || !activeLesenAnalysis);
+          layerEl.classList.toggle('hidden', !showExamHighlights || !activeLesenAnalysis);
           if (!activeLesenAnalysis) continue;
 
           const pageH = Math.max(
@@ -6672,7 +7126,9 @@
           for (const h of pageItems) {
             const rects = Array.isArray(h.rects) ? h.rects : [];
             const hlKey = `${h.q_num}:${h.role}`;
-            const colorCls = h.color === 'blue' ? 'blue' : (h.color === 'red' ? 'red' : 'green');
+            const colorCls = h.role === 'evidence'
+              ? 'green'
+              : (h.role === 'trap' ? 'red' : (h.role === 'question_key' ? 'yellow' : (h.color === 'red' ? 'red' : (h.color === 'green' ? 'green' : 'yellow'))));
             let firstValidRect = null;
             for (const r of rects) {
               if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
@@ -6751,11 +7207,140 @@
         renderLesenSavedChips();
         renderLesenCards();
         renderPdfExamHighlights(null, null);
+        syncLesenFilterUI();
         syncExamHighlightsVisibilityUI();
+      }
+
+      function buildSingleLesenQuestionCardHtml(it, entry, hlLookup, showSourceBadge = false) {
+        const q = it.q_num;
+        const ansUpper = String(it.answer || '').toUpperCase();
+        const tier = ['guaranteed', 'medium', 'trap_warning'].includes(it.reliability_tier) ? it.reliability_tier : 'medium';
+        const tierLabelMap = {
+          guaranteed: '🟢 مضمونة',
+          medium: '🟡 نص ونص',
+          trap_warning: '🔴 فخ',
+        };
+        const bridge = it.paraphrase_bridge || {};
+        const bridgeDeText = [bridge.question_de, bridge.text_de].filter(Boolean).join(' ➔ ');
+        const clipSaveText = bridge.text_de || it.evidence_quote || bridge.question_de || '';
+        const clipArMeaning = bridge.relation_ar || it.why_correct_ar || '';
+
+        const evHl = hlLookup.get(`${q}:evidence`);
+        const qkHl = hlLookup.get(`${q}:question_key`);
+        const trHl = hlLookup.get(`${q}:trap`);
+
+        const evQuote = String(it.evidence_quote || bridge.text_de || '').trim();
+        const qkQuote = String(it.question_key_quote || bridge.question_de || '').trim();
+        const trQuote = String(it.trap_quote || '').trim();
+        const trapReason = String(it.distractor_trap_ar || '').trim();
+        const trickText = String(it.reusable_trick_ar || bridge.relation_ar || '').trim();
+        const isMistake = isQuestionMistakeMarked(entry.id, q);
+
+        const evPage = (evHl && evHl.page_num) || it.evidence_page || entry.page_start || currentPage;
+        const qkPage = (qkHl && qkHl.page_num) || it.question_key_page || entry.page_start || currentPage;
+        const trPage = (trHl && trHl.page_num) || it.trap_page || entry.page_end || entry.page_start || currentPage;
+
+        const mtBadge = showSourceBadge
+          ? `<span style="font-size:0.68rem; font-weight:800; color:#4338ca; background:#eef2ff; border:1px solid #c7d2fe; border-radius:999px; padding:1px 7px;">${entry.modelltest_num > 0 ? `MT${entry.modelltest_num} • ` : ''}Teil ${entry.teil_num} • ص${entry.page_start}${entry.page_end > entry.page_start ? '-' + entry.page_end : ''}</span>`
+          : '';
+
+        const line1Html = evQuote
+          ? `<button type="button" class="lk-scan-row lk-scan-green" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}" title="انتقل للدليل الأخضر في الصفحة">
+              <span>🟢 بصّيت على إيه:</span> <mark class="lk-green">${escHtml(evQuote)}</mark>
+            </button>`
+          : (evHl && evHl.matched
+              ? `<button type="button" class="lk-scan-row lk-scan-green" data-jump-exam-key="${escHtml(`${q}:evidence`)}" data-jump-exam-page="${evPage}" data-jump-analysis-id="${entry.id}">🟢 بصّيت على إيه: عرض الموضع على الصفحة (ص${evPage})</button>`
+              : '');
+
+        const line2Text = qkQuote || String(it.why_correct_ar || '').trim();
+        const line2Html = line2Text
+          ? `<button type="button" class="lk-scan-row lk-scan-yellow" data-jump-exam-key="${escHtml(`${q}:question_key`)}" data-jump-exam-page="${qkPage}" data-jump-analysis-id="${entry.id}" title="انتقل لمفتاح السؤال الأصفر في الصفحة">
+              <span>🟡 عشان كده اخترنا ${escHtml(ansUpper)}:</span> ${qkQuote ? `<mark class="lk-yellow">${escHtml(qkQuote)}</mark>` : `<span>${escHtml(line2Text)}</span>`}
+            </button>`
+          : '';
+
+        const hasTrap = Boolean(trQuote || trapReason);
+        const line3Html = hasTrap
+          ? `<button type="button" class="lk-scan-row lk-scan-red" data-jump-exam-key="${escHtml(`${q}:trap`)}" data-jump-exam-page="${trPage}" data-jump-analysis-id="${entry.id}" title="انتقل لموضع الفخ الأحمر في الصفحة">
+              <span>🔴 الفخ:</span> ${trQuote ? `<mark class="lk-red">${escHtml(trQuote)}</mark>` : ''} ${trapReason ? `<span>${escHtml(trapReason)}</span>` : ''}
+            </button>`
+          : '';
+
+        const line4Html = trickText
+          ? `<div class="lk-purple-pill"><strong>🟣 التركة:</strong> ${escHtml(trickText)}</div>`
+          : '';
+
+        const hasDetails = Boolean(it.why_correct_ar || bridgeDeText || bridge.relation_ar || trapReason);
+        const detailsHtml = hasDetails
+          ? `<details class="lesen-details-box">
+              <summary>تفاصيل ▾</summary>
+              <div style="margin-top:5px; display:flex; flex-direction:column; gap:5px;">
+                ${it.why_correct_ar ? `<div><strong style="color:#4338ca;">💡 التوضيح:</strong> ${escHtml(it.why_correct_ar)}</div>` : ''}
+                ${(bridgeDeText || bridge.relation_ar) ? `
+                  <div class="lesen-bridge-box" style="margin:0;">
+                    <span style="font-weight:900; color:#1e40af;">🔗 الرابط اللغوي:</span>
+                    ${bridgeDeText ? `<div class="lesen-bridge-de">${escHtml(bridgeDeText)}</div>` : ''}
+                    ${bridge.relation_ar ? `<div>${escHtml(bridge.relation_ar)}</div>` : ''}
+                  </div>
+                ` : ''}
+                ${trapReason ? `<div><strong style="color:#991b1b;">⚠️ تفاصيل الفخ:</strong> ${escHtml(trapReason)}</div>` : ''}
+              </div>
+            </details>`
+          : '';
+
+        return `
+          <div class="lesen-q-card" data-lesen-q="${q}" data-lesen-analysis-id="${entry.id}">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                <span style="background:#0f172a; color:#fff; border-radius:7px; padding:2px 8px; font-size:0.78rem; font-weight:900;">س${q} ← ${escHtml(ansUpper)}</span>
+                <span class="lesen-tier-pill lesen-tier-${tier}">${tierLabelMap[tier]}</span>
+                ${mtBadge}
+              </div>
+              <div style="display:flex; align-items:center; gap:4px;">
+                <button type="button" class="lesen-mistake-btn${isMistake ? ' marked' : ''}" data-lesen-mistake-toggle="1" data-analysis-id="${entry.id}" data-q-num="${q}" title="حفظ السؤال في قائمة غلطاتي للمراجعة">${isMistake ? '✓ في غلطاتي' : '✗ غلطت فيه'}</button>
+                ${clipSaveText ? `
+                  <button type="button" class="mini-icon-btn" data-lesen-tts="${escHtml(clipSaveText)}" title="نطق الجملة بالألماني">🔊</button>
+                  <button type="button" class="mini-icon-btn" data-lesen-clip="0" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في الحافظة">📋</button>
+                  <button type="button" class="mini-icon-btn" style="background:#f5f3ff; border-color:#c4b5fd; color:#6d28d9;" data-lesen-clip="1" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في مميز جداً">★</button>
+                ` : ''}
+              </div>
+            </div>
+            ${line1Html}
+            ${line2Html}
+            ${line3Html}
+            ${line4Html}
+            ${detailsHtml}
+          </div>
+        `;
       }
 
       function renderLesenCards() {
         if (!lesenResultsArea) return;
+        syncLesenFilterUI();
+
+        if (lesenFilterMode === 'mistakes') {
+          if (!lesenMistakesList || lesenMistakesList.length === 0) {
+            lesenResultsArea.innerHTML = '<div style="font-size:0.78rem; color:#64748b; text-align:center; padding:18px 8px; font-weight:700;">لا توجد أسئلة محددة في «غلطاتي» بعد — اضغط <strong>✗ غلطت فيه</strong> على أي سؤال صعب لحفظه للمراجعة.</div>';
+            return;
+          }
+          const cards = [];
+          for (const mk of lesenMistakesList) {
+            const ana = lesenAnalysesList.find((a) => Number(a.id) === Number(mk.analysis_id));
+            if (!ana || !ana.analysis || !Array.isArray(ana.analysis.items)) continue;
+            const item = ana.analysis.items.find((it) => Number(it.q_num) === Number(mk.q_num));
+            if (!item) continue;
+            const hlMap = new Map();
+            for (const h of (Array.isArray(ana.highlights) ? ana.highlights : [])) {
+              hlMap.set(`${h.q_num}:${h.role}`, h);
+            }
+            cards.push(buildSingleLesenQuestionCardHtml(item, ana, hlMap, true));
+          }
+          lesenResultsArea.innerHTML = cards.length > 0
+            ? cards.join('')
+            : '<div style="font-size:0.78rem; color:#64748b; text-align:center; padding:18px 8px; font-weight:700;">لا توجد أسئلة محددة في «غلطاتي» بعد.</div>';
+          return;
+        }
+
         const entry = activeLesenAnalysis;
         if (!entry || !entry.analysis) {
           lesenResultsArea.innerHTML = '<div style="font-size:0.78rem; color:#64748b; text-align:center; padding:18px 8px; font-weight:700;">انسخ برومبت الـ Teil والصقه في Gemini أو ChatGPT، ثم الصق الـ JSON هنا لتظهر التركات والتلوين التلقائي على الكتاب.</div>';
@@ -6776,11 +7361,11 @@
           : '<div style="font-size:0.73rem; color:#64748b; margin-bottom:4px;">—</div>';
 
         let html = `
-          <details class="lesen-box" open>
+          <details class="lesen-box">
             <summary style="cursor:pointer; font-size:0.82rem; font-weight:900; color:#1e1b4b;">
               🧭 خطة وتركات هذا الـ Teil (${entry.modelltest_num > 0 ? `MT${entry.modelltest_num} • ` : ''}Teil ${entry.teil_num})
             </summary>
-            ${strat.summary_ar ? `<div style="font-size:0.76rem; color:#334155; font-weight:700; line-height:1.6;">${escHtml(strat.summary_ar)}</div>` : ''}
+            ${strat.summary_ar ? `<div style="font-size:0.76rem; color:#334155; font-weight:700; line-height:1.6; margin-top:5px;">${escHtml(strat.summary_ar)}</div>` : ''}
             <div style="font-size:0.75rem; font-weight:800; color:#166534;">🟢 طرق مضمونة (90–100%):</div>
             ${listBullets(strat.guaranteed_methods)}
             <div style="font-size:0.75rem; font-weight:800; color:#854d0e;">🟡 طرق مساعدة (نص ونص):</div>
@@ -6790,84 +7375,8 @@
           </details>
         `;
 
-        const tierLabelMap = {
-          guaranteed: '🟢 مضمونة',
-          medium: '🟡 نص ونص',
-          trap_warning: '🔴 فخ',
-        };
-
         for (const it of items) {
-          const q = it.q_num;
-          const tier = ['guaranteed', 'medium', 'trap_warning'].includes(it.reliability_tier) ? it.reliability_tier : 'medium';
-          const bridge = it.paraphrase_bridge || {};
-          const bridgeDeText = [bridge.question_de, bridge.text_de].filter(Boolean).join(' ➔ ');
-          const clipSaveText = bridge.text_de || bridge.question_de || it.evidence_quote || '';
-          const clipArMeaning = bridge.relation_ar || it.why_correct_ar || '';
-
-          const evHl = hlLookup.get(`${q}:evidence`);
-          const qkHl = hlLookup.get(`${q}:question_key`);
-          const trHl = hlLookup.get(`${q}:trap`);
-
-          const renderJumpOrQuote = (hlObj, fallbackQuote, btnCls, label) => {
-            if (hlObj && hlObj.matched && Array.isArray(hlObj.rects) && hlObj.rects.length > 0) {
-              return `<button type="button" class="lesen-jump-btn ${btnCls}" data-jump-exam-key="${escHtml(`${q}:${hlObj.role}`)}" data-jump-exam-page="${hlObj.page_num}">${label}</button>`;
-            }
-            if (fallbackQuote) {
-              return `<span class="lesen-inline-quote" title="لم تتوفر إحداثيات OCR لهذه الجملة بعد">${label}: ${escHtml(fallbackQuote)}</span>`;
-            }
-            return '';
-          };
-
-          html += `
-            <div class="lesen-q-card" data-lesen-q="${q}">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
-                <div style="display:flex; align-items:center; gap:6px;">
-                  <span style="background:#0f172a; color:#fff; border-radius:7px; padding:2px 8px; font-size:0.78rem; font-weight:900;">س${q} ➔ ${escHtml(String(it.answer || '').toUpperCase())}</span>
-                  <span class="lesen-tier-pill lesen-tier-${tier}">${tierLabelMap[tier]}</span>
-                </div>
-                ${entry.used_answer_key ? '<span style="font-size:0.68rem; font-weight:800; color:#059669;">✓ مفتاح رسمي</span>' : ''}
-              </div>
-
-              ${(bridgeDeText || bridge.relation_ar) ? `
-                <div class="lesen-bridge-box">
-                  <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
-                    <span style="font-weight:900; color:#1e40af;">🔗 الترادف / الرابط:</span>
-                    ${clipSaveText ? `
-                      <div style="display:flex; gap:4px;">
-                        <button type="button" class="mini-icon-btn" data-lesen-tts="${escHtml(clipSaveText)}" title="نطق الجملة بالألماني">🔊</button>
-                        <button type="button" class="mini-icon-btn" data-lesen-clip="0" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في الحافظة">📋 للحافظة</button>
-                        <button type="button" class="mini-icon-btn" style="background:#f5f3ff; border-color:#c4b5fd; color:#6d28d9;" data-lesen-clip="1" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في مميز جداً">★ مميز جداً</button>
-                      </div>
-                    ` : ''}
-                  </div>
-                  ${bridgeDeText ? `<div class="lesen-bridge-de">${escHtml(bridgeDeText)}</div>` : ''}
-                  ${bridge.relation_ar ? `<div style="color:#1e293b; line-height:1.5;">${escHtml(bridge.relation_ar)}</div>` : ''}
-                </div>
-              ` : ''}
-
-              <div style="font-size:0.77rem; line-height:1.65; color:#0f172a;">
-                <strong style="color:#4338ca;">💡 ليه دي الصح؟</strong> ${escHtml(it.why_correct_ar || '')}
-              </div>
-
-              ${it.distractor_trap_ar ? `
-                <div class="lesen-trap-box">
-                  <strong>⚠️ الفخ (Distraktor):</strong> ${escHtml(it.distractor_trap_ar)}
-                </div>
-              ` : ''}
-
-              ${it.reusable_trick_ar ? `
-                <div class="lesen-trick-box">
-                  <strong>🎯 التركة المكررة:</strong> ${escHtml(it.reusable_trick_ar)}
-                </div>
-              ` : ''}
-
-              <div class="lesen-jump-row">
-                ${renderJumpOrQuote(evHl, it.evidence_quote, 'j-green', '🟢 الدليل في النص')}
-                ${renderJumpOrQuote(qkHl, it.question_key_quote, 'j-blue', '🔵 مفتاح السؤال')}
-                ${renderJumpOrQuote(trHl, it.trap_quote, 'j-red', '🔴 الفخ')}
-              </div>
-            </div>
-          `;
+          html += buildSingleLesenQuestionCardHtml(it, entry, hlLookup, false);
         }
 
         lesenResultsArea.innerHTML = html;
@@ -6876,20 +7385,31 @@
       async function loadLesenDataForDocument(docId) {
         if (!currentDoc || Number(currentDoc.id) !== Number(docId) || currentDoc.file_type !== 'pdf') return;
         try {
-          const [keyRes, anaRes] = await Promise.all([
+          const [keyRes, anaRes, mkRes] = await Promise.all([
             fetch(`/api/reader/documents/${docId}/answer-key`, { cache: 'no-store' }),
             fetch(`/api/reader/documents/${docId}/lesen-analyses`, { cache: 'no-store' }),
+            fetch(`/api/reader/documents/${docId}/lesen-mistakes`, { cache: 'no-store' }),
           ]);
           if (!currentDoc || Number(currentDoc.id) !== Number(docId)) return;
           if (keyRes.ok) {
             lesenAnswerKeyInfo = await keyRes.json();
             renderLesenAnswerKeyUI();
           }
+          if (mkRes.ok) {
+            const mkData = await mkRes.json();
+            lesenMistakesList = Array.isArray(mkData.items) ? mkData.items : [];
+          } else {
+            lesenMistakesList = [];
+          }
           if (anaRes.ok) {
             const d = await anaRes.json();
             lesenAnalysesList = Array.isArray(d.items) ? d.items : [];
             const matchCur = lesenAnalysesList.find((a) => currentPage >= a.page_start && currentPage <= a.page_end);
+            showExamHighlights = false;
+            lesenFilterMode = 'all';
             setActiveLesenAnalysis(matchCur || lesenAnalysesList[0] || null);
+          } else {
+            syncLesenFilterUI();
           }
           syncDefaultLesenPageRange(currentPage);
         } catch (_) {}
@@ -6910,12 +7430,19 @@
         document.body.removeChild(ta);
       }
 
-      async function jumpToExamHighlight(hlKey, pageNum) {
+      async function jumpToExamHighlight(hlKey, pageNum, analysisId = null) {
         if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+        if (analysisId != null && (!activeLesenAnalysis || Number(activeLesenAnalysis.id) !== Number(analysisId))) {
+          const found = lesenAnalysesList.find((a) => Number(a.id) === Number(analysisId));
+          if (found) {
+            activeLesenAnalysis = found;
+            renderLesenSavedChips();
+          }
+        }
         if (isPdfCleanModeActive()) {
           setReaderViewMode('original');
         }
-        examHighlightsVisible = true;
+        showExamHighlights = true;
         syncExamHighlightsVisibilityUI();
         const pg = Math.max(1, parseInt(pageNum, 10) || currentPage);
         await goToPdfPage(pg, false);
@@ -6939,8 +7466,19 @@
       }
       if (btnToggleExamHl) {
         btnToggleExamHl.addEventListener('click', () => {
-          examHighlightsVisible = !examHighlightsVisible;
+          showExamHighlights = !showExamHighlights;
           syncExamHighlightsVisibilityUI();
+        });
+      }
+      if (lesenFilterBar) {
+        lesenFilterBar.addEventListener('click', (e) => {
+          const pill = e.target.closest('[data-lesen-filter]');
+          if (!pill) return;
+          const nextMode = pill.getAttribute('data-lesen-filter') === 'mistakes' ? 'mistakes' : 'all';
+          if (nextMode !== lesenFilterMode) {
+            lesenFilterMode = nextMode;
+            renderLesenCards();
+          }
         });
       }
       if (btnLesenToggleBridge && lesenBridgeBody) {
@@ -7108,7 +7646,8 @@
             if (idx >= 0) lesenAnalysesList[idx] = data;
             else lesenAnalysesList.push(data);
 
-            examHighlightsVisible = true;
+            showExamHighlights = true;
+            lesenFilterMode = 'all';
             setActiveLesenAnalysis(data);
             if (lesenBridgeBody) lesenBridgeBody.classList.add('hidden');
             showToast(`✓ تم الحفظ وتلوين ${data.matched_highlights_count || 0} من ${data.total_quotes_count || 0} موضع على الصفحات`, 3600);
@@ -7150,7 +7689,8 @@
             );
             if (idx >= 0) lesenAnalysesList[idx] = data;
             else lesenAnalysesList.push(data);
-            examHighlightsVisible = true;
+            showExamHighlights = true;
+            lesenFilterMode = 'all';
             setActiveLesenAnalysis(data);
             if (lesenBridgeBody) lesenBridgeBody.classList.add('hidden');
             showToast(`⚡ تم التحليل وتلوين ${data.matched_highlights_count || 0} موضع`);
@@ -7173,10 +7713,14 @@
             const res = await fetch(`/api/reader/lesen-analyses/${id}`, { method: 'DELETE' });
             if (res.ok) {
               lesenAnalysesList = lesenAnalysesList.filter((x) => Number(x.id) !== id);
+              lesenMistakesList = lesenMistakesList.filter((m) => Number(m.analysis_id) !== id);
               if (activeLesenAnalysis && Number(activeLesenAnalysis.id) === id) {
+                showExamHighlights = false;
                 setActiveLesenAnalysis(lesenAnalysesList[0] || null);
               } else {
                 renderLesenSavedChips();
+                if (lesenFilterMode === 'mistakes') renderLesenCards();
+                else syncLesenFilterUI();
               }
               showToast('🗑 تم حذف تحليل الجزء');
             }
@@ -7186,13 +7730,60 @@
           if (chip) {
             const id = parseInt(chip.getAttribute('data-lesen-select'), 10);
             const found = lesenAnalysesList.find((x) => Number(x.id) === id);
-            if (found) setActiveLesenAnalysis(found);
+            if (found) {
+              showExamHighlights = false;
+              lesenFilterMode = 'all';
+              setActiveLesenAnalysis(found);
+            }
           }
         });
       }
 
       if (lesenResultsArea) {
         lesenResultsArea.addEventListener('click', async (e) => {
+          const mkBtn = e.target.closest('[data-lesen-mistake-toggle]');
+          if (mkBtn) {
+            if (!currentDoc) return;
+            const analysisId = parseInt(mkBtn.getAttribute('data-analysis-id') || '0', 10);
+            const qNum = parseInt(mkBtn.getAttribute('data-q-num') || '0', 10);
+            if (!analysisId || !qNum) return;
+            mkBtn.disabled = true;
+            try {
+              const res = await fetch(`/api/reader/documents/${currentDoc.id}/lesen-mistakes/toggle`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ analysis_id: analysisId, q_num: qNum }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+              if (data.marked) {
+                if (!isQuestionMistakeMarked(analysisId, qNum)) {
+                  const ana = lesenAnalysesList.find((a) => Number(a.id) === analysisId);
+                  lesenMistakesList.push({
+                    doc_id: currentDoc.id,
+                    analysis_id: analysisId,
+                    q_num: qNum,
+                    modelltest_num: ana ? ana.modelltest_num : 0,
+                    teil_num: ana ? ana.teil_num : 0,
+                    page_start: ana ? ana.page_start : 1,
+                    page_end: ana ? ana.page_end : 1,
+                  });
+                }
+                showToast('⚠️ تمت إضافة السؤال إلى «غلطاتي»');
+              } else {
+                lesenMistakesList = lesenMistakesList.filter(
+                  (m) => !(Number(m.analysis_id) === analysisId && Number(m.q_num) === qNum)
+                );
+                showToast('✓ تم إزالة السؤال من «غلطاتي»');
+              }
+              renderLesenCards();
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 3500);
+            } finally {
+              mkBtn.disabled = false;
+            }
+            return;
+          }
           const ttsBtn = e.target.closest('[data-lesen-tts]');
           if (ttsBtn) {
             const txt = ttsBtn.getAttribute('data-lesen-tts') || '';
@@ -7220,7 +7811,9 @@
           if (jmpBtn) {
             const key = jmpBtn.getAttribute('data-jump-exam-key') || '';
             const pg = parseInt(jmpBtn.getAttribute('data-jump-exam-page') || '1', 10);
-            await jumpToExamHighlight(key, pg);
+            const aidAttr = jmpBtn.getAttribute('data-jump-analysis-id');
+            const aid = aidAttr ? parseInt(aidAttr, 10) : null;
+            await jumpToExamHighlight(key, pg, aid);
           }
         });
       }
@@ -7231,6 +7824,10 @@
           if (!tag) return;
           e.stopPropagation();
           const q = tag.getAttribute('data-exam-tag-q');
+          if (lesenFilterMode !== 'all') {
+            lesenFilterMode = 'all';
+            renderLesenCards();
+          }
           openLesenDrawer(true);
           if (lesenResultsArea && q) {
             const card = lesenResultsArea.querySelector(`.lesen-q-card[data-lesen-q="${q}"]`);
@@ -7350,6 +7947,7 @@
         if (currentDoc && currentDoc.file_type === 'pdf') {
           if (readerViewMode === 'clean') {
             if (typeof setDrawModeActive === 'function') setDrawModeActive(false);
+            if (typeof setNoteToolActive === 'function') setNoteToolActive('');
             renderCleanReadingView(true);
           } else {
             const slot = pageSlotsMap.get(currentPage);
@@ -7360,6 +7958,7 @@
             schedulePdfRenderPump();
             renderPdfPageHighlights(null, currentPage);
             if (typeof renderPdfPageDrawings === 'function') renderPdfPageDrawings(currentPage);
+            if (typeof renderPdfPageNotes === 'function') renderPdfPageNotes(currentPage);
             scheduleActivePageOcrCheck(currentDoc.id, currentPage);
           }
           scheduleSaveDocState(true);
@@ -7732,8 +8331,9 @@
       function syncPenModeUI() {
         const isPdf = Boolean(currentDoc && currentDoc.file_type === 'pdf');
         const activeDraw = drawModeActive && isPdf && !isPdfCleanModeActive();
-        const isAutoHl = !activeDraw && Boolean(activePenColor);
-        const isSelect = !activeDraw && !isAutoHl;
+        const activeNote = Boolean(activeNoteTool) && isPdf && !isPdfCleanModeActive();
+        const isAutoHl = !activeDraw && !activeNote && Boolean(activePenColor);
+        const isSelect = !activeDraw && !activeNote && !isAutoHl;
 
         if (btnSelectMode) btnSelectMode.classList.toggle('active', isSelect);
         if (btnAutoHighlightToggle) btnAutoHighlightToggle.classList.toggle('active', isAutoHl);
@@ -7741,10 +8341,12 @@
         const penEntry = getColorEntry(activePenColor || activePenPaletteColor || 'yellow');
         if (autoHlDot) autoHlDot.style.background = penEntry.hex;
 
-        const swatchEntry = activeDraw ? getColorEntry(activeDrawColor) : penEntry;
+        const swatchEntry = activeNote
+          ? getColorEntry(activeNoteColor || 'amber')
+          : (activeDraw ? getColorEntry(activeDrawColor) : penEntry);
         if (unifiedColorSwatch) unifiedColorSwatch.style.background = swatchEntry.hex;
         if (btnUnifiedColorPicker) {
-          btnUnifiedColorPicker.classList.toggle('active', isAutoHl || (activeDraw && activeDrawTool !== 'eraser'));
+          btnUnifiedColorPicker.classList.toggle('active', isAutoHl || activeNote || (activeDraw && activeDrawTool !== 'eraser'));
         }
       }
 
@@ -7754,13 +8356,17 @@
 
       function renderColorPickerPopoverGrid() {
         if (!colorPickerGrid) return;
-        const activeKey = colorPickerTarget === 'draw'
-          ? getColorEntry(activeDrawColor).key
-          : getColorEntry(activePenColor || activePenPaletteColor || 'yellow').key;
+        const activeKey = colorPickerTarget === 'note'
+          ? getColorEntry(activeNoteColor || 'amber').key
+          : (colorPickerTarget === 'draw'
+              ? getColorEntry(activeDrawColor).key
+              : getColorEntry(activePenColor || activePenPaletteColor || 'yellow').key);
         if (colorPickerTitle) {
-          colorPickerTitle.textContent = colorPickerTarget === 'draw'
-            ? '🎨 لون الرسم (15 لون)'
-            : '🎨 لون التظليل (15 لون)';
+          colorPickerTitle.textContent = colorPickerTarget === 'note'
+            ? '🎨 لون الملحوظة (15 لون)'
+            : (colorPickerTarget === 'draw'
+                ? '🎨 لون الرسم (15 لون)'
+                : '🎨 لون التظليل (15 لون)');
         }
         colorPickerGrid.innerHTML = READER_COLORS.map((c) => `
           <button type="button"
@@ -7969,8 +8575,14 @@
         if (!activeOn) hideDrawClearConfirm();
 
         document.querySelectorAll('[data-draw-tool]').forEach((btn) => {
-          btn.classList.toggle('active', btn.getAttribute('data-draw-tool') === activeDrawTool);
+          btn.classList.toggle('active', drawModeActive && btn.getAttribute('data-draw-tool') === activeDrawTool);
         });
+        document.querySelectorAll('[data-note-tool]').forEach((btn) => {
+          btn.classList.toggle('active', Boolean(activeNoteTool) && btn.getAttribute('data-note-tool') === activeNoteTool);
+        });
+        if (btnQuickCallout) {
+          btnQuickCallout.classList.toggle('active', isPdf && !isPdfCleanModeActive() && activeNoteTool === 'callout');
+        }
         document.querySelectorAll('[data-draw-width]').forEach((btn) => {
           btn.classList.toggle('active', btn.getAttribute('data-draw-width') === activeDrawWidthKey);
         });
@@ -7980,6 +8592,10 @@
         if (btnDrawVisibility) {
           btnDrawVisibility.classList.toggle('active', !drawingsVisible);
           btnDrawVisibility.textContent = drawingsVisible ? '👁 إخفاء الرسومات' : '🙈 إظهار الرسومات';
+        }
+        if (btnNotesVisibility) {
+          btnNotesVisibility.classList.toggle('active', !notesVisible);
+          btnNotesVisibility.textContent = notesVisible ? '👁 إخفاء الملاحظات' : '🙈 إظهار الملاحظات';
         }
         if (drawClearConfirmLabel) {
           drawClearConfirmLabel.textContent = `مسح رسومات صفحة ${currentPage}؟`;
@@ -8006,6 +8622,7 @@
         const want = Boolean(nextActive);
         if (want && (!currentDoc || currentDoc.file_type !== 'pdf')) return;
         if (want) {
+          if (typeof setNoteToolActive === 'function' && activeNoteTool) setNoteToolActive('');
           closePopover();
           closeSearchPopover();
           closeBatchPopover();
@@ -8024,6 +8641,502 @@
         }
         syncPenModeUI();
         syncDrawToolbarUI();
+      }
+
+      // ======================================================================
+      // Persistent On-Page Notes & Arrow Callouts Engine (Zoom-Safe 0..1)
+      // ======================================================================
+
+      function getNoteVisualColors(colorKey) {
+        const cEntry = getColorEntry(colorKey || 'amber');
+        return {
+          entry: cEntry,
+          border: cEntry.border || cEntry.hex,
+          bg: `linear-gradient(0deg, ${hexToRgbaSafe(cEntry.hex, 0.16)}, ${hexToRgbaSafe(cEntry.hex, 0.16)}), #ffffff`,
+          chipBg: `linear-gradient(0deg, ${hexToRgbaSafe(cEntry.hex, 0.24)}, ${hexToRgbaSafe(cEntry.hex, 0.24)}), #ffffff`,
+        };
+      }
+
+      function getNoteAlignClass(boxX) {
+        const bx = Number(boxX ?? 0.5);
+        if (bx < 0.26) return 'align-left';
+        if (bx > 0.74) return 'align-right';
+        return 'align-center';
+      }
+
+      function buildArrowSvgGroupForNote(note, vbW, vbH, isPreview = false) {
+        const nType = String(note.note_type || 'callout');
+        const ax = Math.max(0, Math.min(1, Number(note.anchor_x ?? 0.5))) * vbW;
+        const ay = Math.max(0, Math.min(1, Number(note.anchor_y ?? 0.5))) * vbH;
+        const bx = Math.max(0, Math.min(1, Number(note.box_x ?? 0.5))) * vbW;
+        const by = Math.max(0, Math.min(1, Number(note.box_y ?? 0.5))) * vbH;
+
+        const dx = bx - ax;
+        const dy = by - ay;
+        const dist = Math.hypot(dx, dy);
+        if (nType === 'text' && dist < 8) return null;
+        if (dist < 4) return null;
+
+        const cEntry = getColorEntry(note.color || 'amber');
+        const strokeCol = cEntry.border || cEntry.hex;
+        const isWordNote = nType === 'word_note';
+
+        const g = createSvgElement('g', {
+          class: isPreview ? 'note-arrow-preview' : 'note-arrow-group',
+        });
+        if (!isPreview && note.id != null) {
+          g.setAttribute('data-note-arrow-id', String(note.id));
+        }
+
+        const anchorDot = createSvgElement('circle', {
+          cx: ax.toFixed(2),
+          cy: ay.toFixed(2),
+          r: isWordNote ? '3.1' : '3.8',
+          fill: strokeCol,
+          opacity: isWordNote ? '0.82' : '0.94',
+        });
+        g.appendChild(anchorDot);
+
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const headLen = isWordNote ? 9 : 12;
+        const headHalfW = isWordNote ? 4.2 : 5.2;
+        const lineEndX = bx - ux * Math.min(headLen * 0.6, dist * 0.35);
+        const lineEndY = by - uy * Math.min(headLen * 0.6, dist * 0.35);
+
+        const lineAttrs = {
+          x1: ax.toFixed(2),
+          y1: ay.toFixed(2),
+          x2: lineEndX.toFixed(2),
+          y2: lineEndY.toFixed(2),
+          stroke: strokeCol,
+          'stroke-width': isWordNote ? '1.6' : '2.2',
+          'stroke-linecap': 'round',
+          opacity: isWordNote ? '0.78' : '0.94',
+        };
+        if (isWordNote) lineAttrs['stroke-dasharray'] = '5 4';
+        g.appendChild(createSvgElement('line', lineAttrs));
+
+        const baseX = bx - ux * headLen;
+        const baseY = by - uy * headLen;
+        const px = -uy * headHalfW;
+        const py = ux * headHalfW;
+        const ptsStr = `${bx.toFixed(2)},${by.toFixed(2)} ${(baseX + px).toFixed(2)},${(baseY + py).toFixed(2)} ${(baseX - px).toFixed(2)},${(baseY - py).toFixed(2)}`;
+        g.appendChild(createSvgElement('polygon', {
+          points: ptsStr,
+          fill: strokeCol,
+          opacity: isWordNote ? '0.84' : '0.96',
+        }));
+
+        return g;
+      }
+
+      function updateSingleNoteArrowInSvg(slot, note) {
+        if (!slot || !slot.notesArrowsSvgEl || !note) return;
+        const { vbW, vbH } = getSlotViewBoxSize(slot);
+        slot.notesArrowsSvgEl.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+        const oldG = slot.notesArrowsSvgEl.querySelector(`[data-note-arrow-id="${note.id}"]`);
+        if (oldG && oldG.parentNode) oldG.parentNode.removeChild(oldG);
+        const nextG = buildArrowSvgGroupForNote(note, vbW, vbH, false);
+        if (nextG) slot.notesArrowsSvgEl.appendChild(nextG);
+      }
+
+      function cancelActiveNoteCreation() {
+        if (!activeNoteCreationState) return;
+        const st = activeNoteCreationState;
+        activeNoteCreationState = null;
+        if (st.previewGroupEl && st.previewGroupEl.parentNode) {
+          st.previewGroupEl.parentNode.removeChild(st.previewGroupEl);
+        }
+        if (st.editorEl && st.editorEl.parentNode) {
+          st.editorEl.parentNode.removeChild(st.editorEl);
+        }
+        if (st.slot && st.slot.notesLayerEl && st.pointerId != null) {
+          try {
+            if (st.slot.notesLayerEl.hasPointerCapture(st.pointerId)) {
+              st.slot.notesLayerEl.releasePointerCapture(st.pointerId);
+            }
+          } catch (_) {}
+        }
+      }
+
+      function syncNoteToolbarUI() {
+        const isPdf = Boolean(currentDoc && currentDoc.file_type === 'pdf');
+        const activeOn = Boolean(activeNoteTool) && isPdf && !isPdfCleanModeActive();
+        document.body.classList.toggle('note-mode-active', activeOn);
+        document.body.classList.toggle('note-tool-callout', activeOn && activeNoteTool === 'callout');
+        document.body.classList.toggle('note-tool-text', activeOn && activeNoteTool === 'text');
+        syncDrawToolbarUI();
+      }
+
+      function setNoteToolActive(nextTool) {
+        const cleanTool = ['callout', 'text'].includes(nextTool) ? nextTool : '';
+        if (cleanTool && (!currentDoc || currentDoc.file_type !== 'pdf')) return;
+        if (cleanTool) {
+          if (drawModeActive) setDrawModeActive(false);
+          closePopover();
+          closeSearchPopover();
+          closeBatchPopover();
+          closeColorPickerPopover();
+          try { window.getSelection().removeAllRanges(); } catch (_) {}
+          resetTextLayerSelectionTrap();
+          if (isPdfCleanModeActive()) {
+            setReaderViewMode('original');
+          }
+          activePenColor = '';
+          if (!notesVisible) {
+            notesVisible = true;
+            renderPdfPageNotes(null);
+          }
+          activeNoteTool = cleanTool;
+        } else {
+          activeNoteTool = '';
+          cancelActiveNoteCreation();
+        }
+        syncNoteToolbarUI();
+      }
+
+      async function loadNotesForDocument(docId) {
+        if (!currentDoc || Number(currentDoc.id) !== Number(docId) || currentDoc.file_type !== 'pdf') return;
+        try {
+          const res = await fetch(`/api/reader/documents/${docId}/notes`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!currentDoc || Number(currentDoc.id) !== Number(docId)) return;
+          notesList = Array.isArray(data.items) ? data.items : [];
+          renderPdfPageNotes(null);
+        } catch (_) {}
+      }
+
+      async function createPageNote(payload) {
+        if (!currentDoc) return null;
+        const res = await fetch(`/api/reader/documents/${currentDoc.id}/notes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        notesList.push(data);
+        if (!notesVisible) notesVisible = true;
+        renderPdfPageNotes(data.page_num);
+        syncNoteToolbarUI();
+        return data;
+      }
+
+      async function updatePageNote(noteId, patchPayload) {
+        const res = await fetch(`/api/reader/notes/${noteId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patchPayload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const idx = notesList.findIndex((n) => Number(n.id) === Number(noteId));
+        if (idx >= 0) notesList[idx] = data;
+        renderPdfPageNotes(data.page_num);
+        return data;
+      }
+
+      async function deletePageNote(noteId) {
+        const existing = notesList.find((n) => Number(n.id) === Number(noteId));
+        const res = await fetch(`/api/reader/notes/${noteId}`, { method: 'DELETE' });
+        if (!res.ok && res.status !== 404) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        notesList = notesList.filter((n) => Number(n.id) !== Number(noteId));
+        if (Number(editingNoteId) === Number(noteId)) editingNoteId = null;
+        expandedWordNoteIds.delete(Number(noteId));
+        if (existing) renderPdfPageNotes(existing.page_num);
+        else renderPdfPageNotes(null);
+      }
+
+      function buildNoteColorsDotsHtml(activeColorKey, attrName = 'data-note-color') {
+        return READER_COLORS.map((c) => {
+          const isAct = getColorEntry(activeColorKey || 'amber').key === c.key;
+          return `<button type="button" class="note-color-dot${isAct ? ' active' : ''}" style="background:${c.hex};" ${attrName}="${c.key}" title="${escHtml(c.label)}"></button>`;
+        }).join('');
+      }
+
+      function mountInlineNoteCreator(slot, spec) {
+        if (!slot || !slot.notesLayerEl || !currentDoc) return;
+        cancelActiveNoteCreation();
+        const { vbW, vbH } = getSlotViewBoxSize(slot);
+        if (slot.notesArrowsSvgEl) {
+          slot.notesArrowsSvgEl.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+          slot.notesArrowsSvgEl.classList.remove('hidden');
+        }
+        slot.notesLayerEl.classList.remove('hidden');
+
+        const noteState = {
+          mode: 'editing',
+          slot,
+          docId: currentDoc.id,
+          pageNum: slot.pageNum,
+          noteType: spec.noteType || 'callout',
+          anchor: spec.anchor,
+          box: spec.box,
+          color: spec.color || activeNoteColor || 'amber',
+          previewGroupEl: null,
+          editorEl: null,
+          saving: false,
+          cancelled: false,
+          pointerInside: false,
+        };
+
+        const syncCreatorPreview = () => {
+          if (noteState.previewGroupEl && noteState.previewGroupEl.parentNode) {
+            noteState.previewGroupEl.parentNode.removeChild(noteState.previewGroupEl);
+            noteState.previewGroupEl = null;
+          }
+          if (noteState.noteType === 'callout' && slot.notesArrowsSvgEl) {
+            const g = buildArrowSvgGroupForNote({
+              note_type: 'callout',
+              anchor_x: noteState.anchor[0],
+              anchor_y: noteState.anchor[1],
+              box_x: noteState.box[0],
+              box_y: noteState.box[1],
+              color: noteState.color,
+            }, vbW, vbH, true);
+            if (g) {
+              slot.notesArrowsSvgEl.appendChild(g);
+              noteState.previewGroupEl = g;
+            }
+          }
+        };
+        syncCreatorPreview();
+
+        const editorEl = document.createElement('div');
+        const vis = getNoteVisualColors(noteState.color);
+        editorEl.className = `note-inline-editor ${getNoteAlignClass(noteState.box[0])}`;
+        editorEl.style.left = `${(noteState.box[0] * 100).toFixed(4)}%`;
+        editorEl.style.top = `${(noteState.box[1] * 100).toFixed(4)}%`;
+        editorEl.style.borderColor = vis.border;
+        editorEl.style.background = vis.bg;
+        editorEl.innerHTML = `
+          <textarea class="note-editor-input" dir="auto" rows="2" placeholder="اكتب ملحوظتك هنا (Ctrl+Enter للحفظ)..."></textarea>
+          <div class="note-editor-colors">${buildNoteColorsDotsHtml(noteState.color, 'data-creator-color')}</div>
+          <div class="note-editor-actions">
+            <button type="button" class="note-mini-btn save" data-creator-save="1">✓ حفظ</button>
+            <button type="button" class="note-mini-btn" data-creator-cancel="1">✕ إلغاء</button>
+          </div>
+        `;
+        slot.notesLayerEl.appendChild(editorEl);
+        noteState.editorEl = editorEl;
+        activeNoteCreationState = noteState;
+
+        const ta = editorEl.querySelector('.note-editor-input');
+        const doSave = async () => {
+          if (noteState.saving || noteState.cancelled) return;
+          const bodyTxt = (ta && ta.value ? ta.value : '').trim();
+          if (!bodyTxt) {
+            showToast('⚠️ اكتب نص الملحوظة أولاً');
+            if (ta) ta.focus();
+            return;
+          }
+          noteState.saving = true;
+          try {
+            await createPageNote({
+              page_num: noteState.pageNum,
+              note_type: noteState.noteType,
+              anchor_x: noteState.anchor[0],
+              anchor_y: noteState.anchor[1],
+              box_x: noteState.box[0],
+              box_y: noteState.box[1],
+              color: noteState.color,
+              word_text: '',
+              body: bodyTxt,
+            });
+            cancelActiveNoteCreation();
+            showToast('📝 تم حفظ الملحوظة على الصفحة');
+          } catch (err) {
+            noteState.saving = false;
+            showToast(`⚠️ ${err.message}`, 3500);
+          }
+        };
+
+        editorEl.addEventListener('pointerdown', (ev) => {
+          noteState.pointerInside = true;
+          ev.stopPropagation();
+        });
+        editorEl.addEventListener('mousedown', (ev) => {
+          noteState.pointerInside = true;
+          ev.stopPropagation();
+        });
+        editorEl.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const cBtn = ev.target.closest('[data-creator-color]');
+          if (cBtn) {
+            noteState.color = cBtn.getAttribute('data-creator-color') || 'amber';
+            activeNoteColor = noteState.color;
+            const nextVis = getNoteVisualColors(noteState.color);
+            editorEl.style.borderColor = nextVis.border;
+            editorEl.style.background = nextVis.bg;
+            editorEl.querySelectorAll('[data-creator-color]').forEach((d) => {
+              d.classList.toggle('active', d.getAttribute('data-creator-color') === noteState.color);
+            });
+            syncCreatorPreview();
+            syncPenModeUI();
+            if (ta) ta.focus();
+            return;
+          }
+          if (ev.target.closest('[data-creator-save]')) {
+            doSave();
+            return;
+          }
+          if (ev.target.closest('[data-creator-cancel]')) {
+            noteState.cancelled = true;
+            cancelActiveNoteCreation();
+          }
+        });
+
+        if (ta) {
+          ta.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape') {
+              ev.preventDefault();
+              ev.stopPropagation();
+              noteState.cancelled = true;
+              cancelActiveNoteCreation();
+            } else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+              ev.preventDefault();
+              ev.stopPropagation();
+              doSave();
+            }
+          });
+          ta.addEventListener('blur', () => {
+            setTimeout(() => {
+              if (noteState.cancelled || noteState.saving || activeNoteCreationState !== noteState) return;
+              if (noteState.pointerInside) {
+                noteState.pointerInside = false;
+                return;
+              }
+              if (editorEl.contains(document.activeElement)) return;
+              const val = (ta.value || '').trim();
+              if (val) {
+                doSave();
+              } else {
+                noteState.cancelled = true;
+                cancelActiveNoteCreation();
+              }
+            }, 140);
+          });
+          setTimeout(() => {
+            try { ta.focus(); } catch (_) {}
+          }, 0);
+        }
+      }
+
+      function renderPdfPageNotes(targetPage = null) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+        const slotsToUpdate = targetPage != null
+          ? [pageSlotsMap.get(Number(targetPage))].filter(Boolean)
+          : Array.from(pageSlotsMap.values()).filter((s) => s && s.state === 'rendered');
+
+        for (const slot of slotsToUpdate) {
+          if (!slot.notesLayerEl || !slot.notesArrowsSvgEl) continue;
+          const { vbW, vbH } = getSlotViewBoxSize(slot);
+          slot.notesArrowsSvgEl.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+
+          const hasActiveCreatorOnSlot = activeNoteCreationState && activeNoteCreationState.slot === slot;
+          slot.notesArrowsSvgEl.classList.toggle('hidden', !notesVisible && !hasActiveCreatorOnSlot);
+          slot.notesLayerEl.classList.toggle('hidden', !notesVisible && !hasActiveCreatorOnSlot);
+
+          slot.notesArrowsSvgEl.innerHTML = '';
+          slot.notesLayerEl.innerHTML = '';
+
+          if (notesVisible) {
+            const pageNotes = notesList.filter((n) => Number(n.page_num) === Number(slot.pageNum));
+            const svgFrag = document.createDocumentFragment();
+            const domFrag = document.createDocumentFragment();
+
+            for (const note of pageNotes) {
+              const g = buildArrowSvgGroupForNote(note, vbW, vbH, false);
+              if (g) svgFrag.appendChild(g);
+
+              const vis = getNoteVisualColors(note.color || 'amber');
+              const isEditing = Number(editingNoteId) === Number(note.id);
+              const isWordNote = note.note_type === 'word_note';
+              const isExpanded = !isWordNote || expandedWordNoteIds.has(Number(note.id)) || isEditing;
+
+              if (!isExpanded) {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'word-note-chip';
+                chip.setAttribute('data-note-id', String(note.id));
+                chip.setAttribute('data-note-page', String(note.page_num));
+                const onLeft = Number(note.box_x ?? 0) < 0.5;
+                chip.style.left = onLeft ? '4px' : 'auto';
+                chip.style.right = onLeft ? 'auto' : '4px';
+                chip.style.top = `${(Number(note.box_y ?? 0.5) * 100).toFixed(4)}%`;
+                chip.style.borderColor = vis.border;
+                chip.style.background = vis.chipBg;
+                chip.title = `${note.word_text ? note.word_text + ': ' : ''}${note.body}`;
+                chip.innerHTML = `<span>📝</span>${note.word_text ? `<span class="font-ltr" style="overflow:hidden; text-overflow:ellipsis;">${escHtml(note.word_text)}</span>` : ''}`;
+                domFrag.appendChild(chip);
+                continue;
+              }
+
+              const card = document.createElement('div');
+              card.className = `page-note-card ${getNoteAlignClass(note.box_x)}${isEditing ? ' is-editing' : ''}`;
+              card.setAttribute('data-note-id', String(note.id));
+              card.setAttribute('data-note-page', String(note.page_num));
+              card.style.left = `${(Number(note.box_x ?? 0.5) * 100).toFixed(4)}%`;
+              card.style.top = `${(Number(note.box_y ?? 0.5) * 100).toFixed(4)}%`;
+              card.style.borderColor = vis.border;
+              card.style.background = vis.bg;
+
+              if (isEditing) {
+                card.innerHTML = `
+                  ${note.word_text ? `<div class="page-note-word-pill">${escHtml(note.word_text)}</div>` : ''}
+                  <textarea class="note-editor-input" dir="auto" rows="2" data-edit-note-input="1">${escHtml(note.body)}</textarea>
+                  <div class="note-editor-colors" style="margin:5px 0;">${buildNoteColorsDotsHtml(note.color, 'data-edit-note-color')}</div>
+                  <div class="note-editor-actions">
+                    <div style="display:flex; gap:4px;">
+                      <button type="button" class="note-mini-btn save" data-edit-note-save="1">✓ حفظ</button>
+                      <button type="button" class="note-mini-btn" data-edit-note-cancel="1">✕</button>
+                    </div>
+                    <button type="button" class="note-mini-btn del" data-edit-note-del="1">🗑 حذف</button>
+                  </div>
+                `;
+              } else {
+                const collapseChipBtn = isWordNote
+                  ? `<button type="button" data-collapse-word-note="${note.id}" title="طيّ في الهامش" style="float:left; border:none; background:transparent; color:#475569; font-weight:900; font-size:12px; cursor:pointer; padding:0 2px; line-height:1;">×</button>`
+                  : '';
+                card.innerHTML = `
+                  ${collapseChipBtn}
+                  ${note.word_text ? `<div class="page-note-word-pill">${escHtml(note.word_text)}</div>` : ''}
+                  <div class="page-note-body" dir="auto">${escHtml(note.body)}</div>
+                `;
+              }
+              domFrag.appendChild(card);
+            }
+
+            slot.notesArrowsSvgEl.appendChild(svgFrag);
+            slot.notesLayerEl.appendChild(domFrag);
+          }
+
+          if (hasActiveCreatorOnSlot) {
+            if (activeNoteCreationState.previewGroupEl) {
+              slot.notesArrowsSvgEl.appendChild(activeNoteCreationState.previewGroupEl);
+            }
+            if (activeNoteCreationState.editorEl) {
+              slot.notesLayerEl.appendChild(activeNoteCreationState.editorEl);
+            }
+          }
+
+          if (editingNoteId != null) {
+            const editTa = slot.notesLayerEl.querySelector(`.page-note-card[data-note-id="${editingNoteId}"] [data-edit-note-input]`);
+            if (editTa) {
+              setTimeout(() => {
+                try {
+                  editTa.focus();
+                  editTa.setSelectionRange(editTa.value.length, editTa.value.length);
+                } catch (_) {}
+              }, 0);
+            }
+          }
+        }
       }
 
       async function loadDrawingsForDocument(docId) {
@@ -8282,9 +9395,10 @@
       if (btnSelectMode) {
         btnSelectMode.addEventListener('click', () => {
           enteredViaQuickEraser = false;
-          const wasSpecial = drawModeActive || Boolean(activePenColor);
+          const wasSpecial = drawModeActive || Boolean(activeNoteTool) || Boolean(activePenColor);
           activePenColor = '';
           setDrawModeActive(false);
+          setNoteToolActive('');
           closeAllDropdownMenus();
           closeColorPickerPopover();
           syncPenModeUI();
@@ -8294,11 +9408,12 @@
 
       if (btnAutoHighlightToggle) {
         btnAutoHighlightToggle.addEventListener('click', () => {
-          const turningOn = !Boolean(activePenColor) || drawModeActive;
+          const turningOn = !Boolean(activePenColor) || drawModeActive || Boolean(activeNoteTool);
           enteredViaQuickEraser = false;
           if (turningOn) {
             activePenColor = activePenPaletteColor || 'yellow';
             setDrawModeActive(false);
+            setNoteToolActive('');
             showToast('🖍️ وضع التظليل الفوري مفعّل: اسحب على النص للتظليل مباشرة');
           } else {
             activePenColor = '';
@@ -8312,9 +9427,10 @@
         btnUnifiedColorPicker.addEventListener('click', (e) => {
           e.stopPropagation();
           closeAllDropdownMenus();
-          const target = (drawModeActive && currentDoc && currentDoc.file_type === 'pdf' && !isPdfCleanModeActive())
-            ? 'draw'
-            : 'pen';
+          const isPdfOrig = Boolean(currentDoc && currentDoc.file_type === 'pdf' && !isPdfCleanModeActive());
+          const target = (activeNoteTool && isPdfOrig)
+            ? 'note'
+            : ((drawModeActive && isPdfOrig) ? 'draw' : 'pen');
           openColorPickerPopover(btnUnifiedColorPicker, target);
         });
       }
@@ -8331,7 +9447,10 @@
           const sw = e.target.closest('[data-pick-color]');
           if (!sw) return;
           const picked = sw.getAttribute('data-pick-color') || 'yellow';
-          if (colorPickerTarget === 'draw') {
+          if (colorPickerTarget === 'note') {
+            activeNoteColor = picked;
+            syncNoteToolbarUI();
+          } else if (colorPickerTarget === 'draw') {
             activeDrawColor = picked;
             if (activeDrawTool === 'eraser') activeDrawTool = lastNonEraserDrawTool || 'pen';
             syncDrawToolbarUI();
@@ -8339,10 +9458,44 @@
             activePenPaletteColor = picked;
             activePenColor = picked;
             setDrawModeActive(false);
+            setNoteToolActive('');
             syncPenModeUI();
             showToast('🖍️ وضع التظليل الفوري مفعّل: اسحب على النص للتظليل مباشرة');
           }
           closeColorPickerPopover();
+        });
+      }
+
+      if (btnQuickCallout) {
+        btnQuickCallout.addEventListener('click', () => {
+          closeAllDropdownMenus();
+          if (activeNoteTool === 'callout') {
+            setNoteToolActive('');
+            showToast('✓ وضع التحديد والقراءة');
+          } else {
+            setNoteToolActive('callout');
+            showToast('↗ اسحب سهماً من أي كلمة إلى الهامش لكتابة ملحوظة');
+          }
+        });
+      }
+
+      document.querySelectorAll('[data-note-tool]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tool = btn.getAttribute('data-note-tool') || 'callout';
+          setNoteToolActive(tool);
+          closeAllDropdownMenus();
+          showToast(tool === 'callout'
+            ? '↗ اسحب سهماً من أي كلمة إلى الهامش لكتابة ملحوظة'
+            : '📝 اضغط في أي مكان على الصفحة لكتابة نص حر');
+        });
+      });
+
+      if (btnNotesVisibility) {
+        btnNotesVisibility.addEventListener('click', () => {
+          notesVisible = !notesVisible;
+          renderPdfPageNotes(null);
+          syncNoteToolbarUI();
+          showToast(notesVisible ? '👁 تم إظهار الملاحظات' : '🙈 تم إخفاء الملاحظات مؤقتاً');
         });
       }
 
@@ -8564,6 +9717,317 @@
 
         pdfViewerRoot.addEventListener('pointerup', (e) => finishDrawPointer(e, false));
         pdfViewerRoot.addEventListener('pointercancel', (e) => finishDrawPointer(e, true));
+
+        // Notes Layer Interactions: Drag saved notes, inline edit/delete, and create callout/text notes
+        pdfViewerRoot.addEventListener('pointerdown', (e) => {
+          if (!currentDoc || currentDoc.file_type !== 'pdf' || isPdfCleanModeActive()) return;
+          if (drawModeActive) return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+          const collapseBtn = e.target.closest && e.target.closest('[data-collapse-word-note]');
+          if (collapseBtn) {
+            e.stopPropagation();
+            return;
+          }
+
+          const noteCardOrChip = e.target.closest && e.target.closest('.page-note-card, .word-note-chip');
+          if (noteCardOrChip) {
+            if (noteCardOrChip.classList.contains('is-editing') || (e.target.closest && e.target.closest('textarea, input, button:not(.word-note-chip)'))) {
+              e.stopImmediatePropagation();
+              return;
+            }
+            const noteId = parseInt(noteCardOrChip.getAttribute('data-note-id') || '0', 10);
+            const noteObj = notesList.find((n) => Number(n.id) === noteId);
+            const slot = getPdfSlotContextFromNode(noteCardOrChip);
+            if (!noteObj || !slot) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            activeNoteDragState = {
+              note: noteObj,
+              slot,
+              cardEl: noteCardOrChip,
+              isChip: noteCardOrChip.classList.contains('word-note-chip'),
+              pointerId: e.pointerId,
+              startX: e.clientX,
+              startY: e.clientY,
+              curBoxX: Number(noteObj.box_x),
+              curBoxY: Number(noteObj.box_y),
+              moved: false,
+            };
+            return;
+          }
+
+          if (!activeNoteTool) return;
+          if (e.target.closest && e.target.closest('.note-inline-editor')) {
+            e.stopImmediatePropagation();
+            return;
+          }
+          const notesLayerEl = e.target.closest && e.target.closest('.notes-layer');
+          if (!notesLayerEl) return;
+          const slot = getPdfSlotContextFromNode(notesLayerEl);
+          if (!slot || !slot.notesLayerEl) return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+
+          const pt = getNormalizedPointFromEvent(slot, e.clientX, e.clientY);
+          if (!pt) return;
+          cancelActiveNoteCreation();
+
+          if (activeNoteTool === 'text') {
+            activeNoteCreationState = {
+              mode: 'pending_text',
+              slot,
+              pageNum: slot.pageNum,
+              noteType: 'text',
+              anchor: pt,
+              box: pt,
+              pointerId: e.pointerId,
+            };
+            try { slot.notesLayerEl.setPointerCapture(e.pointerId); } catch (_) {}
+            return;
+          }
+
+          const { vbW, vbH } = getSlotViewBoxSize(slot);
+          if (slot.notesArrowsSvgEl) {
+            slot.notesArrowsSvgEl.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+            slot.notesArrowsSvgEl.classList.remove('hidden');
+          }
+          const previewGroupEl = buildArrowSvgGroupForNote({
+            note_type: 'callout',
+            anchor_x: pt[0],
+            anchor_y: pt[1],
+            box_x: pt[0],
+            box_y: pt[1],
+            color: activeNoteColor || 'amber',
+          }, vbW, vbH, true);
+          if (previewGroupEl && slot.notesArrowsSvgEl) {
+            slot.notesArrowsSvgEl.appendChild(previewGroupEl);
+          }
+          try { slot.notesLayerEl.setPointerCapture(e.pointerId); } catch (_) {}
+          activeNoteCreationState = {
+            mode: 'creating_drag',
+            slot,
+            pageNum: slot.pageNum,
+            noteType: 'callout',
+            anchor: pt,
+            box: pt,
+            pointerId: e.pointerId,
+            previewGroupEl,
+          };
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (activeNoteDragState && activeNoteDragState.pointerId === e.pointerId) {
+            const st = activeNoteDragState;
+            const dx = e.clientX - st.startX;
+            const dy = e.clientY - st.startY;
+            if (!st.moved && Math.hypot(dx, dy) >= 5) {
+              st.moved = true;
+              st.cardEl.classList.add('is-dragging');
+            }
+            if (st.moved) {
+              const pt = getNormalizedPointFromEvent(st.slot, e.clientX, e.clientY);
+              if (pt) {
+                st.curBoxX = Math.max(0.015, Math.min(0.985, pt[0]));
+                st.curBoxY = Math.max(0.025, Math.min(0.975, pt[1]));
+                if (st.isChip) {
+                  const onLeft = st.curBoxX < 0.5;
+                  st.cardEl.style.left = onLeft ? '4px' : 'auto';
+                  st.cardEl.style.right = onLeft ? 'auto' : '4px';
+                  st.cardEl.style.top = `${(st.curBoxY * 100).toFixed(4)}%`;
+                } else {
+                  st.cardEl.style.left = `${(st.curBoxX * 100).toFixed(4)}%`;
+                  st.cardEl.style.top = `${(st.curBoxY * 100).toFixed(4)}%`;
+                  st.cardEl.classList.remove('align-left', 'align-right', 'align-center');
+                  st.cardEl.classList.add(getNoteAlignClass(st.curBoxX));
+                }
+                updateSingleNoteArrowInSvg(st.slot, { ...st.note, box_x: st.curBoxX, box_y: st.curBoxY });
+              }
+            }
+            return;
+          }
+
+          if (activeNoteCreationState && activeNoteCreationState.mode === 'creating_drag' && activeNoteCreationState.pointerId === e.pointerId) {
+            const st = activeNoteCreationState;
+            const pt = getNormalizedPointFromEvent(st.slot, e.clientX, e.clientY);
+            if (!pt) return;
+            st.box = pt;
+            const { vbW, vbH } = getSlotViewBoxSize(st.slot);
+            if (st.previewGroupEl && st.previewGroupEl.parentNode) {
+              st.previewGroupEl.parentNode.removeChild(st.previewGroupEl);
+            }
+            const nextG = buildArrowSvgGroupForNote({
+              note_type: 'callout',
+              anchor_x: st.anchor[0],
+              anchor_y: st.anchor[1],
+              box_x: st.box[0],
+              box_y: st.box[1],
+              color: activeNoteColor || 'amber',
+            }, vbW, vbH, true);
+            if (nextG && st.slot.notesArrowsSvgEl) {
+              st.slot.notesArrowsSvgEl.appendChild(nextG);
+            }
+            st.previewGroupEl = nextG;
+          }
+        });
+
+        const finishNotePointer = async (e, cancelled = false) => {
+          if (activeNoteDragState && activeNoteDragState.pointerId === e.pointerId) {
+            const st = activeNoteDragState;
+            activeNoteDragState = null;
+            st.cardEl.classList.remove('is-dragging');
+            if (!cancelled && st.moved) {
+              try {
+                await updatePageNote(st.note.id, { box_x: st.curBoxX, box_y: st.curBoxY });
+              } catch (err) {
+                renderPdfPageNotes(st.note.page_num);
+                showToast(`⚠️ ${err.message}`, 3500);
+              }
+            } else if (!cancelled && !st.moved) {
+              if (st.note.note_type === 'word_note') {
+                expandedWordNoteIds.add(Number(st.note.id));
+              }
+              editingNoteId = Number(st.note.id);
+              renderPdfPageNotes(st.note.page_num);
+            }
+            return;
+          }
+
+          if (
+            activeNoteCreationState &&
+            (activeNoteCreationState.mode === 'creating_drag' || activeNoteCreationState.mode === 'pending_text') &&
+            activeNoteCreationState.pointerId === e.pointerId
+          ) {
+            const st = activeNoteCreationState;
+            if (st.slot && st.slot.notesLayerEl) {
+              try {
+                if (st.slot.notesLayerEl.hasPointerCapture(e.pointerId)) {
+                  st.slot.notesLayerEl.releasePointerCapture(e.pointerId);
+                }
+              } catch (_) {}
+            }
+            if (cancelled) {
+              cancelActiveNoteCreation();
+              return;
+            }
+            const endPt = getNormalizedPointFromEvent(st.slot, e.clientX, e.clientY) || st.box;
+            let finalBox = endPt;
+            if (st.noteType === 'callout') {
+              const span = Math.hypot(endPt[0] - st.anchor[0], endPt[1] - st.anchor[1]);
+              if (span < 0.015) {
+                const bx = st.anchor[0] < 0.5
+                  ? Math.max(0.03, st.anchor[0] - 0.14)
+                  : Math.min(0.97, st.anchor[0] + 0.14);
+                const by = Math.max(0.04, Math.min(0.94, st.anchor[1] - 0.04));
+                finalBox = [Number(bx.toFixed(5)), Number(by.toFixed(5))];
+              }
+            }
+            mountInlineNoteCreator(st.slot, {
+              noteType: st.noteType,
+              anchor: st.anchor,
+              box: finalBox,
+              color: activeNoteColor || 'amber',
+            });
+          }
+        };
+
+        window.addEventListener('pointerup', (e) => finishNotePointer(e, false));
+        window.addEventListener('pointercancel', (e) => finishNotePointer(e, true));
+
+        pdfViewerRoot.addEventListener('click', async (e) => {
+          const colBtn = e.target.closest && e.target.closest('[data-collapse-word-note]');
+          if (colBtn) {
+            e.stopPropagation();
+            const nid = parseInt(colBtn.getAttribute('data-collapse-word-note') || '0', 10);
+            expandedWordNoteIds.delete(nid);
+            const note = notesList.find((n) => Number(n.id) === nid);
+            renderPdfPageNotes(note ? note.page_num : null);
+            return;
+          }
+
+          const editCard = e.target.closest && e.target.closest('.page-note-card.is-editing');
+          if (!editCard) return;
+          e.stopPropagation();
+          const nid = parseInt(editCard.getAttribute('data-note-id') || '0', 10);
+          const note = notesList.find((n) => Number(n.id) === nid);
+          if (!note) return;
+
+          const cDot = e.target.closest('[data-edit-note-color]');
+          if (cDot) {
+            const nextCol = cDot.getAttribute('data-edit-note-color') || 'amber';
+            try {
+              await updatePageNote(nid, { color: nextCol });
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 3500);
+            }
+            return;
+          }
+
+          if (e.target.closest('[data-edit-note-save]')) {
+            const ta = editCard.querySelector('[data-edit-note-input]');
+            const val = (ta && ta.value ? ta.value : '').trim();
+            if (!val) {
+              showToast('⚠️ نص الملحوظة لا يمكن أن يكون فارغاً');
+              if (ta) ta.focus();
+              return;
+            }
+            try {
+              editingNoteId = null;
+              await updatePageNote(nid, { body: val });
+              showToast('💾 تم تحديث الملحوظة');
+            } catch (err) {
+              editingNoteId = nid;
+              showToast(`⚠️ ${err.message}`, 3500);
+            }
+            return;
+          }
+
+          if (e.target.closest('[data-edit-note-cancel]')) {
+            editingNoteId = null;
+            renderPdfPageNotes(note.page_num);
+            return;
+          }
+
+          if (e.target.closest('[data-edit-note-del]')) {
+            try {
+              await deletePageNote(nid);
+              showToast('🗑 تم حذف الملحوظة');
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 3500);
+            }
+          }
+        });
+
+        pdfViewerRoot.addEventListener('keydown', async (e) => {
+          const editCard = e.target.closest && e.target.closest('.page-note-card.is-editing');
+          if (!editCard) return;
+          const nid = parseInt(editCard.getAttribute('data-note-id') || '0', 10);
+          const note = notesList.find((n) => Number(n.id) === nid);
+          if (!note) return;
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            editingNoteId = null;
+            renderPdfPageNotes(note.page_num);
+          } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            const ta = editCard.querySelector('[data-edit-note-input]');
+            const val = (ta && ta.value ? ta.value : '').trim();
+            if (!val) {
+              showToast('⚠️ نص الملحوظة لا يمكن أن يكون فارغاً');
+              return;
+            }
+            try {
+              editingNoteId = null;
+              await updatePageNote(nid, { body: val });
+              showToast('💾 تم تحديث الملحوظة');
+            } catch (err) {
+              editingNoteId = nid;
+              showToast(`⚠️ ${err.message}`, 3500);
+            }
+          }
+        });
       }
 
       btnAutoTts.addEventListener('click', () => {
@@ -8690,6 +10154,14 @@
         if (popoverState && !isEventInsidePopover(e)) {
           closePopover();
         }
+        if (editingNoteId != null) {
+          const insideEditCard = e.target && e.target.closest && e.target.closest(`.page-note-card.is-editing[data-note-id="${editingNoteId}"]`);
+          if (!insideEditCard) {
+            const oldNote = notesList.find((n) => Number(n.id) === Number(editingNoteId));
+            editingNoteId = null;
+            renderPdfPageNotes(oldNote ? oldNote.page_num : null);
+          }
+        }
         if (colorPickerPopover && !colorPickerPopover.classList.contains('hidden')) {
           const inPicker = colorPickerPopover.contains(e.target) ||
             (btnUnifiedColorPicker && btnUnifiedColorPicker.contains(e.target));
@@ -8729,6 +10201,82 @@
       }
 
       // Popover Interactions
+      async function saveWordOrPassageNoteFromPopover(snap) {
+        if (!currentDoc || !snap) return;
+        const inp = readerPopover.querySelector('[data-pop-word-note-input]');
+        const bodyTxt = (inp && inp.value ? inp.value : '').trim();
+        if (!bodyTxt) {
+          showToast('⚠️ اكتب نص الملحوظة أولاً');
+          if (inp) inp.focus();
+          return;
+        }
+        const targetPg = Math.max(1, Number(snap.pageNum || snap.page_num || currentPage || 1));
+        const lookupWord = snap.mode === 'word'
+          ? snap.word
+          : (snap.text_de || snap.selectedText || '');
+
+        let ax = 0.25;
+        let ay = 0.25;
+        if (currentDoc.file_type === 'pdf' && !isPdfCleanModeActive()) {
+          const slot = pageSlotsMap.get(targetPg);
+          if (Array.isArray(snap.rects) && snap.rects.length > 0 && snap.rects[0]) {
+            const r0 = snap.rects[0];
+            ax = Number(r0.x || 0) + Number(r0.w || 0.04) / 2;
+            ay = Number(r0.y || 0) + Number(r0.h || 0.02) / 2;
+          } else if (slot && slot.slotEl && snap.anchorRect) {
+            const box = slot.slotEl.getBoundingClientRect();
+            if (box && box.width > 0 && box.height > 0) {
+              const cx = (snap.anchorRect.left + snap.anchorRect.right) / 2;
+              const cy = (snap.anchorRect.top + snap.anchorRect.bottom) / 2;
+              ax = (cx - box.left) / box.width;
+              ay = (cy - box.top) / box.height;
+            }
+          }
+        }
+        ax = Math.max(0.01, Math.min(0.99, Number(ax.toFixed(5))));
+        ay = Math.max(0.01, Math.min(0.99, Number(ay.toFixed(5))));
+        const bx = ax < 0.5 ? 0.015 : 0.985;
+        const by = Math.max(0.04, Math.min(0.95, ay));
+
+        try {
+          await createPageNote({
+            page_num: targetPg,
+            note_type: 'word_note',
+            anchor_x: ax,
+            anchor_y: ay,
+            box_x: bx,
+            box_y: by,
+            color: activeNoteColor || 'amber',
+            word_text: String(lookupWord || '').slice(0, 240),
+            body: bodyTxt,
+          });
+          snap.noteInputOpen = false;
+          snap.noteDraft = '';
+          if (popoverState === snap) renderPopover();
+          showToast('📝 تم حفظ الملحوظة في الهامش!');
+        } catch (err) {
+          showToast(`⚠️ ${err.message}`, 3500);
+        }
+      }
+
+      readerPopover.addEventListener('input', (e) => {
+        if (!popoverState) return;
+        const snap = activeSelection || popoverState;
+        const inp = e.target.closest && e.target.closest('[data-pop-word-note-input]');
+        if (inp) snap.noteDraft = inp.value;
+      });
+
+      readerPopover.addEventListener('keydown', (e) => {
+        if (!popoverState) return;
+        const snap = activeSelection || popoverState;
+        const inp = e.target.closest && e.target.closest('[data-pop-word-note-input]');
+        if (inp && e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          saveWordOrPassageNoteFromPopover(snap);
+        }
+      });
+
       readerPopover.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (!popoverState) return;
@@ -8736,6 +10284,19 @@
 
         if (e.target.closest('[data-pop-close]')) {
           closePopover();
+          return;
+        }
+        if (e.target.closest('[data-pop-toggle-word-note]')) {
+          snap.noteInputOpen = !snap.noteInputOpen;
+          renderPopover();
+          if (snap.noteInputOpen) {
+            const inp = readerPopover.querySelector('[data-pop-word-note-input]');
+            if (inp) setTimeout(() => { try { inp.focus(); } catch (_) {} }, 0);
+          }
+          return;
+        }
+        if (e.target.closest('[data-pop-word-note-save]')) {
+          await saveWordOrPassageNoteFromPopover(snap);
           return;
         }
         if (e.target.closest('[data-pop-toggle-colors]')) {
@@ -8897,8 +10458,16 @@
           resetTextLayerSelectionTrap();
           if (activeDrawStrokeState) {
             cancelActiveDrawStroke();
+          } else if (activeNoteCreationState) {
+            cancelActiveNoteCreation();
+          } else if (editingNoteId != null) {
+            const oldNote = notesList.find((n) => Number(n.id) === Number(editingNoteId));
+            editingNoteId = null;
+            renderPdfPageNotes(oldNote ? oldNote.page_num : null);
           } else if (drawModeActive) {
             setDrawModeActive(false);
+          } else if (activeNoteTool) {
+            setNoteToolActive('');
           }
           return;
         }
