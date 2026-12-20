@@ -2014,6 +2014,282 @@
       user-select: text;
       -webkit-user-select: text;
     }
+    .lesen-qa-toggle-btn {
+      height: 23px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid #c7d2fe;
+      background: #eef2ff;
+      color: #3730a3;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .lesen-qa-toggle-btn:hover { background: #e0e7ff; }
+    .lesen-qa-toggle-btn.active {
+      background: #4f46e5;
+      border-color: #4338ca;
+      color: #ffffff;
+    }
+    .lesen-qa-pin-badge {
+      background: rgba(15, 23, 42, 0.1);
+      color: #1e1b4b;
+      border-radius: 999px;
+      padding: 0 5px;
+      font-size: 0.64rem;
+      font-weight: 900;
+      line-height: 1.4;
+    }
+    .lesen-qa-toggle-btn.active .lesen-qa-pin-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+    .lesen-qa-panel {
+      margin-top: 2px;
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lesen-qa-chips {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .lesen-qa-chip {
+      height: 23px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.69rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+    .lesen-qa-chip:hover:not(:disabled) {
+      background: #eef2ff;
+      border-color: #a5b4fc;
+      color: #3730a3;
+    }
+    .lesen-qa-chip:disabled { opacity: 0.55; cursor: not-allowed; }
+    .lesen-qa-thread {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 250px;
+      overflow-y: auto;
+      padding-left: 2px;
+    }
+    .lesen-qa-bubble {
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 0.75rem;
+      line-height: 1.55;
+      word-break: break-word;
+    }
+    .lesen-qa-bubble.is-user {
+      align-self: flex-start;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      color: #1e1b4b;
+      font-weight: 700;
+      max-width: 92%;
+    }
+    .lesen-qa-bubble.is-assistant {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      color: #0f172a;
+    }
+    .lesen-qa-bubble.is-error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      font-weight: 700;
+    }
+    .lesen-qa-msg-body {
+      white-space: pre-wrap;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+      font-weight: 600;
+    }
+    .lesen-qa-msg-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-top: 5px;
+    }
+    .lesen-qa-pin-btn {
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid #fde68a;
+      background: #fefce8;
+      color: #92400e;
+      font-family: inherit;
+      font-size: 0.69rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .lesen-qa-pin-btn:hover:not(:disabled) { background: #fef3c7; }
+    .lesen-qa-pin-btn.pinned {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #166534;
+      cursor: default;
+    }
+    .lesen-qa-loading {
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #4338ca;
+      background: #eef2ff;
+      border: 1px dashed #a5b4fc;
+      border-radius: 8px;
+      padding: 6px 9px;
+    }
+    .lesen-qa-input-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+    }
+    .lesen-qa-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      outline: none;
+    }
+    .lesen-qa-input:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.16);
+    }
+    .lesen-qa-send-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: none;
+      background: #4f46e5;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.73rem;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .lesen-qa-send-btn:hover:not(:disabled) { background: #4338ca; }
+    .lesen-qa-send-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .lesen-qa-gemini-btn {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .lesen-qa-gemini-btn:hover { background: #e2e8f0; }
+    .lesen-qa-gemini-btn.copied {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #166534;
+    }
+    .lesen-pinned-notes-box {
+      margin-top: 2px;
+      border-top: 1px solid #fde68a;
+      padding-top: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .lesen-pinned-note-item {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .lesen-pinned-note-q {
+      font-size: 0.69rem;
+      font-weight: 800;
+      color: #92400e;
+    }
+    .lesen-pinned-note-body {
+      font-size: 0.74rem;
+      line-height: 1.5;
+      color: #1e293b;
+      font-weight: 600;
+      white-space: pre-wrap;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+      word-break: break-word;
+    }
+    .lesen-pinned-note-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .lesen-card-note-btn {
+      height: 21px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #475569;
+      font-family: inherit;
+      font-size: 0.67rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .lesen-card-note-btn:hover { background: #f1f5f9; }
+    .lesen-card-note-btn.is-del { color: #be123c; border-color: #fecdd3; background: #fff1f2; }
+    .lesen-card-note-btn.is-save { color: #ffffff; border-color: #059669; background: #059669; }
+    .lesen-card-note-textarea {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 54px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #f59e0b;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.74rem;
+      line-height: 1.45;
+      resize: vertical;
+      outline: none;
+    }
 
     /* DOCX Stage */
     #docx-stage {
@@ -3513,6 +3789,16 @@
         medium: { pen: 0.009, highlighter: 0.042 },
         thick: { pen: 0.015, highlighter: 0.065 },
       };
+      const lesenQaOpenKeys = new Set();
+      const lesenQaThreadsMap = new Map();
+      const lesenQaBusyMap = new Map();
+      const lesenQaDraftsMap = new Map();
+      const lesenQaGeminiCopiedKeys = new Set();
+      const lesenCardNotesMap = new Map();
+      let editingLesenCardNoteId = null;
+      let lesenCardNoteEditDraft = '';
+      let confirmingDeleteLesenCardNoteId = null;
+      let lesenQaMsgSeq = 0;
       const GERMAN_LETTER_RE = /[A-Za-zÄÖÜäöüß]/;
 
       let popoverState = null;
@@ -6287,6 +6573,7 @@
             : '';
 
           const isLesenSrc = st.sourceType === 'lesen_drawer';
+          const canLesenHl = !isLesenSrc || (Array.isArray(st.lesenDrawSegments) && st.lesenDrawSegments.length > 0);
           const hlBadge = (isLesenSrc && st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ تم التظليل</span>' : '';
 
           bodyHtml = `
@@ -6298,6 +6585,7 @@
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
             </div>
             <div class="pop-meaning-box">${trHtml}</div>
+            ${canLesenHl ? `
             <div class="pop-hl-row">
               <span style="font-size:0.75rem; font-weight:700; color:#cbd5e1;">🖍️ تظليل الكلمة:</span>
               <div class="pop-hl-dots">
@@ -6309,6 +6597,7 @@
               </div>
             </div>
             ${popAllGridHtml}
+            ` : ''}
             ${isLesenSrc ? '' : popWordNoteInputHtml}
             <div class="pop-actions">
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : (isLesenSrc ? '🔊 استماع' : '🔊 نطق')}</button>
@@ -6353,6 +6642,7 @@
             : '';
 
           const isLesenSrc = st.sourceType === 'lesen_drawer';
+          const canLesenHl = !isLesenSrc || (Array.isArray(st.lesenDrawSegments) && st.lesenDrawSegments.length > 0);
           const hlBadge = (isLesenSrc && st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ تم التظليل</span>' : '';
 
           bodyHtml = `
@@ -6363,6 +6653,7 @@
               </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
             </div>
+            ${canLesenHl ? `
             <div class="pop-hl-row">
               <span style="font-size:0.75rem; font-weight:700; color:#cbd5e1;">🖍️ حفظ التظليل:</span>
               <div class="pop-hl-dots">
@@ -6374,6 +6665,7 @@
               </div>
             </div>
             ${popAllGridHtml}
+            ` : ''}
             ${trBox}
             ${isLesenSrc ? '' : popPassageNoteInputHtml}
             <div class="pop-actions">
@@ -7282,6 +7574,15 @@
         lesenOpenDetailsKeys.clear();
         lesenDrawingsMap.clear();
         lesenDrawUndoStack = [];
+        lesenQaOpenKeys.clear();
+        lesenQaThreadsMap.clear();
+        lesenQaBusyMap.clear();
+        lesenQaDraftsMap.clear();
+        lesenQaGeminiCopiedKeys.clear();
+        lesenCardNotesMap.clear();
+        editingLesenCardNoteId = null;
+        lesenCardNoteEditDraft = '';
+        confirmingDeleteLesenCardNoteId = null;
         if (typeof setLesenDrawModeActive === 'function') setLesenDrawModeActive(false);
         if (lesenKeyStatus) lesenKeyStatus.textContent = '🔑 لم يتم ربط ملف الحلول بعد';
         if (lesenMtSelect) lesenMtSelect.innerHTML = '<option value="0">بدون مفتاح حل</option>';
@@ -7384,6 +7685,121 @@
             el.classList.add('exam-hl-isolated');
           }
         });
+      }
+
+      function getLesenQaKey(analysisId, qNum) {
+        return `${Number(analysisId || 0)}:${Number(qNum || 0)}`;
+      }
+
+      function getPinnedCardNotesForQuestion(analysisId, qNum) {
+        if (typeof lesenCardNotesMap === 'undefined') return [];
+        const list = lesenCardNotesMap.get(Number(analysisId || 0)) || [];
+        return list.filter((n) => Number(n.q_num) === Number(qNum));
+      }
+
+      function buildLesenCardQaPanelHtml(it, entry, hasTrap) {
+        const qaKey = getLesenQaKey(entry.id, it.q_num);
+        const isOpen = (typeof lesenQaOpenKeys !== 'undefined') && lesenQaOpenKeys.has(qaKey);
+        if (!isOpen) return '';
+
+        const thread = (typeof lesenQaThreadsMap !== 'undefined' && lesenQaThreadsMap.get(qaKey)) || [];
+        const isBusy = Boolean((typeof lesenQaBusyMap !== 'undefined') && lesenQaBusyMap.get(qaKey));
+        const draftVal = (typeof lesenQaDraftsMap !== 'undefined' && lesenQaDraftsMap.get(qaKey)) || '';
+        const copiedNow = (typeof lesenQaGeminiCopiedKeys !== 'undefined') && lesenQaGeminiCopiedKeys.has(qaKey);
+
+        const chips = [];
+        if (hasTrap) {
+          chips.push(`<button type="button" class="lesen-qa-chip" data-qa-chip="ليه الفخ غلط؟" data-analysis-id="${entry.id}" data-q-num="${it.q_num}" ${isBusy ? 'disabled' : ''}>ليه الفخ غلط؟</button>`);
+        }
+        chips.push(`<button type="button" class="lesen-qa-chip" data-qa-chip="اشرح القاعدة بمثال" data-analysis-id="${entry.id}" data-q-num="${it.q_num}" ${isBusy ? 'disabled' : ''}>اشرح القاعدة بمثال</button>`);
+        chips.push(`<button type="button" class="lesen-qa-chip" data-qa-chip="ليه الإجابة دي بالذات؟" data-analysis-id="${entry.id}" data-q-num="${it.q_num}" ${isBusy ? 'disabled' : ''}>ليه الإجابة دي بالذات؟</button>`);
+
+        let threadHtml = '';
+        if (thread.length > 0 || isBusy) {
+          const msgsHtml = thread.map((msg) => {
+            if (msg.role === 'user') {
+              return `<div class="lesen-qa-bubble is-user" dir="auto">${escHtml(msg.text)}</div>`;
+            }
+            if (msg.role === 'error') {
+              return `<div class="lesen-qa-bubble is-error" dir="rtl">⚠️ ${escHtml(msg.text)}</div>`;
+            }
+            const isPinned = Boolean(msg.pinnedNoteId);
+            return `
+              <div class="lesen-qa-bubble is-assistant">
+                <div class="lesen-qa-msg-body" dir="auto">${escHtml(msg.text)}</div>
+                <div class="lesen-qa-msg-actions">
+                  <button type="button" class="lesen-qa-pin-btn${isPinned ? ' pinned' : ''}" data-qa-pin="1" data-analysis-id="${entry.id}" data-q-num="${it.q_num}" data-msg-id="${escHtml(msg.id)}" ${isPinned ? 'disabled' : ''}>${isPinned ? '✓ مثبّتة' : '📌 ثبت كملحوظة'}</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+          const loadingHtml = isBusy
+            ? '<div class="lesen-qa-loading" dir="rtl">⏳ جاري التفكير في سياق السؤال...</div>'
+            : '';
+          threadHtml = `<div class="lesen-qa-thread">${msgsHtml}${loadingHtml}</div>`;
+        }
+
+        return `
+          <div class="lesen-qa-panel" data-qa-panel="1" data-analysis-id="${entry.id}" data-q-num="${it.q_num}">
+            <div class="lesen-qa-chips">${chips.join('')}</div>
+            ${threadHtml}
+            <div class="lesen-qa-input-row">
+              <input type="text" class="lesen-qa-input" data-qa-input="1" data-analysis-id="${entry.id}" data-q-num="${it.q_num}" value="${escHtml(draftVal)}" placeholder="اسأل عن س${it.q_num}... مثلاً: إيه اللي يجي مع dafür؟" dir="auto" maxlength="1500" ${isBusy ? 'disabled' : ''}>
+              <button type="button" class="lesen-qa-send-btn" data-qa-send="1" data-analysis-id="${entry.id}" data-q-num="${it.q_num}" ${isBusy ? 'disabled' : ''}>إرسال</button>
+              <button type="button" class="lesen-qa-gemini-btn${copiedNow ? ' copied' : ''}" data-qa-copy-gemini="1" data-analysis-id="${entry.id}" data-q-num="${it.q_num}" title="نسخ السؤال مقفلاً بسياق الصفحتين والإجابة الرسمية للّصق في Gemini">${copiedNow ? '✓ تم النسخ لـ Gemini' : '📋 لـ Gemini'}</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function buildLesenPinnedNotesHtml(entry, qNum) {
+        const pinned = getPinnedCardNotesForQuestion(entry.id, qNum);
+        if (!pinned || pinned.length === 0) return '';
+        const editId = (typeof editingLesenCardNoteId !== 'undefined') ? editingLesenCardNoteId : null;
+        const editDraft = (typeof lesenCardNoteEditDraft !== 'undefined') ? lesenCardNoteEditDraft : '';
+        const delConfirmId = (typeof confirmingDeleteLesenCardNoteId !== 'undefined') ? confirmingDeleteLesenCardNoteId : null;
+
+        const itemsHtml = pinned.map((note) => {
+          const isEditing = Number(editId) === Number(note.id);
+          const isConfirmDel = Number(delConfirmId) === Number(note.id);
+          const qLine = note.question_text
+            ? `<div class="lesen-pinned-note-q" dir="auto">💬 ${escHtml(note.question_text)}</div>`
+            : '';
+
+          if (isEditing) {
+            return `
+              <div class="lesen-pinned-note-item" data-card-note-id="${note.id}" data-analysis-id="${entry.id}" data-q-num="${qNum}">
+                ${qLine}
+                <textarea class="lesen-card-note-textarea" data-card-note-textarea="1" data-note-id="${note.id}" dir="auto" maxlength="4000">${escHtml(editDraft)}</textarea>
+                <div class="lesen-pinned-note-actions">
+                  <button type="button" class="lesen-card-note-btn is-save" data-card-note-save="${note.id}" data-analysis-id="${entry.id}" data-q-num="${qNum}">✓ حفظ</button>
+                  <button type="button" class="lesen-card-note-btn" data-card-note-cancel="${note.id}" data-analysis-id="${entry.id}" data-q-num="${qNum}">✕ إلغاء</button>
+                </div>
+              </div>
+            `;
+          }
+
+          const actionBtns = isConfirmDel
+            ? `
+              <span style="font-size:0.68rem; font-weight:800; color:#be123c;">تأكيد الحذف؟</span>
+              <button type="button" class="lesen-card-note-btn is-del" data-card-note-del-confirm="${note.id}" data-analysis-id="${entry.id}" data-q-num="${qNum}">✓ نعم</button>
+              <button type="button" class="lesen-card-note-btn" data-card-note-del-cancel="${note.id}" data-analysis-id="${entry.id}" data-q-num="${qNum}">✕ إلغاء</button>
+            `
+            : `
+              <button type="button" class="lesen-card-note-btn" data-card-note-edit="${note.id}" data-analysis-id="${entry.id}" data-q-num="${qNum}" title="تعديل الملحوظة">✏️ تعديل</button>
+              <button type="button" class="lesen-card-note-btn is-del" data-card-note-del-ask="${note.id}" data-analysis-id="${entry.id}" data-q-num="${qNum}" title="حذف الملحوظة">🗑 حذف</button>
+            `;
+
+          return `
+            <div class="lesen-pinned-note-item" data-card-note-id="${note.id}" data-analysis-id="${entry.id}" data-q-num="${qNum}">
+              ${qLine}
+              <div class="lesen-pinned-note-body" dir="auto">${escHtml(note.answer_text)}</div>
+              <div class="lesen-pinned-note-actions">${actionBtns}</div>
+            </div>
+          `;
+        }).join('');
+
+        return `<div class="lesen-pinned-notes-box" data-pinned-notes-box="1">${itemsHtml}</div>`;
       }
 
       const LESEN_TIER_META = {
@@ -7632,6 +8048,23 @@
         }
       }
 
+      async function loadLesenCardNotesForAnalysis(analysisId, forceReload = false) {
+        const aid = Number(analysisId || 0);
+        if (!aid) return [];
+        if (!forceReload && lesenCardNotesMap.has(aid)) return lesenCardNotesMap.get(aid) || [];
+        try {
+          const res = await fetch(`/api/reader/lesen-analyses/${aid}/card-notes`, { cache: 'no-store' });
+          if (!res.ok) return [];
+          const data = await res.json();
+          const items = Array.isArray(data.items) ? data.items : [];
+          lesenCardNotesMap.set(aid, items);
+          renderLesenCards();
+          return items;
+        } catch (_) {
+          return [];
+        }
+      }
+
       function setActiveLesenAnalysis(analysisObj) {
         activeLesenAnalysis = analysisObj || null;
         renderLesenSavedChips();
@@ -7642,6 +8075,7 @@
         syncLesenDrawToolbarUI();
         if (activeLesenAnalysis && activeLesenAnalysis.id) {
           loadLesenDrawingsForAnalysis(activeLesenAnalysis.id, false);
+          loadLesenCardNotesForAnalysis(activeLesenAnalysis.id, false);
           maybeRefreshLesenTriggers(activeLesenAnalysis);
         }
       }
@@ -7763,6 +8197,12 @@
         const qkHl = hlLookup.get(`${q}:question_key`);
         const trHl = hlLookup.get(`${q}:trap`);
         const isMistake = isQuestionMistakeMarked(entry.id, q);
+        const pinnedCount = (typeof getPinnedCardNotesForQuestion === 'function')
+          ? getPinnedCardNotesForQuestion(entry.id, q).length
+          : 0;
+        const qaOpen = (typeof getLesenQaKey === 'function')
+          && (typeof lesenQaOpenKeys !== 'undefined')
+          && lesenQaOpenKeys.has(getLesenQaKey(entry.id, q));
 
         const evTriggers = extractClientFallbackTriggers(it, 'evidence');
         const qkTriggers = extractClientFallbackTriggers(it, 'question_key');
@@ -7820,6 +8260,13 @@
           ? `<div class="lk-purple-pill"><strong>🟣 القاعدة:</strong> ${escHtml(trickText)}</div>`
           : '';
 
+        const qaPanelHtml = (typeof buildLesenCardQaPanelHtml === 'function')
+          ? buildLesenCardQaPanelHtml(it, entry, hasTrap)
+          : '';
+        const pinnedNotesHtml = (typeof buildLesenPinnedNotesHtml === 'function')
+          ? buildLesenPinnedNotesHtml(entry, q)
+          : '';
+
         return `
           <div class="lesen-q-card lesen-card" data-lesen-q="${q}" data-lesen-analysis-id="${entry.id}">
             <div class="lesen-q-main lesen-drawable" data-lesen-section="q_${q}" data-lesen-analysis-id="${entry.id}">
@@ -7829,7 +8276,8 @@
                   <span class="lesen-tier-pill ${tierMeta.cls}">${tierMeta.label}</span>
                   ${mtBadge}
                 </div>
-                <div style="display:flex; align-items:center; gap:4px;">
+                <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+                  <button type="button" class="lesen-qa-toggle-btn${qaOpen ? ' active' : ''}" data-lesen-qa-toggle="1" data-analysis-id="${entry.id}" data-q-num="${q}" title="اسأل المدرب الذكي عن هذا السؤال">💬 اسأل${pinnedCount > 0 ? ` <span class="lesen-qa-pin-badge" title="${pinnedCount} ملحوظة مثبتة">📌 ${pinnedCount}</span>` : ''}</button>
                   <button type="button" class="lesen-mistake-btn${isMistake ? ' marked' : ''}" data-lesen-mistake-toggle="1" data-analysis-id="${entry.id}" data-q-num="${q}" title="حفظ السؤال في قائمة غلطاتي للمراجعة">${isMistake ? '✓ في غلطاتي' : '✗ غلطت فيه'}</button>
                   ${clipSaveText ? `
                     <button type="button" class="mini-icon-btn" data-lesen-tts="${escHtml(clipSaveText)}" title="نطق الجملة بالألماني">🔊</button>
@@ -7845,6 +8293,8 @@
               ${row5Html}
               <svg class="lesen-draw-svg" preserveAspectRatio="none" aria-hidden="true"></svg>
             </div>
+            ${qaPanelHtml}
+            ${pinnedNotesHtml}
           </div>
         `;
       }
@@ -7878,6 +8328,7 @@
           renderLesenDrawings();
           neededDrawIds.forEach((aid) => {
             if (!lesenDrawingsMap.has(aid)) loadLesenDrawingsForAnalysis(aid, false);
+            if (!lesenCardNotesMap.has(aid)) loadLesenCardNotesForAnalysis(aid, false);
           });
           return;
         }
@@ -8202,8 +8653,10 @@
             showExamHighlights = true;
             lesenFilterMode = 'all';
             lesenDrawingsMap.delete(Number(data.id));
+            lesenCardNotesMap.delete(Number(data.id));
             setActiveLesenAnalysis(data);
             loadLesenDrawingsForAnalysis(data.id, true);
+            loadLesenCardNotesForAnalysis(data.id, true);
             if (lesenBridgeBody) lesenBridgeBody.classList.add('hidden');
             showToast(`✓ تم الحفظ وتلوين ${data.matched_highlights_count || 0} من ${data.total_quotes_count || 0} موضع على الصفحات`, 3600);
           } catch (err) {
@@ -8247,8 +8700,10 @@
             showExamHighlights = true;
             lesenFilterMode = 'all';
             lesenDrawingsMap.delete(Number(data.id));
+            lesenCardNotesMap.delete(Number(data.id));
             setActiveLesenAnalysis(data);
             loadLesenDrawingsForAnalysis(data.id, true);
+            loadLesenCardNotesForAnalysis(data.id, true);
             if (lesenBridgeBody) lesenBridgeBody.classList.add('hidden');
             showToast(`⚡ تم التحليل وتلوين ${data.matched_highlights_count || 0} موضع`);
           } catch (err) {
@@ -8272,6 +8727,19 @@
               lesenAnalysesList = lesenAnalysesList.filter((x) => Number(x.id) !== id);
               lesenMistakesList = lesenMistakesList.filter((m) => Number(m.analysis_id) !== id);
               lesenDrawingsMap.delete(id);
+              lesenCardNotesMap.delete(id);
+              for (const k of Array.from(lesenQaOpenKeys)) {
+                if (k.startsWith(`${id}:`)) lesenQaOpenKeys.delete(k);
+              }
+              for (const k of Array.from(lesenQaThreadsMap.keys())) {
+                if (k.startsWith(`${id}:`)) lesenQaThreadsMap.delete(k);
+              }
+              for (const k of Array.from(lesenQaBusyMap.keys())) {
+                if (k.startsWith(`${id}:`)) lesenQaBusyMap.delete(k);
+              }
+              for (const k of Array.from(lesenQaDraftsMap.keys())) {
+                if (k.startsWith(`${id}:`)) lesenQaDraftsMap.delete(k);
+              }
               lesenDrawUndoStack = lesenDrawUndoStack.filter((op) => Number(op.drawing && op.drawing.analysis_id) !== id);
               if (activeLesenAnalysis && Number(activeLesenAnalysis.id) === id) {
                 showExamHighlights = false;
@@ -8298,8 +8766,448 @@
         });
       }
 
+      function rerenderSingleLesenCard(analysisId, qNum) {
+        if (!lesenResultsArea) return false;
+        const aid = Number(analysisId || 0);
+        const q = Number(qNum || 0);
+        const oldCard = lesenResultsArea.querySelector(`.lesen-q-card[data-lesen-analysis-id="${aid}"][data-lesen-q="${q}"]`);
+        const entry = (activeLesenAnalysis && Number(activeLesenAnalysis.id) === aid)
+          ? activeLesenAnalysis
+          : lesenAnalysesList.find((a) => Number(a.id) === aid);
+        if (!oldCard || !entry || !entry.analysis || !Array.isArray(entry.analysis.items)) {
+          renderLesenCards();
+          return false;
+        }
+        const item = entry.analysis.items.find((it) => Number(it.q_num) === q);
+        if (!item) {
+          renderLesenCards();
+          return false;
+        }
+        const hlLookup = new Map();
+        for (const h of (Array.isArray(entry.highlights) ? entry.highlights : [])) {
+          hlLookup.set(`${h.q_num}:${h.role}`, h);
+        }
+        const scrollTopBefore = lesenBodyScroll ? lesenBodyScroll.scrollTop : 0;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = buildSingleLesenQuestionCardHtml(item, entry, hlLookup, lesenFilterMode === 'mistakes').trim();
+        const newCard = tmp.firstElementChild;
+        if (!newCard) return false;
+        oldCard.replaceWith(newCard);
+        renderLesenDrawings(aid, `q_${q}`);
+        if (lesenBodyScroll) lesenBodyScroll.scrollTop = scrollTopBefore;
+        const threadEl = newCard.querySelector('.lesen-qa-thread');
+        if (threadEl) threadEl.scrollTop = threadEl.scrollHeight;
+        return true;
+      }
+
+      async function getLesenPagesVerbatimTextForGemini(entry) {
+        if (!currentDoc || !entry) return '';
+        const pStart = Math.max(1, Number(entry.page_start || 1));
+        const pEnd = Math.max(pStart, Number(entry.page_end || pStart));
+        const sections = [];
+        for (let pg = pStart; pg <= pEnd; pg++) {
+          let txt = '';
+          const meta = pageMetaCache.get(pg) || await ensurePageTextMetaLoaded(pg).catch(() => null);
+          if (meta && meta.hasNativeText && meta.plainText) {
+            txt = String(meta.plainText).trim();
+          }
+          if (!txt) {
+            const cacheKey = `${currentDoc.id}:${pg}`;
+            const ocrEntry = ocrPageCache.get(cacheKey) || await fetchCachedPageOcr(currentDoc.id, pg).catch(() => null);
+            if (ocrEntry && (ocrEntry.cached || (Array.isArray(ocrEntry.paragraphs) && ocrEntry.paragraphs.length > 0))) {
+              if (!ocrPageCache.has(cacheKey)) ocrPageCache.set(cacheKey, ocrEntry);
+              const paras = (Array.isArray(ocrEntry.cleaned_paragraphs) && ocrEntry.cleaned_paragraphs.length > 0)
+                ? ocrEntry.cleaned_paragraphs
+                : (Array.isArray(ocrEntry.paragraphs) ? ocrEntry.paragraphs : []);
+              txt = paras.map((p) => (p && typeof p === 'object' ? String(p.text || '') : String(p || '')).trim()).filter(Boolean).join('\n\n');
+              if (!txt && Array.isArray(ocrEntry.words)) {
+                txt = ocrEntry.words.map((w) => String((w && w.text) || '').trim()).filter(Boolean).join(' ');
+              }
+            }
+          }
+          if (txt) sections.push(`=== Seite ${pg} ===\n${txt}`);
+        }
+        return sections.join('\n\n');
+      }
+
+      async function copyLesenQuestionToGemini(analysisId, qNum) {
+        const aid = Number(analysisId || 0);
+        const q = Number(qNum || 0);
+        const entry = (activeLesenAnalysis && Number(activeLesenAnalysis.id) === aid)
+          ? activeLesenAnalysis
+          : lesenAnalysesList.find((a) => Number(a.id) === aid);
+        if (!entry || !entry.analysis || !Array.isArray(entry.analysis.items)) return;
+        const item = entry.analysis.items.find((it) => Number(it.q_num) === q);
+        if (!item) return;
+
+        const qaKey = getLesenQaKey(aid, q);
+        const typedQ = (lesenQaDraftsMap.get(qaKey) || '').trim();
+        const userQ = typedQ || 'اشرح لي سبب الإجابة دي بالتفصيل، ولو فيه فخ أو قاعدة ألمانية وضّحها بمثالين واضحين.';
+        const ansUpper = String(item.answer || '').trim().toUpperCase();
+        const pagesText = await getLesenPagesVerbatimTextForGemini(entry);
+
+        const lines = [
+          'أنت مدرب امتحان معهد جوته الألماني (Goethe-Institut B2 Lesen).',
+          `التزم حرفياً بنص الصفحات المرفق وبالإجابة الرسمية المعتمدة: س${q} -> ${ansUpper}. لا تخالف الإجابة الرسمية ولا تخترع اقتباسات.`,
+          'اشرح بالعامية المصرية البسيطة والمباشرة في 3 إلى 6 سطور مختصرة. لو السؤال عن أداة أو سبب استبعاد اختيار، اشرح السبب في الجملة ثم اعرض مثالين ألمانيين متضادين بالمعنى العربي.',
+          '',
+          `--- بيانات السؤال (Teil ${entry.teil_num}، صفحات ${entry.page_start}-${entry.page_end}) ---`,
+          `السؤال: س${q} | الإجابة المعتمدة: ${ansUpper}`,
+        ];
+        if (item.question_key_quote) lines.push(`عبارة السؤال/الاختيار: ${item.question_key_quote}`);
+        if (item.evidence_quote) lines.push(`الدليل من النص: ${item.evidence_quote}`);
+        if (item.trap_quote) lines.push(`عبارة الفخ: ${item.trap_quote}`);
+        if (item.why_correct_ar) lines.push(`السبب المحفوظ: ${item.why_correct_ar}`);
+        if (item.distractor_trap_ar) lines.push(`ملاحظة الفخ: ${item.distractor_trap_ar}`);
+        if (item.reusable_trick_ar) lines.push(`القاعدة: ${item.reusable_trick_ar}`);
+        if (pagesText) {
+          lines.push('', '--- نص صفحات الامتحان ---', pagesText);
+        }
+        lines.push('', `سؤالي: ${userQ}`);
+
+        try {
+          await copyTextToClipboardSafe(lines.join('\n'));
+          lesenQaGeminiCopiedKeys.add(qaKey);
+          rerenderSingleLesenCard(aid, q);
+          showToast('✓ تم النسخ لـ Gemini مع سياق السؤال والنص!');
+          setTimeout(() => {
+            if (lesenQaGeminiCopiedKeys.delete(qaKey)) {
+              rerenderSingleLesenCard(aid, q);
+            }
+          }, 2200);
+        } catch (err) {
+          showToast(`⚠️ تعذر النسخ: ${err.message}`, 3500);
+        }
+      }
+
+      async function submitLesenCardQuestion(analysisId, qNum, rawQuestion, clearDraft = false) {
+        const aid = Number(analysisId || 0);
+        const q = Number(qNum || 0);
+        if (!aid || !q) return;
+        const qaKey = getLesenQaKey(aid, q);
+        if (lesenQaBusyMap.get(qaKey)) return;
+
+        const cleanQ = String(rawQuestion || '').replace(/\s+/g, ' ').trim();
+        if (!cleanQ) {
+          showToast('⚠️ اكتب سؤالك أولاً');
+          const inp = lesenResultsArea && lesenResultsArea.querySelector(`.lesen-qa-input[data-analysis-id="${aid}"][data-q-num="${q}"]`);
+          if (inp) inp.focus();
+          return;
+        }
+
+        const existingThread = lesenQaThreadsMap.get(qaKey) || [];
+        const historyPayload = existingThread
+          .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && m.text)
+          .slice(-6)
+          .map((m) => ({ role: m.role, content: m.text }));
+
+        const nextThread = existingThread.concat([
+          { id: `m_${++lesenQaMsgSeq}`, role: 'user', text: cleanQ },
+        ]);
+        lesenQaThreadsMap.set(qaKey, nextThread);
+        if (clearDraft) lesenQaDraftsMap.set(qaKey, '');
+        lesenQaBusyMap.set(qaKey, true);
+        lesenQaOpenKeys.add(qaKey);
+        rerenderSingleLesenCard(aid, q);
+
+        try {
+          const res = await fetch(`/api/reader/lesen-analyses/${aid}/ask`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              q_num: q,
+              question: cleanQ,
+              history: historyPayload,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          const ansText = String(data.answer_ar || '').trim();
+          if (!ansText) throw new Error('لم يصل رد واضح من المدرب.');
+          const curThread = lesenQaThreadsMap.get(qaKey) || [];
+          curThread.push({
+            id: `m_${++lesenQaMsgSeq}`,
+            role: 'assistant',
+            text: ansText,
+            questionText: cleanQ,
+            pinnedNoteId: null,
+          });
+          lesenQaThreadsMap.set(qaKey, curThread);
+        } catch (err) {
+          const curThread = lesenQaThreadsMap.get(qaKey) || [];
+          curThread.push({
+            id: `m_${++lesenQaMsgSeq}`,
+            role: 'error',
+            text: err.message || 'تعذر الاتصال بالمدرب حالياً.',
+          });
+          lesenQaThreadsMap.set(qaKey, curThread);
+        } finally {
+          lesenQaBusyMap.set(qaKey, false);
+          rerenderSingleLesenCard(aid, q);
+          const inp = lesenResultsArea && lesenResultsArea.querySelector(`.lesen-qa-input[data-analysis-id="${aid}"][data-q-num="${q}"]`);
+          if (inp && lesenQaOpenKeys.has(qaKey)) inp.focus();
+        }
+      }
+
+      async function pinLesenQaReplyAsNote(analysisId, qNum, msgId) {
+        const aid = Number(analysisId || 0);
+        const q = Number(qNum || 0);
+        const qaKey = getLesenQaKey(aid, q);
+        const thread = lesenQaThreadsMap.get(qaKey) || [];
+        const msg = thread.find((m) => String(m.id) === String(msgId));
+        if (!msg || msg.role !== 'assistant' || msg.pinnedNoteId) return;
+
+        try {
+          const res = await fetch(`/api/reader/lesen-analyses/${aid}/card-notes`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              q_num: q,
+              question_text: msg.questionText || '',
+              answer_text: msg.text,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          const notesArr = lesenCardNotesMap.get(aid) || [];
+          notesArr.push(data);
+          lesenCardNotesMap.set(aid, notesArr);
+          msg.pinnedNoteId = data.id;
+          rerenderSingleLesenCard(aid, q);
+          showToast('📌 تم تثبيت الشرح كملحوظة دائمة!');
+        } catch (err) {
+          showToast(`⚠️ ${err.message}`, 3500);
+        }
+      }
+
       if (lesenResultsArea) {
+        lesenResultsArea.addEventListener('input', (e) => {
+          if (e.target && e.target.matches('.lesen-qa-input')) {
+            const aid = parseInt(e.target.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(e.target.getAttribute('data-q-num') || '0', 10);
+            if (aid && q) lesenQaDraftsMap.set(getLesenQaKey(aid, q), e.target.value);
+          } else if (e.target && e.target.matches('.lesen-card-note-textarea')) {
+            lesenCardNoteEditDraft = e.target.value;
+          }
+        });
+
+        lesenResultsArea.addEventListener('keydown', (e) => {
+          if (!e.target || !e.target.closest) return;
+          const qaInp = e.target.closest('.lesen-qa-input');
+          if (qaInp) {
+            e.stopPropagation();
+            if (e.key === 'Enter' && !e.isComposing) {
+              e.preventDefault();
+              const aid = parseInt(qaInp.getAttribute('data-analysis-id') || '0', 10);
+              const q = parseInt(qaInp.getAttribute('data-q-num') || '0', 10);
+              if (aid && q) submitLesenCardQuestion(aid, q, qaInp.value, true);
+            }
+            return;
+          }
+          const noteTa = e.target.closest('.lesen-card-note-textarea');
+          if (noteTa) {
+            e.stopPropagation();
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              const box = noteTa.closest('.lesen-pinned-note-item');
+              const aid = parseInt((box && box.getAttribute('data-analysis-id')) || '0', 10);
+              const q = parseInt((box && box.getAttribute('data-q-num')) || '0', 10);
+              editingLesenCardNoteId = null;
+              lesenCardNoteEditDraft = '';
+              if (aid && q) rerenderSingleLesenCard(aid, q);
+            }
+          }
+        });
+
+        const stopLesenInteractiveBubble = (e) => {
+          if (e.target && e.target.closest && e.target.closest('.lesen-qa-panel, .lesen-pinned-notes-box, .lesen-qa-toggle-btn')) {
+            e.stopPropagation();
+          }
+        };
+        lesenResultsArea.addEventListener('mousedown', stopLesenInteractiveBubble);
+        lesenResultsArea.addEventListener('pointerdown', stopLesenInteractiveBubble);
+
         lesenResultsArea.addEventListener('click', async (e) => {
+          const qaToggleBtn = e.target.closest('[data-lesen-qa-toggle]');
+          if (qaToggleBtn) {
+            e.stopPropagation();
+            const aid = parseInt(qaToggleBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(qaToggleBtn.getAttribute('data-q-num') || '0', 10);
+            if (!aid || !q) return;
+            const qaKey = getLesenQaKey(aid, q);
+            if (lesenQaOpenKeys.has(qaKey)) lesenQaOpenKeys.delete(qaKey);
+            else lesenQaOpenKeys.add(qaKey);
+            rerenderSingleLesenCard(aid, q);
+            if (lesenQaOpenKeys.has(qaKey)) {
+              const inp = lesenResultsArea.querySelector(`.lesen-qa-input[data-analysis-id="${aid}"][data-q-num="${q}"]`);
+              if (inp) inp.focus();
+            }
+            return;
+          }
+
+          const qaChipBtn = e.target.closest('[data-qa-chip]');
+          if (qaChipBtn) {
+            e.stopPropagation();
+            const aid = parseInt(qaChipBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(qaChipBtn.getAttribute('data-q-num') || '0', 10);
+            const chipQ = qaChipBtn.getAttribute('data-qa-chip') || '';
+            if (aid && q && chipQ) await submitLesenCardQuestion(aid, q, chipQ, false);
+            return;
+          }
+
+          const qaSendBtn = e.target.closest('[data-qa-send]');
+          if (qaSendBtn) {
+            e.stopPropagation();
+            const aid = parseInt(qaSendBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(qaSendBtn.getAttribute('data-q-num') || '0', 10);
+            if (!aid || !q) return;
+            const inp = lesenResultsArea.querySelector(`.lesen-qa-input[data-analysis-id="${aid}"][data-q-num="${q}"]`);
+            const val = inp ? inp.value : (lesenQaDraftsMap.get(getLesenQaKey(aid, q)) || '');
+            await submitLesenCardQuestion(aid, q, val, true);
+            return;
+          }
+
+          const qaGeminiBtn = e.target.closest('[data-qa-copy-gemini]');
+          if (qaGeminiBtn) {
+            e.stopPropagation();
+            const aid = parseInt(qaGeminiBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(qaGeminiBtn.getAttribute('data-q-num') || '0', 10);
+            if (aid && q) await copyLesenQuestionToGemini(aid, q);
+            return;
+          }
+
+          const qaPinBtn = e.target.closest('[data-qa-pin]');
+          if (qaPinBtn) {
+            e.stopPropagation();
+            const aid = parseInt(qaPinBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(qaPinBtn.getAttribute('data-q-num') || '0', 10);
+            const msgId = qaPinBtn.getAttribute('data-msg-id') || '';
+            if (aid && q && msgId) {
+              qaPinBtn.disabled = true;
+              await pinLesenQaReplyAsNote(aid, q, msgId);
+            }
+            return;
+          }
+
+          const editNoteBtn = e.target.closest('[data-card-note-edit]');
+          if (editNoteBtn) {
+            e.stopPropagation();
+            const noteId = parseInt(editNoteBtn.getAttribute('data-card-note-edit') || '0', 10);
+            const aid = parseInt(editNoteBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(editNoteBtn.getAttribute('data-q-num') || '0', 10);
+            const note = (lesenCardNotesMap.get(aid) || []).find((n) => Number(n.id) === noteId);
+            if (!note) return;
+            editingLesenCardNoteId = noteId;
+            lesenCardNoteEditDraft = note.answer_text || '';
+            confirmingDeleteLesenCardNoteId = null;
+            rerenderSingleLesenCard(aid, q);
+            const ta = lesenResultsArea.querySelector(`.lesen-card-note-textarea[data-note-id="${noteId}"]`);
+            if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+            return;
+          }
+
+          const cancelEditNoteBtn = e.target.closest('[data-card-note-cancel]');
+          if (cancelEditNoteBtn) {
+            e.stopPropagation();
+            const aid = parseInt(cancelEditNoteBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(cancelEditNoteBtn.getAttribute('data-q-num') || '0', 10);
+            editingLesenCardNoteId = null;
+            lesenCardNoteEditDraft = '';
+            rerenderSingleLesenCard(aid, q);
+            return;
+          }
+
+          const saveEditNoteBtn = e.target.closest('[data-card-note-save]');
+          if (saveEditNoteBtn) {
+            e.stopPropagation();
+            const noteId = parseInt(saveEditNoteBtn.getAttribute('data-card-note-save') || '0', 10);
+            const aid = parseInt(saveEditNoteBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(saveEditNoteBtn.getAttribute('data-q-num') || '0', 10);
+            const ta = lesenResultsArea.querySelector(`.lesen-card-note-textarea[data-note-id="${noteId}"]`);
+            const nextBody = (ta ? ta.value : lesenCardNoteEditDraft).trim();
+            if (!nextBody) {
+              showToast('⚠️ نص الملحوظة لا يمكن أن يكون فارغاً');
+              if (ta) ta.focus();
+              return;
+            }
+            saveEditNoteBtn.disabled = true;
+            try {
+              const res = await fetch(`/api/reader/lesen-card-notes/${noteId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ answer_text: nextBody }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+              const list = lesenCardNotesMap.get(aid) || [];
+              const idx = list.findIndex((n) => Number(n.id) === noteId);
+              if (idx >= 0) list[idx] = data;
+              lesenCardNotesMap.set(aid, list);
+              editingLesenCardNoteId = null;
+              lesenCardNoteEditDraft = '';
+              rerenderSingleLesenCard(aid, q);
+              showToast('💾 تم حفظ تعديل الملحوظة');
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 3500);
+            } finally {
+              saveEditNoteBtn.disabled = false;
+            }
+            return;
+          }
+
+          const delAskBtn = e.target.closest('[data-card-note-del-ask]');
+          if (delAskBtn) {
+            e.stopPropagation();
+            const noteId = parseInt(delAskBtn.getAttribute('data-card-note-del-ask') || '0', 10);
+            const aid = parseInt(delAskBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(delAskBtn.getAttribute('data-q-num') || '0', 10);
+            confirmingDeleteLesenCardNoteId = noteId;
+            editingLesenCardNoteId = null;
+            rerenderSingleLesenCard(aid, q);
+            return;
+          }
+
+          const delCancelBtn = e.target.closest('[data-card-note-del-cancel]');
+          if (delCancelBtn) {
+            e.stopPropagation();
+            const aid = parseInt(delCancelBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(delCancelBtn.getAttribute('data-q-num') || '0', 10);
+            confirmingDeleteLesenCardNoteId = null;
+            rerenderSingleLesenCard(aid, q);
+            return;
+          }
+
+          const delConfirmBtn = e.target.closest('[data-card-note-del-confirm]');
+          if (delConfirmBtn) {
+            e.stopPropagation();
+            const noteId = parseInt(delConfirmBtn.getAttribute('data-card-note-del-confirm') || '0', 10);
+            const aid = parseInt(delConfirmBtn.getAttribute('data-analysis-id') || '0', 10);
+            const q = parseInt(delConfirmBtn.getAttribute('data-q-num') || '0', 10);
+            delConfirmBtn.disabled = true;
+            try {
+              const res = await fetch(`/api/reader/lesen-card-notes/${noteId}`, { method: 'DELETE' });
+              if (!res.ok && res.status !== 404) {
+                const errD = await res.json().catch(() => ({}));
+                throw new Error(errD.detail || `HTTP ${res.status}`);
+              }
+              lesenCardNotesMap.set(aid, (lesenCardNotesMap.get(aid) || []).filter((n) => Number(n.id) !== noteId));
+              const qaKey = getLesenQaKey(aid, q);
+              const th = lesenQaThreadsMap.get(qaKey);
+              if (Array.isArray(th)) {
+                th.forEach((m) => {
+                  if (Number(m.pinnedNoteId) === noteId) m.pinnedNoteId = null;
+                });
+              }
+              confirmingDeleteLesenCardNoteId = null;
+              rerenderSingleLesenCard(aid, q);
+              showToast('🗑 تم حذف الملحوظة');
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 3500);
+            } finally {
+              delConfirmBtn.disabled = false;
+            }
+            return;
+          }
           const mkBtn = e.target.closest('[data-lesen-mistake-toggle]');
           if (mkBtn) {
             if (!currentDoc) return;
@@ -8379,7 +9287,7 @@
           if (Date.now() - lastSelectionHandledAt < 260) return;
           const sel = window.getSelection();
           if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
-          if (e.target.closest('button, a, input, textarea, select, summary, .lesen-jump-trigger, .lk-jump-label, .trig-jump-btn, .lesen-mistake-btn, .mini-icon-btn')) return;
+          if (e.target.closest('button, a, input, textarea, select, summary, .lesen-jump-trigger, .lk-jump-label, .trig-jump-btn, .lesen-mistake-btn, .mini-icon-btn, .lesen-qa-toggle-btn, .lesen-qa-input-row, .lesen-qa-chips, .lesen-qa-msg-actions, .lesen-pinned-note-actions, .lesen-pinned-note-editor')) return;
 
           const wordInfo = detectClickedWordInfo(e.clientX, e.clientY, lesenResultsArea);
           if (!wordInfo || !GERMAN_LETTER_RE.test(wordInfo.word)) {
@@ -8496,7 +9404,7 @@
       function extractLesenContextSentence(node, needle) {
         const el = node && node.nodeType === 3 ? node.parentElement : node;
         if (!el || !el.closest) return needle;
-        const blk = el.closest('.lk-quote-text, .lk-purple-pill, li, .lesen-strategy-inner > div, .lesen-q-card');
+        const blk = el.closest('.lk-quote-text, .lk-purple-pill, li, .lesen-strategy-inner > div, .lesen-qa-msg-body, .lesen-pinned-note-body, .lesen-q-card');
         const txt = (blk && blk.textContent) || needle;
         return extractSentenceFromText(txt, needle);
       }

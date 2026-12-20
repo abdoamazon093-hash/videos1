@@ -2181,3 +2181,389 @@ console.log(JSON.stringify({{ tiers, compHtml, trickHtml }}));
     assert '<span class="inline-trig-yellow">Doch</span>' in trick_html
     assert "lesen-eq-bar" not in trick_html
     assert "الرابط اللغوي" not in trick_html
+
+
+def test_reader_lesen_grounded_ai_qa_uses_groq_and_page_text_zero_gemini(client, monkeypatch):
+    import httpx
+    from app import config as app_config
+    from app.services import reader_lesen
+
+    c, _ = client
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Grounded QA Buch"},
+        files={"file": ("qa.pdf", _build_trigger_b2_exam_pdf_bytes(), "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    imp = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={
+            "teil_num": 2,
+            "page_start": 1,
+            "page_end": 2,
+            "modelltest_num": 1,
+            "raw_json": json.dumps({
+                "schema_version": "lesen_bridge_v1",
+                "teil_num": 2,
+                "items": [{
+                    "q_num": 10,
+                    "answer": "c",
+                    "reliability_tier": "trick_100",
+                    "question_key_quote": "Doch die Vorurteile gegenueber diesem Datum sitzen tief.",
+                    "question_key_page": 2,
+                    "evidence_quote": "Statistisch bewiesen ist die Kombination Freitag und 13 keinesfalls.",
+                    "evidence_page": 1,
+                    "trap_quote": "Deswegen gilt sie als Unglueckszahl.",
+                    "trap_page": 2,
+                    "why_correct_ar": "وجود keinesfalls ينفي الإحصاء ثم Doch يثبت استمرار التحيز.",
+                    "distractor_trap_ar": "كلمة Deswegen تخص النتيجة وليس التضاد.",
+                    "reusable_trick_ar": "النفي القاطع + Doch = تضاد مباشر.",
+                }],
+            }),
+        },
+    )
+    assert imp.status_code == 200
+    aid = imp.json()["id"]
+
+    monkeypatch.setattr(app_config, "GEMINI_API_KEY", "", raising=False)
+    monkeypatch.setattr(app_config, "GEMINI_API_KEYS", [], raising=False)
+    monkeypatch.setattr(reader_lesen, "_resolve_groq_api_key", lambda: "gsk-test-key")
+
+    captured = []
+    real_async_client = httpx.AsyncClient
+
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        captured.append((str(request.url), dict(request.headers), body))
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{
+                    "message": {
+                        "content": "كلمة Deswegen هنا تربط نتيجة غير صحيحة، لأن النص ينفي وجود دليل إحصائي ثم يعارضه بـ Doch.\nمثال صح: Es regnet, deswegen bleibe ich zu Hause (يمطر، ولذلك أبقى).\nمثال مختلف: Es regnet, doch ich gehe raus (يمطر، لكنني أخرج)."
+                    }
+                }]
+            },
+        )
+
+    transport = httpx.MockTransport(mock_handler)
+
+    def patched_async_client(*args, **kwargs):
+        kwargs["transport"] = transport
+        return real_async_client(*args, **kwargs)
+
+    monkeypatch.setattr(reader_lesen.httpx, "AsyncClient", patched_async_client)
+
+    long_history = [
+        {"role": "user" if i % 2 == 0 else "assistant", "content": f"رسالة رقم {i}"}
+        for i in range(10)
+    ]
+    res = c.post(
+        f"/api/reader/lesen-analyses/{aid}/ask",
+        json={
+            "q_num": 10,
+            "question": "ليه الفخ غلط هنا وليه Deswegen ما تنفعش؟",
+            "history": long_history,
+        },
+    )
+    assert res.status_code == 200, res.text
+    assert "no-store" in res.headers.get("cache-control", "")
+    data = res.json()
+    assert data["provider"] == "groq"
+    assert data["model"] == "llama-3.3-70b-versatile"
+    assert data["q_num"] == 10
+    assert "Deswegen" in data["answer_ar"]
+
+    assert len(captured) == 1
+    req_url, req_headers, req_body = captured[0]
+    assert req_url == "https://api.groq.com/openai/v1/chat/completions"
+    assert "generativelanguage.googleapis.com" not in req_url
+    assert req_headers.get("authorization") == "Bearer gsk-test-key"
+    assert req_body["model"] == "llama-3.3-70b-versatile"
+    assert req_body["temperature"] <= 0.3
+
+    msgs = req_body["messages"]
+    assert msgs[0]["role"] == "system"
+    sys_txt = msgs[0]["content"]
+    assert "س10 -> c" in sys_txt
+    assert "Statistisch bewiesen ist die Kombination Freitag und 13 keinesfalls." in sys_txt
+    assert "Doch die Vorurteile gegenueber diesem Datum sitzen tief." in sys_txt
+    assert "Deswegen gilt sie als Unglueckszahl." in sys_txt
+    # system (1) + capped last 6 history items + current user question (1) == 8
+    assert len(msgs) == 8
+    assert msgs[1]["content"] == "رسالة رقم 4"
+    assert msgs[-2]["content"] == "رسالة رقم 9"
+    assert msgs[-1] == {"role": "user", "content": "ليه الفخ غلط هنا وليه Deswegen ما تنفعش؟"}
+
+    # Validation & missing errors
+    assert c.post(f"/api/reader/lesen-analyses/{aid}/ask", json={"q_num": 10, "question": "   "}).status_code == 400
+    assert c.post(f"/api/reader/lesen-analyses/{aid}/ask", json={"q_num": 99, "question": "ليه؟"}).status_code == 404
+    assert c.post("/api/reader/lesen-analyses/999999/ask", json={"q_num": 10, "question": "ليه؟"}).status_code == 404
+
+    # 429 rate-limit handling
+    def rate_limit_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, json={"error": {"message": "Rate limit"}})
+
+    rl_transport = httpx.MockTransport(rate_limit_handler)
+    monkeypatch.setattr(
+        reader_lesen.httpx,
+        "AsyncClient",
+        lambda *a, **kw: real_async_client(*a, **{**kw, "transport": rl_transport}),
+    )
+    rl_res = c.post(f"/api/reader/lesen-analyses/{aid}/ask", json={"q_num": 10, "question": "سؤال"})
+    assert rl_res.status_code == 429
+    assert "429" in rl_res.json()["detail"]
+
+    # Missing Groq key -> clean 503 Arabic error
+    monkeypatch.setattr(reader_lesen, "_resolve_groq_api_key", lambda: "")
+    nokey_res = c.post(f"/api/reader/lesen-analyses/{aid}/ask", json={"q_num": 10, "question": "سؤال"})
+    assert nokey_res.status_code == 503
+    assert "Groq" in nokey_res.json()["detail"]
+
+
+def test_reader_lesen_card_notes_crud_and_cascade_delete(client):
+    from app.db import get_db
+
+    c, _ = client
+    up = c.post(
+        "/api/reader/documents",
+        data={"title": "Card Notes Buch"},
+        files={"file": ("cnotes.pdf", _build_trigger_b2_exam_pdf_bytes(), "application/pdf")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    imp = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={
+            "teil_num": 2,
+            "page_start": 1,
+            "page_end": 2,
+            "raw_json": json.dumps({
+                "schema_version": "lesen_bridge_v1",
+                "teil_num": 2,
+                "items": [
+                    {"q_num": 10, "answer": "c", "why_correct_ar": "سبب ١٠"},
+                    {"q_num": 11, "answer": "g", "why_correct_ar": "سبب ١١"},
+                ],
+            }),
+        },
+    )
+    assert imp.status_code == 200
+    aid = imp.json()["id"]
+
+    g0 = c.get(f"/api/reader/lesen-analyses/{aid}/card-notes")
+    assert g0.status_code == 200
+    assert "no-store" in g0.headers.get("cache-control", "")
+    assert g0.json()["items"] == []
+
+    p1 = c.post(
+        f"/api/reader/lesen-analyses/{aid}/card-notes",
+        json={"q_num": 10, "question_text": "ليه الفخ غلط؟", "answer_text": "لأن doch للتضاد."},
+    )
+    assert p1.status_code == 200, p1.text
+    assert "no-store" in p1.headers.get("cache-control", "")
+    n1 = p1.json()
+    assert n1["doc_id"] == doc_id
+    assert n1["analysis_id"] == aid
+    assert n1["q_num"] == 10
+    assert n1["question_text"] == "ليه الفخ غلط؟"
+    assert n1["answer_text"] == "لأن doch للتضاد."
+
+    p2 = c.post(
+        f"/api/reader/lesen-analyses/{aid}/card-notes",
+        json={"q_num": 11, "answer_text": "ملحوظة سؤال ١١"},
+    )
+    assert p2.status_code == 200
+    n2 = p2.json()
+
+    g1 = c.get(f"/api/reader/lesen-analyses/{aid}/card-notes")
+    assert g1.status_code == 200
+    assert [x["id"] for x in g1.json()["items"]] == [n1["id"], n2["id"]]
+
+    # Edit note
+    patch_res = c.patch(
+        f"/api/reader/lesen-card-notes/{n1['id']}",
+        json={"answer_text": "تعديل: doch للتضاد، و deswegen للنتيجة."},
+    )
+    assert patch_res.status_code == 200
+    assert "no-store" in patch_res.headers.get("cache-control", "")
+    assert patch_res.json()["answer_text"] == "تعديل: doch للتضاد، و deswegen للنتيجة."
+
+    # Validation / 404 checks
+    assert c.post(f"/api/reader/lesen-analyses/{aid}/card-notes", json={"q_num": 10, "answer_text": "   "}).status_code == 400
+    assert c.patch(f"/api/reader/lesen-card-notes/{n1['id']}", json={"answer_text": "   "}).status_code == 400
+    assert c.patch("/api/reader/lesen-card-notes/999999", json={"answer_text": "abc"}).status_code == 404
+    assert c.get("/api/reader/lesen-analyses/999999/card-notes").status_code == 404
+
+    # Single delete
+    del1 = c.delete(f"/api/reader/lesen-card-notes/{n1['id']}")
+    assert del1.status_code == 200
+    assert "no-store" in del1.headers.get("cache-control", "")
+    assert c.delete(f"/api/reader/lesen-card-notes/{n1['id']}").status_code == 404
+    assert [x["id"] for x in c.get(f"/api/reader/lesen-analyses/{aid}/card-notes").json()["items"]] == [n2["id"]]
+
+    # Cascade delete on analysis deletion
+    assert c.delete(f"/api/reader/lesen-analyses/{aid}").status_code == 200
+    with get_db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM reader_lesen_card_notes WHERE analysis_id = ?", (aid,)).fetchone()[0] == 0
+
+    # Re-import, add note, then cascade delete on document deletion
+    imp2 = c.post(
+        f"/api/reader/documents/{doc_id}/lesen-import-json",
+        json={
+            "teil_num": 2,
+            "page_start": 1,
+            "page_end": 2,
+            "raw_json": json.dumps({
+                "schema_version": "lesen_bridge_v1",
+                "teil_num": 2,
+                "items": [{"q_num": 10, "answer": "c", "why_correct_ar": "سبب"}],
+            }),
+        },
+    )
+    aid2 = imp2.json()["id"]
+    assert c.post(f"/api/reader/lesen-analyses/{aid2}/card-notes", json={"q_num": 10, "answer_text": "ملحوظة للحذف"}).status_code == 200
+    assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200
+    with get_db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM reader_lesen_card_notes WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 0
+
+
+def test_reader_lesen_qa_and_pinned_notes_ui_and_js_syntax(client):
+    c, _ = client
+    res = c.get("/reader/")
+    assert res.status_code == 200
+    html = res.text
+
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert len(scripts) >= 1
+    for i, s in enumerate(scripts):
+        proc = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert proc.returncode == 0, f"reader.html script #{i} syntax error:\n{proc.stderr}"
+
+    for tok in (
+        "💬 اسأل",
+        "ليه الفخ غلط؟",
+        "اشرح القاعدة بمثال",
+        "ليه الإجابة دي بالذات؟",
+        "📋 لـ Gemini",
+        "✓ تم النسخ لـ Gemini",
+        "📌 ثبت كملحوظة",
+        "✓ مثبّتة",
+        "✏️ تعديل",
+        "🗑 حذف",
+        "lesenQaOpenKeys",
+        "lesenCardNotesMap",
+        "/ask",
+        "/card-notes",
+        "/lesen-card-notes/",
+        "lesen-qa-msg-body",
+        "lesen-pinned-note-body",
+        "rerenderSingleLesenCard",
+        "submitLesenCardQuestion",
+        "copyLesenQuestionToGemini",
+    ):
+        assert tok in html, f"Missing expected Lesen Q&A token: {tok}"
+    main_script = scripts[-1]
+    qa_runtime_start = main_script.index("function rerenderSingleLesenCard")
+    qa_runtime_end = main_script.index("if (lesenBodyScroll)", qa_runtime_start)
+    assert "window.confirm(" not in main_script[qa_runtime_start:qa_runtime_end]
+
+    fn_start = main_script.index("function getLesenQaKey(")
+    fn_end = main_script.index("function renderLesenCards()")
+    extracted_js = main_script[fn_start:fn_end]
+
+    node_harness = f"""
+const GERMAN_LETTER_RE = /[A-Za-zÄÖÜäöüß]/;
+const currentPage = 1;
+function escHtml(s) {{
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}}
+function isQuestionMistakeMarked() {{ return false; }}
+function renderPdfExamHighlights() {{}}
+function syncExamHighlightsVisibilityUI() {{}}
+function showToast() {{}}
+function renderLesenSavedChips() {{}}
+function syncLesenFilterUI() {{}}
+function syncLesenDrawToolbarUI() {{}}
+function loadLesenDrawingsForAnalysis() {{}}
+function maybeRefreshLesenTriggers() {{}}
+const refreshedTriggerAnalysisIds = new Set();
+const lesenQaOpenKeys = new Set(['7:10']);
+const lesenQaThreadsMap = new Map([
+  ['7:10', [
+    {{ id: 'm1', role: 'user', text: 'ليه الفخ غلط؟' }},
+    {{ id: 'm2', role: 'assistant', text: 'لأن doch هنا تفيد التضاد.', questionText: 'ليه الفخ غلط؟', pinnedNoteId: null }},
+  ]],
+]);
+const lesenQaBusyMap = new Map();
+const lesenQaDraftsMap = new Map([['7:10', 'سؤال عن dafür']]);
+const lesenQaGeminiCopiedKeys = new Set();
+const lesenCardNotesMap = new Map([
+  [7, [
+    {{ id: 101, doc_id: 1, analysis_id: 7, q_num: 10, question_text: 'إيه الفرق؟', answer_text: 'dafür تأتي مع warten؟ لا، warten auf (darauf).' }},
+    {{ id: 102, doc_id: 1, analysis_id: 7, q_num: 11, question_text: '', answer_text: 'ملحوظة دائمة على س11 حتى لو الشات مقفول' }},
+  ]],
+]);
+let editingLesenCardNoteId = null;
+let lesenCardNoteEditDraft = '';
+let confirmingDeleteLesenCardNoteId = null;
+let currentDoc = null;
+let pageSlotsMap = new Map();
+let showExamHighlights = false;
+let activeLesenAnalysis = null;
+let lesenAnalysesList = [];
+{extracted_js}
+const entry = {{ id: 7, teil_num: 2, page_start: 1, page_end: 2 }};
+const openCardHtml = buildSingleLesenQuestionCardHtml({{
+  q_num: 10,
+  answer: 'c',
+  reliability_tier: 'trick_100',
+  evidence_quote: 'Statistisch ist das keinesfalls bewiesen.',
+  question_key_quote: 'Doch die Vorurteile sitzen tief.',
+  trap_quote: 'Deswegen gilt sie als Unglueckszahl.',
+  why_correct_ar: 'نفي + Doch',
+  distractor_trap_ar: 'فخ Deswegen',
+  reusable_trick_ar: 'Doch للتضاد',
+}}, entry, new Map(), false);
+const closedCardHtml = buildSingleLesenQuestionCardHtml({{
+  q_num: 11,
+  answer: 'g',
+  reliability_tier: 'comprehension',
+  evidence_quote: 'Sie steigt stark.',
+  question_key_quote: 'Sie sind hoeher.',
+  why_correct_ar: 'فهم سياق',
+}}, entry, new Map(), false);
+console.log(JSON.stringify({{ openCardHtml, closedCardHtml }}));
+"""
+    js_run = subprocess.run(["node", "-"], input=node_harness, text=True, capture_output=True)
+    assert js_run.returncode == 0, f"Node Q&A harness error:\n{js_run.stderr}"
+    parsed = json.loads(js_run.stdout)
+    open_html = parsed["openCardHtml"]
+    closed_html = parsed["closedCardHtml"]
+
+    assert "💬 اسأل" in open_html
+    assert "📌 1" in open_html
+    assert "ليه الفخ غلط؟" in open_html
+    assert "اشرح القاعدة بمثال" in open_html
+    assert "ليه الإجابة دي بالذات؟" in open_html
+    assert "📋 لـ Gemini" in open_html
+    assert "📌 ثبت كملحوظة" in open_html
+    assert "✏️ تعديل" in open_html
+    assert "🗑 حذف" in open_html
+    assert "dafür تأتي مع warten؟" in open_html
+    assert 'data-qa-panel="1"' in open_html
+
+    # Collapsed Q&A panel on Q11 stays hidden, while pinned note stays always visible!
+    assert "💬 اسأل" in closed_html
+    assert "📌 1" in closed_html
+    assert 'data-qa-panel="1"' not in closed_html
+    assert "ملحوظة دائمة على س11 حتى لو الشات مقفول" in closed_html
+    assert "✏️ تعديل" in closed_html
+    assert "🗑 حذف" in closed_html

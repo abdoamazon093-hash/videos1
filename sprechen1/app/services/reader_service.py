@@ -720,6 +720,7 @@ def delete_reader_document(doc_id: int) -> bool:
         if not row:
             return False
         stored_filename = str(row["stored_filename"] or "")
+        conn.execute("DELETE FROM reader_lesen_card_notes WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_lesen_drawings WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_lesen_mistakes WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_lesen_analyses WHERE doc_id = ?", (doc_id,))

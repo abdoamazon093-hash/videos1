@@ -6,27 +6,33 @@ import logging
 import re
 import uuid
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.services.reader_lesen import (
+    LesenCoachServiceError,
     analyze_lesen_with_groq,
+    ask_lesen_question,
     build_lesen_prompt,
     clear_lesen_drawings,
+    create_lesen_card_note,
     create_lesen_drawing,
     delete_lesen_analysis,
+    delete_lesen_card_note,
     delete_lesen_drawing,
     get_answer_key_for_document,
     import_lesen_json,
     list_lesen_analyses,
+    list_lesen_card_notes,
     list_lesen_drawings,
     list_lesen_mistakes,
     refresh_lesen_analysis_triggers,
     save_answer_key_for_document,
     toggle_lesen_mistake,
+    update_lesen_card_note,
 )
 from app.services.reader_ocr import (
     cancel_ocr_batch,
@@ -162,6 +168,27 @@ class ReaderLesenDrawingCreateRequest(BaseModel):
     stroke_width: float = Field(default=0.006)
     opacity: float = Field(default=1.0)
     points: Any
+
+
+class ReaderLesenAskHistoryItem(BaseModel):
+    role: str
+    content: str
+
+
+class ReaderLesenAskRequest(BaseModel):
+    q_num: int = Field(..., ge=1)
+    question: str = Field(..., min_length=1, max_length=1500)
+    history: Optional[List[ReaderLesenAskHistoryItem]] = None
+
+
+class ReaderLesenCardNoteCreateRequest(BaseModel):
+    q_num: int = Field(..., ge=1)
+    question_text: str = Field(default="", max_length=1500)
+    answer_text: str = Field(..., min_length=1, max_length=4000)
+
+
+class ReaderLesenCardNoteUpdateRequest(BaseModel):
+    answer_text: str = Field(..., min_length=1, max_length=4000)
 
 
 @router.get("/documents")
@@ -454,6 +481,86 @@ async def run_reader_page_ocr_endpoint(
         raise HTTPException(status_code=503, detail=str(re_err))
 
 
+@router.post("/lesen-analyses/{analysis_id}/ask")
+async def ask_reader_lesen_question_endpoint(
+    analysis_id: int,
+    req: ReaderLesenAskRequest,
+    response: Response,
+):
+    """Strictly grounded per-question B2 Lesen AI Tutor (Groq llama-3.3-70b-versatile, ZERO Gemini)."""
+    response.headers["Cache-Control"] = "no-store"
+    history_payload = (
+        [{"role": h.role, "content": h.content} for h in req.history]
+        if req.history
+        else None
+    )
+    try:
+        return await ask_lesen_question(
+            analysis_id=analysis_id,
+            q_num=req.q_num,
+            question=req.question,
+            history=history_payload,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except LesenCoachServiceError as lse:
+        raise HTTPException(status_code=lse.status_code, detail=str(lse))
+
+
+@router.get("/lesen-analyses/{analysis_id}/card-notes")
+def list_reader_lesen_card_notes_endpoint(analysis_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return list_lesen_card_notes(analysis_id=analysis_id)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.post("/lesen-analyses/{analysis_id}/card-notes")
+def create_reader_lesen_card_note_endpoint(
+    analysis_id: int,
+    req: ReaderLesenCardNoteCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return create_lesen_card_note(
+            analysis_id=analysis_id,
+            q_num=req.q_num,
+            question_text=req.question_text,
+            answer_text=req.answer_text,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.patch("/lesen-card-notes/{note_id}")
+def update_reader_lesen_card_note_endpoint(
+    note_id: int,
+    req: ReaderLesenCardNoteUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return update_lesen_card_note(note_id=note_id, answer_text=req.answer_text)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.delete("/lesen-card-notes/{note_id}")
+def delete_reader_lesen_card_note_endpoint(note_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_lesen_card_note(note_id=note_id):
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return {"deleted": True, "id": note_id}
+
+
 # ============================================================================
 # Persistent On-Page Notes, Arrow Callouts & Lesen Mistake Bookmarks
 # ============================================================================
@@ -581,6 +688,86 @@ async def cleanup_reader_page_ocr_endpoint(
         raise HTTPException(status_code=503, detail=str(re_err))
 
 
+@router.post("/lesen-analyses/{analysis_id}/ask")
+async def ask_reader_lesen_question_endpoint(
+    analysis_id: int,
+    req: ReaderLesenAskRequest,
+    response: Response,
+):
+    """Strictly grounded per-question B2 Lesen AI Tutor (Groq llama-3.3-70b-versatile, ZERO Gemini)."""
+    response.headers["Cache-Control"] = "no-store"
+    history_payload = (
+        [{"role": h.role, "content": h.content} for h in req.history]
+        if req.history
+        else None
+    )
+    try:
+        return await ask_lesen_question(
+            analysis_id=analysis_id,
+            q_num=req.q_num,
+            question=req.question,
+            history=history_payload,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except LesenCoachServiceError as lse:
+        raise HTTPException(status_code=lse.status_code, detail=str(lse))
+
+
+@router.get("/lesen-analyses/{analysis_id}/card-notes")
+def list_reader_lesen_card_notes_endpoint(analysis_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return list_lesen_card_notes(analysis_id=analysis_id)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.post("/lesen-analyses/{analysis_id}/card-notes")
+def create_reader_lesen_card_note_endpoint(
+    analysis_id: int,
+    req: ReaderLesenCardNoteCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return create_lesen_card_note(
+            analysis_id=analysis_id,
+            q_num=req.q_num,
+            question_text=req.question_text,
+            answer_text=req.answer_text,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.patch("/lesen-card-notes/{note_id}")
+def update_reader_lesen_card_note_endpoint(
+    note_id: int,
+    req: ReaderLesenCardNoteUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return update_lesen_card_note(note_id=note_id, answer_text=req.answer_text)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.delete("/lesen-card-notes/{note_id}")
+def delete_reader_lesen_card_note_endpoint(note_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_lesen_card_note(note_id=note_id):
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return {"deleted": True, "id": note_id}
+
+
 # ============================================================================
 # Persistent On-Page Notes, Arrow Callouts & Lesen Mistake Bookmarks
 # ============================================================================
@@ -703,6 +890,86 @@ def start_reader_ocr_batch_endpoint(doc_id: int, req: ReaderOcrBatchRequest):
         raise HTTPException(status_code=400, detail=str(ve))
     except RuntimeError as re_err:
         raise HTTPException(status_code=503, detail=str(re_err))
+
+
+@router.post("/lesen-analyses/{analysis_id}/ask")
+async def ask_reader_lesen_question_endpoint(
+    analysis_id: int,
+    req: ReaderLesenAskRequest,
+    response: Response,
+):
+    """Strictly grounded per-question B2 Lesen AI Tutor (Groq llama-3.3-70b-versatile, ZERO Gemini)."""
+    response.headers["Cache-Control"] = "no-store"
+    history_payload = (
+        [{"role": h.role, "content": h.content} for h in req.history]
+        if req.history
+        else None
+    )
+    try:
+        return await ask_lesen_question(
+            analysis_id=analysis_id,
+            q_num=req.q_num,
+            question=req.question,
+            history=history_payload,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except LesenCoachServiceError as lse:
+        raise HTTPException(status_code=lse.status_code, detail=str(lse))
+
+
+@router.get("/lesen-analyses/{analysis_id}/card-notes")
+def list_reader_lesen_card_notes_endpoint(analysis_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return list_lesen_card_notes(analysis_id=analysis_id)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.post("/lesen-analyses/{analysis_id}/card-notes")
+def create_reader_lesen_card_note_endpoint(
+    analysis_id: int,
+    req: ReaderLesenCardNoteCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return create_lesen_card_note(
+            analysis_id=analysis_id,
+            q_num=req.q_num,
+            question_text=req.question_text,
+            answer_text=req.answer_text,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.patch("/lesen-card-notes/{note_id}")
+def update_reader_lesen_card_note_endpoint(
+    note_id: int,
+    req: ReaderLesenCardNoteUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return update_lesen_card_note(note_id=note_id, answer_text=req.answer_text)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.delete("/lesen-card-notes/{note_id}")
+def delete_reader_lesen_card_note_endpoint(note_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_lesen_card_note(note_id=note_id):
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return {"deleted": True, "id": note_id}
 
 
 # ============================================================================
@@ -1044,6 +1311,86 @@ async def analyze_reader_lesen_groq_endpoint(doc_id: int, req: ReaderLesenPrompt
         raise HTTPException(status_code=400, detail=str(ve))
     except RuntimeError as re_err:
         raise HTTPException(status_code=503, detail=str(re_err))
+
+
+@router.post("/lesen-analyses/{analysis_id}/ask")
+async def ask_reader_lesen_question_endpoint(
+    analysis_id: int,
+    req: ReaderLesenAskRequest,
+    response: Response,
+):
+    """Strictly grounded per-question B2 Lesen AI Tutor (Groq llama-3.3-70b-versatile, ZERO Gemini)."""
+    response.headers["Cache-Control"] = "no-store"
+    history_payload = (
+        [{"role": h.role, "content": h.content} for h in req.history]
+        if req.history
+        else None
+    )
+    try:
+        return await ask_lesen_question(
+            analysis_id=analysis_id,
+            q_num=req.q_num,
+            question=req.question,
+            history=history_payload,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except LesenCoachServiceError as lse:
+        raise HTTPException(status_code=lse.status_code, detail=str(lse))
+
+
+@router.get("/lesen-analyses/{analysis_id}/card-notes")
+def list_reader_lesen_card_notes_endpoint(analysis_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return list_lesen_card_notes(analysis_id=analysis_id)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+
+
+@router.post("/lesen-analyses/{analysis_id}/card-notes")
+def create_reader_lesen_card_note_endpoint(
+    analysis_id: int,
+    req: ReaderLesenCardNoteCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return create_lesen_card_note(
+            analysis_id=analysis_id,
+            q_num=req.q_num,
+            question_text=req.question_text,
+            answer_text=req.answer_text,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.patch("/lesen-card-notes/{note_id}")
+def update_reader_lesen_card_note_endpoint(
+    note_id: int,
+    req: ReaderLesenCardNoteUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return update_lesen_card_note(note_id=note_id, answer_text=req.answer_text)
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.delete("/lesen-card-notes/{note_id}")
+def delete_reader_lesen_card_note_endpoint(note_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_lesen_card_note(note_id=note_id):
+        raise HTTPException(status_code=404, detail="الملحوظة غير موجودة.")
+    return {"deleted": True, "id": note_id}
 
 
 # ============================================================================

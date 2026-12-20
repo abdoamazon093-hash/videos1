@@ -78,15 +78,27 @@ _DECISIVE_TRIGGER_MARKERS = frozenset(
 
 _SECTION_KEY_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
+GROQ_LESEN_QA_MODEL = "llama-3.3-70b-versatile"
+MAX_LESEN_QA_HISTORY = 6
+MAX_LESEN_QA_PAGE_TEXT_CHARS = 18000
+
 GROQ_LESEN_MODELS = [
     m
     for m in dict.fromkeys(
         [
-            "llama-3.3-70b-versatile",
+            GROQ_LESEN_QA_MODEL,
         ]
     )
     if m
 ]
+
+
+class LesenCoachServiceError(RuntimeError):
+    """Structured error for grounded Lesen AI Q&A preserving HTTP status."""
+
+    def __init__(self, message: str, status_code: int = 503) -> None:
+        super().__init__(message)
+        self.status_code = int(status_code)
 
 _CYRILLIC_LOOKALIKES = str.maketrans(
     {
@@ -1576,6 +1588,7 @@ def list_lesen_analyses(doc_id: int) -> List[Dict[str, Any]]:
 def delete_lesen_analysis(analysis_id: int) -> bool:
     with get_db() as conn:
         _ensure_reader_tables(conn)
+        conn.execute("DELETE FROM reader_lesen_card_notes WHERE analysis_id = ?", (int(analysis_id),))
         conn.execute("DELETE FROM reader_lesen_drawings WHERE analysis_id = ?", (int(analysis_id),))
         conn.execute("DELETE FROM reader_lesen_mistakes WHERE analysis_id = ?", (int(analysis_id),))
         cur = conn.execute("DELETE FROM reader_lesen_analyses WHERE id = ?", (int(analysis_id),))
@@ -1987,3 +2000,396 @@ async def analyze_lesen_with_groq(
         "groq",
         meta["pdf_path"],
     )
+
+
+# ============================================================================
+# 6. Grounded Per-Question AI Q&A (Groq llama-3.3-70b-versatile, ZERO Gemini)
+#    & Persistent Pinned Card Notes CRUD
+# ============================================================================
+
+
+def _load_lesen_pages_verbatim_text(
+    doc_id: int,
+    page_start: int,
+    page_end: int,
+) -> str:
+    """Loads verbatim German page text across page_start..page_end via PyMuPDF or cached OCR."""
+    from app.services.reader_service import get_reader_files_dir
+
+    meta = _get_doc_meta(doc_id)
+    pdf_path: Optional[Path] = None
+    if meta and meta.get("stored_filename"):
+        cand = get_reader_files_dir() / str(meta["stored_filename"])
+        if cand.is_file():
+            pdf_path = cand
+
+    page_sections: List[str] = []
+    for pg in range(int(page_start), int(page_end) + 1):
+        plain = ""
+        if pdf_path is not None:
+            try:
+                loaded = _load_page_words_and_text(doc_id, pdf_path, pg, allow_auto_ocr=True)
+                plain = str(loaded.get("plain_text") or "").strip()
+            except Exception as exc:
+                logger.debug("Page text load fallback doc=%s page=%s: %s", doc_id, pg, exc)
+                plain = ""
+        if not plain:
+            cached = _load_cached_ocr_row(doc_id, pg)
+            if cached:
+                paras = cached.get("cleaned_paragraphs") or cached.get("paragraphs") or []
+                plain = "\n\n".join(
+                    str(p.get("text") or "").strip()
+                    for p in paras
+                    if isinstance(p, dict) and str(p.get("text") or "").strip()
+                )
+                if not plain and cached.get("words"):
+                    plain = " ".join(
+                        str(w.get("text") or "").strip()
+                        for w in cached["words"]
+                        if str(w.get("text") or "").strip()
+                    )
+        if plain:
+            page_sections.append(f"=== Seite {pg} ===\n{plain}")
+
+    combined = "\n\n".join(page_sections).strip()
+    if len(combined) > MAX_LESEN_QA_PAGE_TEXT_CHARS:
+        combined = combined[:MAX_LESEN_QA_PAGE_TEXT_CHARS].rstrip() + "\n[... تم اختصار بقية النص لطول الصفحة ...]"
+    return combined
+
+
+def _prepare_grounded_qa_context(
+    analysis_id: int,
+    q_num: int,
+) -> Dict[str, Any]:
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        row = conn.execute(
+            """
+            SELECT id, doc_id, modelltest_num, teil_num, page_start, page_end, analysis_json
+            FROM reader_lesen_analyses
+            WHERE id = ?
+            """,
+            (int(analysis_id),),
+        ).fetchone()
+    if not row:
+        raise KeyError("تحليل الجزء غير موجود.")
+
+    try:
+        analysis_obj = json.loads(row["analysis_json"] or "{}")
+    except Exception as exc:
+        raise ValueError("بيانات التحليل المحفوظة غير صالحة.") from exc
+
+    items = analysis_obj.get("items") if isinstance(analysis_obj, dict) else None
+    target_item: Optional[Dict[str, Any]] = None
+    if isinstance(items, list):
+        for it in items:
+            if isinstance(it, dict) and int(it.get("q_num") or 0) == int(q_num):
+                target_item = it
+                break
+    if not target_item:
+        raise KeyError(f"السؤال رقم {q_num} غير موجود في هذا التحليل.")
+
+    doc_id = int(row["doc_id"])
+    page_start = int(row["page_start"])
+    page_end = int(row["page_end"])
+    teil_num = int(row["teil_num"])
+    modelltest_num = int(row["modelltest_num"] or 0)
+
+    pages_text = _load_lesen_pages_verbatim_text(doc_id, page_start, page_end)
+
+    answer_val = str(target_item.get("answer") or "").strip()
+    tier_val = str(target_item.get("reliability_tier") or "comprehension").strip()
+    qk_quote = str(target_item.get("question_key_quote") or "").strip()
+    ev_quote = str(target_item.get("evidence_quote") or "").strip()
+    trap_quote = str(target_item.get("trap_quote") or "").strip()
+    why_ar = str(target_item.get("why_correct_ar") or "").strip()
+    trap_ar = str(target_item.get("distractor_trap_ar") or "").strip()
+    trick_ar = str(target_item.get("reusable_trick_ar") or "").strip()
+
+    card_lines = [
+        f"- Question: س{int(q_num)}",
+        f"- Locked Official Answer: س{int(q_num)} -> {answer_val}",
+        f"- Reliability Tier: {tier_val}",
+    ]
+    if qk_quote:
+        card_lines.append(f"- Question/Option Quote: {qk_quote}")
+    if ev_quote:
+        card_lines.append(f"- Evidence Quote from Text: {ev_quote}")
+    if trap_quote:
+        card_lines.append(f"- Trap Quote: {trap_quote}")
+    if why_ar:
+        card_lines.append(f"- Saved Explanation (AR): {why_ar}")
+    if trap_ar:
+        card_lines.append(f"- Saved Distractor Trap Note (AR): {trap_ar}")
+    if trick_ar:
+        card_lines.append(f"- Saved Rule/Trick (AR): {trick_ar}")
+
+    return {
+        "analysis_id": int(analysis_id),
+        "doc_id": doc_id,
+        "modelltest_num": modelltest_num,
+        "teil_num": teil_num,
+        "page_start": page_start,
+        "page_end": page_end,
+        "q_num": int(q_num),
+        "answer": answer_val,
+        "card_context": "\n".join(card_lines),
+        "pages_text": pages_text,
+    }
+
+
+def _sanitize_qa_history(history: Optional[List[Dict[str, Any]]]) -> List[Dict[str, str]]:
+    if not isinstance(history, list) or not history:
+        return []
+    cleaned: List[Dict[str, str]] = []
+    for entry in history:
+        if not isinstance(entry, dict):
+            continue
+        role = str(entry.get("role") or "").strip().lower()
+        if role not in ("user", "assistant"):
+            continue
+        content = " ".join(str(entry.get("content") or "").split()).strip()
+        if not content:
+            continue
+        cleaned.append({"role": role, "content": content[:1200]})
+    return cleaned[-MAX_LESEN_QA_HISTORY:]
+
+
+async def ask_lesen_question(
+    analysis_id: int,
+    q_num: int,
+    question: str,
+    history: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Strictly grounded per-question B2 Lesen AI Tutor using ONLY Groq llama-3.3-70b-versatile (ZERO Gemini)."""
+    clean_question = " ".join((question or "").split()).strip()
+    if not clean_question:
+        raise ValueError("يرجى كتابة سؤالك أولاً.")
+    if int(q_num or 0) < 1:
+        raise ValueError("رقم السؤال غير صالح.")
+
+    ctx = await asyncio.to_thread(_prepare_grounded_qa_context, int(analysis_id), int(q_num))
+    api_key = _resolve_groq_api_key()
+    if not api_key:
+        raise LesenCoachServiceError(
+            "مفتاح Groq API غير متاح حالياً. يمكنك استخدام زر «📋 لـ Gemini» لنسخ السؤال مع سياق الصفحة مجاناً.",
+            status_code=503,
+        )
+
+    mt_prefix = f"Modelltest {ctx['modelltest_num']}, " if ctx["modelltest_num"] > 0 else ""
+    system_prompt = (
+        "You are an accurate Goethe-Institut B2 German Exam Coach.\n"
+        "STRICT ANTI-HALLUCINATION RULES:\n"
+        f"1. Answer STRICTLY within the context of the provided German exam pages and the locked official answer (س{ctx['q_num']} -> {ctx['answer']}). "
+        "NEVER contradict the official answer and NEVER invent German quotes not present in the provided text.\n"
+        "2. Explain in clear, direct Egyptian Arabic (العامية المصرية) with exact German words/phrases.\n"
+        "3. When the user asks why a word/option was rejected or how a grammar connector works (e.g. dafür vs darauf, deswegen vs doch, pronoun reference):\n"
+        "   - First, state in 1–2 lines why it fails or works in this exact sentence.\n"
+        "   - Second, give 1–2 ultra-clear contrasting German examples (with brief Arabic meaning) showing what DOES go with it vs what DOESN'T.\n"
+        "4. Be concise and sharp (3 to 6 short lines max) — zero filler, zero intros like 'سؤال ممتاز', and zero fake exam tricks. "
+        "If something depends purely on meaning/context rather than a mechanical rule, say so honestly.\n\n"
+        f"LOCKED QUESTION CONTEXT ({mt_prefix}Teil {ctx['teil_num']}, Pages {ctx['page_start']}–{ctx['page_end']}):\n"
+        f"{ctx['card_context']}\n\n"
+        "VERBATIM GERMAN EXAM PAGES:\n"
+        f"{ctx['pages_text'] or '[لم يتم استخراج نص الصفحات؛ التزم فقط بالاقتباسات المثبتة أعلاه ولا تخترع اقتباسات جديدة]'}"
+    )
+
+    messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
+    messages.extend(_sanitize_qa_history(history))
+    messages.append({"role": "user", "content": clean_question[:1500]})
+
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=8.0)) as client:
+            resp = await client.post(
+                GROQ_CHAT_URL,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": GROQ_LESEN_QA_MODEL,
+                    "messages": messages,
+                    "temperature": 0.2,
+                    "max_tokens": 600,
+                },
+            )
+    except httpx.TimeoutException as exc:
+        logger.warning("Groq Lesen Q&A timed out: %s", exc)
+        raise LesenCoachServiceError(
+            "انتهت مهلة الاتصال بـ Groq. حاول مرة أخرى بعد لحظات أو استخدم زر «📋 لـ Gemini».",
+            status_code=503,
+        ) from exc
+    except httpx.HTTPError as exc:
+        logger.warning("Groq Lesen Q&A network error: %s", exc)
+        raise LesenCoachServiceError(
+            "تعذر الاتصال بخدمة Groq حالياً. يمكنك استخدام زر «📋 لـ Gemini» كبديل مجاني.",
+            status_code=503,
+        ) from exc
+
+    if resp.status_code == 429:
+        raise LesenCoachServiceError(
+            "تم الوصول للحد المؤقت لطلبات Groq (429). انتظر ثوانٍ وحاول مجدداً أو استخدم «📋 لـ Gemini».",
+            status_code=429,
+        )
+    if resp.status_code != 200:
+        logger.warning("Groq Lesen Q&A returned HTTP %s", resp.status_code)
+        raise LesenCoachServiceError(
+            f"تعذر إتمام الرد من Groq حالياً (HTTP {resp.status_code}). حاول مرة أخرى أو استخدم «📋 لـ Gemini».",
+            status_code=503,
+        )
+
+    try:
+        body = resp.json()
+        raw_content = (
+            body.get("choices", [{}])[0]
+            .get("message", {})
+            .get("content", "")
+        )
+    except Exception as exc:
+        raise LesenCoachServiceError(
+            "رد Groq غير مكتمل. حاول مرة أخرى أو استخدم زر «📋 لـ Gemini».",
+            status_code=503,
+        ) from exc
+
+    answer_ar = re.sub(r"<think>.*?</think>", "", str(raw_content or ""), flags=re.S | re.I).strip()
+    if not answer_ar:
+        raise LesenCoachServiceError(
+            "لم يرجع Groq إجابة واضحة. جرّب صياغة أقصر أو استخدم زر «📋 لـ Gemini».",
+            status_code=503,
+        )
+
+    return {
+        "answer_ar": answer_ar,
+        "provider": "groq",
+        "model": GROQ_LESEN_QA_MODEL,
+        "q_num": int(q_num),
+    }
+
+
+def _row_to_card_note_dict(row: Any) -> Dict[str, Any]:
+    return {
+        "id": int(row["id"]),
+        "doc_id": int(row["doc_id"]),
+        "analysis_id": int(row["analysis_id"]),
+        "q_num": int(row["q_num"]),
+        "question_text": str(row["question_text"] or ""),
+        "answer_text": str(row["answer_text"] or ""),
+        "created_at": str(row["created_at"] or ""),
+        "updated_at": str(row["updated_at"] or ""),
+    }
+
+
+def list_lesen_card_notes(analysis_id: int) -> Dict[str, Any]:
+    """Lists all pinned card notes for a Lesen analysis ordered by id ASC."""
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        ana = conn.execute(
+            "SELECT id, doc_id FROM reader_lesen_analyses WHERE id = ?",
+            (int(analysis_id),),
+        ).fetchone()
+        if not ana:
+            raise KeyError("تحليل الجزء غير موجود.")
+        rows = conn.execute(
+            """
+            SELECT id, doc_id, analysis_id, q_num, question_text, answer_text, created_at, updated_at
+            FROM reader_lesen_card_notes
+            WHERE analysis_id = ?
+            ORDER BY id ASC
+            """,
+            (int(analysis_id),),
+        ).fetchall()
+    items = [_row_to_card_note_dict(r) for r in rows]
+    return {
+        "analysis_id": int(analysis_id),
+        "doc_id": int(ana["doc_id"]),
+        "items": items,
+        "total": len(items),
+    }
+
+
+def create_lesen_card_note(
+    analysis_id: int,
+    q_num: int,
+    answer_text: str,
+    question_text: str = "",
+) -> Dict[str, Any]:
+    """Saves a pinned explanation or editable note inside a specific Lesen question card."""
+    if int(q_num or 0) < 1:
+        raise ValueError("رقم السؤال غير صالح.")
+    clean_answer = (answer_text or "").strip()
+    if not clean_answer:
+        raise ValueError("محتوى الملحوظة فارغ.")
+    clean_question = " ".join((question_text or "").split()).strip()[:1500]
+    clean_answer = clean_answer[:4000]
+    now = _utc_now_iso()
+
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        ana = conn.execute(
+            "SELECT id, doc_id FROM reader_lesen_analyses WHERE id = ?",
+            (int(analysis_id),),
+        ).fetchone()
+        if not ana:
+            raise KeyError("تحليل الجزء غير موجود.")
+        doc_id = int(ana["doc_id"])
+        cur = conn.execute(
+            """
+            INSERT INTO reader_lesen_card_notes (
+                doc_id, analysis_id, q_num, question_text, answer_text, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (doc_id, int(analysis_id), int(q_num), clean_question, clean_answer, now, now),
+        )
+        note_id = int(cur.lastrowid)
+        row = conn.execute(
+            """
+            SELECT id, doc_id, analysis_id, q_num, question_text, answer_text, created_at, updated_at
+            FROM reader_lesen_card_notes
+            WHERE id = ?
+            """,
+            (note_id,),
+        ).fetchone()
+    return _row_to_card_note_dict(row)
+
+
+def update_lesen_card_note(note_id: int, answer_text: str) -> Dict[str, Any]:
+    """Updates answer_text for an existing pinned Lesen card note."""
+    clean_answer = (answer_text or "").strip()
+    if not clean_answer:
+        raise ValueError("محتوى الملحوظة فارغ.")
+    clean_answer = clean_answer[:4000]
+    now = _utc_now_iso()
+
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        existing = conn.execute(
+            "SELECT id FROM reader_lesen_card_notes WHERE id = ?",
+            (int(note_id),),
+        ).fetchone()
+        if not existing:
+            raise KeyError("الملحوظة غير موجودة.")
+        conn.execute(
+            """
+            UPDATE reader_lesen_card_notes
+            SET answer_text = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (clean_answer, now, int(note_id)),
+        )
+        row = conn.execute(
+            """
+            SELECT id, doc_id, analysis_id, q_num, question_text, answer_text, created_at, updated_at
+            FROM reader_lesen_card_notes
+            WHERE id = ?
+            """,
+            (int(note_id),),
+        ).fetchone()
+    return _row_to_card_note_dict(row)
+
+
+def delete_lesen_card_note(note_id: int) -> bool:
+    """Deletes a pinned Lesen card note cleanly."""
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        cur = conn.execute("DELETE FROM reader_lesen_card_notes WHERE id = ?", (int(note_id),))
+        return cur.rowcount > 0

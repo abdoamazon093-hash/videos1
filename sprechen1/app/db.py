@@ -796,6 +796,23 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_reader_lesen_drawings_doc_ana ON reader_lesen_drawings(doc_id, analysis_id)"
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_lesen_card_notes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id INTEGER NOT NULL,
+            analysis_id INTEGER NOT NULL,
+            q_num INTEGER NOT NULL,
+            question_text TEXT NOT NULL DEFAULT '',
+            answer_text TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_lesen_card_notes_lookup ON reader_lesen_card_notes(doc_id, analysis_id, q_num)"
+    )
 
 
 if __name__ == "__main__":

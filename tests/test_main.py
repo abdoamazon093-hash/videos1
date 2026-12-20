@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v83" in html
+    assert "v84" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v83"
+    assert client.get("/api/version").json()["current_tag"] == "v84"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v83"',
-        'data-src="/coach/?v=v83"',
-        'data-src="/sentences/?v=v83"',
-        'data-src="/audio-trimmer/?v=v83"',
-        'data-src="/reader/?v=v83"',
-        'data-src="/en/vocab/?v=v83"',
-        'data-src="/en/coach/?v=v83"',
+        'data-src="/vocab/?v=v84"',
+        'data-src="/coach/?v=v84"',
+        'data-src="/sentences/?v=v84"',
+        'data-src="/audio-trimmer/?v=v84"',
+        'data-src="/reader/?v=v84"',
+        'data-src="/en/vocab/?v=v84"',
+        'data-src="/en/coach/?v=v84"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v83"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v83"
+    assert launch_app.get_current_version() == "v84"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v84"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -542,6 +542,16 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
             ("POST", "/api/reader/lesen-analyses/12/drawings", "/api/reader/lesen-analyses/12/drawings"),
             ("DELETE", "/api/reader/lesen-drawings/99", "/api/reader/lesen-drawings/99"),
             ("DELETE", "/vocab/api/reader/lesen-analyses/12", "/api/reader/lesen-analyses/12"),
+            ("POST", "/vocab/api/reader/lesen-analyses/12/ask", "/api/reader/lesen-analyses/12/ask"),
+            ("GET", "/vocab/api/reader/lesen-analyses/12/card-notes", "/api/reader/lesen-analyses/12/card-notes"),
+            ("POST", "/vocab/api/reader/lesen-analyses/12/card-notes", "/api/reader/lesen-analyses/12/card-notes"),
+            ("PATCH", "/vocab/api/reader/lesen-card-notes/55", "/api/reader/lesen-card-notes/55"),
+            ("DELETE", "/vocab/api/reader/lesen-card-notes/55", "/api/reader/lesen-card-notes/55"),
+            ("POST", "/api/reader/lesen-analyses/12/ask", "/api/reader/lesen-analyses/12/ask"),
+            ("GET", "/api/reader/lesen-analyses/12/card-notes", "/api/reader/lesen-analyses/12/card-notes"),
+            ("POST", "/api/reader/lesen-analyses/12/card-notes", "/api/reader/lesen-analyses/12/card-notes"),
+            ("PATCH", "/api/reader/lesen-card-notes/55", "/api/reader/lesen-card-notes/55"),
+            ("DELETE", "/api/reader/lesen-card-notes/55", "/api/reader/lesen-card-notes/55"),
             ("POST", "/vocab/api/reader/documents/7/lesen-analyze", "/api/reader/documents/7/lesen-analyze"),
             ("GET", "/vocab/api/reader/documents/7/drawings", "/api/reader/documents/7/drawings"),
             ("GET", "/vocab/api/reader/documents/7/drawings?page_num=2", "/api/reader/documents/7/drawings"),
@@ -656,6 +666,11 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
         "/refresh-triggers",
         "خطة وتركات هذا الجزء",
         "sourceType === 'lesen_drawer'",
+        "💬 اسأل",
+        "📌 ثبت كملحوظة",
+        "📋 لـ Gemini",
+        "/card-notes",
+        "/lesen-card-notes/",
     ):
         assert tok in r_page.text
     for removed in ("draw-mini-bar", "lesen-eq-bar", "trig-pill", "الرابط اللغوي", "lesen-details-box"):
