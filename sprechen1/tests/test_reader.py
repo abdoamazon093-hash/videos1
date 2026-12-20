@@ -377,7 +377,8 @@ def test_reader_frontend_ui_local_pdfjs_and_js_syntax(client):
         "ctrlKey",
         "تثقيل الخط",
         "cleanFontWeight",
-        "btn-focus-mode",
+        "btn-collapse-toolbar",
+        "toolbar-collapsed-pill",
         "/search",
         "btn-copy-tesseract-cmd",
     ):
@@ -1290,9 +1291,23 @@ def test_reader_html_drawing_layer_and_15_colors_ui(client):
         "#22d3ee",
         "#a16207",
         "#1f2937",
-        "🎨 15 لون",
+        "📚 الكتاب ▾",
+        "🎨 العرض ▾",
+        "btn-dd-book",
+        "btn-dd-view",
+        "btn-dd-draw",
+        "dd-book-popover",
+        "dd-view-popover",
+        "dd-draw-popover",
+        "btn-select-mode",
         "btn-toggle-draw-mode",
-        "draw-mini-bar",
+        "btn-unified-color-picker",
+        "btn-quick-eraser",
+        "btn-auto-highlight-toggle",
+        "btn-collapse-toolbar",
+        "btn-expand-toolbar",
+        "☰ الأدوات",
+        "reader_toolbar_collapsed_v1",
         'data-draw-tool="pen"',
         'data-draw-tool="highlighter"',
         'data-draw-tool="line"',
@@ -1313,5 +1328,31 @@ def test_reader_html_drawing_layer_and_15_colors_ui(client):
         "stroke-linejoin",
         "draw-layer",
         "body:not(.draw-mode-active) .pdfViewer .page .draw-layer *",
+        "tag-margin-left",
+        "tag-margin-right",
+        "firstValidRect.x < 0.45",
+        "arr[i - 1].topPx + 18",
+        "applyExamHighlightIsolation",
+        "exam-hl-isolating",
+        "exam-hl-isolated",
+        "opacity: 0.35",
+        "rgba(74, 222, 128, 0.24)",
+        "rgba(56, 189, 248, 0.24)",
+        "rgba(248, 113, 113, 0.24)",
+        "position: sticky",
+        "btn-close-lesen",
+        "btn-lesen-clear-json",
     ):
-        assert tok in html, f"Missing expected drawing/palette token: {tok}"
+        assert tok in html, f"Missing expected slim-toolbar/highlight token: {tok}"
+
+    # Verify old multi-row draw-mini-bar and duplicate toolbar controls were removed cleanly
+    assert "draw-mini-bar" not in html
+    assert "btn-pen-palette" not in html
+    assert "btn-draw-color-picker" not in html
+    header_m = re.search(r'<header id="reader-toolbar".*?</header>', html, re.DOTALL)
+    assert header_m is not None
+    header_html = header_m.group(0)
+    assert header_html.count("🎨 15 لون") == 0
+    assert header_html.count('class="unified-color-btn"') == 1
+    assert header_html.count(">تحديد<") == 1
+    assert "z-index: 100;" in html

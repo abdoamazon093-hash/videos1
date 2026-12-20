@@ -65,27 +65,47 @@
       width: 100%;
     }
 
-    /* Top Toolbar */
+    /* Ultra-Slim Single-Row Collapsible Reader Toolbar */
     .reader-toolbar {
       background: #0f172a;
       color: #f8fafc;
-      border-bottom: 2px solid #6366f1;
-      padding: 5px 10px;
+      border-bottom: 1px solid #334155;
+      height: 38px;
+      min-height: 38px;
+      padding: 3px 8px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 5px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
       z-index: 60;
-      box-shadow: 0 2px 10px rgba(2, 6, 23, 0.22);
+      box-shadow: 0 2px 8px rgba(2, 6, 23, 0.22);
       flex-shrink: 0;
+      transition: height 0.16s ease, min-height 0.16s ease, padding 0.16s ease, opacity 0.14s ease;
+    }
+    .reader-toolbar::-webkit-scrollbar { display: none; }
+
+    body.reader-toolbar-collapsed .reader-toolbar {
+      height: 0 !important;
+      min-height: 0 !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      border-bottom: none !important;
+      overflow: hidden !important;
+      opacity: 0;
+      pointer-events: none;
     }
 
-    .tb-group {
-      display: flex;
+    .tb-group,
+    .tb-section {
+      display: inline-flex;
       align-items: center;
-      gap: 5px;
-      flex-wrap: wrap;
+      gap: 4px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
 
     .tb-btn {
@@ -94,17 +114,27 @@
       justify-content: center;
       gap: 4px;
       height: 28px;
-      padding: 0 9px;
+      padding: 0 8px;
       border-radius: 7px;
       border: 1px solid #334155;
       background: #1e293b;
       color: #e2e8f0;
       font-family: inherit;
-      font-size: 0.76rem;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.14s ease;
+    }
+    .tb-btn.tb-icon-only {
+      padding: 0 7px;
+      min-width: 28px;
+    }
+    .tb-btn.tb-dd-trigger.open {
+      background: #334155;
+      border-color: #818cf8;
+      color: #ffffff;
     }
 
     .tb-btn:hover:not(:disabled) {
@@ -123,6 +153,11 @@
       border-color: #818cf8;
       color: #ffffff;
     }
+    .tb-btn.draw-eraser-active {
+      background: #be123c;
+      border-color: #fb7185;
+      color: #ffffff;
+    }
 
     .tb-btn.tb-primary {
       background: var(--indigo);
@@ -134,16 +169,35 @@
       background: var(--indigo-dark);
     }
 
+    .split-dd-wrap {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .split-dd-wrap .split-main-btn {
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+      border-left: none;
+      padding: 0 8px;
+    }
+    .split-dd-wrap .split-caret-btn {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+      padding: 0 6px;
+      min-width: 22px;
+      border-right: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
     .book-title-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      max-width: 240px;
-      padding: 3px 10px;
+      width: 100%;
+      padding: 4px 8px;
       border-radius: 8px;
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid #334155;
-      font-size: 0.78rem;
+      font-size: 12px;
       font-weight: 800;
     }
 
@@ -167,60 +221,166 @@
     .page-jump-wrap {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 7px;
-      padding: 0 6px;
+      padding: 0 5px;
       height: 28px;
-      font-size: 0.76rem;
+      font-size: 11.5px;
       font-weight: 700;
     }
 
     .page-jump-input {
-      width: 52px;
-      height: 21px;
+      width: 44px;
+      height: 20px;
       border: 1px solid #475569;
       border-radius: 5px;
       background: #0f172a;
       color: #f8fafc;
       text-align: center;
       font-family: inherit;
-      font-size: 0.76rem;
+      font-size: 11.5px;
       font-weight: 800;
       outline: none;
     }
     .page-jump-input:focus { border-color: #818cf8; }
 
-    .pen-bar {
+    .viewport-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .toolbar-collapsed-pill {
+      position: absolute;
+      top: 8px;
+      right: 12px;
+      z-index: 95;
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 7px;
-      padding: 2px 6px;
-      height: 28px;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(6px);
+      border: 1px solid #475569;
+      border-radius: 999px;
+      padding: 3px 5px;
+      box-shadow: 0 6px 18px rgba(2, 6, 23, 0.35);
+    }
+    .collapsed-pill-btn {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .collapsed-pill-btn:hover:not(:disabled) {
+      background: rgba(99, 102, 241, 0.42);
+    }
+    .collapsed-pill-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
     }
 
-    body.focus-mode .focus-optional {
-      display: none !important;
+    .tb-dropdown-menu {
+      position: fixed;
+      z-index: 100;
+      min-width: 248px;
+      max-width: min(330px, calc(100vw - 16px));
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 11px;
+      padding: 9px;
+      box-shadow: 0 16px 36px rgba(2, 6, 23, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      direction: rtl;
     }
-    body.focus-mode .reader-toolbar {
-      padding: 4px 10px;
+    .dd-menu-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
     }
-    body.focus-mode .reader-viewport {
-      padding-top: 10px;
+    .dd-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      min-height: 29px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: right;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .dd-menu-btn:hover:not(:disabled) {
+      background: #334155;
+      border-color: #64748b;
+      color: #ffffff;
+    }
+    .dd-menu-btn.active {
+      background: var(--indigo);
+      border-color: #818cf8;
+      color: #ffffff;
+    }
+    .dd-menu-btn.draw-danger-btn {
+      border-color: #7f1d1d;
+      color: #fecdd3;
+    }
+    .dd-menu-btn.draw-danger-btn:hover:not(:disabled) {
+      background: #9f1239;
+      color: #ffffff;
+    }
+    .dd-divider {
+      height: 1px;
+      background: #1e293b;
+      margin: 1px 0;
+    }
+    .dd-section-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: #94a3b8;
+      padding: 0 2px;
+    }
+    .dd-tool-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
     }
 
     .book-search-wrap {
       position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
+      width: 100%;
     }
     .book-search-input {
-      width: 145px;
+      flex: 1;
+      min-width: 130px;
       height: 28px;
       padding: 0 8px;
       border-radius: 7px;
@@ -228,11 +388,11 @@
       background: #020617;
       color: #f8fafc;
       font-family: inherit;
-      font-size: 0.74rem;
+      font-size: 12px;
       font-weight: 600;
       outline: none;
     }
-    .book-search-input:focus { border-color: #818cf8; width: 175px; }
+    .book-search-input:focus { border-color: #818cf8; }
     .search-results-popover {
       position: fixed;
       top: 44px;
@@ -290,27 +450,27 @@
       word-break: break-word;
     }
 
-    .pen-dot-btn {
-      width: 20px;
-      height: 20px;
-      border-radius: 999px;
-      border: 2px solid transparent;
-      cursor: pointer;
+    .unified-color-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 10px;
-      padding: 0;
-      transition: transform 0.12s ease, border-color 0.12s ease;
+      gap: 4px;
+      height: 28px;
+      padding: 0 7px;
+      border-radius: 7px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.14s ease;
     }
-    .pen-dot-btn:hover { transform: scale(1.1); }
-    .pen-dot-btn.active { border-color: #ffffff; box-shadow: 0 0 0 2px #818cf8; }
-    .pen-dot-none { background: #334155; color: #e2e8f0; width: auto; padding: 0 7px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; font-family: inherit; }
-    .pen-dot-yellow { background: #fde047; }
-    .pen-dot-green { background: #4ade80; }
-    .pen-dot-pink { background: #f472b6; }
-    .pen-dot-blue { background: #38bdf8; }
-
+    .unified-color-btn:hover { background: #334155; border-color: #818cf8; }
+    .unified-color-btn.active { border-color: #818cf8; box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.45); }
     .palette-trigger-btn {
       display: inline-flex;
       align-items: center;
@@ -376,30 +536,10 @@
     .color-picker-swatch:hover { transform: scale(1.14); border-color: #ffffff; }
     .color-picker-swatch.active { border-color: #ffffff; box-shadow: 0 0 0 2.5px #818cf8; transform: scale(1.08); }
 
-    /* Compact Inline Drawing Mini-Bar (Hidden in normal reading mode) */
-    .draw-mini-bar {
-      background: #111827;
-      color: #f8fafc;
-      border-bottom: 1px solid #334155;
-      padding: 5px 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      z-index: 58;
-      box-shadow: 0 4px 12px rgba(2, 6, 23, 0.24);
-      flex-shrink: 0;
-    }
-    .draw-tools-group,
-    .draw-width-group,
-    .draw-actions-group {
+    .draw-width-group {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      flex-wrap: wrap;
-    }
-    .draw-width-group {
       background: #020617;
       border: 1px solid #334155;
       border-radius: 7px;
@@ -410,14 +550,14 @@
       align-items: center;
       justify-content: center;
       gap: 4px;
-      height: 26px;
+      height: 27px;
       padding: 0 8px;
       border-radius: 7px;
       border: 1px solid #334155;
       background: #1e293b;
       color: #e2e8f0;
       font-family: inherit;
-      font-size: 0.74rem;
+      font-size: 11.5px;
       font-weight: 800;
       cursor: pointer;
       white-space: nowrap;
@@ -427,8 +567,6 @@
     .draw-tb-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .draw-tb-btn.active { background: var(--indigo); border-color: #818cf8; color: #fff; }
     .draw-tb-btn.draw-eraser-btn.active { background: #be123c; border-color: #fb7185; color: #fff; }
-    .draw-tb-btn.draw-danger-btn { border-color: #7f1d1d; color: #fecdd3; }
-    .draw-tb-btn.draw-danger-btn:hover:not(:disabled) { background: #9f1239; color: #fff; }
     .draw-tb-btn.draw-confirm-yes { background: #dc2626; border-color: #f87171; color: #fff; }
     .draw-tb-btn.draw-confirm-yes:hover { background: #b91c1c; }
     .draw-width-btn {
@@ -439,20 +577,21 @@
       background: transparent;
       color: #cbd5e1;
       font-family: inherit;
-      font-size: 0.7rem;
+      font-size: 11.5px;
       font-weight: 800;
       cursor: pointer;
     }
     .draw-width-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
     .draw-width-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
     .draw-clear-confirm {
-      display: inline-flex;
+      display: flex;
       align-items: center;
-      gap: 4px;
+      justify-content: space-between;
+      gap: 6px;
       background: rgba(159, 18, 57, 0.25);
       border: 1px solid #fb7185;
       border-radius: 7px;
-      padding: 2px 6px;
+      padding: 4px 7px;
     }
 
     .hl-count-pill {
@@ -503,6 +642,10 @@
     }
 
     .drawer-header {
+      position: sticky;
+      top: 0;
+      z-index: 6;
+      flex-shrink: 0;
       padding: 10px 12px;
       border-bottom: 1px solid var(--border-soft);
       background: var(--surface-alt);
@@ -521,7 +664,19 @@
       width: 26px;
       height: 26px;
       cursor: pointer;
-      font-weight: 800;
+      font-weight: 900;
+      font-size: 15px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #334155;
+      flex-shrink: 0;
+    }
+    .drawer-close:hover {
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: #b91c1c;
     }
 
     .drawer-scroll {
@@ -966,47 +1121,78 @@
     }
     .exam-hl-rect {
       position: absolute;
-      border-radius: 3px;
+      border-radius: 2px;
       pointer-events: none;
-      transition: box-shadow 0.2s ease, transform 0.2s ease;
+      mix-blend-mode: multiply;
+      transition: opacity 0.16s ease, box-shadow 0.16s ease;
     }
     .exam-hl-rect.exam-hl-blue {
-      background: rgba(59, 130, 246, 0.22);
-      border-bottom: 2px solid rgba(37, 99, 235, 0.7);
+      background: rgba(56, 189, 248, 0.24);
+      border-bottom: 1.5px solid rgba(2, 132, 199, 0.78);
     }
     .exam-hl-rect.exam-hl-green {
-      background: rgba(34, 197, 94, 0.24);
-      border-bottom: 2px solid rgba(21, 128, 61, 0.72);
+      background: rgba(74, 222, 128, 0.24);
+      border-bottom: 1.5px solid rgba(22, 163, 74, 0.78);
     }
     .exam-hl-rect.exam-hl-red {
-      background: rgba(239, 68, 68, 0.20);
-      border-bottom: 2px dashed rgba(185, 28, 28, 0.75);
+      background: rgba(248, 113, 113, 0.24);
+      border-bottom: 1.5px dashed rgba(220, 38, 38, 0.78);
+    }
+    .pdfViewer .page .exam-highlight-layer.exam-hl-isolating .exam-hl-rect:not(.exam-hl-isolated),
+    .pdfViewer .page .exam-highlight-layer.exam-hl-isolating .exam-hl-tag:not(.exam-hl-isolated) {
+      opacity: 0.35;
+    }
+    .exam-hl-rect.exam-hl-isolated {
+      opacity: 1;
+      z-index: 5;
+    }
+    .exam-hl-rect.exam-hl-isolated.exam-hl-blue {
+      box-shadow: 0 0 0 1.5px rgba(2, 132, 199, 0.9);
+    }
+    .exam-hl-rect.exam-hl-isolated.exam-hl-green {
+      box-shadow: 0 0 0 1.5px rgba(22, 163, 74, 0.9);
+    }
+    .exam-hl-rect.exam-hl-isolated.exam-hl-red {
+      box-shadow: 0 0 0 1.5px rgba(220, 38, 38, 0.9);
     }
     .exam-hl-rect.exam-hl-flash {
-      box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.85);
-      transform: scale(1.02);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.85);
     }
     .exam-hl-tag {
       position: absolute;
       z-index: 5;
       pointer-events: auto;
       cursor: pointer;
-      padding: 1px 6px;
+      padding: 1px 5px;
       border-radius: 999px;
       font-family: 'Cairo', sans-serif;
-      font-size: 0.64rem;
+      font-size: 10px;
       font-weight: 900;
-      line-height: 1.3;
+      line-height: 1.2;
       color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
-      transform: translate(-4px, -13px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
       white-space: nowrap;
+      transition: opacity 0.16s ease, transform 0.14s ease, box-shadow 0.14s ease;
     }
-    .exam-hl-tag.tag-blue { background: #2563eb; }
+    .exam-hl-tag.tag-margin-left {
+      left: 4px;
+      right: auto;
+    }
+    .exam-hl-tag.tag-margin-right {
+      right: 4px;
+      left: auto;
+    }
+    .exam-hl-tag.tag-blue { background: #0284c7; }
     .exam-hl-tag.tag-green { background: #16a34a; }
     .exam-hl-tag.tag-red { background: #dc2626; }
-    .exam-hl-tag:hover { filter: brightness(1.1); transform: translate(-4px, -14px) scale(1.06); }
+    .exam-hl-tag:hover,
+    .exam-hl-tag.exam-hl-isolated {
+      opacity: 1;
+      z-index: 6;
+      transform: scale(1.08);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.38);
+    }
 
     /* Goethe B2 Lesen Coach Resizable Side Drawer */
     .lesen-drawer {
@@ -1972,113 +2158,49 @@
 </head>
 <body>
   <div class="reader-shell">
-    <!-- Top Reader Toolbar -->
-    <header class="reader-toolbar">
-      <div class="tb-group">
-        <button id="btn-open-library" type="button" class="tb-btn tb-primary focus-optional" title="مكتبتي ورفع ملف جديد">📚 مكتبتي</button>
-        <div id="active-book-pill" class="book-title-pill hidden focus-optional">
-          <span id="active-book-type" class="type-badge pdf">PDF</span>
-          <span id="active-book-title" class="book-title-text">كتاب</span>
-        </div>
-        <button id="btn-toggle-toc" type="button" class="tb-btn hidden focus-optional" title="فهرس الكتاب">☰ الفهرس</button>
+    <!-- Ultra-Slim Single-Row Collapsible Reader Toolbar -->
+    <header id="reader-toolbar" class="reader-toolbar" role="toolbar" aria-label="أدوات القارئ">
+      <div class="tb-section">
+        <button id="btn-dd-book" type="button" class="tb-btn tb-dd-trigger" aria-haspopup="true" aria-expanded="false" title="الكتاب، المكتبة، الفهرس، البحث، الهايلايتر">📚 الكتاب ▾</button>
+        <button id="btn-dd-view" type="button" class="tb-btn tb-dd-trigger hidden" aria-haspopup="true" aria-expanded="false" title="وضع العرض، توضيح الحبر، الورق الدافئ، والتكبير">🎨 العرض ▾</button>
       </div>
 
-      <div id="pdf-nav-group" class="tb-group hidden">
-        <button id="btn-prev-page" type="button" class="tb-btn" title="الصفحة السابقة (ArrowLeft)">◀</button>
+      <div id="pdf-nav-group" class="tb-section hidden">
+        <button id="btn-prev-page" type="button" class="tb-btn tb-icon-only" title="الصفحة السابقة (ArrowLeft)">◀</button>
         <div class="page-jump-wrap">
-          <span>صفحة</span>
           <input id="page-jump-input" class="page-jump-input" type="number" min="1" value="1" aria-label="رقم الصفحة">
           <span id="page-total-label">/ 1</span>
         </div>
-        <button id="btn-next-page" type="button" class="tb-btn" title="الصفحة التالية (ArrowRight)">▶</button>
+        <button id="btn-next-page" type="button" class="tb-btn tb-icon-only" title="الصفحة التالية (ArrowRight)">▶</button>
       </div>
 
-      <div id="reader-tools-group" class="tb-group hidden">
-        <div id="view-mode-switch" class="view-mode-switch hidden" role="group" aria-label="وضع العرض">
-          <button id="btn-mode-original" type="button" class="view-mode-btn active" data-view-mode="original" title="عرض الصفحة الأصلية مع طبقة OCR التفاعلية">📄 الصفحة الأصلية</button>
-          <button id="btn-mode-clean" type="button" class="view-mode-btn" data-view-mode="clean" title="النص النضيف (بدون بكسلة)">📖 النص النضيف</button>
-        </div>
+      <div id="reader-tools-group" class="tb-section hidden">
+        <button id="btn-select-mode" type="button" class="tb-btn active" title="وضع التحديد والقراءة (فتح نافذة الترجمة والتظليل)">تحديد</button>
 
-        <div id="ink-mode-switch" class="ink-mode-switch hidden focus-optional" role="group" title="توضيح الصورة وتغميق حبر الكتب المصورة">
-          <span style="font-size:0.68rem; color:#94a3b8; font-weight:800; padding:0 4px;">✨ توضيح الصورة</span>
-          <button type="button" class="ink-mode-btn active" data-ink-mode="original" title="الصفحة الأصلية بدون تعديل">أصلي</button>
-          <button type="button" class="ink-mode-btn" data-ink-mode="ink_dark" title="تغميق الحبر وتوضيح الحروف للكتب المصورة">تغميق الحبر</button>
-          <button type="button" class="ink-mode-btn" data-ink-mode="ink_strong" title="حبر قوي وتكثيف الحروف للصفحات الباهتة جداً">حبر قوي</button>
-        </div>
-        <button id="btn-warm-paper" type="button" class="tb-btn hidden focus-optional" title="تفعيل لون الورق الدافئ المريح للعين">📜 ورق دافئ</button>
-        <button id="btn-batch-ocr" type="button" class="tb-btn hidden focus-optional" title="تجهيز صفحات الكتاب مسبقاً (OCR)">⚡ تجهيز صفحات</button>
-
-        <div class="tb-group focus-optional" style="gap:3px;">
-          <button id="btn-zoom-out" type="button" class="tb-btn" title="تصغير (Ctrl + Wheel)">−</button>
-          <span id="zoom-pct-label" class="tb-btn" style="cursor:default; min-width:50px;">100%</span>
-          <button id="btn-zoom-in" type="button" class="tb-btn" title="تكبير (Ctrl + Wheel)">+</button>
-          <button id="btn-fit-width" type="button" class="tb-btn" title="ملائمة عرض الصفحة">ملائمة</button>
-        </div>
-
-        <div class="book-search-wrap focus-optional">
-          <input id="book-search-input" type="search" class="book-search-input" placeholder="🔍 بحث في الكتاب..." aria-label="بحث في الكتاب">
-          <button id="btn-book-search" type="button" class="tb-btn" title="بحث في الكتاب">🔍 بحث</button>
-        </div>
-
-        <div class="pen-bar focus-optional" title="وضع التظليل الفوري عند تحديد النص">
-          <span style="font-size:0.7rem; color:#94a3b8; font-weight:700;">🖍️</span>
-          <button type="button" class="pen-dot-btn pen-dot-none active" data-pen-mode="" title="وضع التحديد العادي (فتح نافذة الترجمة والتظليل)">تحديد</button>
-          <button type="button" class="pen-dot-btn pen-dot-yellow" data-pen-mode="yellow" title="تظليل أصفر فوري عند السحب"></button>
-          <button type="button" class="pen-dot-btn pen-dot-green" data-pen-mode="green" title="تظليل أخضر فوري عند السحب"></button>
-          <button type="button" class="pen-dot-btn pen-dot-pink" data-pen-mode="pink" title="تظليل وردي فوري عند السحب"></button>
-          <button type="button" class="pen-dot-btn pen-dot-blue" data-pen-mode="blue" title="تظليل أزرق سماوي فوري عند السحب"></button>
-          <button id="btn-pen-palette" type="button" class="palette-trigger-btn" title="اختيار من 15 لون للتظليل الفوري">
-            <span id="pen-palette-swatch" class="palette-swatch-dot" style="background:#fde047;"></span>
-            <span>🎨 15 لون</span>
+        <div id="draw-split-group" class="split-dd-wrap hidden">
+          <button id="btn-toggle-draw-mode" type="button" class="tb-btn split-main-btn" title="تفعيل/إيقاف وضع الرسم الحر على صفحات الـ PDF">
+            <span id="draw-active-icon">✏️</span>
+            <span>رسم</span>
           </button>
+          <button id="btn-dd-draw" type="button" class="tb-btn split-caret-btn tb-dd-trigger" aria-haspopup="true" aria-expanded="false" title="أدوات وسمك الرسم">▾</button>
         </div>
 
-        <button id="btn-toggle-draw-mode" type="button" class="tb-btn hidden focus-optional" title="تفعيل وضع الرسم والهايلايتر الحر على صفحات الـ PDF">✏️ رسم</button>
-
-        <button id="btn-auto-tts" type="button" class="tb-btn focus-optional" title="نطق تلقائي للكلمة عند الضغط عليها">🔊 تلقائي</button>
-        <button id="btn-toggle-highlights" type="button" class="tb-btn focus-optional" title="عرض كل التظليلات المحفوظة في الكتاب">
-          🖍️ الهايلايتر <span id="highlights-count-badge" class="hl-count-pill">0</span>
+        <button id="btn-unified-color-picker" type="button" class="unified-color-btn" title="اختيار لون من 15 لون">
+          <span id="unified-color-swatch" class="palette-swatch-dot" style="background:#fde047;"></span>
+          <span>🎨</span>
         </button>
-        <button id="btn-lesen-coach" type="button" class="tb-btn hidden" title="مدرب Lesen (B2) — تحليل عميق وتلوين الحلول بدون استهلاك API">🧠 مدرب Lesen</button>
-        <button id="btn-toggle-exam-hl" type="button" class="tb-btn hidden active" title="إظهار / إخفاء تلوين أسئلة وإثباتات الامتحان على الصفحات">👁 هايلايت الحلول</button>
-        <button id="btn-focus-mode" type="button" class="tb-btn" title="وضع التركيز — إخفاء الأدوات الثانوية">⛶ تركيز</button>
+
+        <button id="btn-quick-eraser" type="button" class="tb-btn tb-icon-only hidden" title="ممحاة سريعة للرسم">🧹</button>
+        <button id="btn-draw-undo" type="button" class="tb-btn tb-icon-only hidden" title="تراجع عن آخر رسم (Ctrl+Z)" disabled>↩</button>
+
+        <button id="btn-lesen-coach" type="button" class="tb-btn hidden" title="مدرب Lesen (B2) — تحليل عميق وتلوين الحلول بدون استهلاك API">🧠 Lesen</button>
+        <button id="btn-toggle-exam-hl" type="button" class="tb-btn tb-icon-only hidden active" title="👁 هايلايت الحلول — إظهار / إخفاء تلوين أسئلة وإثباتات الامتحان على الصفحات">👁</button>
+      </div>
+
+      <div class="tb-section">
+        <button id="btn-collapse-toolbar" type="button" class="tb-btn tb-icon-only" title="إخفاء الشريط">▲</button>
       </div>
     </header>
-
-    <!-- Compact Drawing & Freehand Highlighter Mini-Bar (Only visible in Drawing Mode) -->
-    <div id="draw-mini-bar" class="draw-mini-bar hidden" role="toolbar" aria-label="أدوات الرسم والهايلايتر الحر">
-      <div class="draw-tools-group" role="group" aria-label="أدوات الرسم">
-        <button type="button" class="draw-tb-btn active" data-draw-tool="pen" title="قلم حر">✏️ قلم</button>
-        <button type="button" class="draw-tb-btn" data-draw-tool="highlighter" title="هايلايتر حر فوق النص">🖍️ هايلايتر حر</button>
-        <button type="button" class="draw-tb-btn" data-draw-tool="line" title="خط مستقيم">📏 خط</button>
-        <button type="button" class="draw-tb-btn" data-draw-tool="rect" title="إطار مستطيل">⬜ إطار</button>
-        <button type="button" class="draw-tb-btn" data-draw-tool="ellipse" title="دائرة أو شكل بيضاوي">⭕ دائرة</button>
-        <button type="button" class="draw-tb-btn draw-eraser-btn" data-draw-tool="eraser" title="ممحاة (اضغط أو مرّر لحذف الخط)">🧹 ممحاة</button>
-      </div>
-
-      <div class="draw-width-group" role="group" aria-label="سمك الخط">
-        <button type="button" class="draw-width-btn" data-draw-width="thin" title="سمك رفيع">رفيع</button>
-        <button type="button" class="draw-width-btn active" data-draw-width="medium" title="سمك متوسط">متوسط</button>
-        <button type="button" class="draw-width-btn" data-draw-width="thick" title="سمك عريض">عريض</button>
-      </div>
-
-      <button id="btn-draw-color-picker" type="button" class="palette-trigger-btn" title="اختيار لون الرسم من 15 لون">
-        <span id="draw-color-swatch" class="palette-swatch-dot" style="background:#ef4444;"></span>
-        <span>🎨 15 لون</span>
-      </button>
-
-      <div class="draw-actions-group">
-        <button id="btn-draw-undo" type="button" class="draw-tb-btn" title="تراجع عن آخر خطوة (Ctrl+Z)" disabled>↩ تراجع</button>
-        <button id="btn-draw-visibility" type="button" class="draw-tb-btn" title="إخفاء أو إظهار الرسومات على الصفحات">👁 إخفاء الرسومات</button>
-        <button id="btn-draw-clear-page" type="button" class="draw-tb-btn draw-danger-btn" title="مسح كل رسومات الصفحة الحالية">🗑 مسح الصفحة</button>
-        <span id="draw-clear-confirm-box" class="draw-clear-confirm hidden">
-          <span id="draw-clear-confirm-label" style="font-size:0.72rem; font-weight:800; color:#fecdd3;">مسح صفحة 1؟</span>
-          <button id="btn-draw-clear-confirm" type="button" class="draw-tb-btn draw-confirm-yes">✓ نعم امسح</button>
-          <button id="btn-draw-clear-cancel" type="button" class="draw-tb-btn">✕ إلغاء</button>
-        </span>
-        <button id="btn-draw-exit" type="button" class="draw-tb-btn" title="الرجوع لوضع التحديد والقراءة">✓ تحديد</button>
-      </div>
-    </div>
 
     <!-- Main Body -->
     <div class="reader-body">
@@ -2086,13 +2208,18 @@
       <aside id="toc-drawer" class="side-drawer hidden" aria-label="فهرس الكتاب">
         <div class="drawer-header">
           <span>☰ فهرس الكتاب</span>
-          <button id="btn-close-toc" type="button" class="drawer-close" aria-label="إغلاق الفهرس">✕</button>
+          <button id="btn-close-toc" type="button" class="drawer-close" aria-label="إغلاق الفهرس">×</button>
         </div>
         <div id="toc-list" class="drawer-scroll"></div>
       </aside>
 
-      <!-- Document Reading Viewport -->
-      <main id="reader-viewport" class="reader-viewport">
+      <!-- Document Reading Viewport + Floating Collapsed Toolbar Pill -->
+      <div class="viewport-wrap">
+        <div id="toolbar-collapsed-pill" class="toolbar-collapsed-pill hidden" role="toolbar" aria-label="استعادة شريط القارئ">
+          <button id="btn-expand-toolbar" type="button" class="collapsed-pill-btn" title="إظهار شريط القارئ">☰ الأدوات</button>
+          <button id="btn-collapsed-undo" type="button" class="collapsed-pill-btn hidden" title="تراجع عن آخر رسم (Ctrl+Z)" disabled>↩</button>
+        </div>
+        <main id="reader-viewport" class="reader-viewport">
         <div id="ocr-status-pill" class="ocr-pill hidden" aria-live="polite">
           <span id="ocr-status-text">🔍 جاري قراءة نص الصفحة (OCR)...</span>
         </div>
@@ -2127,13 +2254,14 @@
         <div id="docx-stage" class="hidden">
           <article id="docx-content" class="docx-paper"></article>
         </div>
-      </main>
+        </main>
+      </div>
 
       <!-- Highlights Drawer -->
       <aside id="highlights-drawer" class="side-drawer drawer-left hidden" aria-label="التظليلات المحفوظة">
         <div class="drawer-header">
           <span>🖍️ التظليلات (<span id="hl-drawer-total">0</span>)</span>
-          <button id="btn-close-highlights" type="button" class="drawer-close" aria-label="إغلاق التظليلات">✕</button>
+          <button id="btn-close-highlights" type="button" class="drawer-close" aria-label="إغلاق التظليلات">×</button>
         </div>
         <div class="hl-filter-row" id="hl-color-filters">
           <button type="button" class="hl-filter-pill active" data-hl-filter="all">الكل</button>
@@ -2150,7 +2278,7 @@
         <div id="lesen-resize-handle" class="lesen-resize-handle" title="اسحب لتغيير عرض اللوحة"></div>
         <div class="drawer-header">
           <span>🧠 مدرب Lesen (B2) — JSON Bridge</span>
-          <button id="btn-close-lesen" type="button" class="drawer-close" aria-label="إغلاق مدرب Lesen">✕</button>
+          <button id="btn-close-lesen" type="button" class="drawer-close" aria-label="إغلاق مدرب Lesen">×</button>
         </div>
         <div class="lesen-body-scroll">
           <!-- Answer Key Strip -->
@@ -2221,6 +2349,7 @@
               <textarea id="lesen-json-input" class="lesen-json-textarea" dir="ltr" placeholder="الصق رد الـ JSON هنا..."></textarea>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
                 <button id="btn-lesen-import-json" type="button" class="lesen-btn-success" style="flex:1;">📥 تطبيق وتلوين الكتاب</button>
+                <button id="btn-lesen-clear-json" type="button" class="mini-icon-btn" title="مسح صندوق الـ JSON">مسح</button>
                 <button id="btn-lesen-groq-analyze" type="button" class="lesen-btn-link" title="استخدام Groq لتحليل النص مباشرة لو متوفر">⚡ تحليل تلقائي سريع (Groq)</button>
               </div>
             </div>
@@ -2318,6 +2447,99 @@
     </div>
   </div>
 
+  <!-- Compact Toolbar Dropdown Menus (z-index: 100 so they never clip behind PDF pages) -->
+  <div id="dd-book-popover" class="tb-dropdown-menu hidden" role="menu" aria-label="قائمة الكتاب">
+    <div id="active-book-pill" class="book-title-pill hidden" style="justify-content:space-between;">
+      <span id="active-book-title" class="book-title-text">كتاب</span>
+      <span id="active-book-type" class="type-badge pdf">PDF</span>
+    </div>
+    <button id="btn-open-library" type="button" class="dd-menu-btn" title="مكتبتي ورفع ملف جديد">
+      <span>📚 مكتبتي</span>
+      <span style="font-size:11px; color:#94a3b8;">الكتب والرفع</span>
+    </button>
+    <button id="btn-toggle-toc" type="button" class="dd-menu-btn hidden" title="فهرس الكتاب">
+      <span>☰ الفهرس</span>
+    </button>
+    <div id="dd-book-search-row" class="book-search-wrap hidden">
+      <input id="book-search-input" type="search" class="book-search-input" placeholder="🔍 بحث في الكتاب..." aria-label="بحث في الكتاب">
+      <button id="btn-book-search" type="button" class="tb-btn" title="بحث في الكتاب">بحث</button>
+    </div>
+    <div id="dd-book-actions-divider" class="dd-divider hidden"></div>
+    <button id="btn-toggle-highlights" type="button" class="dd-menu-btn hidden" title="عرض كل التظليلات المحفوظة في الكتاب">
+      <span>🖍️ قائمة الهايلايتر</span>
+      <span id="highlights-count-badge" class="hl-count-pill">0</span>
+    </button>
+    <button id="btn-batch-ocr" type="button" class="dd-menu-btn hidden" title="تجهيز صفحات الكتاب مسبقاً (OCR)">
+      <span>⚡ تجهيز صفحات (OCR)</span>
+    </button>
+    <button id="btn-auto-highlight-toggle" type="button" class="dd-menu-btn hidden" title="تفعيل التظليل الفوري عند سحب النص باللون المختار">
+      <span>🖍️ تظليل تلقائي عند التحديد</span>
+      <span id="auto-hl-dot" class="palette-swatch-dot" style="background:#fde047;"></span>
+    </button>
+    <button id="btn-auto-tts" type="button" class="dd-menu-btn hidden" title="نطق تلقائي للكلمة عند الضغط عليها">
+      <span>🔊 نطق تلقائي عند الضغط</span>
+    </button>
+  </div>
+
+  <div id="dd-view-popover" class="tb-dropdown-menu hidden" role="menu" aria-label="خيارات العرض">
+    <div id="view-mode-switch" class="view-mode-switch hidden" role="group" aria-label="وضع العرض" style="width:100%;">
+      <button id="btn-mode-original" type="button" class="view-mode-btn active" data-view-mode="original" style="flex:1;" title="عرض الصفحة الأصلية مع طبقة OCR التفاعلية">📄 الصفحة الأصلية</button>
+      <button id="btn-mode-clean" type="button" class="view-mode-btn" data-view-mode="clean" style="flex:1;" title="النص النضيف (بدون بكسلة)">📖 النص النضيف</button>
+    </div>
+
+    <div id="ink-mode-block" class="hidden" style="display:flex; flex-direction:column; gap:4px;">
+      <span class="dd-section-label">✨ توضيح الصورة</span>
+      <div id="ink-mode-switch" class="ink-mode-switch" role="group" title="توضيح الصورة وتغميق حبر الكتب المصورة" style="width:100%;">
+        <button type="button" class="ink-mode-btn active" data-ink-mode="original" style="flex:1;" title="الصفحة الأصلية بدون تعديل">أصلي</button>
+        <button type="button" class="ink-mode-btn" data-ink-mode="ink_dark" style="flex:1;" title="تغميق الحبر وتوضيح الحروف للكتب المصورة">تغميق الحبر</button>
+        <button type="button" class="ink-mode-btn" data-ink-mode="ink_strong" style="flex:1;" title="حبر قوي وتكثيف الحروف للصفحات الباهتة جداً">حبر قوي</button>
+      </div>
+    </div>
+
+    <button id="btn-warm-paper" type="button" class="dd-menu-btn hidden" title="تفعيل لون الورق الدافئ المريح للعين">
+      <span>📜 ورق دافئ</span>
+    </button>
+
+    <div class="dd-divider"></div>
+    <span class="dd-section-label">🔎 التكبير والتصغير</span>
+    <div class="dd-menu-row" style="justify-content:space-between; flex-wrap:nowrap;">
+      <button id="btn-zoom-out" type="button" class="tb-btn tb-icon-only" title="تصغير (Ctrl + Wheel)">−</button>
+      <span id="zoom-pct-label" class="tb-btn" style="cursor:default; min-width:52px; flex:1;">100%</span>
+      <button id="btn-zoom-in" type="button" class="tb-btn tb-icon-only" title="تكبير (Ctrl + Wheel)">+</button>
+      <button id="btn-fit-width" type="button" class="tb-btn" title="ملائمة عرض الصفحة">ملائمة</button>
+    </div>
+  </div>
+
+  <div id="dd-draw-popover" class="tb-dropdown-menu hidden" role="menu" aria-label="أدوات الرسم">
+    <span class="dd-section-label">✏️ أدوات الرسم والهايلايتر الحر</span>
+    <div class="dd-tool-grid" role="group" aria-label="أدوات الرسم">
+      <button type="button" class="draw-tb-btn active" data-draw-tool="pen" title="قلم حر">✏️ قلم</button>
+      <button type="button" class="draw-tb-btn" data-draw-tool="highlighter" title="هايلايتر حر فوق النص">🖍️ هايلايتر حر</button>
+      <button type="button" class="draw-tb-btn" data-draw-tool="line" title="خط مستقيم">📏 خط</button>
+      <button type="button" class="draw-tb-btn" data-draw-tool="rect" title="إطار مستطيل">⬜ إطار</button>
+      <button type="button" class="draw-tb-btn" data-draw-tool="ellipse" title="دائرة أو شكل بيضاوي">⭕ دائرة</button>
+      <button type="button" class="draw-tb-btn draw-eraser-btn" data-draw-tool="eraser" title="ممحاة (اضغط أو مرّر لحذف الخط)">🧹 ممحاة</button>
+    </div>
+
+    <span class="dd-section-label">📏 سمك الخط</span>
+    <div class="draw-width-group" role="group" aria-label="سمك الخط" style="width:100%;">
+      <button type="button" class="draw-width-btn" data-draw-width="thin" style="flex:1;" title="سمك رفيع">رفيع</button>
+      <button type="button" class="draw-width-btn active" data-draw-width="medium" style="flex:1;" title="سمك متوسط">متوسط</button>
+      <button type="button" class="draw-width-btn" data-draw-width="thick" style="flex:1;" title="سمك عريض">عريض</button>
+    </div>
+
+    <div class="dd-divider"></div>
+    <button id="btn-draw-visibility" type="button" class="dd-menu-btn" title="إخفاء أو إظهار الرسومات على الصفحات">👁 إخفاء الرسومات</button>
+    <button id="btn-draw-clear-page" type="button" class="dd-menu-btn draw-danger-btn" title="مسح كل رسومات الصفحة الحالية">🗑 مسح رسومات الصفحة</button>
+    <div id="draw-clear-confirm-box" class="draw-clear-confirm hidden">
+      <span id="draw-clear-confirm-label" style="font-size:0.72rem; font-weight:800; color:#fecdd3;">مسح صفحة 1؟</span>
+      <div style="display:flex; gap:4px;">
+        <button id="btn-draw-clear-confirm" type="button" class="draw-tb-btn draw-confirm-yes">✓ نعم امسح</button>
+        <button id="btn-draw-clear-cancel" type="button" class="draw-tb-btn">✕ إلغاء</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Unified 15-Color Picker Popover (5x3 Grid) -->
   <div id="color-picker-popover" class="color-picker-popover hidden" role="dialog" aria-label="اختيار لون من 15 لون">
     <div class="color-picker-head">
@@ -2339,9 +2561,23 @@
       const VIEW_MODE_STORAGE_KEY = 'reader_view_mode_v1';
       const CLEAN_FONT_STORAGE_KEY = 'reader_clean_font_px_v1';
       const CLEAN_WEIGHT_STORAGE_KEY = 'reader_clean_weight_v1';
+      const TOOLBAR_COLLAPSED_STORAGE_KEY = 'reader_toolbar_collapsed_v1';
       const DEFAULT_TESSERACT_CMD = 'winget install --id tesseract-ocr.tesseract -e';
 
       // DOM References
+      const btnDdBook = document.getElementById('btn-dd-book');
+      const btnDdView = document.getElementById('btn-dd-view');
+      const btnDdDraw = document.getElementById('btn-dd-draw');
+      const ddBookPopover = document.getElementById('dd-book-popover');
+      const ddViewPopover = document.getElementById('dd-view-popover');
+      const ddDrawPopover = document.getElementById('dd-draw-popover');
+      const ddBookSearchRow = document.getElementById('dd-book-search-row');
+      const ddBookActionsDivider = document.getElementById('dd-book-actions-divider');
+      const btnCollapseToolbar = document.getElementById('btn-collapse-toolbar');
+      const toolbarCollapsedPill = document.getElementById('toolbar-collapsed-pill');
+      const btnExpandToolbar = document.getElementById('btn-expand-toolbar');
+      const btnCollapsedUndo = document.getElementById('btn-collapsed-undo');
+
       const btnOpenLibrary = document.getElementById('btn-open-library');
       const btnCloseLibrary = document.getElementById('btn-close-library');
       const libraryOverlay = document.getElementById('library-overlay');
@@ -2374,6 +2610,7 @@
       const viewModeSwitch = document.getElementById('view-mode-switch');
       const btnModeOriginal = document.getElementById('btn-mode-original');
       const btnModeClean = document.getElementById('btn-mode-clean');
+      const inkModeBlock = document.getElementById('ink-mode-block');
       const inkModeSwitch = document.getElementById('ink-mode-switch');
       const inkModeBtns = Array.from(document.querySelectorAll('[data-ink-mode]'));
       const btnWarmPaper = document.getElementById('btn-warm-paper');
@@ -2388,13 +2625,16 @@
       const searchResultsTitle = document.getElementById('search-results-title');
       const searchResultsList = document.getElementById('search-results-list');
       const btnSearchClose = document.getElementById('btn-search-close');
+      const btnAutoHighlightToggle = document.getElementById('btn-auto-highlight-toggle');
+      const autoHlDot = document.getElementById('auto-hl-dot');
       const btnAutoTts = document.getElementById('btn-auto-tts');
-      const btnPenPalette = document.getElementById('btn-pen-palette');
-      const penPaletteSwatch = document.getElementById('pen-palette-swatch');
+      const btnSelectMode = document.getElementById('btn-select-mode');
+      const drawSplitGroup = document.getElementById('draw-split-group');
       const btnToggleDrawMode = document.getElementById('btn-toggle-draw-mode');
-      const drawMiniBar = document.getElementById('draw-mini-bar');
-      const btnDrawColorPicker = document.getElementById('btn-draw-color-picker');
-      const drawColorSwatch = document.getElementById('draw-color-swatch');
+      const drawActiveIcon = document.getElementById('draw-active-icon');
+      const btnUnifiedColorPicker = document.getElementById('btn-unified-color-picker');
+      const unifiedColorSwatch = document.getElementById('unified-color-swatch');
+      const btnQuickEraser = document.getElementById('btn-quick-eraser');
       const btnDrawUndo = document.getElementById('btn-draw-undo');
       const btnDrawVisibility = document.getElementById('btn-draw-visibility');
       const btnDrawClearPage = document.getElementById('btn-draw-clear-page');
@@ -2402,7 +2642,6 @@
       const drawClearConfirmLabel = document.getElementById('draw-clear-confirm-label');
       const btnDrawClearConfirm = document.getElementById('btn-draw-clear-confirm');
       const btnDrawClearCancel = document.getElementById('btn-draw-clear-cancel');
-      const btnDrawExit = document.getElementById('btn-draw-exit');
       const colorPickerPopover = document.getElementById('color-picker-popover');
       const colorPickerTitle = document.getElementById('color-picker-title');
       const btnColorPickerClose = document.getElementById('btn-color-picker-close');
@@ -2411,7 +2650,6 @@
       const highlightsCountBadge = document.getElementById('highlights-count-badge');
       const btnLesenCoach = document.getElementById('btn-lesen-coach');
       const btnToggleExamHl = document.getElementById('btn-toggle-exam-hl');
-      const btnFocusMode = document.getElementById('btn-focus-mode');
 
       const highlightsDrawer = document.getElementById('highlights-drawer');
       const btnCloseHighlights = document.getElementById('btn-close-highlights');
@@ -2443,6 +2681,7 @@
       const lesenPromptPreview = document.getElementById('lesen-prompt-preview');
       const lesenJsonInput = document.getElementById('lesen-json-input');
       const btnLesenImportJson = document.getElementById('btn-lesen-import-json');
+      const btnLesenClearJson = document.getElementById('btn-lesen-clear-json');
       const btnLesenGroqAnalyze = document.getElementById('btn-lesen-groq-analyze');
       const lesenResultsArea = document.getElementById('lesen-results-area');
 
@@ -2495,6 +2734,8 @@
       let drawingsList = [];
       let drawModeActive = false;
       let activeDrawTool = 'pen';
+      let lastNonEraserDrawTool = 'pen';
+      let enteredViaQuickEraser = false;
       let activeDrawWidthKey = 'medium';
       let activePenPaletteColor = 'yellow';
       let activeDrawColor = 'red';
@@ -2503,6 +2744,8 @@
       let activeDrawStrokeState = null;
       const erasingInFlightIds = new Set();
       let colorPickerTarget = 'pen';
+      let toolbarCollapsed = false;
+      try { toolbarCollapsed = localStorage.getItem(TOOLBAR_COLLAPSED_STORAGE_KEY) === '1'; } catch (_) {}
 
       const READER_COLORS = [
         { key: 'yellow', hex: '#fde047', hlBg: 'rgba(254, 240, 138, 0.72)', border: '#eab308', label: 'أصفر' },
@@ -2589,7 +2832,6 @@
         const fw = parseInt(localStorage.getItem(CLEAN_WEIGHT_STORAGE_KEY) || '400', 10);
         if ([400, 500, 600].includes(fw)) cleanFontWeight = fw;
       } catch (_) {}
-      let focusModeEnabled = false;
       let ocrBannerDismissed = false;
       let tesseractCmdText = DEFAULT_TESSERACT_CMD;
       let lastTesseractReady = true;
@@ -2713,14 +2955,103 @@
       }
       syncCleanFontUI();
 
-      function syncFocusModeUI() {
-        document.body.classList.toggle('focus-mode', focusModeEnabled);
-        if (btnFocusMode) {
-          btnFocusMode.classList.toggle('active', focusModeEnabled);
-          btnFocusMode.textContent = focusModeEnabled ? '✕ إنهاء التركيز' : '⛶ تركيز';
+      const TOOLBAR_DROPDOWNS = [
+        { btn: btnDdBook, menu: ddBookPopover },
+        { btn: btnDdView, menu: ddViewPopover },
+        { btn: btnDdDraw, menu: ddDrawPopover },
+      ];
+
+      function closeAllDropdownMenus() {
+        for (const item of TOOLBAR_DROPDOWNS) {
+          if (item.menu) item.menu.classList.add('hidden');
+          if (item.btn) {
+            item.btn.classList.remove('open');
+            item.btn.setAttribute('aria-expanded', 'false');
+          }
+        }
+        hideDrawClearConfirm();
+      }
+
+      function toggleDropdownMenu(menuEl, triggerBtn) {
+        if (!menuEl || !triggerBtn) return;
+        const willOpen = menuEl.classList.contains('hidden');
+        closeAllDropdownMenus();
+        closeColorPickerPopover();
+        if (!willOpen) return;
+
+        menuEl.classList.remove('hidden');
+        triggerBtn.classList.add('open');
+        triggerBtn.setAttribute('aria-expanded', 'true');
+
+        const z = portalZoomScale || 1.0;
+        const rect = triggerBtn.getBoundingClientRect();
+        const popW = menuEl.offsetWidth || 250;
+        const popH = menuEl.offsetHeight || 220;
+        const vw = (window.innerWidth || 1024) / z;
+        const vh = (window.innerHeight || 768) / z;
+        const pad = 8;
+        let left = (rect.right / z) - popW;
+        left = Math.max(pad, Math.min(vw - popW - pad, left));
+        let top = (rect.bottom / z) + 6;
+        if (top + popH > vh - pad) {
+          top = Math.max(pad, (rect.top / z) - popH - 6);
+        }
+        menuEl.style.left = `${Math.round(left)}px`;
+        menuEl.style.top = `${Math.round(top)}px`;
+      }
+
+      function syncCollapsedPillUI() {
+        if (toolbarCollapsedPill) toolbarCollapsedPill.classList.toggle('hidden', !toolbarCollapsed);
+        if (btnCollapsedUndo) {
+          const showUndo = toolbarCollapsed && drawModeActive && currentDoc && currentDoc.file_type === 'pdf';
+          btnCollapsedUndo.classList.toggle('hidden', !showUndo);
+          btnCollapsedUndo.disabled = drawUndoStack.length === 0;
         }
       }
-      syncFocusModeUI();
+
+      function setToolbarCollapsed(nextCollapsed, persist = true) {
+        toolbarCollapsed = Boolean(nextCollapsed);
+        if (persist) {
+          try { localStorage.setItem(TOOLBAR_COLLAPSED_STORAGE_KEY, toolbarCollapsed ? '1' : '0'); } catch (_) {}
+        }
+        document.body.classList.toggle('reader-toolbar-collapsed', toolbarCollapsed);
+        if (toolbarCollapsed) {
+          closeAllDropdownMenus();
+          closeColorPickerPopover();
+        }
+        syncCollapsedPillUI();
+      }
+      setToolbarCollapsed(toolbarCollapsed, false);
+
+      function syncBookToolbarControlsUI() {
+        const hasDoc = Boolean(currentDoc);
+        const isPdf = Boolean(currentDoc && currentDoc.file_type === 'pdf');
+        const isClean = isPdf && readerViewMode === 'clean';
+
+        if (activeBookPill) activeBookPill.classList.toggle('hidden', !hasDoc);
+        if (btnToggleToc) btnToggleToc.classList.toggle('hidden', !hasDoc);
+        if (ddBookSearchRow) ddBookSearchRow.classList.toggle('hidden', !hasDoc);
+        if (ddBookActionsDivider) ddBookActionsDivider.classList.toggle('hidden', !hasDoc);
+        if (btnToggleHighlights) btnToggleHighlights.classList.toggle('hidden', !hasDoc);
+        if (btnAutoHighlightToggle) btnAutoHighlightToggle.classList.toggle('hidden', !hasDoc);
+        if (btnAutoTts) btnAutoTts.classList.toggle('hidden', !hasDoc);
+        if (btnBatchOcr) btnBatchOcr.classList.toggle('hidden', !isPdf);
+
+        if (btnDdView) btnDdView.classList.toggle('hidden', !hasDoc);
+        if (viewModeSwitch) viewModeSwitch.classList.toggle('hidden', !isPdf);
+        if (inkModeBlock) inkModeBlock.classList.toggle('hidden', !(isPdf && !isClean));
+        if (btnWarmPaper) btnWarmPaper.classList.toggle('hidden', !isPdf);
+        if (btnFitWidth) btnFitWidth.classList.toggle('hidden', !(isPdf && !isClean));
+
+        if (pdfNavGroup) pdfNavGroup.classList.toggle('hidden', !isPdf);
+        if (readerToolsGroup) readerToolsGroup.classList.toggle('hidden', !hasDoc);
+        if (drawSplitGroup) drawSplitGroup.classList.toggle('hidden', !isPdf);
+        if (btnQuickEraser) btnQuickEraser.classList.toggle('hidden', !isPdf);
+        if (btnDrawUndo) btnDrawUndo.classList.toggle('hidden', !isPdf);
+        if (btnLesenCoach) btnLesenCoach.classList.toggle('hidden', !isPdf);
+        if (btnToggleExamHl) btnToggleExamHl.classList.toggle('hidden', !(isPdf && activeLesenAnalysis));
+        syncCollapsedPillUI();
+      }
 
       function syncViewModeUI() {
         if (btnModeOriginal) btnModeOriginal.classList.toggle('active', readerViewMode === 'original');
@@ -2729,10 +3060,8 @@
           const isClean = readerViewMode === 'clean';
           pdfStage.classList.toggle('hidden', isClean);
           cleanStage.classList.toggle('hidden', !isClean);
-          btnFitWidth.classList.toggle('hidden', isClean);
-          if (inkModeSwitch) inkModeSwitch.classList.toggle('hidden', isClean);
-          if (btnWarmPaper) btnWarmPaper.classList.remove('hidden');
         }
+        syncBookToolbarControlsUI();
       }
 
       function isPdfCleanModeActive() {
@@ -3115,6 +3444,8 @@
       function showLibraryOverlay(show) {
         libraryOverlay.classList.toggle('hidden', !show);
         if (show) {
+          closeAllDropdownMenus();
+          closeColorPickerPopover();
           closePopover();
           loadDocumentsList();
         }
@@ -3261,19 +3592,12 @@
           activeBookType.className = `type-badge ${doc.file_type === 'pdf' ? 'pdf' : 'docx'}`;
           activeBookTitle.textContent = doc.title;
 
-          readerToolsGroup.classList.remove('hidden');
-          btnToggleToc.classList.remove('hidden');
           showLibraryOverlay(false);
+          syncBookToolbarControlsUI();
 
           if (doc.file_type === 'pdf') {
             loadDrawingsForDocument(doc.id);
             docxStage.classList.add('hidden');
-            if (viewModeSwitch) viewModeSwitch.classList.remove('hidden');
-            if (btnBatchOcr) btnBatchOcr.classList.remove('hidden');
-            if (btnWarmPaper) btnWarmPaper.classList.remove('hidden');
-            if (btnLesenCoach) btnLesenCoach.classList.remove('hidden');
-            if (btnToggleDrawMode) btnToggleDrawMode.classList.remove('hidden');
-            pdfNavGroup.classList.remove('hidden');
             syncViewModeUI();
             pageTotalLabel.textContent = `/ ${doc.page_count || 1}`;
             pageJumpInput.max = String(doc.page_count || 1);
@@ -3309,23 +3633,17 @@
           } else {
             pdfStage.classList.add('hidden');
             cleanStage.classList.add('hidden');
-            if (viewModeSwitch) viewModeSwitch.classList.add('hidden');
-            if (inkModeSwitch) inkModeSwitch.classList.add('hidden');
-            if (btnWarmPaper) btnWarmPaper.classList.add('hidden');
-            if (btnBatchOcr) btnBatchOcr.classList.add('hidden');
-            if (btnLesenCoach) btnLesenCoach.classList.add('hidden');
-            if (btnToggleDrawMode) btnToggleDrawMode.classList.add('hidden');
-            if (btnToggleExamHl) btnToggleExamHl.classList.add('hidden');
             if (lesenDrawer) lesenDrawer.classList.add('hidden');
-            pdfNavGroup.classList.add('hidden');
             scannedPageBanner.classList.add('hidden');
             if (ocrStatusPill) ocrStatusPill.classList.add('hidden');
-            btnFitWidth.classList.add('hidden');
             docxStage.classList.remove('hidden');
             renderDocxDocument();
             buildDocxOutline();
           }
 
+          syncBookToolbarControlsUI();
+          syncPenModeUI();
+          syncDrawToolbarUI();
           updateHighlightsUI();
           renderBooksList();
         } catch (err) {
@@ -4384,6 +4702,8 @@
           const newScrollTop = activeSlot.slotEl.offsetTop + ratioInSlot * activeSlot.slotEl.offsetHeight - (readerViewport.clientHeight || 600) * 0.35;
           readerViewport.scrollTop = Math.max(0, newScrollTop);
         }
+
+        renderPdfExamHighlights(null, null);
 
         if (!skipHeavyRender) {
           renderGeneration += 1;
@@ -6101,24 +6421,14 @@
               await cleanupActivePdf();
               currentDoc = null;
               highlightsList = [];
-              activeBookPill.classList.add('hidden');
-              pdfNavGroup.classList.add('hidden');
-              readerToolsGroup.classList.add('hidden');
-              if (viewModeSwitch) viewModeSwitch.classList.add('hidden');
-              if (inkModeSwitch) inkModeSwitch.classList.add('hidden');
-              if (btnWarmPaper) btnWarmPaper.classList.add('hidden');
-              if (btnBatchOcr) btnBatchOcr.classList.add('hidden');
-              if (btnLesenCoach) btnLesenCoach.classList.add('hidden');
-              if (btnToggleDrawMode) btnToggleDrawMode.classList.add('hidden');
-              if (btnToggleExamHl) btnToggleExamHl.classList.add('hidden');
               if (lesenDrawer) lesenDrawer.classList.add('hidden');
-              btnToggleToc.classList.add('hidden');
               tocDrawer.classList.add('hidden');
               highlightsDrawer.classList.add('hidden');
               pdfStage.classList.add('hidden');
               cleanStage.classList.add('hidden');
               docxStage.classList.add('hidden');
               scannedPageBanner.classList.add('hidden');
+              syncBookToolbarControlsUI();
               try { localStorage.removeItem(LAST_DOC_STORAGE_KEY); } catch (_) {}
               showLibraryOverlay(true);
             } else {
@@ -6132,7 +6442,46 @@
       });
 
       // Toolbar Controls
+      if (btnDdBook && ddBookPopover) {
+        btnDdBook.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleDropdownMenu(ddBookPopover, btnDdBook);
+        });
+      }
+      if (btnDdView && ddViewPopover) {
+        btnDdView.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleDropdownMenu(ddViewPopover, btnDdView);
+        });
+      }
+      if (btnDdDraw && ddDrawPopover) {
+        btnDdDraw.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleDropdownMenu(ddDrawPopover, btnDdDraw);
+        });
+      }
+      for (const ddEl of [ddBookPopover, ddViewPopover, ddDrawPopover]) {
+        if (!ddEl) continue;
+        for (const evtName of ['pointerdown', 'mousedown']) {
+          ddEl.addEventListener(evtName, (e) => e.stopPropagation());
+        }
+      }
+      if (btnCollapseToolbar) {
+        btnCollapseToolbar.addEventListener('click', () => {
+          setToolbarCollapsed(true, true);
+        });
+      }
+      if (btnExpandToolbar) {
+        btnExpandToolbar.addEventListener('click', () => {
+          setToolbarCollapsed(false, true);
+        });
+      }
+      if (btnCollapsedUndo) {
+        btnCollapsedUndo.addEventListener('click', undoLastDrawing);
+      }
+
       btnToggleToc.addEventListener('click', () => {
+        closeAllDropdownMenus();
         tocDrawer.classList.toggle('hidden');
         btnToggleToc.classList.toggle('active', !tocDrawer.classList.contains('hidden'));
       });
@@ -6142,6 +6491,7 @@
       });
 
       btnToggleHighlights.addEventListener('click', () => {
+        closeAllDropdownMenus();
         const willOpen = highlightsDrawer.classList.contains('hidden');
         highlightsDrawer.classList.toggle('hidden', !willOpen);
         btnToggleHighlights.classList.toggle('active', willOpen);
@@ -6175,7 +6525,10 @@
         if (btnToggleExamHl) {
           btnToggleExamHl.classList.toggle('hidden', !activeLesenAnalysis || !currentDoc || currentDoc.file_type !== 'pdf');
           btnToggleExamHl.classList.toggle('active', examHighlightsVisible);
-          btnToggleExamHl.textContent = examHighlightsVisible ? '👁 هايلايت الحلول' : '🙈 إظهار الحلول';
+          btnToggleExamHl.textContent = examHighlightsVisible ? '👁' : '🙈';
+          btnToggleExamHl.title = examHighlightsVisible
+            ? '👁 هايلايت الحلول — إخفاء تلوين أسئلة وإثباتات الامتحان'
+            : '🙈 إظهار هايلايت الحلول — عرض تلوين أسئلة وإثباتات الامتحان';
         }
         pageSlotsMap.forEach((slot) => {
           if (slot && slot.examHlLayerEl) {
@@ -6268,6 +6621,25 @@
         }).join('');
       }
 
+      function clearExamHighlightIsolation(layerEl) {
+        if (!layerEl) return;
+        layerEl.classList.remove('exam-hl-isolating');
+        layerEl.querySelectorAll('.exam-hl-isolated').forEach((el) => {
+          el.classList.remove('exam-hl-isolated');
+        });
+      }
+
+      function applyExamHighlightIsolation(layerEl, hlKey) {
+        if (!layerEl || !hlKey) return;
+        clearExamHighlightIsolation(layerEl);
+        layerEl.classList.add('exam-hl-isolating');
+        layerEl.querySelectorAll('[data-exam-hl-key]').forEach((el) => {
+          if (el.getAttribute('data-exam-hl-key') === hlKey) {
+            el.classList.add('exam-hl-isolated');
+          }
+        });
+      }
+
       function renderPdfExamHighlights(flashKey = null, targetPage = null) {
         if (!currentDoc || currentDoc.file_type !== 'pdf') return;
         const slotsToUpdate = targetPage != null
@@ -6279,18 +6651,32 @@
 
         for (const slot of slotsToUpdate) {
           if (!slot.examHlLayerEl) continue;
-          slot.examHlLayerEl.innerHTML = '';
-          slot.examHlLayerEl.classList.toggle('hidden', !examHighlightsVisible || !activeLesenAnalysis);
+          const layerEl = slot.examHlLayerEl;
+          layerEl.innerHTML = '';
+          layerEl.classList.remove('exam-hl-isolating');
+          layerEl.classList.toggle('hidden', !examHighlightsVisible || !activeLesenAnalysis);
           if (!activeLesenAnalysis) continue;
+
+          const pageH = Math.max(
+            200,
+            (slot.slotEl && (slot.slotEl.clientHeight || parseFloat(slot.slotEl.style.height))) ||
+              (slot.viewport && slot.viewport.height) ||
+              Math.round(pdfDefaultBaseHeight * currentZoom) ||
+              842
+          );
+          const maxTagTop = Math.max(4, pageH - 20);
+          const leftBadges = [];
+          const rightBadges = [];
 
           const pageItems = hls.filter((h) => h && h.matched && Number(h.page_num) === Number(slot.pageNum));
           for (const h of pageItems) {
             const rects = Array.isArray(h.rects) ? h.rects : [];
             const hlKey = `${h.q_num}:${h.role}`;
             const colorCls = h.color === 'blue' ? 'blue' : (h.color === 'red' ? 'red' : 'green');
-            let tagged = false;
+            let firstValidRect = null;
             for (const r of rects) {
               if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
+              if (!firstValidRect) firstValidRect = r;
               const div = document.createElement('div');
               div.className = `exam-hl-rect exam-hl-${colorCls}${flashKey === hlKey ? ' exam-hl-flash' : ''}`;
               div.setAttribute('data-exam-hl-key', hlKey);
@@ -6298,22 +6684,64 @@
               div.style.top = `${(r.y * 100).toFixed(4)}%`;
               div.style.width = `${(r.w * 100).toFixed(4)}%`;
               div.style.height = `${(r.h * 100).toFixed(4)}%`;
-              slot.examHlLayerEl.appendChild(div);
+              layerEl.appendChild(div);
+            }
 
-              if (!tagged) {
-                tagged = true;
-                const tag = document.createElement('button');
-                tag.type = 'button';
-                tag.className = `exam-hl-tag tag-${colorCls}`;
-                tag.setAttribute('data-exam-tag-q', String(h.q_num));
-                tag.setAttribute('title', `س${h.q_num} — اضغط لعرض الشرح والتركة`);
-                tag.textContent = `س${h.q_num}`;
-                tag.style.left = `${(r.x * 100).toFixed(4)}%`;
-                tag.style.top = `${(r.y * 100).toFixed(4)}%`;
-                slot.examHlLayerEl.appendChild(tag);
-              }
+            if (firstValidRect) {
+              const centerY = firstValidRect.y + (Number(firstValidRect.h || 0.015) / 2);
+              const rawTop = Math.max(4, Math.min(maxTagTop, Math.round(centerY * pageH - 8)));
+              const side = firstValidRect.x < 0.45 ? 'left' : 'right';
+              const spec = {
+                h,
+                hlKey,
+                colorCls,
+                side,
+                topPx: rawTop,
+                qNum: Number(h.q_num || 0),
+              };
+              if (side === 'left') leftBadges.push(spec);
+              else rightBadges.push(spec);
             }
           }
+
+          const stackSideBadges = (arr) => {
+            if (arr.length === 0) return;
+            arr.sort((a, b) => (a.topPx - b.topPx) || (a.qNum - b.qNum));
+            for (let i = 0; i < arr.length; i++) {
+              arr[i].topPx = Math.max(4, Math.min(maxTagTop, arr[i].topPx));
+              if (i > 0 && arr[i].topPx < arr[i - 1].topPx + 18) {
+                arr[i].topPx = Math.min(maxTagTop, arr[i - 1].topPx + 18);
+              }
+            }
+            for (let i = arr.length - 2; i >= 0; i--) {
+              if (arr[i + 1].topPx - arr[i].topPx < 18) {
+                arr[i].topPx = Math.max(4, arr[i + 1].topPx - 18);
+              }
+            }
+            for (const b of arr) {
+              const tag = document.createElement('button');
+              tag.type = 'button';
+              tag.className = `exam-hl-tag tag-${b.colorCls} tag-margin-${b.side}`;
+              tag.setAttribute('data-exam-tag-q', String(b.h.q_num));
+              tag.setAttribute('data-exam-hl-key', b.hlKey);
+              tag.setAttribute('title', `س${b.h.q_num} — اضغط لعرض الشرح والتركة`);
+              tag.textContent = `س${b.h.q_num}`;
+              if (b.side === 'left') {
+                tag.style.left = '4px';
+                tag.style.right = 'auto';
+              } else {
+                tag.style.right = '4px';
+                tag.style.left = 'auto';
+              }
+              tag.style.top = `${b.topPx}px`;
+              tag.addEventListener('mouseenter', () => applyExamHighlightIsolation(layerEl, b.hlKey));
+              tag.addEventListener('mouseleave', () => clearExamHighlightIsolation(layerEl));
+              layerEl.appendChild(tag);
+            }
+          };
+
+          stackSideBadges(leftBadges);
+          stackSideBadges(rightBadges);
         }
         syncExamHighlightsVisibilityUI();
       }
@@ -6634,6 +7062,13 @@
           } finally {
             btnLesenCopyPrompt.disabled = false;
           }
+        });
+      }
+
+      if (btnLesenClearJson && lesenJsonInput) {
+        btnLesenClearJson.addEventListener('click', () => {
+          lesenJsonInput.value = '';
+          lesenJsonInput.focus();
         });
       }
 
@@ -6973,13 +7408,6 @@
         });
       }
 
-      if (btnFocusMode) {
-        btnFocusMode.addEventListener('click', () => {
-          focusModeEnabled = !focusModeEnabled;
-          syncFocusModeUI();
-        });
-      }
-
       if (btnCopyTesseractCmd) {
         btnCopyTesseractCmd.addEventListener('click', async () => {
           try {
@@ -7094,6 +7522,7 @@
           return;
         }
         try {
+          closeAllDropdownMenus();
           if (searchResultsTitle) searchResultsTitle.textContent = `🔍 نتائج البحث عن "${q}"...`;
           if (searchResultsList) searchResultsList.innerHTML = '<div style="font-size:0.78rem; color:#94a3b8; padding:8px;">جاري البحث...</div>';
           if (searchResultsPopover) searchResultsPopover.classList.remove('hidden');
@@ -7225,6 +7654,7 @@
       if (btnBatchOcr) {
         btnBatchOcr.addEventListener('click', async () => {
           if (!currentDoc || currentDoc.file_type !== 'pdf' || !batchOcrPopover) return;
+          closeAllDropdownMenus();
           const willOpen = batchOcrPopover.classList.contains('hidden');
           if (!willOpen) {
             closeBatchPopover();
@@ -7290,17 +7720,31 @@
       }
       renderHighlightFilterPills();
 
+      const DRAW_TOOL_ICONS = {
+        pen: '✏️',
+        highlighter: '🖍️',
+        line: '📏',
+        rect: '⬜',
+        ellipse: '⭕',
+        eraser: '🧹',
+      };
+
       function syncPenModeUI() {
-        const effectivePen = drawModeActive ? '' : activePenColor;
-        document.querySelectorAll('[data-pen-mode]').forEach((b) => {
-          const modeVal = b.getAttribute('data-pen-mode') || '';
-          b.classList.toggle('active', !drawModeActive && modeVal === effectivePen);
-        });
-        const swatchEntry = getColorEntry(activePenColor || activePenPaletteColor || 'yellow');
-        if (penPaletteSwatch) penPaletteSwatch.style.background = swatchEntry.hex;
-        if (btnPenPalette) {
-          const isCustomActive = !drawModeActive && Boolean(activePenColor) && !['yellow', 'green', 'pink', 'blue'].includes(activePenColor);
-          btnPenPalette.classList.toggle('active', isCustomActive);
+        const isPdf = Boolean(currentDoc && currentDoc.file_type === 'pdf');
+        const activeDraw = drawModeActive && isPdf && !isPdfCleanModeActive();
+        const isAutoHl = !activeDraw && Boolean(activePenColor);
+        const isSelect = !activeDraw && !isAutoHl;
+
+        if (btnSelectMode) btnSelectMode.classList.toggle('active', isSelect);
+        if (btnAutoHighlightToggle) btnAutoHighlightToggle.classList.toggle('active', isAutoHl);
+
+        const penEntry = getColorEntry(activePenColor || activePenPaletteColor || 'yellow');
+        if (autoHlDot) autoHlDot.style.background = penEntry.hex;
+
+        const swatchEntry = activeDraw ? getColorEntry(activeDrawColor) : penEntry;
+        if (unifiedColorSwatch) unifiedColorSwatch.style.background = swatchEntry.hex;
+        if (btnUnifiedColorPicker) {
+          btnUnifiedColorPicker.classList.toggle('active', isAutoHl || (activeDraw && activeDrawTool !== 'eraser'));
         }
       }
 
@@ -7520,7 +7964,8 @@
         document.body.classList.toggle('draw-mode-active', activeOn);
         document.body.classList.toggle('draw-tool-eraser', activeOn && activeDrawTool === 'eraser');
         if (btnToggleDrawMode) btnToggleDrawMode.classList.toggle('active', activeOn);
-        if (drawMiniBar) drawMiniBar.classList.toggle('hidden', !activeOn);
+        if (drawActiveIcon) drawActiveIcon.textContent = DRAW_TOOL_ICONS[activeDrawTool] || '✏️';
+        if (btnQuickEraser) btnQuickEraser.classList.toggle('draw-eraser-active', activeOn && activeDrawTool === 'eraser');
         if (!activeOn) hideDrawClearConfirm();
 
         document.querySelectorAll('[data-draw-tool]').forEach((btn) => {
@@ -7529,9 +7974,6 @@
         document.querySelectorAll('[data-draw-width]').forEach((btn) => {
           btn.classList.toggle('active', btn.getAttribute('data-draw-width') === activeDrawWidthKey);
         });
-        if (drawColorSwatch) {
-          drawColorSwatch.style.background = getColorEntry(activeDrawColor).hex;
-        }
         if (btnDrawUndo) {
           btnDrawUndo.disabled = drawUndoStack.length === 0;
         }
@@ -7542,6 +7984,8 @@
         if (drawClearConfirmLabel) {
           drawClearConfirmLabel.textContent = `مسح رسومات صفحة ${currentPage}؟`;
         }
+        syncPenModeUI();
+        syncCollapsedPillUI();
       }
 
       function cancelActiveDrawStroke() {
@@ -7835,27 +8279,43 @@
         }
       }
 
-      document.querySelectorAll('[data-pen-mode]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          activePenColor = btn.getAttribute('data-pen-mode') || '';
-          if (activePenColor) activePenPaletteColor = activePenColor;
+      if (btnSelectMode) {
+        btnSelectMode.addEventListener('click', () => {
+          enteredViaQuickEraser = false;
+          const wasSpecial = drawModeActive || Boolean(activePenColor);
+          activePenColor = '';
           setDrawModeActive(false);
+          closeAllDropdownMenus();
           closeColorPickerPopover();
           syncPenModeUI();
-          if (activePenColor) showToast('🖍️ وضع التظليل الفوري مفعّل: اسحب على النص للتظليل مباشرة');
-        });
-      });
-
-      if (btnPenPalette) {
-        btnPenPalette.addEventListener('click', (e) => {
-          e.stopPropagation();
-          openColorPickerPopover(btnPenPalette, 'pen');
+          if (wasSpecial) showToast('✓ وضع التحديد والقراءة');
         });
       }
-      if (btnDrawColorPicker) {
-        btnDrawColorPicker.addEventListener('click', (e) => {
+
+      if (btnAutoHighlightToggle) {
+        btnAutoHighlightToggle.addEventListener('click', () => {
+          const turningOn = !Boolean(activePenColor) || drawModeActive;
+          enteredViaQuickEraser = false;
+          if (turningOn) {
+            activePenColor = activePenPaletteColor || 'yellow';
+            setDrawModeActive(false);
+            showToast('🖍️ وضع التظليل الفوري مفعّل: اسحب على النص للتظليل مباشرة');
+          } else {
+            activePenColor = '';
+            showToast('✓ تم إيقاف التظليل التلقائي');
+          }
+          syncPenModeUI();
+        });
+      }
+
+      if (btnUnifiedColorPicker) {
+        btnUnifiedColorPicker.addEventListener('click', (e) => {
           e.stopPropagation();
-          openColorPickerPopover(btnDrawColorPicker, 'draw');
+          closeAllDropdownMenus();
+          const target = (drawModeActive && currentDoc && currentDoc.file_type === 'pdf' && !isPdfCleanModeActive())
+            ? 'draw'
+            : 'pen';
+          openColorPickerPopover(btnUnifiedColorPicker, target);
         });
       }
       if (btnColorPickerClose) {
@@ -7873,7 +8333,7 @@
           const picked = sw.getAttribute('data-pick-color') || 'yellow';
           if (colorPickerTarget === 'draw') {
             activeDrawColor = picked;
-            if (activeDrawTool === 'eraser') activeDrawTool = 'pen';
+            if (activeDrawTool === 'eraser') activeDrawTool = lastNonEraserDrawTool || 'pen';
             syncDrawToolbarUI();
           } else {
             activePenPaletteColor = picked;
@@ -7888,20 +8348,48 @@
 
       if (btnToggleDrawMode) {
         btnToggleDrawMode.addEventListener('click', () => {
+          enteredViaQuickEraser = false;
+          if (!drawModeActive && activeDrawTool === 'eraser') {
+            activeDrawTool = lastNonEraserDrawTool || 'pen';
+          }
           setDrawModeActive(!drawModeActive);
+          closeAllDropdownMenus();
           if (drawModeActive) {
-            showToast('✏️ وضع الرسم مفعّل — اضغط Ctrl+Z للتراجع أو ✓ تحديد للعودة للقراءة');
+            showToast('✏️ وضع الرسم مفعّل — اضغط Ctrl+Z للتراجع أو تحديد للعودة للقراءة');
           }
         });
       }
-      if (btnDrawExit) {
-        btnDrawExit.addEventListener('click', () => setDrawModeActive(false));
+      if (btnQuickEraser) {
+        btnQuickEraser.addEventListener('click', () => {
+          closeAllDropdownMenus();
+          if (drawModeActive && activeDrawTool === 'eraser') {
+            if (enteredViaQuickEraser) {
+              enteredViaQuickEraser = false;
+              activeDrawTool = lastNonEraserDrawTool || 'pen';
+              setDrawModeActive(false);
+            } else {
+              activeDrawTool = lastNonEraserDrawTool || 'pen';
+              syncDrawToolbarUI();
+            }
+            return;
+          }
+          enteredViaQuickEraser = !drawModeActive;
+          activeDrawTool = 'eraser';
+          if (!drawModeActive) setDrawModeActive(true);
+          else syncDrawToolbarUI();
+          showToast('🧹 الممحاة مفعّلة: اضغط أو مرّر على الرسم لحذفه');
+        });
       }
       document.querySelectorAll('[data-draw-tool]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          activeDrawTool = btn.getAttribute('data-draw-tool') || 'pen';
+          const tool = btn.getAttribute('data-draw-tool') || 'pen';
+          enteredViaQuickEraser = false;
+          activeDrawTool = tool;
+          if (tool !== 'eraser') lastNonEraserDrawTool = tool;
           hideDrawClearConfirm();
-          syncDrawToolbarUI();
+          if (!drawModeActive) setDrawModeActive(true);
+          else syncDrawToolbarUI();
+          closeAllDropdownMenus();
         });
       });
       document.querySelectorAll('[data-draw-width]').forEach((btn) => {
@@ -8204,9 +8692,15 @@
         }
         if (colorPickerPopover && !colorPickerPopover.classList.contains('hidden')) {
           const inPicker = colorPickerPopover.contains(e.target) ||
-            (btnPenPalette && btnPenPalette.contains(e.target)) ||
-            (btnDrawColorPicker && btnDrawColorPicker.contains(e.target));
+            (btnUnifiedColorPicker && btnUnifiedColorPicker.contains(e.target));
           if (!inPicker) closeColorPickerPopover();
+        }
+        const anyDropdownOpen = TOOLBAR_DROPDOWNS.some((d) => d.menu && !d.menu.classList.contains('hidden'));
+        if (anyDropdownOpen) {
+          const insideAnyDropdown = TOOLBAR_DROPDOWNS.some(
+            (d) => (d.menu && d.menu.contains(e.target)) || (d.btn && d.btn.contains(e.target))
+          );
+          if (!insideAnyDropdown) closeAllDropdownMenus();
         }
       }
       document.addEventListener('pointerdown', handleGlobalPointerOrMouseDown, true);
@@ -8395,6 +8889,7 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           if (popoverState) closePopover();
+          closeAllDropdownMenus();
           closeColorPickerPopover();
           hideDrawClearConfirm();
           closeSearchPopover();
