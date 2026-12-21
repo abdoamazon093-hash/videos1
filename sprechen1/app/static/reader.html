@@ -3716,6 +3716,10 @@
 
       let highlightsList = [];
       let hlFilterColor = 'all';
+      let hlDrawerDirty = false;
+      let optimisticTempIdSeq = 0;
+      const pendingHighlightCommits = new Map();
+      const pendingLesenDrawingCommits = new Map();
       let drawingsList = [];
       let drawModeActive = false;
       let activeDrawTool = 'pen';
@@ -4560,6 +4564,9 @@
         drawingsList = [];
         drawUndoStack = [];
         erasingInFlightIds.clear();
+        pendingHighlightCommits.clear();
+        pendingLesenDrawingCommits.clear();
+        hlDrawerDirty = false;
         notesList = [];
         editingNoteId = null;
         expandedWordNoteIds.clear();
@@ -6011,6 +6018,69 @@
         return [];
       }
 
+      function createPdfHighlightDiv(hl, flash = false) {
+        const rects = _extractPageRectList(hl);
+        const createdEls = [];
+        const cEntry = getColorEntry(hl.color || 'yellow');
+        for (const r of rects) {
+          if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
+          const div = document.createElement('div');
+          div.className = `hl-rect hl-${cEntry.clsKey}${flash ? ' hl-flash' : ''}`;
+          div.style.backgroundColor = cEntry.hlBg;
+          div.setAttribute('data-hl-id', String(hl.id));
+          div.style.left = `${(r.x * 100).toFixed(4)}%`;
+          div.style.top = `${(r.y * 100).toFixed(4)}%`;
+          div.style.width = `${(r.w * 100).toFixed(4)}%`;
+          div.style.height = `${(r.h * 100).toFixed(4)}%`;
+          createdEls.push(div);
+        }
+        return createdEls;
+      }
+
+      function appendSinglePdfHighlightOverlay(hl, flash = false) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || !hl) return;
+        const slot = pageSlotsMap.get(Number(hl.page_num));
+        if (!slot || !slot.hlLayerEl) return;
+        const els = createPdfHighlightDiv(hl, flash);
+        for (const el of els) {
+          slot.hlLayerEl.appendChild(el);
+        }
+      }
+
+      function applySingleDocxHighlightOverlay(hl) {
+        if (!currentDoc || currentDoc.file_type !== 'docx' || !docxContent || !hl) return;
+        const blocks = Array.from(docxContent.querySelectorAll('[data-block-idx]'));
+        if (blocks.length > 0) {
+          applyHighlightsToLeafBlocks(blocks, [hl]);
+        } else {
+          applyDocxHighlights();
+        }
+      }
+
+      function swapHighlightOverlayId(tempId, realHl) {
+        if (!realHl || realHl.id == null) return;
+        const oldStr = String(tempId);
+        const newStr = String(realHl.id);
+        if (currentDoc && currentDoc.file_type === 'pdf') {
+          const slot = pageSlotsMap.get(Number(realHl.page_num));
+          if (slot && slot.hlLayerEl) {
+            slot.hlLayerEl.querySelectorAll(`[data-hl-id="${oldStr}"]`).forEach((el) => {
+              el.setAttribute('data-hl-id', newStr);
+            });
+          }
+          const cardObj = cleanCardsMap.get(Number(realHl.page_num));
+          if (cardObj && cardObj.bodyEl) {
+            cardObj.bodyEl.querySelectorAll(`mark.docx-hl[data-hl-id="${oldStr}"]`).forEach((el) => {
+              el.setAttribute('data-hl-id', newStr);
+            });
+          }
+        } else if (docxContent) {
+          docxContent.querySelectorAll(`mark.docx-hl[data-hl-id="${oldStr}"]`).forEach((el) => {
+            el.setAttribute('data-hl-id', newStr);
+          });
+        }
+      }
+
       function renderPdfPageHighlights(flashId = null, targetPage = null) {
         if (!currentDoc || currentDoc.file_type !== 'pdf') return;
         const slotsToUpdate = targetPage != null
@@ -6021,19 +6091,10 @@
           slot.hlLayerEl.innerHTML = '';
           const pageHls = highlightsList.filter((h) => Number(h.page_num) === Number(slot.pageNum));
           for (const hl of pageHls) {
-            const rects = _extractPageRectList(hl);
-            for (const r of rects) {
-              if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
-              const div = document.createElement('div');
-              const cEntry = getColorEntry(hl.color || 'yellow');
-              div.className = `hl-rect hl-${cEntry.clsKey}${flashId && Number(hl.id) === Number(flashId) ? ' hl-flash' : ''}`;
-              div.style.backgroundColor = cEntry.hlBg;
-              div.setAttribute('data-hl-id', String(hl.id));
-              div.style.left = `${(r.x * 100).toFixed(4)}%`;
-              div.style.top = `${(r.y * 100).toFixed(4)}%`;
-              div.style.width = `${(r.w * 100).toFixed(4)}%`;
-              div.style.height = `${(r.h * 100).toFixed(4)}%`;
-              slot.hlLayerEl.appendChild(div);
+            const shouldFlash = Boolean(flashId && Number(hl.id) === Number(flashId));
+            const els = createPdfHighlightDiv(hl, shouldFlash);
+            for (const el of els) {
+              slot.hlLayerEl.appendChild(el);
             }
           }
         }
@@ -6167,10 +6228,15 @@
       // Highlights Drawer & CRUD
       // ======================================================================
 
-      function updateHighlightsUI() {
+      function updateHighlightsUI(deferDrawerIfHidden = false) {
         const total = highlightsList.length;
         highlightsCountBadge.textContent = String(total);
         hlDrawerTotal.textContent = String(total);
+        if (deferDrawerIfHidden && highlightsDrawer && highlightsDrawer.classList.contains('hidden')) {
+          hlDrawerDirty = true;
+          return;
+        }
+        hlDrawerDirty = false;
         renderHighlightsDrawer();
       }
 
@@ -6218,6 +6284,145 @@
         hlDrawerList.innerHTML = html;
       }
 
+      async function resolveEffectiveHighlightId(hlId) {
+        const numId = Number(hlId);
+        if (!Number.isFinite(numId)) return null;
+        if (numId > 0) return numId;
+        const pending = pendingHighlightCommits.get(numId);
+        if (!pending) return null;
+        try {
+          const created = await pending;
+          return created && created.id > 0 ? Number(created.id) : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function createOptimisticHighlightEntry({ pageNum, color, selectedText, rectsObj }) {
+        if (!currentDoc) return null;
+        const tempId = --optimisticTempIdSeq;
+        const safePg = pageNum || 1;
+        const tempHl = {
+          id: tempId,
+          doc_id: currentDoc.id,
+          page_num: safePg,
+          color: color || 'yellow',
+          selected_text: selectedText,
+          rects: rectsObj,
+          rects_json: rectsObj,
+          note: '',
+          created_at: new Date().toISOString(),
+          _optimistic: true,
+        };
+        highlightsList.push(tempHl);
+        if (currentDoc.file_type === 'pdf') {
+          if (isPdfCleanModeActive()) {
+            applyCleanHighlights(safePg);
+          } else {
+            appendSinglePdfHighlightOverlay(tempHl, true);
+          }
+        } else {
+          applySingleDocxHighlightOverlay(tempHl);
+        }
+        updateHighlightsUI(true);
+        return tempHl;
+      }
+
+      function rollbackOptimisticHighlightEntry(tempId, docIdHint = null, pageNumHint = null) {
+        const numId = Number(tempId);
+        const existing = highlightsList.find((x) => Number(x.id) === numId);
+        const pg = existing ? existing.page_num : (pageNumHint || currentPage);
+        highlightsList = highlightsList.filter((x) => Number(x.id) !== numId);
+        if (currentDoc && (!docIdHint || Number(currentDoc.id) === Number(docIdHint))) {
+          if (currentDoc.file_type === 'pdf') {
+            if (isPdfCleanModeActive()) {
+              applyCleanHighlights(pg);
+            } else {
+              const slot = pageSlotsMap.get(Number(pg));
+              if (slot && slot.hlLayerEl) {
+                const els = slot.hlLayerEl.querySelectorAll(`[data-hl-id="${numId}"]`);
+                if (els.length > 0) els.forEach((el) => el.remove());
+                else renderPdfPageHighlights(null, pg);
+              }
+            }
+          } else {
+            applyDocxHighlights();
+          }
+          updateHighlightsUI(true);
+        }
+      }
+
+      async function persistOptimisticHighlightEntry(tempHl, docId) {
+        const tempId = Number(tempHl.id);
+        try {
+          const res = await fetch(`/api/reader/documents/${docId}/highlights`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              page_num: tempHl.page_num || 1,
+              color: tempHl.color || 'yellow',
+              selected_text: tempHl.selected_text,
+              rects_json: tempHl.rects_json !== undefined ? tempHl.rects_json : tempHl.rects,
+              note: '',
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+          }
+          const created = await res.json();
+          if (currentDoc && Number(currentDoc.id) === Number(docId)) {
+            const idx = highlightsList.findIndex((x) => Number(x.id) === tempId);
+            if (idx >= 0) {
+              highlightsList[idx] = created;
+            } else {
+              highlightsList.push(created);
+            }
+            swapHighlightOverlayId(tempId, created);
+            if (popoverState && popoverState.mode === 'highlight' && popoverState.hl && Number(popoverState.hl.id) === tempId) {
+              popoverState.hl = created;
+            }
+            if (highlightsDrawer && !highlightsDrawer.classList.contains('hidden')) {
+              renderHighlightsDrawer();
+            } else {
+              hlDrawerDirty = true;
+            }
+          }
+          return created;
+        } catch (err) {
+          rollbackOptimisticHighlightEntry(tempId, docId, tempHl.page_num);
+          throw err;
+        } finally {
+          pendingHighlightCommits.delete(tempId);
+        }
+      }
+
+      async function rollbackPersistedHighlight(hlId, docIdHint = null, pageNumHint = null) {
+        const numId = Number(hlId);
+        if (!Number.isFinite(numId) || numId <= 0) return;
+        const existing = highlightsList.find((x) => Number(x.id) === numId);
+        const pg = existing ? existing.page_num : (pageNumHint || currentPage);
+        highlightsList = highlightsList.filter((x) => Number(x.id) !== numId);
+        if (currentDoc && (!docIdHint || Number(currentDoc.id) === Number(docIdHint))) {
+          if (currentDoc.file_type === 'pdf') {
+            if (isPdfCleanModeActive()) {
+              applyCleanHighlights(pg);
+            } else {
+              const slot = pageSlotsMap.get(Number(pg));
+              if (slot && slot.hlLayerEl) {
+                const els = slot.hlLayerEl.querySelectorAll(`[data-hl-id="${numId}"]`);
+                if (els.length > 0) els.forEach((el) => el.remove());
+                else renderPdfPageHighlights(null, pg);
+              }
+            }
+          } else {
+            applyDocxHighlights();
+          }
+          updateHighlightsUI(true);
+        }
+        try { await fetch(`/api/reader/highlights/${numId}`, { method: 'DELETE' }); } catch (_) {}
+      }
+
       async function saveNewHighlight({ pageNum, color, selectedText, rectsObj }) {
         if (!currentDoc) return null;
         const res = await fetch(`/api/reader/documents/${currentDoc.id}/highlights`, {
@@ -6243,35 +6448,39 @@
         } else {
           applyDocxHighlights();
         }
-        updateHighlightsUI();
+        updateHighlightsUI(true);
         return created;
       }
 
       async function changeHighlightColor(hlId, newColor) {
-        const res = await fetch(`/api/reader/highlights/${hlId}`, {
+        const effId = await resolveEffectiveHighlightId(hlId);
+        if (!effId) return;
+        const res = await fetch(`/api/reader/highlights/${effId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ color: newColor }),
         });
         if (!res.ok) return;
         const updated = await res.json();
-        const idx = highlightsList.findIndex((x) => Number(x.id) === Number(hlId));
+        const idx = highlightsList.findIndex((x) => Number(x.id) === effId);
         if (idx >= 0) highlightsList[idx] = updated;
         if (currentDoc && currentDoc.file_type === 'pdf') {
-          renderPdfPageHighlights(hlId, updated.page_num);
+          renderPdfPageHighlights(effId, updated.page_num);
           if (isPdfCleanModeActive()) applyCleanHighlights(updated.page_num);
         } else {
           applyDocxHighlights();
         }
-        updateHighlightsUI();
-        if (popoverState && popoverState.mode === 'highlight' && Number(popoverState.hl.id) === Number(hlId)) {
+        updateHighlightsUI(true);
+        if (popoverState && popoverState.mode === 'highlight' && Number(popoverState.hl.id) === effId) {
           popoverState.hl = updated;
           renderPopover();
         }
       }
 
       async function updateHighlightNote(hlId, newNote) {
-        const res = await fetch(`/api/reader/highlights/${hlId}`, {
+        const effId = await resolveEffectiveHighlightId(hlId);
+        if (!effId) return null;
+        const res = await fetch(`/api/reader/highlights/${effId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ note: String(newNote || '').trim() }),
@@ -6281,10 +6490,10 @@
           throw new Error(err.detail || `HTTP ${res.status}`);
         }
         const updated = await res.json();
-        const idx = highlightsList.findIndex((x) => Number(x.id) === Number(hlId));
+        const idx = highlightsList.findIndex((x) => Number(x.id) === effId);
         if (idx >= 0) highlightsList[idx] = updated;
-        updateHighlightsUI();
-        if (popoverState && popoverState.mode === 'highlight' && Number(popoverState.hl.id) === Number(hlId)) {
+        updateHighlightsUI(true);
+        if (popoverState && popoverState.mode === 'highlight' && Number(popoverState.hl.id) === effId) {
           popoverState.hl = updated;
           renderPopover();
         }
@@ -6292,10 +6501,12 @@
       }
 
       async function removeHighlight(hlId) {
-        const targetHl = highlightsList.find((x) => Number(x.id) === Number(hlId));
-        const res = await fetch(`/api/reader/highlights/${hlId}`, { method: 'DELETE' });
+        const effId = await resolveEffectiveHighlightId(hlId);
+        if (!effId) return;
+        const targetHl = highlightsList.find((x) => Number(x.id) === effId);
+        const res = await fetch(`/api/reader/highlights/${effId}`, { method: 'DELETE' });
         if (!res.ok) return;
-        highlightsList = highlightsList.filter((x) => Number(x.id) !== Number(hlId));
+        highlightsList = highlightsList.filter((x) => Number(x.id) !== effId);
         if (currentDoc && currentDoc.file_type === 'pdf') {
           const pg = targetHl ? targetHl.page_num : currentPage;
           renderPdfPageHighlights(null, pg);
@@ -6303,8 +6514,8 @@
         } else {
           applyDocxHighlights();
         }
-        updateHighlightsUI();
-        if (popoverState && popoverState.mode === 'highlight' && Number(popoverState.hl.id) === Number(hlId)) {
+        updateHighlightsUI(true);
+        if (popoverState && popoverState.mode === 'highlight' && Number(popoverState.hl.id) === effId) {
           closePopover();
         }
         showToast('🗑 تم إزالة التظليل');
@@ -7696,6 +7907,10 @@
         if (willOpen && lesenDrawer && !lesenDrawer.classList.contains('hidden')) {
           lesenDrawer.classList.add('hidden');
           if (btnLesenCoach) btnLesenCoach.classList.remove('active');
+        }
+        if (willOpen && hlDrawerDirty) {
+          hlDrawerDirty = false;
+          renderHighlightsDrawer();
         }
       });
       btnCloseHighlights.addEventListener('click', () => {
@@ -9493,15 +9708,15 @@
             const text = clipBtn.getAttribute('data-clip-text') || '';
             const arabicMeaning = clipBtn.getAttribute('data-clip-ar') || '';
             if (!text) return;
-            clipBtn.disabled = true;
-            try {
-              await saveToCoachClips({ text, arabicMeaning, isSpecial });
-              showToast(isSpecial ? '★ تم الحفظ في «مميز جداً» والحافظة!' : '📋 تم الحفظ في الحافظة بنجاح!');
-            } catch (err) {
+            const prevHtml = clipBtn.innerHTML;
+            clipBtn.textContent = '✓';
+            setTimeout(() => {
+              if (clipBtn.isConnected) clipBtn.innerHTML = prevHtml;
+            }, 900);
+            showToast(isSpecial ? '★✓ تم الحفظ في «مميز جداً» والحافظة!' : '📋✓ تم الحفظ في الحافظة بنجاح!');
+            saveToCoachClips({ text, arabicMeaning, isSpecial }).catch((err) => {
               showToast(`⚠️ ${err.message}`, 4000);
-            } finally {
-              clipBtn.disabled = false;
-            }
+            });
             return;
           }
           const jmpBtn = e.target.closest('[data-jump-exam-key]');
@@ -9841,9 +10056,50 @@
         );
       }
 
+      function swapLesenDrawingOverlayId(analysisId, sectionKey, tempId, realId) {
+        if (!lesenResultsArea) return;
+        const secEl = lesenResultsArea.querySelector(`.lesen-drawable[data-lesen-analysis-id="${Number(analysisId)}"][data-lesen-section="${sectionKey}"]`);
+        if (!secEl) return;
+        secEl.querySelectorAll(`[data-draw-id="${String(tempId)}"]`).forEach((el) => {
+          el.setAttribute('data-draw-id', String(realId));
+        });
+      }
+
+      async function rollbackPersistedLesenDrawings(drawings) {
+        if (!Array.isArray(drawings) || drawings.length === 0) return;
+        const touched = new Map();
+        const idsToDelete = [];
+        for (const d of drawings) {
+          if (!d || d.id == null) continue;
+          const aid = Number(d.analysis_id);
+          const numId = Number(d.id);
+          if (numId > 0) idsToDelete.push(numId);
+          const cur = lesenDrawingsMap.get(aid) || [];
+          lesenDrawingsMap.set(aid, cur.filter((x) => Number(x.id) !== numId));
+          if (!touched.has(aid)) touched.set(aid, new Set());
+          touched.get(aid).add(String(d.section_key || ''));
+        }
+        for (const [aid, secs] of touched.entries()) {
+          for (const sec of secs) renderLesenDrawings(aid, sec);
+        }
+        if (idsToDelete.length > 0) {
+          await Promise.allSettled(idsToDelete.map((id) => fetch(`/api/reader/lesen-drawings/${id}`, { method: 'DELETE' })));
+        }
+      }
+
       async function eraseLesenDrawingById(drawingId, recordUndo = true) {
-        const numId = Number(drawingId);
-        if (!Number.isFinite(numId) || lesenErasingInFlightIds.has(numId)) return;
+        let numId = Number(drawingId);
+        if (!Number.isFinite(numId)) return;
+        if (numId < 0 && pendingLesenDrawingCommits.has(numId)) {
+          try {
+            const committed = await pendingLesenDrawingCommits.get(numId);
+            if (!committed || !committed.id) return;
+            numId = Number(committed.id);
+          } catch (_) {
+            return;
+          }
+        }
+        if (lesenErasingInFlightIds.has(numId)) return;
         let target = null;
         for (const list of lesenDrawingsMap.values()) {
           const found = list.find((x) => Number(x.id) === numId);
@@ -12642,6 +12898,7 @@
         const targetColor = String(color || 'yellow').trim().toLowerCase() || 'yellow';
         const skipIfAlreadyColor = Boolean(opts.skipIfAlreadyColor);
         const preserveMode = Boolean(opts.preserveMode);
+        const optimistic = Boolean(opts.optimistic);
 
         if (snap.mode === 'highlight') {
           if (!skipIfAlreadyColor && snap.hl && snap.hl.id) {
@@ -12666,8 +12923,102 @@
 
           if (targetSegments.length === 0) {
             snap.justLesenHighlighted = true;
+            snap.autoLesenYellowMatched = true;
             return { alreadyHighlighted: true };
           }
+
+          if (optimistic) {
+            const list = lesenDrawingsMap.get(aid) || [];
+            const tempDraws = targetSegments.map((seg) => {
+              const tempId = --optimisticTempIdSeq;
+              const entry = {
+                id: tempId,
+                doc_id: currentDoc ? Number(currentDoc.id) : 0,
+                analysis_id: aid,
+                section_key: secKey,
+                tool: 'highlighter',
+                color: targetColor,
+                stroke_width: seg.strokeWidth || 0.04,
+                opacity: 0.38,
+                points: seg.points,
+                _optimistic: true,
+              };
+              list.push(entry);
+              return entry;
+            });
+            lesenDrawingsMap.set(aid, list);
+            if (typeof renderLesenDrawings === 'function') {
+              renderLesenDrawings(aid, secKey);
+            }
+            snap.justLesenHighlighted = true;
+            snap.autoLesenYellowMatched = false;
+
+            const strokeTasks = tempDraws.map((tempEntry) => {
+              const payload = {
+                section_key: secKey,
+                tool: tempEntry.tool,
+                color: tempEntry.color,
+                stroke_width: tempEntry.stroke_width,
+                opacity: tempEntry.opacity,
+                points: tempEntry.points,
+              };
+              const p = (async () => {
+                try {
+                  const res = await fetch(`/api/reader/lesen-analyses/${aid}/drawings`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                  });
+                  const data = await res.json().catch(() => ({}));
+                  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+                  const cur = lesenDrawingsMap.get(aid) || [];
+                  const idx = cur.findIndex((x) => Number(x.id) === Number(tempEntry.id));
+                  if (idx >= 0) cur[idx] = data;
+                  else cur.push(data);
+                  lesenDrawingsMap.set(aid, cur);
+                  if (typeof swapLesenDrawingOverlayId === 'function') {
+                    swapLesenDrawingOverlayId(aid, secKey, tempEntry.id, data.id);
+                  }
+                  if (typeof lesenDrawUndoStack !== 'undefined' && Array.isArray(lesenDrawUndoStack)) {
+                    lesenDrawUndoStack.push({ action: 'create', drawing: data });
+                    if (lesenDrawUndoStack.length > 100) lesenDrawUndoStack.shift();
+                    if (typeof syncLesenDrawToolbarUI === 'function') syncLesenDrawToolbarUI();
+                  }
+                  return data;
+                } catch (err) {
+                  const cur = lesenDrawingsMap.get(aid) || [];
+                  lesenDrawingsMap.set(aid, cur.filter((x) => Number(x.id) !== Number(tempEntry.id)));
+                  if (typeof renderLesenDrawings === 'function') {
+                    renderLesenDrawings(aid, secKey);
+                  }
+                  throw err;
+                } finally {
+                  if (typeof pendingLesenDrawingCommits !== 'undefined') {
+                    pendingLesenDrawingCommits.delete(Number(tempEntry.id));
+                  }
+                }
+              })();
+              if (typeof pendingLesenDrawingCommits !== 'undefined') {
+                pendingLesenDrawingCommits.set(Number(tempEntry.id), p);
+              }
+              return p;
+            });
+
+            const settled = await Promise.allSettled(strokeTasks);
+            const createdLesenDrawings = settled
+              .filter((r) => r.status === 'fulfilled' && r.value)
+              .map((r) => r.value);
+            const firstErr = settled.find((r) => r.status === 'rejected');
+            if (firstErr) {
+              if (createdLesenDrawings.length > 0 && typeof rollbackPersistedLesenDrawings === 'function') {
+                await rollbackPersistedLesenDrawings(createdLesenDrawings);
+              }
+              snap.justLesenHighlighted = false;
+              throw firstErr.reason || new Error('تعذر حفظ التظليل داخل اللوحة');
+            }
+            return { created: true, createdLesenDrawings };
+          }
+
           for (const seg of targetSegments) {
             await commitLesenDrawingStroke(
               aid,
@@ -12728,6 +13079,45 @@
           snap.justHighlighted = true;
           snap.autoYellowMatched = true;
           return { alreadyHighlighted: true };
+        }
+
+        if (optimistic && typeof createOptimisticHighlightEntry === 'function' && typeof persistOptimisticHighlightEntry === 'function') {
+          const docId = Number(currentDoc.id);
+          const tempHl = createOptimisticHighlightEntry({
+            pageNum: targetPg,
+            color: targetColor,
+            selectedText: textVal,
+            rectsObj,
+          });
+          snap.autoCreatedHl = tempHl;
+          snap.justHighlighted = true;
+          snap.autoYellowMatched = false;
+
+          const commitPromise = persistOptimisticHighlightEntry(tempHl, docId);
+          pendingHighlightCommits.set(Number(tempHl.id), commitPromise);
+          try {
+            const created = await commitPromise;
+            if (created) {
+              snap.autoCreatedHl = created;
+              if (!preserveMode) {
+                snap.mode = 'highlight';
+                snap.hl = created;
+                if (snap.trData && !snap.trData.translation_ar) {
+                  snap.trData = {
+                    ...snap.trData,
+                    translation_ar: snap.trData.context_meaning_ar || snap.trData.meaning_ar || '',
+                  };
+                }
+              }
+            }
+            return { created, optimisticTempId: tempHl.id };
+          } catch (err) {
+            if (snap.autoCreatedHl && Number(snap.autoCreatedHl.id) === Number(tempHl.id)) {
+              snap.autoCreatedHl = null;
+              snap.justHighlighted = false;
+            }
+            throw err;
+          }
         }
 
         const created = await saveNewHighlight({
@@ -12858,11 +13248,44 @@
             : snap.mode === 'highlight'
               ? snap.hl.selected_text
               : (snap.text_de || snap.selectedText);
-          snap.clipBusy = true;
+          const clipKey = String(textVal || '').trim().toLowerCase();
+          const prevClipStatus = clipKey ? savedClipsStatusMap.get(clipKey) : null;
+          const targetDocId = currentDoc ? Number(currentDoc.id) : 0;
+
+          if (clipKey) {
+            savedClipsStatusMap.set(clipKey, {
+              saved: true,
+              isSpecial: Boolean(isSpecial || (prevClipStatus && prevClipStatus.isSpecial)),
+            });
+          }
+
+          // 1. Instant 0ms optimistic yellow highlight (runs synchronously before first await)
+          let hlPromise = Promise.resolve(null);
+          const shouldAutoYellow = !isSpecial && (snap.mode === 'word' || snap.mode === 'passage');
+          if (shouldAutoYellow) {
+            hlPromise = applyPopoverHighlight(snap, 'yellow', {
+              skipIfAlreadyColor: true,
+              preserveMode: true,
+              optimistic: true,
+            });
+          }
+
+          // 2. Immediate crisp visual confirmation + non-blocking popover close
+          try { window.getSelection().removeAllRanges(); } catch (_) {}
           activeSelection = snap;
-          popoverState = snap;
-          renderPopover();
-          try {
+          closePopover();
+          if (isSpecial) {
+            showToast('★✓ تم الحفظ في «مميز جداً» والحافظة!');
+          } else if (shouldAutoYellow && snap.sourceType === 'lesen_drawer' && snap.justLesenHighlighted && !snap.autoLesenYellowMatched) {
+            showToast('📋✓ تم الحفظ في الحافظة والتظليل بالأصفر!');
+          } else if (shouldAutoYellow && snap.justHighlighted && !snap.autoYellowMatched) {
+            showToast('📋✓ تم الحفظ في الحافظة والتظليل بالأصفر!');
+          } else {
+            showToast('📋✓ تم الحفظ في الحافظة بنجاح!');
+          }
+
+          // 3. Concurrent background persistence (clip-save + yellow highlight in parallel)
+          const clipPromise = (async () => {
             if (snap.trStatus === 'loading' && snap.trPromise) {
               await snap.trPromise;
             } else if ((!snap.trData || !(snap.trData.context_meaning_ar || snap.trData.translation_ar || snap.trData.meaning_ar)) && textVal) {
@@ -12872,43 +13295,40 @@
                 await fetchPassageTranslationForPopover(snap, textVal, snap.contextSentence || snap.context_de);
               }
             }
-            let arMeaning = '';
-            if (snap.trData) {
-              arMeaning = snap.trData.context_meaning_ar || snap.trData.translation_ar || snap.trData.meaning_ar || '';
-            }
-            await saveToCoachClips({
+            const arMeaning = snap.trData
+              ? (snap.trData.context_meaning_ar || snap.trData.translation_ar || snap.trData.meaning_ar || '')
+              : '';
+            return saveToCoachClips({
               text: textVal,
               arabicMeaning: arMeaning,
               isSpecial,
             });
-            let hlResult = null;
-            if (!isSpecial && (snap.mode === 'word' || snap.mode === 'passage')) {
-              try {
-                hlResult = await applyPopoverHighlight(snap, 'yellow', {
-                  skipIfAlreadyColor: true,
-                  preserveMode: true,
-                });
-              } catch (hlErr) {
-                showToast(`⚠️ تم الحفظ في الحافظة لكن تعذر التظليل: ${hlErr.message}`, 3500);
+          })();
+
+          Promise.allSettled([clipPromise, hlPromise]).then(async ([clipRes, hlRes]) => {
+            const clipFailed = clipRes.status === 'rejected';
+            const hlFailed = hlRes.status === 'rejected';
+            if (clipFailed) {
+              if (clipKey) {
+                if (prevClipStatus) savedClipsStatusMap.set(clipKey, prevClipStatus);
+                else savedClipsStatusMap.delete(clipKey);
               }
+              if (hlRes.status === 'fulfilled' && hlRes.value) {
+                if (hlRes.value.created && hlRes.value.created.id && typeof rollbackPersistedHighlight === 'function') {
+                  await rollbackPersistedHighlight(hlRes.value.created.id, targetDocId, hlRes.value.created.page_num);
+                } else if (Array.isArray(hlRes.value.createdLesenDrawings) && hlRes.value.createdLesenDrawings.length > 0 && typeof rollbackPersistedLesenDrawings === 'function') {
+                  await rollbackPersistedLesenDrawings(hlRes.value.createdLesenDrawings);
+                }
+              }
+              const errMsg = (clipRes.reason && clipRes.reason.message) || 'تعذر الحفظ في الحافظة';
+              showToast(`⚠️ ${errMsg}`, 4000);
+              return;
             }
-            if (hlResult && (hlResult.created || hlResult.alreadyHighlighted)) {
-              try { window.getSelection().removeAllRanges(); } catch (_) {}
+            if (hlFailed) {
+              const hlMsg = (hlRes.reason && hlRes.reason.message) || 'تعذر التظليل';
+              showToast(`⚠️ تم الحفظ في الحافظة لكن تعذر التظليل: ${hlMsg}`, 3500);
             }
-            activeSelection = snap;
-            if (isSpecial) {
-              showToast('★ تم الحفظ في «مميز جداً» والحافظة!');
-            } else if (hlResult && hlResult.created) {
-              showToast('📋 تم الحفظ في الحافظة والتظليل بالأصفر!');
-            } else {
-              showToast('📋 تم الحفظ في الحافظة بنجاح!');
-            }
-          } catch (err) {
-            showToast(`⚠️ ${err.message}`, 4000);
-          } finally {
-            snap.clipBusy = false;
-            if (popoverState === snap) renderPopover();
-          }
+          });
         }
       });
 

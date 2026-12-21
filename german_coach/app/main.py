@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 logger = logging.getLogger(__name__)
 from typing import Any, Dict, List, Optional
-from fastapi import FastAPI, File, Form, HTTPException, Path, Query, UploadFile, status
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Path, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
@@ -820,8 +820,8 @@ async def get_clips_endpoint():
 
 
 @app.post("/api/clips", tags=["Clips"])
-async def create_clip_endpoint(payload: ClipCreateRequest):
-    """Saves or updates a smart clip by text, automatically fetching AI Arabic translation, usage_meta, and context if missing."""
+async def create_clip_endpoint(payload: ClipCreateRequest, background_tasks: BackgroundTasks):
+    """Saves or updates a smart clip directly to SQLite (< 20ms when arabic_meaning is supplied), avoiding blocking AI calls."""
     clean_text = payload.text.strip()
     arabic_meaning = (payload.arabic_meaning or "").strip()
     grammar_explanation = (payload.grammar_explanation or "").strip()
@@ -830,9 +830,8 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
     usage_meta = normalize_usage_meta(payload.usage_meta, clean_text) if payload.usage_meta else None
     preposition_meta = normalize_preposition_meta(payload.preposition_meta, clean_text) if payload.preposition_meta else None
 
-    # If Arabic translation is missing, auto-fetch via AI (or word cache for single words)
+    # If Arabic translation is missing, auto-fetch from SQLite cache first, then Gemini explain_clip if still empty
     if not arabic_meaning:
-        # 1. Quick check in word meanings cache if it's a single word
         if " " not in clean_text:
             cached = get_cached_word(clean_text)
             if cached and cached.get("arabic_meaning"):
@@ -840,7 +839,6 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
                 if not examples and cached.get("examples"):
                     examples = cached["examples"]
 
-        # 2. Call Gemini AI via explain_clip if still no translation
         if not arabic_meaning:
             try:
                 analysis = await asyncio.to_thread(explain_clip, clean_text)
@@ -859,34 +857,9 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
             except Exception as e:
                 logger.warning(f"Auto-translate clip failed for '{clean_text}': {e}")
 
-    # Ensure usage_meta is populated when creating/saving a clip
-    if not usage_meta:
-        try:
-            usage_map = await asyncio.to_thread(analyze_usage_batch, [clean_text])
-            usage_meta = usage_map.get(clean_text)
-        except Exception:
-            usage_meta = None
-
-    # Ensure preposition_meta is populated when creating/saving a clip
+    # Fast zero-network in-memory known-preposition lookup when preposition_meta is missing
     if not preposition_meta:
-        try:
-            prep_map = await asyncio.to_thread(analyze_prepositions_batch, [clean_text])
-            preposition_meta = prep_map.get(clean_text)
-        except Exception:
-            preposition_meta = None
-
-    synonym_meta = None
-    if synonyms:
-        try:
-            u_q = usage_meta.get("quick_example", "") if isinstance(usage_meta, dict) else ""
-            u_pos = usage_meta.get("headword_pos", "") if isinstance(usage_meta, dict) else ""
-            syn_map = await asyncio.to_thread(
-                analyze_synonyms_batch,
-                [{"id": 1, "text": clean_text, "arabic_meaning": arabic_meaning, "headword_pos": u_pos, "quick_example": u_q, "synonyms": synonyms}],
-            )
-            synonym_meta = syn_map.get(1)
-        except Exception:
-            synonym_meta = None
+        preposition_meta = lookup_known_preposition(clean_text)
 
     saved = save_clip(
         text=clean_text,
@@ -895,14 +868,14 @@ async def create_clip_endpoint(payload: ClipCreateRequest):
         grammar_explanation=grammar_explanation,
         examples=examples,
         synonyms=synonyms,
-        synonym_meta=synonym_meta,
+        synonym_meta=None,
         is_open=payload.is_open,
         is_special=payload.is_special,
         usage_meta=usage_meta,
         preposition_meta=preposition_meta,
     )
     if saved and saved.get("is_special"):
-        await asyncio.to_thread(_sync_vocab_special_sync, saved["text"], True)
+        background_tasks.add_task(_sync_vocab_special_sync, saved["text"], True)
     return saved
 
 

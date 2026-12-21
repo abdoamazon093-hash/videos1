@@ -2960,3 +2960,401 @@ async function commitLesenDrawingStroke(aid, payload) {{
     assert "Groq" in passage_html
     assert "pop-provider-tag" not in passage_html
 
+
+def test_reader_optimistic_clip_save_and_instant_yellow_highlight(tmp_path, monkeypatch):
+    """
+    Verifies clicking 📋 حافظة in reader.html:
+    1) Paints the yellow highlight overlay optimistically at 0ms BEFORE network await.
+    2) Closes popover immediately without clipBusy freeze.
+    3) Fires clip-save POST and highlight POST concurrently via Promise.allSettled.
+    4) Replaces temp highlight ID with real SQLite ID in-place (DOM + highlightsList).
+    5) Guards against duplicate yellow highlights and rolls back cleanly on failure.
+    6) Applies the same concurrent 0ms optimistic pattern in the Lesen side drawer.
+    """
+    import json
+    import re
+    import subprocess
+    from fastapi.testclient import TestClient
+    from app import config as app_config
+    from app.db import init_db
+    from app.main import app
+
+    monkeypatch.setattr(app_config, "DB_PATH", tmp_path / "reader_optimistic_test.db")
+    init_db()
+
+    c = TestClient(app)
+    html = c.get("/reader/").text
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert len(scripts) >= 1
+    main_script = scripts[-1]
+
+    for i, s in enumerate(scripts):
+        chk = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert chk.returncode == 0, f"reader.html script #{i} syntax error:\n{chk.stderr}"
+
+    save_clips_start = main_script.index("async function saveToCoachClips(")
+    save_clips_end = main_script.index("// PDF.js Lazy Loader", save_clips_start)
+    save_clips_js = main_script[save_clips_start:save_clips_end]
+
+    extract_start = main_script.index("function _extractPageRectList(")
+    extract_end = main_script.index("function matchOcrPageRectsForPhrase(")
+    extract_js = main_script[extract_start:extract_end]
+
+    render_hl_start = main_script.index("function createPdfHighlightDiv(")
+    render_hl_end = main_script.index("function mergeLineRects(")
+    render_hl_js = main_script[render_hl_start:render_hl_end]
+
+    crud_start = main_script.index("function updateHighlightsUI(")
+    crud_end = main_script.index("async function jumpToHighlight(")
+    crud_js = main_script[crud_start:crud_end]
+
+    pop_start = main_script.index("function closePopover(")
+    pop_end = main_script.index("function positionPopover(")
+    close_pop_js = main_script[pop_start:pop_end]
+
+    match_start = main_script.index("function normalizeHighlightMatchText(")
+    match_end = main_script.index("function fetchWordTranslationForPopover(")
+    match_js = main_script[match_start:match_end]
+
+    apply_start = main_script.index("async function applyPopoverHighlight(")
+    apply_end = main_script.index("// Dismiss Popover on outside click", apply_start)
+    apply_and_click_js = main_script[apply_start:apply_end]
+
+    rollback_lesen_start = main_script.index("function swapLesenDrawingOverlayId(")
+    rollback_lesen_end = main_script.index("async function eraseLesenDrawingById(", rollback_lesen_start)
+    rollback_lesen_js = main_script[rollback_lesen_start:rollback_lesen_end]
+
+    node_test = f"""
+const READER_COLORS = [
+  {{ key: 'yellow', hex: '#fde047', hlBg: 'rgba(254, 240, 138, 0.72)', border: '#eab308', clsKey: 'yellow', label: 'أصفر' }},
+];
+function getColorEntry(k) {{
+  return READER_COLORS.find((x) => x.key === k) || {{ key: k || 'yellow', clsKey: k || 'yellow', hex: '#fde047', hlBg: 'rgba(254, 240, 138, 0.72)', border: '#eab308' }};
+}}
+function escHtml(s) {{ return String(s == null ? '' : s); }}
+function isPdfCleanModeActive() {{ return false; }}
+function applyCleanHighlights() {{}}
+function applyDocxHighlights() {{}}
+function computeWordRectsObj() {{ return []; }}
+function positionPopover() {{}}
+function renderPopover() {{}}
+function speakGermanText() {{}}
+function fetchWordTranslationForPopover() {{ return Promise.resolve(null); }}
+function fetchPassageTranslationForPopover() {{ return Promise.resolve(null); }}
+function syncLesenDrawToolbarUI() {{}}
+
+const toasts = [];
+function showToast(msg) {{ toasts.push(String(msg)); }}
+
+const makeClassList = (initial = []) => {{
+  const set = new Set(initial);
+  return {{
+    add: (c) => set.add(c),
+    remove: (c) => set.delete(c),
+    contains: (c) => set.has(c),
+    toggle: (c, f) => {{
+      if (f === undefined) {{ if (set.has(c)) set.delete(c); else set.add(c); }}
+      else if (f) set.add(c); else set.delete(c);
+    }},
+  }};
+}};
+
+const makeDomEl = () => {{
+  const attrs = new Map();
+  const el = {{
+    style: {{}},
+    className: '',
+    children: [],
+    classList: makeClassList(),
+    setAttribute: (k, v) => attrs.set(String(k), String(v)),
+    getAttribute: (k) => attrs.has(String(k)) ? attrs.get(String(k)) : null,
+    appendChild: (ch) => {{ el.children.push(ch); return ch; }},
+    remove: () => {{
+      if (el._parent) el._parent.children = el._parent.children.filter((x) => x !== el);
+    }},
+    querySelectorAll: (sel) => {{
+      const m = sel.match(/\\[data-hl-id="([^"]+)"\\]/);
+      if (!m) return [];
+      const target = m[1];
+      return el.children.filter((ch) => ch.getAttribute('data-hl-id') === target);
+    }},
+  }};
+  const origAppend = el.appendChild;
+  el.appendChild = (ch) => {{ ch._parent = el; return origAppend(ch); }};
+  return el;
+}};
+
+const document = {{
+  createElement: () => makeDomEl(),
+  querySelectorAll: () => [],
+}};
+const window = {{
+  location: {{ origin: 'http://127.0.0.1:8095' }},
+  parent: null,
+  getSelection: () => ({{ removeAllRanges: () => {{}} }}),
+}};
+const localStorage = {{ setItem: () => {{}} }};
+
+const page2HlLayer = makeDomEl();
+const page3HlLayer = makeDomEl();
+let page3Reads = 0;
+Object.defineProperty(page3HlLayer, 'innerHTML', {{
+  get: () => '',
+  set: () => {{ page3Reads += 1; }},
+}});
+const pageSlotsMap = new Map([
+  [2, {{ pageNum: 2, state: 'rendered', hlLayerEl: page2HlLayer }}],
+  [3, {{ pageNum: 3, state: 'rendered', hlLayerEl: page3HlLayer }}],
+]);
+const cleanCardsMap = new Map();
+const docxContent = null;
+const highlightsDrawer = {{ classList: makeClassList(['hidden']) }};
+const highlightsCountBadge = {{ textContent: '0' }};
+const hlDrawerTotal = {{ textContent: '0' }};
+const hlDrawerList = {{ innerHTML: '' }};
+let hlFilterColor = 'all';
+
+const lesenRenderCalls = [];
+function renderLesenDrawings(aid, sec) {{
+  lesenRenderCalls.push({{ aid, sec, count: (lesenDrawingsMap.get(aid) || []).length }});
+}}
+let lesenDrawUndoStack = [];
+const lesenResultsArea = null;
+
+const readerPopover = {{
+  innerHTML: '',
+  classList: makeClassList(['hidden']),
+  listeners: {{}},
+  addEventListener: (ev, fn) => {{ readerPopover.listeners[ev] = fn; }},
+  querySelector: () => null,
+}};
+
+let currentDoc = {{ id: 1, title: 'TestBuch', file_type: 'pdf' }};
+let currentPage = 2;
+let portalZoomScale = 1.0;
+let activeSelection = null;
+let popoverState = null;
+let highlightsList = [];
+let hlDrawerDirty = false;
+let optimisticTempIdSeq = 0;
+const pendingHighlightCommits = new Map();
+const pendingLesenDrawingCommits = new Map();
+const savedClipsStatusMap = new Map();
+const lesenDrawingsMap = new Map();
+let activeLesenAnalysis = {{ id: 7 }};
+
+const fetchCalls = [];
+const deferredQueue = [];
+function fetch(url, opts = {{}}) {{
+  const rec = {{ url, method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : null }};
+  fetchCalls.push(rec);
+  let resolveFn, rejectFn;
+  const promise = new Promise((res, rej) => {{ resolveFn = res; rejectFn = rej; }});
+  deferredQueue.push({{ rec, resolveFn, rejectFn }});
+  return promise;
+}}
+
+{save_clips_js}
+{extract_js}
+{render_hl_js}
+{crud_js}
+{close_pop_js}
+{match_js}
+{rollback_lesen_js}
+{apply_and_click_js}
+
+function makeClickEvent(clipVal = '0') {{
+  const btn = {{
+    getAttribute: (k) => (k === 'data-pop-clip' ? clipVal : null),
+  }};
+  return {{
+    stopPropagation: () => {{}},
+    target: {{ closest: (sel) => (sel === '[data-pop-clip]' ? btn : null) }},
+  }};
+}}
+
+(async () => {{
+  // Case 1: Instant 0ms yellow highlight + concurrent POSTs
+  const snap1 = {{
+    mode: 'word',
+    sourceType: 'document',
+    word: 'Verantwortung',
+    pageNum: 2,
+    rectsObj: [{{ x: 0.12, y: 0.30, w: 0.15, h: 0.025 }}],
+    trStatus: 'done',
+    trData: {{ context_meaning_ar: 'المسؤولية' }},
+  }};
+  activeSelection = snap1;
+  popoverState = snap1;
+  readerPopover.classList.remove('hidden');
+
+  // Trigger click WITHOUT awaiting network!
+  readerPopover.listeners.click(makeClickEvent('0'));
+
+  const immediateHighlightsLen = highlightsList.length;
+  const immediateHlColor = highlightsList[0] && highlightsList[0].color;
+  const immediateHlTempId = highlightsList[0] && highlightsList[0].id;
+  const immediatePage2DomCount = page2HlLayer.children.length;
+  const immediatePage2DomId = page2HlLayer.children[0] && page2HlLayer.children[0].getAttribute('data-hl-id');
+  const immediatePopoverClosed = popoverState === null && readerPopover.classList.contains('hidden');
+  const immediateInFlightUrls = fetchCalls.map((x) => `${{x.method}}:${{x.url}}`);
+
+  // Resolve both concurrent requests (highlight first, clip second)
+  const hlDeferred = deferredQueue.find((d) => d.rec.url.includes('/highlights'));
+  const clipDeferred = deferredQueue.find((d) => d.rec.url === '/api/clips');
+  hlDeferred.resolveFn({{
+    ok: true,
+    status: 200,
+    json: async () => ({{
+      id: 888,
+      doc_id: 1,
+      page_num: 2,
+      color: 'yellow',
+      selected_text: 'Verantwortung',
+      rects: [{{ x: 0.12, y: 0.30, w: 0.15, h: 0.025 }}],
+    }}),
+  }});
+  clipDeferred.resolveFn({{
+    ok: true,
+    status: 200,
+    json: async () => ({{ id: 501, text: 'Verantwortung', is_special: false }}),
+  }});
+  await new Promise((r) => setTimeout(r, 15));
+
+  const postCommitHlId = highlightsList[0] && highlightsList[0].id;
+  const postCommitDomId = page2HlLayer.children[0] && page2HlLayer.children[0].getAttribute('data-hl-id');
+
+  // Case 2: Duplicate yellow guard (same page & rect) -> NO new highlight POST
+  deferredQueue.length = 0;
+  fetchCalls.length = 0;
+  const snapDup = {{
+    mode: 'word',
+    sourceType: 'document',
+    word: 'Verantwortung',
+    pageNum: 2,
+    rectsObj: [{{ x: 0.12, y: 0.30, w: 0.15, h: 0.025 }}],
+    trStatus: 'done',
+    trData: {{ context_meaning_ar: 'المسؤولية' }},
+  }};
+  activeSelection = snapDup;
+  popoverState = snapDup;
+  readerPopover.listeners.click(makeClickEvent('0'));
+  const dupUrls = fetchCalls.map((x) => x.url);
+  deferredQueue[0].resolveFn({{ ok: true, status: 200, json: async () => ({{ id: 501, text: 'Verantwortung', is_special: false }}) }});
+  await new Promise((r) => setTimeout(r, 15));
+
+  // Case 3: Highlight POST fails -> rolls back optimistic temp highlight cleanly
+  deferredQueue.length = 0;
+  fetchCalls.length = 0;
+  const snapFail = {{
+    mode: 'word',
+    sourceType: 'document',
+    word: 'Gefahr',
+    pageNum: 2,
+    rectsObj: [{{ x: 0.40, y: 0.60, w: 0.10, h: 0.02 }}],
+    trStatus: 'done',
+    trData: {{ context_meaning_ar: 'خطر' }},
+  }};
+  activeSelection = snapFail;
+  popoverState = snapFail;
+  readerPopover.listeners.click(makeClickEvent('0'));
+  const failBeforeDomCount = page2HlLayer.children.length;
+  deferredQueue.find((d) => d.rec.url.includes('/highlights')).resolveFn({{
+    ok: false,
+    status: 500,
+    json: async () => ({{ detail: 'خطأ تجريبي' }}),
+  }});
+  deferredQueue.find((d) => d.rec.url === '/api/clips').resolveFn({{
+    ok: true,
+    status: 200,
+    json: async () => ({{ id: 502, text: 'Gefahr', is_special: false }}),
+  }});
+  await new Promise((r) => setTimeout(r, 15));
+  const failAfterHighlightsLen = highlightsList.length;
+  const failAfterDomCount = page2HlLayer.children.length;
+
+  // Case 4: Lesen side drawer concurrent 0ms optimistic yellow strokes
+  deferredQueue.length = 0;
+  fetchCalls.length = 0;
+  const snapLesen = {{
+    mode: 'passage',
+    sourceType: 'lesen_drawer',
+    lesenAnalysisId: 7,
+    lesenSectionKey: 'q_12',
+    lesenDrawSegments: [
+      {{ points: [[0.10, 0.20], [0.40, 0.20]], strokeWidth: 0.04 }},
+      {{ points: [[0.10, 0.26], [0.35, 0.26]], strokeWidth: 0.04 }},
+    ],
+    selectedText: 'keinesfalls akzeptabel',
+    trStatus: 'done',
+    trData: {{ translation_ar: 'غير مقبول إطلاقاً' }},
+  }};
+  activeSelection = snapLesen;
+  popoverState = snapLesen;
+  readerPopover.listeners.click(makeClickEvent('0'));
+  const lesenImmediateCount = (lesenDrawingsMap.get(7) || []).length;
+  const lesenImmediateUrls = fetchCalls.map((x) => x.url);
+  let drawSeq = 900;
+  for (const d of deferredQueue) {{
+    if (d.rec.url.includes('/drawings')) {{
+      const realId = ++drawSeq;
+      d.resolveFn({{ ok: true, status: 200, json: async () => ({{ id: realId, analysis_id: 7, section_key: 'q_12', ...d.rec.body }}) }});
+    }} else {{
+      d.resolveFn({{ ok: true, status: 200, json: async () => ({{ id: 503, text: 'keinesfalls akzeptabel', is_special: false }}) }});
+    }}
+  }}
+  await new Promise((r) => setTimeout(r, 15));
+  const lesenFinalIds = (lesenDrawingsMap.get(7) || []).map((x) => x.id);
+
+  console.log(JSON.stringify({{
+    immediateHighlightsLen,
+    immediateHlColor,
+    immediateHlTempId,
+    immediatePage2DomCount,
+    immediatePage2DomId,
+    immediatePopoverClosed,
+    immediateInFlightUrls,
+    page3Untouched: page3Reads === 0,
+    postCommitHlId,
+    postCommitDomId,
+    dupUrls,
+    failBeforeDomCount,
+    failAfterHighlightsLen,
+    failAfterDomCount,
+    lesenImmediateCount,
+    lesenImmediateUrls,
+    lesenFinalIds,
+    toasts,
+  }}));
+}})();
+"""
+    run = subprocess.run(["node", "-"], input=node_test, text=True, capture_output=True)
+    assert run.returncode == 0, f"Optimistic Node test error:\n{run.stderr}"
+    out = json.loads(run.stdout)
+
+    assert out["immediateHighlightsLen"] == 1
+    assert out["immediateHlColor"] == "yellow"
+    assert out["immediateHlTempId"] < 0
+    assert out["immediatePage2DomCount"] == 1
+    assert out["immediatePage2DomId"] == str(out["immediateHlTempId"])
+    assert out["immediatePopoverClosed"] is True
+    assert set(out["immediateInFlightUrls"]) == {
+        "POST:/api/reader/documents/1/highlights",
+        "POST:/api/clips",
+    }
+    assert out["page3Untouched"] is True
+    assert out["postCommitHlId"] == 888
+    assert out["postCommitDomId"] == "888"
+
+    assert out["dupUrls"] == ["/api/clips"]
+    assert out["failBeforeDomCount"] == 2
+    assert out["failAfterHighlightsLen"] == 1
+    assert out["failAfterDomCount"] == 1
+
+    assert out["lesenImmediateCount"] == 2
+    assert out["lesenImmediateUrls"].count("/api/reader/lesen-analyses/7/drawings") == 2
+    assert "/api/clips" in out["lesenImmediateUrls"]
+    assert out["lesenFinalIds"] == [901, 902]
+    assert any("تعذر التظليل" in t for t in out["toasts"])
+
+

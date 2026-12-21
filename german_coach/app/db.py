@@ -1,10 +1,15 @@
 import hashlib
 import json
+import re
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from app.config import DB_PATH
+
+_WAL_INIT_LOCK = threading.Lock()
+_WAL_INITIALIZED_KEYS: set[tuple[str, int]] = set()
 
 
 def get_db_path() -> Path:
@@ -19,7 +24,15 @@ def get_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(str(db_file), timeout=20.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
+    try:
+        st = db_file.stat()
+        wal_key = (str(db_file.resolve()), int(getattr(st, "st_ino", 0)))
+    except OSError:
+        wal_key = (str(db_file), 0)
+    if wal_key not in _WAL_INITIALIZED_KEYS:
+        conn.execute("PRAGMA journal_mode = WAL")
+        with _WAL_INIT_LOCK:
+            _WAL_INITIALIZED_KEYS.add(wal_key)
     conn.execute("PRAGMA synchronous = NORMAL")
     conn.execute("PRAGMA busy_timeout = 5000")
     return conn
@@ -959,33 +972,51 @@ def _parse_usage_meta_json(raw: Any) -> Optional[Dict[str, Any]]:
         return None
 
 
+_RE_PREP_TIP_AR_DE = re.compile(r"([\u0600-\u06FF])([A-Za-zÄÖÜäöüß])")
+_RE_PREP_TIP_DE_AR = re.compile(r"([A-Za-zÄÖÜäöüß])([\u0600-\u06FF])")
+_RE_PREP_TIP_SPRUCH = re.compile(r"\bspruch\s+haben\b", re.IGNORECASE)
+_CLIP_VALIDATORS_CACHE: Optional[tuple] = None
+
+
+def _get_clip_validators():
+    global _CLIP_VALIDATORS_CACHE
+    if _CLIP_VALIDATORS_CACHE is None:
+        from app.gemini_service import is_usage_meta_valid_v6
+        from app.preposition_service import is_preposition_meta_valid_v3
+        from app.synonym_service import is_synonym_meta_valid
+        _CLIP_VALIDATORS_CACHE = (
+            is_usage_meta_valid_v6,
+            is_preposition_meta_valid_v3,
+            is_synonym_meta_valid,
+        )
+    return _CLIP_VALIDATORS_CACHE
+
+
 def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
     """Maps a SQLite clip row into its API dictionary representation."""
-    usage_meta = _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in r.keys() else "")
-    if isinstance(usage_meta, dict):
-        valid_fn = __import__("app.gemini_service", fromlist=["is_usage_meta_valid_v6"]).is_usage_meta_valid_v6
-        if not valid_fn(usage_meta, r["text"]):
-            usage_meta = None
-    prep_meta = _parse_usage_meta_json(r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else "")
-    if prep_meta and __import__("app.preposition_service", fromlist=["is_preposition_meta_valid_v3"]).is_preposition_meta_valid_v3(prep_meta):
+    is_usage_meta_valid_v6, is_preposition_meta_valid_v3, is_synonym_meta_valid = _get_clip_validators()
+    row_keys = r.keys()
+    usage_meta = _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in row_keys else "")
+    if isinstance(usage_meta, dict) and not is_usage_meta_valid_v6(usage_meta, r["text"]):
+        usage_meta = None
+    prep_meta = _parse_usage_meta_json(r["preposition_meta_json"] if "preposition_meta_json" in row_keys else "")
+    if prep_meta and is_preposition_meta_valid_v3(prep_meta):
         if prep_meta.get("pattern_tip_ar"):
-            import re as _re_tip
-            tip = _re_tip.sub(r"([\u0600-\u06FF])([A-Za-zÄÖÜäöüß])", r"\1 \2", str(prep_meta["pattern_tip_ar"]))
-            tip = _re_tip.sub(r"([A-Za-zÄÖÜäöüß])([\u0600-\u06FF])", r"\1 \2", tip)
-            prep_meta["pattern_tip_ar"] = _re_tip.sub(r"\bspruch\s+haben\b", "Anspruch haben", tip, flags=_re_tip.IGNORECASE)
+            tip = _RE_PREP_TIP_AR_DE.sub(r"\1 \2", str(prep_meta["pattern_tip_ar"]))
+            tip = _RE_PREP_TIP_DE_AR.sub(r"\1 \2", tip)
+            prep_meta["pattern_tip_ar"] = _RE_PREP_TIP_SPRUCH.sub("Anspruch haben", tip)
     else:
         prep_meta = None
     synonyms_list = json.loads(r["synonyms_json"] or "[]")
     synonym_meta = None
-    raw_syn_str = r["synonym_meta_json"] if "synonym_meta_json" in r.keys() else ""
+    raw_syn_str = r["synonym_meta_json"] if "synonym_meta_json" in row_keys else ""
     if raw_syn_str:
         try:
             raw_syn_meta = raw_syn_str if isinstance(raw_syn_str, list) else json.loads(raw_syn_str)
             if isinstance(raw_syn_meta, list) and synonyms_list:
-                valid_syn_fn = __import__("app.synonym_service", fromlist=["is_synonym_meta_valid"]).is_synonym_meta_valid
                 u_q = usage_meta.get("quick_example", "") if isinstance(usage_meta, dict) else ""
                 u_pos = usage_meta.get("headword_pos", "") if isinstance(usage_meta, dict) else ""
-                if valid_syn_fn(raw_syn_meta, synonyms_list, headword=r["text"], headword_pos=u_pos, quick_example=u_q):
+                if is_synonym_meta_valid(raw_syn_meta, synonyms_list, headword=r["text"], headword_pos=u_pos, quick_example=u_q):
                     synonym_meta = raw_syn_meta
         except Exception:
             synonym_meta = None
@@ -1002,7 +1033,7 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         "is_special": bool(r["is_special"]),
         "usage_meta": usage_meta,
         "preposition_meta": prep_meta,
-        "deep_explain": _parse_usage_meta_json(r["deep_explain_json"] if "deep_explain_json" in r.keys() else ""),
+        "deep_explain": _parse_usage_meta_json(r["deep_explain_json"] if "deep_explain_json" in row_keys else ""),
         "created_at": r["created_at"],
         "updated_at": r["updated_at"],
     }
@@ -1142,12 +1173,27 @@ def save_clip(
                     now_iso,
                 ),
             )
-            # Fetch the upserted row
-            cursor.execute("SELECT id FROM clips WHERE text = ? COLLATE NOCASE", (db_text,))
+            # Fetch the upserted row on the same connection
+            cursor.execute(
+                """
+                SELECT id, text, arabic_meaning, label, grammar_explanation,
+                       examples_json, synonyms_json,
+                       COALESCE(synonym_meta_json, '') AS synonym_meta_json,
+                       is_open,
+                       COALESCE(is_special, 0) AS is_special,
+                       COALESCE(usage_meta_json, '') AS usage_meta_json,
+                       COALESCE(preposition_meta_json, '') AS preposition_meta_json,
+                       COALESCE(deep_explain_json, '') AS deep_explain_json,
+                       created_at, updated_at
+                FROM clips
+                WHERE text = ? COLLATE NOCASE
+                """,
+                (db_text,),
+            )
             row = cursor.fetchone()
             clip_id = row["id"] if row else cursor.lastrowid
 
-        result = get_clip_by_id(clip_id) or {
+        result = (_clip_row_to_dict(row) if row else None) or {
             "id": clip_id,
             "text": clean_text,
             "arabic_meaning": arabic_meaning or "",

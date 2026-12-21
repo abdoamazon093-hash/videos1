@@ -1,24 +1,43 @@
 import hashlib
 import sqlite3
 import logging
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Generator
-from app.config import DB_PATH
+from app import config as app_config
 
 logger = logging.getLogger(__name__)
 
+_SP_DB_LOCK = threading.Lock()
+_SP_WAL_INITIALIZED_KEYS: set[tuple[str, int]] = set()
+_SP_READER_TABLES_KEYS: set[tuple[str, int]] = set()
+
 
 def get_db_path() -> Path:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    return DB_PATH
+    db_path = Path(app_config.DB_PATH)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    return db_path
+
+
+def _db_file_cache_key(db_path: Path) -> tuple[str, int]:
+    try:
+        st = db_path.stat()
+        return (str(db_path.resolve()), int(getattr(st, "st_ino", 0)))
+    except OSError:
+        return (str(db_path), 0)
 
 
 def get_connection() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(get_db_path()), timeout=20.0)
+    db_path = get_db_path()
+    conn = sqlite3.connect(str(db_path), timeout=20.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
+    wal_key = _db_file_cache_key(db_path)
+    if wal_key not in _SP_WAL_INITIALIZED_KEYS:
+        conn.execute("PRAGMA journal_mode = WAL")
+        with _SP_DB_LOCK:
+            _SP_WAL_INITIALIZED_KEYS.add(wal_key)
     conn.execute("PRAGMA synchronous = NORMAL")
     conn.execute("PRAGMA busy_timeout = 5000")
     return conn
@@ -614,6 +633,16 @@ def _ensure_playlist_jobs_tables(conn: sqlite3.Connection) -> None:
 
 
 def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
+    db_path = get_db_path()
+    cache_key = _db_file_cache_key(db_path)
+    if cache_key in _SP_READER_TABLES_KEYS and cache_key[1] != 0:
+        return
+    if cache_key in _SP_READER_TABLES_KEYS:
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reader_lesen_card_notes'"
+        ).fetchone()
+        if exists:
+            return
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS reader_documents (
@@ -813,6 +842,8 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_reader_lesen_card_notes_lookup ON reader_lesen_card_notes(doc_id, analysis_id, q_num)"
     )
+    with _SP_DB_LOCK:
+        _SP_READER_TABLES_KEYS.add(_db_file_cache_key(get_db_path()))
 
 
 if __name__ == "__main__":

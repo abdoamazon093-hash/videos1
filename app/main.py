@@ -37,6 +37,7 @@ EN_VOCAB_URL = os.getenv("EN_VOCAB_URL", "http://127.0.0.1:8086")
 EN_COACH_URL = os.getenv("EN_COACH_URL", "http://127.0.0.1:8001")
 
 http_client: Optional[httpx.AsyncClient] = None
+_ORIG_HTTPX_ASYNC_CLIENT = httpx.AsyncClient
 child_processes: List[asyncio.subprocess.Process] = []
 
 
@@ -243,6 +244,7 @@ async def forward_streaming_request(
     timeout_sec: float = 300.0,
 ) -> Response:
     """Streams large uploads & HTTP Range (206) downloads without buffering whole files in RAM."""
+    global http_client
     path = custom_path if custom_path is not None else request.url.path
     url = f"{target_base}{path}"
     if request.url.query:
@@ -256,17 +258,39 @@ async def forward_streaming_request(
     has_body = request.method.upper() in ("POST", "PUT", "PATCH")
     req_content = request.stream() if has_body else None
 
-    client = httpx.AsyncClient(timeout=httpx.Timeout(timeout_sec, connect=10.0))
+    use_pooled = httpx.AsyncClient is _ORIG_HTTPX_ASYNC_CLIENT
+    owns_client = not use_pooled
+    if use_pooled:
+        try:
+            loop = asyncio.get_running_loop()
+            if not http_client or http_client.is_closed or getattr(http_client, "_loop", None) is not loop:
+                http_client = httpx.AsyncClient(
+                    timeout=90.0,
+                    limits=httpx.Limits(max_keepalive_connections=50, max_connections=100),
+                )
+                http_client._loop = loop
+        except Exception:
+            if not http_client or http_client.is_closed:
+                http_client = httpx.AsyncClient(
+                    timeout=90.0,
+                    limits=httpx.Limits(max_keepalive_connections=50, max_connections=100),
+                )
+        client = http_client
+    else:
+        client = httpx.AsyncClient(timeout=httpx.Timeout(timeout_sec, connect=10.0))
+
     stream_cm = client.stream(
         method=request.method,
         url=url,
         headers=headers,
         content=req_content,
+        timeout=httpx.Timeout(timeout_sec, connect=10.0),
     )
     try:
         resp = await stream_cm.__aenter__()
     except Exception as e:
-        await client.aclose()
+        if owns_client:
+            await client.aclose()
         logger.error(f"Error streaming proxy {request.method} {url}: {e}")
         return JSONResponse(
             {"error": "Upstream service unreachable", "details": str(e), "target": target_base},
@@ -286,7 +310,8 @@ async def forward_streaming_request(
         try:
             await stream_cm.__aexit__(None, None, None)
         finally:
-            await client.aclose()
+            if owns_client:
+                await client.aclose()
         return Response(
             content=b"",
             status_code=resp.status_code,
@@ -301,7 +326,8 @@ async def forward_streaming_request(
                     yield chunk
         finally:
             await stream_cm.__aexit__(None, None, None)
-            await client.aclose()
+            if owns_client:
+                await client.aclose()
 
     return StreamingResponse(
         iter_upstream(),
@@ -483,7 +509,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v86")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v87")
     de_vocab_ver, en_vocab_ver, en_coach_ver = await asyncio.gather(
         _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48")),
         _fetch_upstream_version(EN_VOCAB_URL, portal_ver),

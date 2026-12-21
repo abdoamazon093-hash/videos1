@@ -1744,6 +1744,53 @@ class TestGermanCoachBackend(unittest.TestCase):
         for tok in ("sel-ctx-badge", "sel-other-meanings", "context_sentence", "في السياق", "جاري الترجمة بالسياق"):
             self.assertTrue((tok in js_src) or (tok in html_src))
 
+    def test_create_clip_skips_ai_when_arabic_meaning_supplied(self):
+        """POST /api/clips must NOT invoke blocking Gemini/AI enrichment when arabic_meaning is supplied or cached."""
+        import time
+        from unittest.mock import patch
+
+        client = TestClient(app)
+        clear_clips()
+
+        with patch("app.main.explain_clip", side_effect=AssertionError("explain_clip should not run!")), \
+             patch("app.main.analyze_usage_batch", side_effect=AssertionError("analyze_usage_batch should not run!")), \
+             patch("app.main.analyze_prepositions_batch", side_effect=AssertionError("analyze_prepositions_batch should not run!")), \
+             patch("app.main.analyze_synonyms_batch", side_effect=AssertionError("analyze_synonyms_batch should not run!")):
+            t0 = time.perf_counter()
+            r1 = client.post(
+                "/api/clips",
+                json={
+                    "text": "Verantwortung",
+                    "arabic_meaning": "المسؤولية",
+                    "label": "القراءة: Test",
+                    "is_special": False,
+                },
+            )
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            self.assertEqual(r1.status_code, 200)
+            self.assertEqual(r1.json()["arabic_meaning"], "المسؤولية")
+            self.assertLess(elapsed_ms, 250.0)
+
+            r2 = client.post(
+                "/api/clips",
+                json={
+                    "text": "sich freuen",
+                    "arabic_meaning": "يفرح",
+                    "label": "القراءة: Test",
+                    "is_special": True,
+                },
+            )
+            self.assertEqual(r2.status_code, 200)
+            self.assertTrue(r2.json()["is_special"])
+            # Offline known-preposition lookup still populates cleanly without AI
+            self.assertIsNotNone(r2.json()["preposition_meta"])
+
+            # Cached single-word lookup when arabic_meaning omitted must also skip extra batch AI calls
+            set_cached_word("Geduld", "die Geduld", "الصبر", [])
+            r3 = client.post("/api/clips", json={"text": "Geduld"})
+            self.assertEqual(r3.status_code, 200)
+            self.assertEqual(r3.json()["arabic_meaning"], "الصبر")
+
 
 if __name__ == "__main__":
     unittest.main()
