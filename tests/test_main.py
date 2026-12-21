@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v84" in html
+    assert "v85" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v84"
+    assert client.get("/api/version").json()["current_tag"] == "v85"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v84"',
-        'data-src="/coach/?v=v84"',
-        'data-src="/sentences/?v=v84"',
-        'data-src="/audio-trimmer/?v=v84"',
-        'data-src="/reader/?v=v84"',
-        'data-src="/en/vocab/?v=v84"',
-        'data-src="/en/coach/?v=v84"',
+        'data-src="/vocab/?v=v85"',
+        'data-src="/coach/?v=v85"',
+        'data-src="/sentences/?v=v85"',
+        'data-src="/audio-trimmer/?v=v85"',
+        'data-src="/reader/?v=v85"',
+        'data-src="/en/vocab/?v=v85"',
+        'data-src="/en/coach/?v=v85"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v84"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v84"
+    assert launch_app.get_current_version() == "v85"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v85"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -678,4 +678,86 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
     portal_html = client.get("/").text
     for tab_id in ("tab-btn-vocab", "tab-btn-coach", "tab-btn-sentences", "tab-btn-audio-trimmer", "tab-btn-reader"):
         assert tab_id in portal_html
+
+
+def test_portal_ask_proxy_forwarding_and_silent_launcher(client, monkeypatch):
+    import json
+    import httpx
+    from pathlib import Path
+    from unittest.mock import patch
+    from scripts import launch_app
+
+    # 1. Verify /vocab/api/reader/lesen-analyses/*/ask forwards status codes (200, 429, 503) & body
+    def ask_mock_handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/reader/lesen-analyses/42/ask"
+        payload = json.loads(request.content.decode("utf-8"))
+        q = payload.get("question", "")
+        if q == "rate_limit":
+            return httpx.Response(429, json={"detail": "تم الوصول للحد المؤقت (HTTP 429)."})
+        if q == "no_key":
+            return httpx.Response(503, json={"detail": "مفتاح GROQ_API_KEY غير مضبوط."})
+        return httpx.Response(200, json={"answer_ar": "شرح واضح بالعربي.", "provider": "groq", "model": "qwen/qwen3.8-27b", "q_num": 10})
+
+    real_async_client = httpx.AsyncClient
+    transport = httpx.MockTransport(ask_mock_handler)
+    with patch("app.main.httpx.AsyncClient", side_effect=lambda *a, **kw: real_async_client(*a, **{**kw, "transport": transport})):
+        ok = client.post("/vocab/api/reader/lesen-analyses/42/ask", json={"q_num": 10, "question": "ليه؟"})
+        assert ok.status_code == 200
+        assert "no-store" in ok.headers.get("cache-control", "")
+        assert ok.json()["provider"] == "groq"
+
+        rl = client.post("/vocab/api/reader/lesen-analyses/42/ask", json={"q_num": 10, "question": "rate_limit"})
+        assert rl.status_code == 429
+        assert "429" in rl.json()["detail"]
+
+        nk = client.post("/vocab/api/reader/lesen-analyses/42/ask", json={"q_num": 10, "question": "no_key"})
+        assert nk.status_code == 503
+        assert "GROQ_API_KEY" in nk.json()["detail"]
+
+    # 2. Launcher health URLs use fast /health endpoints and skip spawning when already healthy
+    assert all(url.endswith("/health") for *_rest, url in launch_app.SERVICES)
+    spawned = []
+    with patch.object(launch_app, "is_url_healthy", return_value=True), patch.object(
+        launch_app, "start_service_silently", side_effect=lambda *a, **kw: spawned.append((a, kw))
+    ):
+        assert launch_app.ensure_all_services_running(wait_timeout_sec=1.0) is True
+    assert spawned == []
+
+    # 3. Cold parallel launch spawns only missing services with explicit cwd, .env path & CREATE_NO_WINDOW
+    checks = {"n": 0}
+
+    def simulated_health(url, timeout=0.5):
+        checks["n"] += 1
+        return checks["n"] > 3
+
+    popen_calls = []
+
+    class _DummyProc:
+        pass
+
+    def fake_popen(cmd, **kwargs):
+        popen_calls.append((cmd, kwargs))
+        return _DummyProc()
+
+    with patch.object(launch_app, "is_url_healthy", side_effect=simulated_health), patch.object(
+        launch_app.subprocess, "Popen", side_effect=fake_popen
+    ):
+        assert launch_app.ensure_all_services_running(wait_timeout_sec=2.0) is True
+
+    assert len(popen_calls) == 3
+    for _cmd, kw in popen_calls:
+        assert kw["stdin"] == launch_app.subprocess.DEVNULL
+        assert kw["stdout"] == launch_app.subprocess.DEVNULL
+        assert kw["stderr"] == launch_app.subprocess.DEVNULL
+        assert Path(kw["cwd"]).is_absolute()
+        if launch_app.os.name == "nt":
+            assert kw["creationflags"] & launch_app.subprocess.CREATE_NO_WINDOW
+    portal_kw = next(kw for _cmd, kw in popen_calls if Path(kw["cwd"]) == launch_app.BASE_DIR.resolve())
+    assert portal_kw["env"].get("VIDEOS1_EXTERNAL_SERVICES") == "1"
+
+    # 4. Batch wrapper launches pythonw.exe detached and exits immediately (no pause)
+    bat_text = (launch_app.BASE_DIR / "2_start_deutsch.bat").read_text(encoding="utf-8")
+    assert "pythonw.exe" in bat_text
+    assert "launch_app.py" in bat_text
+    assert "\npause" not in bat_text.lower()
 

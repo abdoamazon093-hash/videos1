@@ -271,12 +271,18 @@ def _resolve_groq_api_key() -> str:
     key = (getattr(app_config, "GROQ_API_KEY", "") or os.getenv("GROQ_API_KEY", "")).strip()
     if key:
         return key
-    sibling_env = Path(BASE_DIR).parent / "german_coach" / ".env"
-    if sibling_env.is_file():
-        try:
-            return str(dotenv_values(sibling_env).get("GROQ_API_KEY") or "").strip()
-        except Exception:
-            return ""
+    for env_path in (
+        Path(BASE_DIR) / ".env",
+        Path(BASE_DIR).parent / "german_coach" / ".env",
+        Path(BASE_DIR).parent / ".env",
+    ):
+        if env_path.is_file():
+            try:
+                val = str(dotenv_values(env_path).get("GROQ_API_KEY") or "").strip()
+                if val:
+                    return val
+            except Exception:
+                continue
     return ""
 
 

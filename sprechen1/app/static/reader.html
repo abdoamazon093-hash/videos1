@@ -8880,6 +8880,43 @@
         }
       }
 
+      function formatLesenQaErrorMessage(statusCode, data, rawText = '', fallbackErr = null) {
+        let detail = '';
+        if (data && typeof data === 'object') {
+          if (typeof data.detail === 'string') {
+            detail = data.detail.trim();
+          } else if (Array.isArray(data.detail) && data.detail.length > 0) {
+            detail = data.detail.map((d) => (d && d.msg ? String(d.msg) : String(d || ''))).filter(Boolean).join('؛ ');
+          } else if (data.error || data.details) {
+            const eTxt = String(data.error || '').trim();
+            const dTxt = String(data.details || '').trim();
+            detail = [eTxt, dTxt].filter(Boolean).join(' — ');
+          }
+        }
+        if (!detail && rawText) {
+          const cleanRaw = String(rawText).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          if (cleanRaw) detail = cleanRaw.slice(0, 180);
+        }
+        if (statusCode) {
+          if (!detail) {
+            if (statusCode === 502) detail = 'تعذر الوصول لخادم القارئ المحلي (8085).';
+            else if (statusCode === 429) detail = 'تم الوصول للحد المؤقت لطلبات Groq.';
+            else if (statusCode === 503) detail = 'خدمة المدرب غير متاحة حالياً (تحقق من GROQ_API_KEY).';
+            else if (statusCode === 504) detail = 'انتهت مهلة الاتصال بخدمة Groq.';
+            else if (statusCode >= 500) detail = 'خطأ داخلي في الخادم أثناء معالجة السؤال.';
+            else detail = 'تعذر تنفيذ الطلب.';
+          }
+          return detail.includes(`HTTP ${statusCode}`) || detail.includes(`(${statusCode})`)
+            ? detail
+            : `HTTP ${statusCode} — ${detail}`;
+        }
+        const msg = String((fallbackErr && fallbackErr.message) || '').trim();
+        if (!msg || /failed to fetch|networkerror|load failed/i.test(msg)) {
+          return 'تعذر الاتصال بالسيرفر المحلي — تأكد أن التطبيق يعمل أو استخدم «📋 لـ Gemini».';
+        }
+        return msg;
+      }
+
       async function submitLesenCardQuestion(analysisId, qNum, rawQuestion, clearDraft = false) {
         const aid = Number(analysisId || 0);
         const q = Number(qNum || 0);
@@ -8920,8 +8957,10 @@
               history: historyPayload,
             }),
           });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          const rawText = await res.text().catch(() => '');
+          let data = {};
+          try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) { data = {}; }
+          if (!res.ok) throw new Error(formatLesenQaErrorMessage(res.status, data, rawText));
           const ansText = String(data.answer_ar || '').trim();
           if (!ansText) throw new Error('لم يصل رد واضح من المدرب.');
           const curThread = lesenQaThreadsMap.get(qaKey) || [];
@@ -8938,7 +8977,7 @@
           curThread.push({
             id: `m_${++lesenQaMsgSeq}`,
             role: 'error',
-            text: err.message || 'تعذر الاتصال بالمدرب حالياً.',
+            text: formatLesenQaErrorMessage(0, null, '', err),
           });
           lesenQaThreadsMap.set(qaKey, curThread);
         } finally {

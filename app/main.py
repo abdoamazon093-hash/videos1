@@ -42,11 +42,39 @@ child_processes: List[asyncio.subprocess.Process] = []
 
 async def check_service(url: str, path: str = "/health") -> bool:
     try:
-        async with httpx.AsyncClient(timeout=1.5) as client:
+        async with httpx.AsyncClient(timeout=0.45) as client:
             res = await client.get(f"{url}{path}")
             return res.status_code == 200
     except Exception:
         return False
+
+
+def _child_service_env(work_dir: Path) -> Dict[str, str]:
+    env = os.environ.copy()
+    for stale_key in ("DB_PATH", "HOST", "PORT", "VIDEOS1_EXTERNAL_SERVICES"):
+        env.pop(stale_key, None)
+    env_file = (work_dir / ".env").resolve()
+    if env_file.is_file():
+        env["APP_ENV_FILE"] = str(env_file)
+    return env
+
+
+def _hidden_subprocess_kwargs() -> Dict[str, Any]:
+    kwargs: Dict[str, Any] = {
+        "stdin": asyncio.subprocess.DEVNULL,
+        "stdout": asyncio.subprocess.DEVNULL,
+        "stderr": asyncio.subprocess.DEVNULL,
+    }
+    if os.name == "nt":
+        kwargs["creationflags"] = (
+            getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        )
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= getattr(subprocess, "STARTF_USESHOWWINDOW", 0)
+        si.wShowWindow = getattr(subprocess, "SW_HIDE", 0)
+        kwargs["startupinfo"] = si
+    return kwargs
 
 
 async def ensure_service_running(name: str, port: int, work_dir: Path, check_path: str = "/"):
@@ -58,17 +86,19 @@ async def ensure_service_running(name: str, port: int, work_dir: Path, check_pat
         return
 
     logger.info(f"Service {name} not detected on port {port}. Spawning internal worker...")
-    py_bin = sys.executable
+    venv_py = BASE_DIR / ".venv" / "Scripts" / "python.exe"
+    py_bin = str(venv_py if venv_py.is_file() else Path(sys.executable))
+    resolved_dir = work_dir.resolve()
     proc = await asyncio.create_subprocess_exec(
         py_bin, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port),
-        cwd=str(work_dir),
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE
+        cwd=str(resolved_dir),
+        env=_child_service_env(resolved_dir),
+        **_hidden_subprocess_kwargs(),
     )
     child_processes.append(proc)
 
-    for _ in range(25):
-        await asyncio.sleep(0.2)
+    for _ in range(30):
+        await asyncio.sleep(0.25)
         if await check_service(url, check_path):
             logger.info(f"Service {name} successfully started and ready on {url}")
             return
@@ -80,10 +110,13 @@ async def lifespan(app: FastAPI):
     global http_client
     http_client = httpx.AsyncClient(timeout=90.0, limits=httpx.Limits(max_keepalive_connections=50, max_connections=100))
 
-    await ensure_service_running("sprechen1_vocab_tutor", 8085, SPRECHEN_DIR, "/health")
-    await ensure_service_running("german_coach", 8000, COACH_DIR, "/api/health")
-    await ensure_service_running("english_vocab", 8086, EN_VOCAB_DIR, "/health")
-    await ensure_service_running("english_coach", 8001, EN_COACH_DIR, "/api/health")
+    if os.getenv("VIDEOS1_EXTERNAL_SERVICES") != "1":
+        await asyncio.gather(
+            ensure_service_running("sprechen1_vocab_tutor", 8085, SPRECHEN_DIR, "/health"),
+            ensure_service_running("german_coach", 8000, COACH_DIR, "/api/health"),
+            ensure_service_running("english_vocab", 8086, EN_VOCAB_DIR, "/health"),
+            ensure_service_running("english_coach", 8001, EN_COACH_DIR, "/api/health"),
+        )
 
     yield
 
@@ -171,7 +204,17 @@ async def forward_request(
         }
         if timeout_sec is not None:
             req_kwargs["timeout"] = timeout_sec
-        resp = await http_client.request(**req_kwargs)
+        try:
+            resp = await http_client.request(**req_kwargs)
+        except httpx.ConnectError:
+            if target_base == EN_VOCAB_URL:
+                await ensure_service_running("english_vocab", 8086, EN_VOCAB_DIR, "/health")
+                resp = await http_client.request(**req_kwargs)
+            elif target_base == EN_COACH_URL:
+                await ensure_service_running("english_coach", 8001, EN_COACH_DIR, "/api/health")
+                resp = await http_client.request(**req_kwargs)
+            else:
+                raise
 
         response_headers = dict(resp.headers)
         response_headers.pop("content-length", None)
@@ -427,7 +470,7 @@ def _read_version_from_dir(project_dir: Path, default: str) -> str:
 
 async def _fetch_upstream_version(url: str, fallback: str) -> str:
     try:
-        async with httpx.AsyncClient(timeout=1.5) as client:
+        async with httpx.AsyncClient(timeout=0.35) as client:
             r = await client.get(f"{url}/api/version")
             if r.status_code == 200:
                 v = (r.json() or {}).get("version")
@@ -440,11 +483,13 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v84")
-    de_vocab_ver = await _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48"))
+    portal_ver = _read_version_from_dir(BASE_DIR, "v85")
+    de_vocab_ver, en_vocab_ver, en_coach_ver = await asyncio.gather(
+        _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48")),
+        _fetch_upstream_version(EN_VOCAB_URL, portal_ver),
+        _fetch_upstream_version(EN_COACH_URL, portal_ver),
+    )
     de_coach_ver = _read_version_from_dir(COACH_DIR, "v57")
-    en_vocab_ver = await _fetch_upstream_version(EN_VOCAB_URL, portal_ver)
-    en_coach_ver = await _fetch_upstream_version(EN_COACH_URL, portal_ver)
     return {
         "platform": "Unified Dual-Language Platform (DE + EN)",
         "vocab_tutor_version": de_vocab_ver,

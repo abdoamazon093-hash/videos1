@@ -2234,6 +2234,7 @@ def test_reader_lesen_grounded_ai_qa_uses_groq_and_page_text_zero_gemini(client,
     captured = []
     real_async_client = httpx.AsyncClient
 
+    # 1. Primary active Groq model (qwen/qwen3.8-27b) + automatic fallback on 404 model_not_found
     def mock_handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content.decode("utf-8"))
         captured.append((str(request.url), dict(request.headers), body))
@@ -2272,7 +2273,7 @@ def test_reader_lesen_grounded_ai_qa_uses_groq_and_page_text_zero_gemini(client,
     assert "no-store" in res.headers.get("cache-control", "")
     data = res.json()
     assert data["provider"] == "groq"
-    assert data["model"] == "llama-3.3-70b-versatile"
+    assert data["model"] == reader_lesen.GROQ_LESEN_MODELS[0]
     assert data["q_num"] == 10
     assert "Deswegen" in data["answer_ar"]
 
@@ -2281,7 +2282,7 @@ def test_reader_lesen_grounded_ai_qa_uses_groq_and_page_text_zero_gemini(client,
     assert req_url == "https://api.groq.com/openai/v1/chat/completions"
     assert "generativelanguage.googleapis.com" not in req_url
     assert req_headers.get("authorization") == "Bearer gsk-test-key"
-    assert req_body["model"] == "llama-3.3-70b-versatile"
+    assert req_body["model"] == reader_lesen.GROQ_LESEN_MODELS[0]
     assert req_body["temperature"] <= 0.3
 
     msgs = req_body["messages"]
@@ -2297,10 +2298,62 @@ def test_reader_lesen_grounded_ai_qa_uses_groq_and_page_text_zero_gemini(client,
     assert msgs[-2]["content"] == "رسالة رقم 9"
     assert msgs[-1] == {"role": "user", "content": "ليه الفخ غلط هنا وليه Deswegen ما تنفعش؟"}
 
+    # Fallback when first Groq model returns 404 model_not_found
+    fallback_models_tried = []
+
+    def fallback_404_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        fallback_models_tried.append(body["model"])
+        if len(fallback_models_tried) == 1:
+            return httpx.Response(
+                404,
+                json={"error": {"message": "model_not_found", "code": "model_not_found"}},
+            )
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "شرح سليم بعد التبديل لموديل Groq البديل."}}]},
+        )
+
+    fb_transport = httpx.MockTransport(fallback_404_handler)
+    monkeypatch.setattr(
+        reader_lesen.httpx,
+        "AsyncClient",
+        lambda *a, **kw: real_async_client(*a, **{**kw, "transport": fb_transport}),
+    )
+    fb_res = c.post(f"/api/reader/lesen-analyses/{aid}/ask", json={"q_num": 10, "question": "اشرح س10"})
+    assert fb_res.status_code == 200, fb_res.text
+    assert len(fallback_models_tried) == 2
+    assert fb_res.json()["model"] == fallback_models_tried[1]
+    assert "شرح سليم" in fb_res.json()["answer_ar"]
+
+    # All models returning 404 -> clean 502 with HTTP 404 in detail
+    all_404_transport = httpx.MockTransport(
+        lambda req: httpx.Response(404, json={"error": {"message": "No access", "code": "model_not_found"}})
+    )
+    monkeypatch.setattr(
+        reader_lesen.httpx,
+        "AsyncClient",
+        lambda *a, **kw: real_async_client(*a, **{**kw, "transport": all_404_transport}),
+    )
+    all404_res = c.post(f"/api/reader/lesen-analyses/{aid}/ask", json={"q_num": 10, "question": "سؤال"})
+    assert all404_res.status_code == 502
+    assert "404" in all404_res.json()["detail"]
+
     # Validation & missing errors
     assert c.post(f"/api/reader/lesen-analyses/{aid}/ask", json={"q_num": 10, "question": "   "}).status_code == 400
     assert c.post(f"/api/reader/lesen-analyses/{aid}/ask", json={"q_num": 99, "question": "ليه؟"}).status_code == 404
     assert c.post("/api/reader/lesen-analyses/999999/ask", json={"q_num": 10, "question": "ليه؟"}).status_code == 404
+
+    # 401 auth error -> immediate 502 without masking
+    auth_transport = httpx.MockTransport(lambda req: httpx.Response(401, json={"error": {"message": "Invalid API Key"}}))
+    monkeypatch.setattr(
+        reader_lesen.httpx,
+        "AsyncClient",
+        lambda *a, **kw: real_async_client(*a, **{**kw, "transport": auth_transport}),
+    )
+    auth_res = c.post(f"/api/reader/lesen-analyses/{aid}/ask", json={"q_num": 10, "question": "سؤال"})
+    assert auth_res.status_code == 502
+    assert "401" in auth_res.json()["detail"]
 
     # 429 rate-limit handling
     def rate_limit_handler(request: httpx.Request) -> httpx.Response:
@@ -2320,7 +2373,38 @@ def test_reader_lesen_grounded_ai_qa_uses_groq_and_page_text_zero_gemini(client,
     monkeypatch.setattr(reader_lesen, "_resolve_groq_api_key", lambda: "")
     nokey_res = c.post(f"/api/reader/lesen-analyses/{aid}/ask", json={"q_num": 10, "question": "سؤال"})
     assert nokey_res.status_code == 503
-    assert "Groq" in nokey_res.json()["detail"]
+    assert "GROQ_API_KEY" in nokey_res.json()["detail"]
+
+
+def test_resolve_groq_api_key_independent_of_cwd_and_no_duplicate_reader_routes(tmp_path, monkeypatch):
+    from app import config as app_config
+    from app.routers.reader import router as reader_router
+    from app.services import fast_media
+
+    # 1. Explicit absolute .env path resolution even when cwd is an unrelated temp folder
+    fake_base = tmp_path / "sprechen1"
+    fake_base.mkdir(parents=True, exist_ok=True)
+    (fake_base / ".env").write_text("GROQ_API_KEY=gsk-from-explicit-abs-env\n", encoding="utf-8")
+    unrelated_cwd = tmp_path / "windows_system32_like"
+    unrelated_cwd.mkdir(parents=True, exist_ok=True)
+
+    monkeypatch.chdir(unrelated_cwd)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setattr(app_config, "GROQ_API_KEY", "", raising=False)
+    monkeypatch.setattr(fast_media, "BASE_DIR", fake_base, raising=False)
+    assert fast_media._resolve_groq_api_key() == "gsk-from-explicit-abs-env"
+
+    # 2. Reader router has zero accidental duplicate (method, path) registrations
+    seen = set()
+    dups = []
+    for route in reader_router.routes:
+        path = getattr(route, "path", "")
+        for method in (getattr(route, "methods", None) or ()):
+            key = (method, path)
+            if key in seen:
+                dups.append(key)
+            seen.add(key)
+    assert dups == [], f"Duplicate reader routes detected: {dups}"
 
 
 def test_reader_lesen_card_notes_crud_and_cascade_delete(client):
@@ -2462,6 +2546,7 @@ def test_reader_lesen_qa_and_pinned_notes_ui_and_js_syntax(client):
         "lesen-qa-msg-body",
         "lesen-pinned-note-body",
         "rerenderSingleLesenCard",
+        "formatLesenQaErrorMessage",
         "submitLesenCardQuestion",
         "copyLesenQuestionToGemini",
     ):
@@ -2470,6 +2555,27 @@ def test_reader_lesen_qa_and_pinned_notes_ui_and_js_syntax(client):
     qa_runtime_start = main_script.index("function rerenderSingleLesenCard")
     qa_runtime_end = main_script.index("if (lesenBodyScroll)", qa_runtime_start)
     assert "window.confirm(" not in main_script[qa_runtime_start:qa_runtime_end]
+
+    err_fn_start = main_script.index("function formatLesenQaErrorMessage(")
+    err_fn_end = main_script.index("async function submitLesenCardQuestion(", err_fn_start)
+    err_fn_js = main_script[err_fn_start:err_fn_end]
+    err_node = f"""
+{err_fn_js}
+const e502 = formatLesenQaErrorMessage(502, {{ error: 'Upstream service unreachable', details: 'Connection refused' }});
+const e429 = formatLesenQaErrorMessage(429, {{ detail: 'تم الوصول للحد المؤقت لطلبات Groq (HTTP 429).' }});
+const e422 = formatLesenQaErrorMessage(422, {{ detail: [{{ msg: 'Field required' }}] }});
+const e503empty = formatLesenQaErrorMessage(503, {{}}, '');
+const eNet = formatLesenQaErrorMessage(0, null, '', new TypeError('Failed to fetch'));
+console.log(JSON.stringify({{ e502, e429, e422, e503empty, eNet }}));
+"""
+    err_run = subprocess.run(["node", "-"], input=err_node, text=True, capture_output=True)
+    assert err_run.returncode == 0, f"Error formatter node check failed:\n{err_run.stderr}"
+    err_parsed = json.loads(err_run.stdout)
+    assert "502" in err_parsed["e502"] and "Upstream service unreachable" in err_parsed["e502"]
+    assert "429" in err_parsed["e429"]
+    assert "422" in err_parsed["e422"] and "Field required" in err_parsed["e422"]
+    assert "503" in err_parsed["e503empty"] and "GROQ_API_KEY" in err_parsed["e503empty"]
+    assert "تعذر الاتصال بالسيرفر المحلي" in err_parsed["eNet"]
 
     fn_start = main_script.index("function getLesenQaKey(")
     fn_end = main_script.index("function renderLesenCards()")

@@ -6,6 +6,7 @@ import asyncio
 import difflib
 import json
 import logging
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -78,7 +79,10 @@ _DECISIVE_TRIGGER_MARKERS = frozenset(
 
 _SECTION_KEY_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
-GROQ_LESEN_QA_MODEL = "llama-3.3-70b-versatile"
+GROQ_LESEN_QA_MODEL = (
+    os.getenv("GROQ_LESEN_QA_MODEL", "qwen/qwen3.8-27b").strip()
+    or "qwen/qwen3.8-27b"
+)
 MAX_LESEN_QA_HISTORY = 6
 MAX_LESEN_QA_PAGE_TEXT_CHARS = 18000
 
@@ -87,6 +91,10 @@ GROQ_LESEN_MODELS = [
     for m in dict.fromkeys(
         [
             GROQ_LESEN_QA_MODEL,
+            "qwen/qwen3.8-27b",
+            "openai/gpt-oss-120b",
+            "llama-3.3-70b-versatile",
+            "openai/gpt-oss-20b",
         ]
     )
     if m
@@ -2155,13 +2163,23 @@ def _sanitize_qa_history(history: Optional[List[Dict[str, Any]]]) -> List[Dict[s
     return cleaned[-MAX_LESEN_QA_HISTORY:]
 
 
+def _extract_groq_error_message(resp: httpx.Response) -> str:
+    try:
+        err_obj = resp.json().get("error")
+        if isinstance(err_obj, dict):
+            return str(err_obj.get("message") or err_obj.get("code") or "").strip()
+    except Exception:
+        pass
+    return ""
+
+
 async def ask_lesen_question(
     analysis_id: int,
     q_num: int,
     question: str,
     history: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Strictly grounded per-question B2 Lesen AI Tutor using ONLY Groq llama-3.3-70b-versatile (ZERO Gemini)."""
+    """Strictly grounded per-question B2 Lesen AI Tutor using Groq active models (ZERO Gemini)."""
     clean_question = " ".join((question or "").split()).strip()
     if not clean_question:
         raise ValueError("يرجى كتابة سؤالك أولاً.")
@@ -2172,7 +2190,7 @@ async def ask_lesen_question(
     api_key = _resolve_groq_api_key()
     if not api_key:
         raise LesenCoachServiceError(
-            "مفتاح Groq API غير متاح حالياً. يمكنك استخدام زر «📋 لـ Gemini» لنسخ السؤال مع سياق الصفحة مجاناً.",
+            "مفتاح GROQ_API_KEY غير مضبوط في .env. يمكنك استخدام زر «📋 لـ Gemini» لنسخ السؤال مع سياق الصفحة مجاناً.",
             status_code=503,
         )
 
@@ -2198,72 +2216,94 @@ async def ask_lesen_question(
     messages.extend(_sanitize_qa_history(history))
     messages.append({"role": "user", "content": clean_question[:1500]})
 
-    try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=8.0)) as client:
-            resp = await client.post(
-                GROQ_CHAT_URL,
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": GROQ_LESEN_QA_MODEL,
-                    "messages": messages,
-                    "temperature": 0.2,
-                    "max_tokens": 600,
-                },
-            )
-    except httpx.TimeoutException as exc:
-        logger.warning("Groq Lesen Q&A timed out: %s", exc)
-        raise LesenCoachServiceError(
-            "انتهت مهلة الاتصال بـ Groq. حاول مرة أخرى بعد لحظات أو استخدم زر «📋 لـ Gemini».",
-            status_code=503,
-        ) from exc
-    except httpx.HTTPError as exc:
-        logger.warning("Groq Lesen Q&A network error: %s", exc)
-        raise LesenCoachServiceError(
-            "تعذر الاتصال بخدمة Groq حالياً. يمكنك استخدام زر «📋 لـ Gemini» كبديل مجاني.",
-            status_code=503,
-        ) from exc
+    last_status = 503
+    last_reason = "تعذر إتمام الرد من Groq حالياً."
+    saw_rate_limit = False
 
-    if resp.status_code == 429:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=8.0)) as client:
+        for model in GROQ_LESEN_MODELS:
+            try:
+                resp = await client.post(
+                    GROQ_CHAT_URL,
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": model,
+                        "messages": messages,
+                        "temperature": 0.2,
+                        "max_tokens": 900,
+                    },
+                )
+            except httpx.TimeoutException as exc:
+                logger.warning("Groq Lesen Q&A timed out for model=%s: %s", model, exc)
+                last_status = 504
+                last_reason = "انتهت مهلة الاتصال بـ Groq. حاول مرة أخرى بعد لحظات أو استخدم زر «📋 لـ Gemini»."
+                continue
+            except httpx.HTTPError as exc:
+                logger.warning("Groq Lesen Q&A network error for model=%s: %s", model, exc)
+                last_status = 503
+                last_reason = "تعذر الاتصال بخدمة Groq حالياً. تأكد من الإنترنت أو استخدم زر «📋 لـ Gemini»."
+                continue
+
+            if resp.status_code in (401, 403):
+                logger.warning("Groq Lesen Q&A auth rejected HTTP %s", resp.status_code)
+                raise LesenCoachServiceError(
+                    f"مفتاح GROQ_API_KEY غير صالح أو مرفوض (HTTP {resp.status_code}). راجع المفتاح أو استخدم «📋 لـ Gemini».",
+                    status_code=502,
+                )
+
+            if resp.status_code == 429:
+                saw_rate_limit = True
+                last_status = 429
+                last_reason = "تم الوصول للحد المؤقت لطلبات Groq (HTTP 429). انتظر ثوانٍ وحاول مجدداً أو استخدم «📋 لـ Gemini»."
+                logger.warning("Groq Lesen Q&A rate-limited on model=%s (429)", model)
+                continue
+
+            if resp.status_code != 200:
+                err_msg = _extract_groq_error_message(resp)
+                logger.warning("Groq Lesen Q&A model=%s returned HTTP %s: %s", model, resp.status_code, err_msg)
+                last_status = 502 if resp.status_code in (400, 404) else 503
+                if resp.status_code == 404:
+                    last_reason = f"موديل Groq ({model}) غير متاح حالياً (HTTP 404). يمكنك استخدام «📋 لـ Gemini»."
+                else:
+                    last_reason = f"تعذر إتمام الرد من Groq حالياً (HTTP {resp.status_code}). حاول مرة أخرى أو استخدم «📋 لـ Gemini»."
+                continue
+
+            try:
+                body = resp.json()
+                raw_content = (
+                    body.get("choices", [{}])[0]
+                    .get("message", {})
+                    .get("content", "")
+                )
+            except Exception as exc:
+                logger.warning("Groq Lesen Q&A invalid JSON on model=%s: %s", model, exc)
+                last_status = 502
+                last_reason = "رد Groq غير مكتمل. حاول مرة أخرى أو استخدم زر «📋 لـ Gemini»."
+                continue
+
+            answer_ar = re.sub(r"<think>.*?</think>", "", str(raw_content or ""), flags=re.S | re.I).strip()
+            if not answer_ar:
+                logger.warning("Groq Lesen Q&A empty content on model=%s", model)
+                last_status = 502
+                last_reason = "لم يرجع Groq إجابة واضحة. جرّب صياغة أقصر أو استخدم زر «📋 لـ Gemini»."
+                continue
+
+            return {
+                "answer_ar": answer_ar,
+                "provider": "groq",
+                "model": model,
+                "q_num": int(q_num),
+            }
+
+    if saw_rate_limit:
         raise LesenCoachServiceError(
-            "تم الوصول للحد المؤقت لطلبات Groq (429). انتظر ثوانٍ وحاول مجدداً أو استخدم «📋 لـ Gemini».",
+            "تم الوصول للحد المؤقت لطلبات Groq (HTTP 429). انتظر ثوانٍ وحاول مجدداً أو استخدم «📋 لـ Gemini».",
             status_code=429,
         )
-    if resp.status_code != 200:
-        logger.warning("Groq Lesen Q&A returned HTTP %s", resp.status_code)
-        raise LesenCoachServiceError(
-            f"تعذر إتمام الرد من Groq حالياً (HTTP {resp.status_code}). حاول مرة أخرى أو استخدم «📋 لـ Gemini».",
-            status_code=503,
-        )
-
-    try:
-        body = resp.json()
-        raw_content = (
-            body.get("choices", [{}])[0]
-            .get("message", {})
-            .get("content", "")
-        )
-    except Exception as exc:
-        raise LesenCoachServiceError(
-            "رد Groq غير مكتمل. حاول مرة أخرى أو استخدم زر «📋 لـ Gemini».",
-            status_code=503,
-        ) from exc
-
-    answer_ar = re.sub(r"<think>.*?</think>", "", str(raw_content or ""), flags=re.S | re.I).strip()
-    if not answer_ar:
-        raise LesenCoachServiceError(
-            "لم يرجع Groq إجابة واضحة. جرّب صياغة أقصر أو استخدم زر «📋 لـ Gemini».",
-            status_code=503,
-        )
-
-    return {
-        "answer_ar": answer_ar,
-        "provider": "groq",
-        "model": GROQ_LESEN_QA_MODEL,
-        "q_num": int(q_num),
-    }
+    raise LesenCoachServiceError(last_reason, status_code=last_status)
 
 
 def _row_to_card_note_dict(row: Any) -> Dict[str, Any]:
