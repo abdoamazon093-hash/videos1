@@ -2534,20 +2534,20 @@ def test_auto_review_and_review_ui_markers(client):
         "buildGroupReviewStripHTML",
         "playTtsSegmentPromise",
         'id="rotation-review-toggle-btn"',
-        'id="rotation-review-popover"',
-        "vocab_rotation_prefs_v1",
-        "/rotation-pool",
-        "/rotation-pool/generate-missing-clips",
-        "data-companion-review-slot",
-        "renderCompanionReviewBoxHTML",
-        "pickCompanionItemForCard",
-        "data-gen-clip-key",
-        "data-regen-clip-key",
-        'id="rot-prep-missing-btn"',
-        'id="rot-enabled-cb"',
-        'data-rot-source="clipboard"',
-        'data-rot-source="starred"',
-        "syncPoolOnReturn",
+        'id="rotation-review-count-pill"',
+        'id="clipboard-mode-bar"',
+        'id="clip-deck-filter-all"',
+        'id="clip-deck-filter-special"',
+        'id="clip-deck-sort-btn"',
+        'id="clip-deck-back-btn"',
+        "openClipboardCardsMode",
+        "showClipboardCardsView",
+        "returnFromClipboardMode",
+        "buildClipboardCardHTML",
+        "data-clip-toggle-special",
+        "data-clip-delete",
+        "data-clip-enrich",
+        "cache: 'no-store'",
         'id="word-jump-popover"',
         'id="word-jump-input"',
         'id="word-jump-buckets"',
@@ -2564,6 +2564,9 @@ def test_auto_review_and_review_ui_markers(client):
         assert token in html
     assert '<option value="1">صمت 1s</option>' in html
     assert '<option value="30">صمت 30s</option>' in html
+    # Ensure broken piggyback companion strip & popover are removed from document cards
+    assert "data-companion-review-slot" not in html
+    assert "renderCompanionReviewBoxHTML" not in html
     # Ensure duplicate ▶️ button next to images was removed in favor of ▶ ابدأ من هنا pill
     assert 'class="meta-util-btn" title="ابدأ المراجعة التلقائية من هنا">▶️</button>' not in html
 
@@ -4217,6 +4220,643 @@ def test_playlist_url_validation_preview_dedup_sequential_worker_429_and_cancel(
     finally:
         for cid in list(created_ids):
             client.delete(f"/api/audio-trimmer/items/{cid}")
+
+
+def test_standalone_clipboard_cards_mode_125_clips_and_contrast(client, tmp_path):
+    """
+    Verifies Vocab Tutor standalone Clipboard Cards Mode in real Node.js execution:
+    - node --check passes cleanly on inline JS
+    - Dark & light highlight contrast CSS sets #111827 !important on yellow highlights
+    - Fetches /api/clips with cache: 'no-store' and renders ALL 125 clips (NOT capped at 31)
+    - Entry via both 'استعراض ككروت في القاموس' and 'مراجعة الحافظة 125'
+    - Newest-first order, الكل vs ★ مميز جداً, live search (DE/AR/example), طولي/شبكي toggle
+    - Auto-review & 'ابدأ من هنا' iterate active Clipboard Cards and stop cleanly on mode switch
+    - Fast-saved clip shows on-demand '✨ إضافة مثال وسياق' without auto-calling enrich on render
+    - Cross-tab de_coach_clips_updated auto-sync increments 125 -> 126 live
+    - '← العودة للملفات' returns cleanly to previous document without piggyback strips
+    """
+    import re
+    import subprocess
+    from pathlib import Path
+
+    index_path = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
+    html = index_path.read_text(encoding="utf-8")
+
+    # 1. Highlight contrast CSS checks (dark drawer + light cards)
+    assert "#vocab-clips-drawer .starter-target-mark" in html
+    assert "#vocab-clips-drawer .gender-der .starter-target-mark" in html
+    assert "background: #fef08a !important;" in html
+    assert "background: #fde047 !important;" in html
+    assert "color: #111827 !important;" in html
+
+    # 2. Extract inline script and validate syntax via node --check
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert len(scripts) >= 1
+    script_body = scripts[-1]
+
+    chk = subprocess.run(["node", "--check", "-"], input=script_body, text=True, capture_output=True)
+    assert chk.returncode == 0, f"node --check failed:\n{chk.stderr}"
+
+    # 3. Extract all id="..." elements from HTML so lightweight DOM harness mirrors exact DOM
+    id_tags = re.findall(r'<([a-zA-Z0-9]+)\b[^>]*\bid="([^"]+)"[^>]*>', html)
+
+    harness_path = tmp_path / "verify_clipboard_cards.js"
+    harness_js = r"""
+const assert = require('assert');
+const vm = require('vm');
+const fs = require('fs');
+
+const htmlText = fs.readFileSync(process.argv[2], 'utf8');
+const scripts = [...htmlText.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+const appScript = scripts[scripts.length - 1][1];
+
+// Build 125 mock clips (newest first id 125..1, 41 special)
+let mockClips = [];
+for (let id = 125; id >= 1; id--) {
+  const isSpecial = id <= 41;
+  if (id === 125) {
+    mockClips.push({
+      id: 125,
+      text: 'der Schatten',
+      arabic_meaning: 'الظل',
+      label: 'من القراءة',
+      grammar_explanation: '',
+      examples: [{ de: 'Im Schatten des Baumes ist es kühl.', ar: 'في ظل الشجرة الجو بارد.' }],
+      synonyms: [],
+      synonym_meta: null,
+      is_open: false,
+      is_special: false,
+      usage_meta: {
+        usage_schema_version: 7,
+        frequency: 'daily',
+        context: 'street',
+        headword_usage_pct: 92,
+        spoken_note: 'تُستخدم يومياً في المحادثات',
+        headword_pos: 'noun',
+        quick_example: 'Im Schatten des Baumes sitzen wir gern.',
+        quick_example_ar: 'نحب الجلوس في ظل الشجرة.',
+        street_mode: 'original_is_natural'
+      },
+      preposition_meta: null,
+      deep_explain: null,
+    });
+  } else if (id === 124) {
+    // Fast-saved clip from Reader without example or usage_meta
+    mockClips.push({
+      id: 124,
+      text: 'das Tal',
+      arabic_meaning: 'الوادي',
+      label: 'سريع',
+      grammar_explanation: '',
+      examples: [],
+      synonyms: [],
+      synonym_meta: null,
+      is_open: false,
+      is_special: false,
+      usage_meta: null,
+      preposition_meta: null,
+      deep_explain: null,
+    });
+  } else {
+    mockClips.push({
+      id,
+      text: `das Wort_${id}`,
+      arabic_meaning: `معنى_${id}`,
+      label: 'الحافظة',
+      grammar_explanation: '',
+      examples: [{ de: `Beispielsatz für Wort_${id}.`, ar: `جملة مثال ${id}.` }],
+      synonyms: [],
+      synonym_meta: null,
+      is_open: false,
+      is_special: isSpecial,
+      usage_meta: {
+        usage_schema_version: 7,
+        frequency: 'daily',
+        context: 'work',
+        headword_usage_pct: 80,
+        spoken_note: 'شائعة',
+        headword_pos: 'noun',
+        quick_example: `Wir besprechen Wort_${id} heute.`,
+        quick_example_ar: `نناقش كلمة ${id} اليوم.`,
+        street_mode: 'original_is_natural'
+      },
+      preposition_meta: null,
+      deep_explain: null,
+    });
+  }
+}
+
+const mockDocWords = Array.from({ length: 31 }, (_, i) => ({
+  id: 500 + i,
+  document_id: 1,
+  page: 1,
+  word: `DocWord_${i + 1}`,
+  spokenWord: `DocWord_${i + 1}`,
+  youglishQuery: `DocWord_${i + 1}`,
+  arabic: `كلمة ملف ${i + 1}`,
+  synonym: '',
+  synonymList: [],
+  examples: [],
+  perfekt: '',
+  praeteritum: '',
+  is_verb: false,
+  is_learned: false,
+  is_review: false,
+  is_special: false,
+}));
+
+const fetchCalls = [];
+const audioPlays = [];
+
+class ClassList {
+  constructor(el) { this.el = el; this._set = new Set(); }
+  add(...cls) { cls.forEach(c => { if (c) this._set.add(c); }); this.el._syncClass(); }
+  remove(...cls) { cls.forEach(c => this._set.delete(c)); this.el._syncClass(); }
+  toggle(c, force) {
+    if (force === undefined) {
+      if (this._set.has(c)) this._set.delete(c); else this._set.add(c);
+    } else if (force) this._set.add(c);
+    else this._set.delete(c);
+    this.el._syncClass();
+    return this._set.has(c);
+  }
+  contains(c) { return this._set.has(c); }
+}
+
+class FakeElement {
+  constructor(tagName = 'div', id = '') {
+    this.tagName = tagName.toUpperCase();
+    this.nodeType = 1;
+    this.id = id;
+    this.attrs = {};
+    this.style = {};
+    this.children = [];
+    this.parentElement = null;
+    this.listeners = {};
+    this._className = '';
+    this.classList = new ClassList(this);
+    this._innerHTML = '';
+    this._textContent = '';
+    this.value = '';
+    this.options = [];
+    this.disabled = false;
+    this.offsetHeight = 40;
+    this.offsetWidth = 300;
+  }
+  _syncClass() { this._className = Array.from(this.classList._set).join(' '); }
+  set className(v) {
+    this._className = String(v || '');
+    this.classList._set = new Set(this._className.split(/\s+/).filter(Boolean));
+  }
+  get className() { return this._className; }
+  setAttribute(k, v) {
+    this.attrs[k] = String(v);
+    if (k === 'id') this.id = String(v);
+    if (k === 'class') this.className = String(v);
+  }
+  getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  appendChild(ch) {
+    if (ch && ch.tagName === 'FRAGMENT') {
+      for (const c of [...ch.children]) this.appendChild(c);
+      return ch;
+    }
+    ch.parentElement = this;
+    this.children.push(ch);
+    return ch;
+  }
+  remove() {
+    if (this.parentElement) {
+      this.parentElement.children = this.parentElement.children.filter(c => c !== this);
+      this.parentElement = null;
+    }
+  }
+  addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
+  dispatchEvent(ev) {
+    ev.target = ev.target || this;
+    ev.currentTarget = this;
+    if (!ev.preventDefault) ev.preventDefault = () => {};
+    if (!ev.stopPropagation) ev.stopPropagation = () => {};
+    let cur = this;
+    while (cur) {
+      for (const fn of (cur.listeners[ev.type] || [])) fn.call(cur, ev);
+      if (cur.listeners && cur.listeners._stopProp) break;
+      cur = cur.parentElement;
+    }
+  }
+  click() {
+    if (typeof this.onclick === 'function') this.onclick({ target: this, preventDefault(){}, stopPropagation(){} });
+    this.dispatchEvent({ type: 'click', target: this, preventDefault(){}, stopPropagation(){} });
+  }
+  focus() {}
+  scrollIntoView() {}
+  getBoundingClientRect() { return { top: 100, bottom: 200, left: 0, right: 300, width: 300, height: 100 }; }
+  closest(sel) {
+    const parts = sel.split(',').map(s => s.trim()).filter(Boolean);
+    let cur = this;
+    while (cur) {
+      for (const p of parts) {
+        if (matchesSingle(cur, p)) return cur;
+      }
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  querySelectorAll(sel) {
+    const parts = sel.split(',').map(s => s.trim()).filter(Boolean);
+    const out = [];
+    const walk = (n) => {
+      for (const c of n.children) {
+        if (parts.some(p => matchesDesc(c, p))) out.push(c);
+        walk(c);
+      }
+    };
+    walk(this);
+    return out;
+  }
+  set innerHTML(val) {
+    this._innerHTML = String(val || '');
+    this.children = [];
+    parseSimpleHTMLInto(this, this._innerHTML);
+  }
+  get innerHTML() { return this._innerHTML; }
+  set textContent(val) { this._textContent = String(val ?? ''); this._innerHTML = this._textContent; this.children = []; }
+  get textContent() {
+    if (this.children.length === 0) return this._textContent || this._innerHTML.replace(/<[^>]+>/g, '');
+    return this.children.map(c => c.textContent).join('');
+  }
+}
+
+function matchesSingle(el, sel) {
+  if (!el || el.nodeType !== 1) return false;
+  let s = sel.trim();
+  const attrMatches = [];
+  s = s.replace(/\[([^\]=]+)(?:="([^"]*)")?\]/g, (_, k, v) => {
+    attrMatches.push([k.trim(), v]);
+    return '';
+  });
+  let tag = '';
+  let id = '';
+  const classes = [];
+  s = s.replace(/#([a-zA-Z0-9_-]+)/g, (_, i) => { id = i; return ''; });
+  s = s.replace(/\.([a-zA-Z0-9_-]+)/g, (_, c) => { classes.push(c); return ''; });
+  tag = s.trim().toUpperCase();
+  if (tag && el.tagName !== tag) return false;
+  if (id && el.id !== id) return false;
+  for (const c of classes) if (!el.classList.contains(c)) return false;
+  for (const [k, v] of attrMatches) {
+    const actual = el.getAttribute(k);
+    if (actual === null) return false;
+    if (v !== undefined && actual !== v) return false;
+  }
+  return true;
+}
+
+function matchesDesc(el, sel) {
+  const segs = sel.trim().split(/\s*>\s*/);
+  if (segs.length === 2) {
+    return matchesSingle(el, segs[1]) && el.parentElement && matchesSingle(el.parentElement, segs[0]);
+  }
+  return matchesSingle(el, sel);
+}
+
+function parseSimpleHTMLInto(parent, html) {
+  // Lightweight tag parser supporting nested tags, attributes, and text for verification
+  const stack = [parent];
+  const tokenRe = /<(\/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)/g;
+  const voidTags = new Set(['INPUT', 'BR', 'HR', 'IMG']);
+  let m;
+  while ((m = tokenRe.exec(html)) !== null) {
+    if (m[4]) {
+      const top = stack[stack.length - 1];
+      top._textContent = (top._textContent || '') + m[4];
+      continue;
+    }
+    const isClose = m[1] === '/';
+    const tag = m[2].toUpperCase();
+    const attrStr = m[3] || '';
+    if (isClose) {
+      for (let i = stack.length - 1; i > 0; i--) {
+        if (stack[i].tagName === tag) { stack.length = i; break; }
+      }
+      continue;
+    }
+    const el = new FakeElement(tag);
+    const attrRe = /([a-zA-Z0-9_-]+)(?:="([^"]*)")?/g;
+    let am;
+    while ((am = attrRe.exec(attrStr)) !== null) {
+      if (am[1]) el.setAttribute(am[1], am[2] !== undefined ? am[2] : '');
+    }
+    const top = stack[stack.length - 1];
+    top.appendChild(el);
+    if (el.id) idMap.set(el.id, el);
+    if (!voidTags.has(tag) && !attrStr.trim().endsWith('/')) stack.push(el);
+  }
+}
+
+const idMap = new Map();
+const docBody = new FakeElement('body');
+const docHead = new FakeElement('head');
+const docRoot = new FakeElement('html');
+docRoot.appendChild(docHead);
+docRoot.appendChild(docBody);
+
+for (const m of htmlText.matchAll(/<([a-zA-Z0-9]+)\b([^>]*\bid="([^"]+)"[^>]*)>/gi)) {
+  const el = new FakeElement(m[1], m[3]);
+  const clsM = m[2].match(/\bclass="([^"]*)"/i);
+  if (clsM) el.className = clsM[1];
+  docBody.appendChild(el);
+  idMap.set(m[3], el);
+}
+
+const winListeners = {};
+const docListeners = {};
+const storageMap = new Map();
+const localStorage = {
+  getItem: (k) => storageMap.has(k) ? storageMap.get(k) : null,
+  setItem: (k, v) => storageMap.set(k, String(v)),
+  removeItem: (k) => storageMap.delete(k),
+};
+
+const fakeWindow = {
+  location: { hash: '#/doc/1', origin: 'http://127.0.0.1:8095', protocol: 'http:', hostname: '127.0.0.1' },
+  parent: null,
+  screen: { availWidth: 1280, availHeight: 800 },
+  scrollY: 0,
+  scrollTo: () => {},
+  addEventListener: (ev, fn) => { (winListeners[ev] = winListeners[ev] || []).push(fn); },
+  open: () => null,
+};
+fakeWindow.parent = fakeWindow;
+
+const fakeDocument = {
+  body: docBody,
+  documentElement: docRoot,
+  visibilityState: 'visible',
+  getElementById: (id) => idMap.get(id) || null,
+  querySelector: (sel) => docBody.querySelector(sel),
+  querySelectorAll: (sel) => docBody.querySelectorAll(sel),
+  createElement: (tag) => new FakeElement(tag === 'template' ? 'div' : tag),
+  createDocumentFragment: () => new FakeElement('fragment'),
+  addEventListener: (ev, fn) => { (docListeners[ev] = docListeners[ev] || []).push(fn); },
+};
+
+// Patch FakeElement template.content
+Object.defineProperty(FakeElement.prototype, 'content', {
+  get() {
+    const frag = new FakeElement('fragment');
+    frag.children = this.children;
+    return frag;
+  }
+});
+
+const flushMicrotasks = () => new Promise(res => setTimeout(res, 20));
+
+const fakeFetch = async (url, opts = {}) => {
+  fetchCalls.push({ url: String(url), opts });
+  if (String(url).startsWith('/api/clips/')) {
+    const mSp = String(url).match(/\/api\/clips\/(\d+)\/special$/);
+    if (mSp) {
+      const cid = Number(mSp[1]);
+      const body = JSON.parse(opts.body || '{}');
+      const clip = mockClips.find(c => c.id === cid);
+      if (clip) clip.is_special = Boolean(body.is_special);
+      return { ok: true, status: 200, json: async () => clip };
+    }
+    const mExp = String(url).match(/\/api\/clips\/(\d+)\/explain$/);
+    if (mExp) {
+      const cid = Number(mExp[1]);
+      const clip = mockClips.find(c => c.id === cid);
+      if (clip) {
+        clip.examples = [{ de: 'Wir wandern durch das Tal.', ar: 'نحن نتنزه عبر الوادي.' }];
+        clip.usage_meta = {
+          usage_schema_version: 7,
+          frequency: 'daily',
+          context: 'street',
+          headword_usage_pct: 88,
+          spoken_note: 'كلمة طبيعية',
+          headword_pos: 'noun',
+          quick_example: 'Wir wandern durch das Tal.',
+          quick_example_ar: 'نحن نتنزه عبر الوادي.',
+          street_mode: 'original_is_natural'
+        };
+      }
+      return { ok: true, status: 200, json: async () => clip };
+    }
+    const mDel = String(url).match(/\/api\/clips\/(\d+)$/);
+    if (mDel && opts.method === 'DELETE') {
+      const cid = Number(mDel[1]);
+      mockClips = mockClips.filter(c => c.id !== cid);
+      return { ok: true, status: 200, json: async () => ({ status: 'success', deleted_id: cid }) };
+    }
+  }
+  if (String(url) === '/api/clips') {
+    return { ok: true, status: 200, json: async () => ({ total: mockClips.length, special_total: mockClips.filter(c => c.is_special).length, items: mockClips }) };
+  }
+  if (String(url) === '/api/documents') {
+    return { ok: true, status: 200, json: async () => [{ id: 1, title: 'Werkstatt B2', filename: 'w.txt', file_type: 'seed', total_words: 31, learned_count: 0, review_count: 0 }] };
+  }
+  if (String(url) === '/api/documents/1/words') {
+    return { ok: true, status: 200, json: async () => ({ document: { id: 1, title: 'Werkstatt B2' }, words: mockDocWords }) };
+  }
+  if (String(url).includes('/enrichment-status')) {
+    return { ok: true, status: 200, json: async () => ({ doc_id: 1, state: 'done', pct: 100, total: 31 }) };
+  }
+  if (String(url).includes('/group-reviews')) {
+    return { ok: true, status: 200, json: async () => ({ items: [] }) };
+  }
+  if (String(url) === '/api/version') {
+    return { ok: true, status: 200, json: async () => ({ version: 'v48' }) };
+  }
+  return { ok: true, status: 200, json: async () => ({}) };
+};
+
+class FakeAudio {
+  constructor(src) { this.src = src; audioPlays.push(src); }
+  play() { return Promise.resolve(); }
+  pause() {}
+}
+
+const ctx = {
+  window: fakeWindow,
+  document: fakeDocument,
+  localStorage,
+  fetch: fakeFetch,
+  Audio: FakeAudio,
+  CSS: { escape: (s) => String(s) },
+  Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 },
+  setTimeout, clearTimeout, setInterval, clearInterval,
+  requestAnimationFrame: (fn) => setTimeout(fn, 0),
+  console, Math, Date, JSON, Array, Object, String, Number, Boolean, RegExp, Set, Map, Promise, Error, encodeURIComponent, parseInt, parseFloat, isNaN,
+};
+ctx.globalThis = ctx;
+
+(async () => {
+  vm.runInNewContext(appScript, ctx);
+  await flushMicrotasks();
+
+  // 1. Verify initial /api/clips used cache: 'no-store'
+  const initClipsFetch = fetchCalls.find(c => c.url === '/api/clips');
+  assert(initClipsFetch && initClipsFetch.opts && initClipsFetch.opts.cache === 'no-store', 'Initial /api/clips must use cache: no-store');
+
+  // Verify initial Document 1 has 31 words and ZERO piggyback companion strip
+  const cardsEl = idMap.get('cards-container');
+  assert.strictEqual(idMap.get('study-word-count-text').textContent, '31 كلمة');
+  assert.strictEqual(cardsEl.querySelectorAll('[data-companion-review-slot]').length, 0, 'Piggyback strip must be removed from document cards');
+
+  // 2. Entry point A: Clicking 'مراجعة الحافظة 125' opens ALL 125 standalone clipboard cards!
+  assert.strictEqual(idMap.get('rotation-review-count-pill').textContent, '125');
+  idMap.get('rotation-review-toggle-btn').click();
+  // Simulate hashchange triggered by setting window.location.hash
+  for (const fn of (winListeners.hashchange || [])) await fn();
+  await flushMicrotasks();
+
+  assert.strictEqual(fakeWindow.location.hash, '#/clipboard');
+  assert(!idMap.get('clipboard-mode-bar').classList.contains('hidden'), 'clipboard-mode-bar must be visible');
+  assert.strictEqual(idMap.get('study-word-count-text').textContent, '125 كلمة');
+  assert.strictEqual(idMap.get('clip-deck-all-count').textContent, '125');
+  assert.strictEqual(idMap.get('clip-deck-special-count').textContent, '41');
+
+  const renderedClipCards = cardsEl.querySelectorAll('[data-clip-card]');
+  assert.strictEqual(renderedClipCards.length, 125, 'All 125 standalone clipboard cards must render (NOT capped at 31)');
+  assert.strictEqual(renderedClipCards[0].getAttribute('data-clip-card'), '125', 'Newest clip #125 must appear first as #1');
+
+  // Ensure ZERO /explain calls happened automatically on render!
+  assert.strictEqual(fetchCalls.filter(c => c.url.includes('/explain')).length, 0, 'Zero AI enrich calls allowed on render');
+
+  // Fast-saved clip #124 shows on-demand ✨ button
+  const card124 = renderedClipCards.find(c => c.getAttribute('data-clip-card') === '124');
+  assert(card124 && card124.querySelector('[data-clip-enrich="124"]'), 'Fast-saved clip without example must show on-demand enrich button');
+
+  // Clicking on-demand ✨ enriches clip #124 cleanly
+  card124.querySelector('[data-clip-enrich="124"]').click();
+  await flushMicrotasks();
+  assert.strictEqual(fetchCalls.filter(c => c.url === '/api/clips/124/explain').length, 1);
+
+  // 3. Test ★ مميز جداً filter pill (41 cards)
+  idMap.get('clip-deck-filter-special').click();
+  await flushMicrotasks();
+  assert.strictEqual(idMap.get('study-word-count-text').textContent, '41 كلمة');
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]').length, 41);
+
+  // Back to الكل (125)
+  idMap.get('clip-deck-filter-all').click();
+  await flushMicrotasks();
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]').length, 125);
+
+  // 4. Test live search across German word, Arabic meaning, and example text
+  const sIn = idMap.get('search-input');
+  sIn.value = 'Schatten';
+  sIn.dispatchEvent({ type: 'input', target: sIn });
+  await flushMicrotasks();
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]').length, 1);
+  assert.strictEqual(idMap.get('study-word-count-text').textContent, '1 كلمة');
+
+  // Search by Arabic meaning
+  sIn.value = 'الوادي';
+  sIn.dispatchEvent({ type: 'input', target: sIn });
+  await flushMicrotasks();
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]').length, 1);
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]')[0].getAttribute('data-clip-card'), '124');
+
+  // Search inside example sentence across all 125 cards
+  sIn.value = 'Wort_42 heute';
+  sIn.dispatchEvent({ type: 'input', target: sIn });
+  await flushMicrotasks();
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]').length, 1);
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]')[0].getAttribute('data-clip-card'), '42');
+
+  // Clear search and test grid vs vertical layout
+  idMap.get('clear-search-btn').click();
+  await flushMicrotasks();
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]').length, 125);
+  idMap.get('view-grid-btn').click();
+  await flushMicrotasks();
+  assert(cardsEl.className.includes('lg:grid-cols-3'), 'Grid layout must apply 3-column grid');
+  idMap.get('view-cards-btn').click();
+  await flushMicrotasks();
+  assert(cardsEl.className.includes('max-w-[780px]'), 'Vertical layout must restore single-column max-w-[780px]');
+
+  // 4b. Test toolbar ▶ مراجعة تلقائية button and per-card ▶ ابدأ من هنا
+  idMap.get('auto-review-toggle-btn').click();
+  await flushMicrotasks();
+  assert(!idMap.get('auto-review-dock').classList.contains('hidden'), 'Toolbar auto-review toggle must open dock');
+  assert.strictEqual(idMap.get('ar-progress-pill').textContent, '1 / 125');
+  idMap.get('ar-stop-btn').click();
+  await flushMicrotasks();
+
+  // 5. Test Auto-Review ('▶ ابدأ من هنا') on active Clipboard Cards
+  const startBtn125 = cardsEl.querySelector('[data-autoreview-from="125"]');
+  assert(startBtn125, 'Clipboard card must render start-from-here button');
+  startBtn125.click();
+  await flushMicrotasks();
+  assert(!idMap.get('auto-review-dock').classList.contains('hidden'), 'Auto-review dock must open on clipboard cards');
+  assert(audioPlays.some(u => u.includes('Schatten')), 'Auto-review must play TTS for clip #125');
+
+  // 6. Test live auto-sync via de_coach_clips_updated message (125 -> 126)
+  mockClips.unshift({
+    id: 126,
+    text: 'die Zuversicht',
+    arabic_meaning: 'الثقة / التفاؤل',
+    label: 'من القارئ',
+    examples: [],
+    synonyms: [],
+    is_special: true,
+    usage_meta: null,
+    preposition_meta: null,
+  });
+  for (const fn of (winListeners.message || [])) {
+    await fn({ origin: 'http://127.0.0.1:8095', data: { type: 'de_coach_clips_updated' } });
+  }
+  await flushMicrotasks();
+  assert.strictEqual(idMap.get('study-word-count-text').textContent, '126 كلمة');
+  assert.strictEqual(idMap.get('rotation-review-count-pill').textContent, '126');
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]')[0].getAttribute('data-clip-card'), '126');
+
+  // 6b. Toggle ★ مميز on clip #125 and delete clip #126 cleanly (zero confirm dialog)
+  const card125 = cardsEl.querySelector('[data-clip-card="125"]');
+  card125.querySelector('[data-clip-toggle-special="125"]').click();
+  await flushMicrotasks();
+  assert.strictEqual(idMap.get('clip-deck-special-count').textContent, '43');
+
+  const card126 = cardsEl.querySelector('[data-clip-card="126"]');
+  card126.querySelector('[data-clip-delete="126"]').click();
+  await flushMicrotasks();
+  assert.strictEqual(idMap.get('study-word-count-text').textContent, '125 كلمة');
+  assert.strictEqual(idMap.get('clip-deck-all-count').textContent, '125');
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]').length, 125);
+
+  // 7. Return cleanly to previous document via '← العودة للملفات'
+  idMap.get('clip-deck-back-btn').click();
+  for (const fn of (winListeners.hashchange || [])) await fn();
+  await flushMicrotasks();
+  assert.strictEqual(fakeWindow.location.hash, '#/doc/1');
+  assert(idMap.get('clipboard-mode-bar').classList.contains('hidden'), 'clipboard-mode-bar must hide on returning to doc');
+  assert.strictEqual(idMap.get('study-word-count-text').textContent, '31 كلمة');
+
+  // 8. Entry point B: From drawer button 'استعراض ككروت في القاموس'
+  idMap.get('btn-vocab-clips').click();
+  await flushMicrotasks();
+  assert(!idMap.get('vocab-clips-drawer').classList.contains('hidden'));
+  idMap.get('btn-view-clips-in-dictionary').click();
+  for (const fn of (winListeners.hashchange || [])) await fn();
+  await flushMicrotasks();
+  assert(idMap.get('vocab-clips-drawer').classList.contains('hidden'), 'Drawer must close when opening clipboard cards');
+  assert.strictEqual(fakeWindow.location.hash, '#/clipboard');
+  assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]').length, 125);
+
+  console.log('CLIPBOARD_CARDS_E2E_OK');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
+"""
+    harness_path.write_text(harness_js, encoding="utf-8")
+    res = subprocess.run(["node", str(harness_path), str(index_path)], capture_output=True, text=True)
+    assert res.returncode == 0, f"Clipboard Cards Node verification failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+    assert "CLIPBOARD_CARDS_E2E_OK" in res.stdout
+
 
 
 

@@ -509,7 +509,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v88")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v89")
     de_vocab_ver, en_vocab_ver, en_coach_ver = await asyncio.gather(
         _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48")),
         _fetch_upstream_version(EN_VOCAB_URL, portal_ver),

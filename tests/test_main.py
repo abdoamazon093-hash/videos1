@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v88" in html
+    assert "v89" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v88"
+    assert client.get("/api/version").json()["current_tag"] == "v89"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v88"',
-        'data-src="/coach/?v=v88"',
-        'data-src="/sentences/?v=v88"',
-        'data-src="/audio-trimmer/?v=v88"',
-        'data-src="/reader/?v=v88"',
-        'data-src="/en/vocab/?v=v88"',
-        'data-src="/en/coach/?v=v88"',
+        'data-src="/vocab/?v=v89"',
+        'data-src="/coach/?v=v89"',
+        'data-src="/sentences/?v=v89"',
+        'data-src="/audio-trimmer/?v=v89"',
+        'data-src="/reader/?v=v89"',
+        'data-src="/en/vocab/?v=v89"',
+        'data-src="/en/coach/?v=v89"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v88"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v88"
+    assert launch_app.get_current_version() == "v89"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v89"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -274,18 +274,26 @@ def test_portal_draggable_fab_and_vocab_autoreview_ui(client):
         "vocab_autoplay_prefs_v1",
         "buildGroupReviewStripHTML",
         "rotation-review-toggle-btn",
-        "rotation-review-popover",
-        "vocab_rotation_prefs_v1",
-        "/rotation-pool",
-        "/rotation-pool/generate-missing-clips",
-        "data-companion-review-slot",
-        "renderCompanionReviewBoxHTML",
+        "rotation-review-count-pill",
+        "clipboard-mode-bar",
+        "clip-deck-filter-all",
+        "clip-deck-filter-special",
+        "clip-deck-back-btn",
+        "openClipboardCardsMode",
+        "buildClipboardCardHTML",
+        "cache: 'no-store'",
+        "data-clip-enrich",
+        "data-clip-delete",
+        "data-clip-toggle-special",
+        "#111827 !important",
         "word-jump-popover",
         "vocab_last_pos_v1",
         "isRestoringPosition",
         "jumpToCardIndex",
     ):
         assert token in vocab_html
+    assert "data-companion-review-slot" not in vocab_html
+    assert "renderCompanionReviewBoxHTML" not in vocab_html
 
     stats_res = client.get("/api/documents/1/review-sentences/stats")
     assert stats_res.status_code == 200
@@ -421,6 +429,30 @@ def test_portal_rotation_pool_proxy_routes_and_no_cache(client):
         res_pl_res = client.post("/vocab/api/audio-trimmer/items/resume-pending")
         assert res_pl_res.status_code == 200
         assert "no-store" in res_pl_res.headers.get("cache-control", "")
+
+    # Verify GET /api/clips proxy forwards all 125+ items without truncation and with no-store
+    def _make_mock_125(*_a, **_kw):
+        return JSONResponse(
+            content={
+                "total": 125,
+                "special_total": 41,
+                "items": [{"id": i, "text": f"Wort_{i}", "arabic_meaning": f"معنى_{i}", "is_special": i <= 41} for i in range(125, 0, -1)],
+            },
+            status_code=200,
+        )
+
+    with patch("app.main.forward_request", new=AsyncMock(side_effect=_make_mock_125)):
+        res_clips_all = client.get("/api/clips")
+        assert res_clips_all.status_code == 200
+        assert "no-store" in res_clips_all.headers.get("cache-control", "")
+        payload_125 = res_clips_all.json()
+        assert payload_125["total"] == 125
+        assert len(payload_125["items"]) == 125
+
+        res_clips_coach = client.get("/coach/api/clips")
+        assert res_clips_coach.status_code == 200
+        assert "no-store" in res_clips_coach.headers.get("cache-control", "")
+        assert len(res_clips_coach.json()["items"]) == 125
 
 
 def test_portal_reader_tab_assets_and_streaming_range_proxy(client):

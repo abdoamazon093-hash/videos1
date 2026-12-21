@@ -623,9 +623,12 @@
       color: #0f172a;
       line-height: 1.45;
     }
-    .starter-target-mark {
-      background: #fef3c7;
-      color: #92400e;
+    .starter-target-mark,
+    .gender-der .starter-target-mark,
+    .gender-das .starter-target-mark,
+    .gender-die .starter-target-mark {
+      background: #fde047 !important;
+      color: #111827 !important;
       padding: 0 3px;
       border-radius: 4px;
       font-weight: 800;
@@ -828,9 +831,45 @@
     #vocab-clips-drawer .starter-ex-ar {
       color: #cbd5e1;
     }
-    #vocab-clips-drawer .starter-target-mark {
-      background: rgba(251, 191, 36, 0.22);
-      color: #fde68a;
+    #vocab-clips-drawer .starter-target-mark,
+    #vocab-clips-drawer .gender-der .starter-target-mark,
+    #vocab-clips-drawer .gender-das .starter-target-mark,
+    #vocab-clips-drawer .gender-die .starter-target-mark {
+      background: #fef08a !important;
+      color: #111827 !important;
+    }
+    .clip-enrich-inline-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 8px;
+      border: 1px solid #fcd34d;
+      background: #fffbeb;
+      color: #92400e;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .clip-enrich-inline-btn:hover:not(:disabled) {
+      background: #f59e0b;
+      border-color: #d97706;
+      color: #ffffff;
+    }
+    .clip-enrich-inline-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .meta-util-btn.clip-del-btn {
+      color: #be123c;
+      border-color: #fecdd3;
+      background: #fff1f2;
+    }
+    .meta-util-btn.clip-del-btn:hover:not(:disabled) {
+      background: #e11d48;
+      border-color: #be123c;
+      color: #ffffff;
     }
     #vocab-clips-drawer .starter-ex-speak {
       background: rgba(56, 189, 248, 0.16);
@@ -1947,55 +1986,13 @@
               <button
                 id="rotation-review-toggle-btn"
                 type="button"
-                aria-expanded="false"
-                aria-haspopup="true"
                 class="h-7 px-2.5 text-[11px] font-extrabold rounded-md border border-teal-400/70 bg-teal-600 hover:bg-teal-500 text-white transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
-                title="شريط المراجعة الدورية الفوري لكلمات الحافظة والمميز (0ms)"
+                title="استعراض جميع كلمات وجمل الحافظة الذكية المشتركة ككروت مستقلة (مباشر)"
               >
                 <span>🔁</span>
                 <span>مراجعة الحافظة</span>
                 <span id="rotation-review-count-pill" class="hidden text-[10px] font-black bg-slate-950/25 px-1 rounded">0</span>
               </button>
-              <div
-                id="rotation-review-popover"
-                class="hidden absolute right-0 top-full mt-1.5 w-72 bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 p-3 z-[100025] text-xs space-y-2.5"
-                dir="rtl"
-              >
-                <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
-                  <span class="font-black text-slate-900">🔁 المراجعة الدورية (0ms)</span>
-                  <div class="flex items-center gap-1.5 text-[11px] font-extrabold">
-                    <span id="rot-clip-stat" class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">📋 0</span>
-                    <span id="rot-starred-stat" class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">★ 0</span>
-                  </div>
-                </div>
-
-                <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-                  <input id="rot-enabled-cb" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
-                  <span>إظهار المراجعة الدورية تحت كل كارت</span>
-                </label>
-
-                <div class="space-y-1">
-                  <div class="text-[11px] font-bold text-slate-500">المصدر:</div>
-                  <div class="grid grid-cols-3 gap-1">
-                    <button type="button" data-rot-source="all" class="rot-src-pill py-1 px-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition">الكل</button>
-                    <button type="button" data-rot-source="clipboard" class="rot-src-pill py-1 px-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition">الحافظة فقط</button>
-                    <button type="button" data-rot-source="starred" class="rot-src-pill py-1 px-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition">مميز فقط</button>
-                  </div>
-                </div>
-
-                <div class="space-y-1.5 pt-1 border-t border-slate-100">
-                  <div class="flex items-center gap-1.5">
-                    <button id="rot-prep-missing-btn" type="button" class="flex-1 py-1.5 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition cursor-pointer text-[11px]">
-                      ✨ جهّز جمل الحافظة الناقصة (<span id="rot-missing-count">0</span>)
-                    </button>
-                    <button id="rot-prep-stop-btn" type="button" class="hidden py-1.5 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold transition cursor-pointer text-[11px]">⏹ إيقاف</button>
-                  </div>
-                  <div id="rot-prep-status" class="hidden text-[11px] font-bold text-slate-600"></div>
-                  <button id="rot-refresh-btn" type="button" class="w-full py-1.5 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold transition cursor-pointer text-[11px]">
-                    🔄 تحديث القائمة
-                  </button>
-                </div>
-              </div>
             </div>
 
             <button
@@ -2097,7 +2094,7 @@
             <option value="">📚 اختر الملف...</option>
           </select>
 
-          <select id="sort-select" aria-label="ترتيب الكلمات وتصفية الحالات" class="h-7 px-2 text-xs bg-white border border-slate-300 rounded-md font-bold text-slate-800 cursor-pointer">
+          <select id="sort-select" data-doc-only-ctrl="1" aria-label="ترتيب الكلمات وتصفية الحالات" class="h-7 px-2 text-xs bg-white border border-slate-300 rounded-md font-bold text-slate-800 cursor-pointer">
             <option value="alpha" selected>🔤 أبجدي (A - Z)</option>
             <option value="akk_only" class="case-option">🎯 أفعال Akkusativ فقط</option>
             <option value="dat_only" class="case-option">💎 أفعال Dativ فقط</option>
@@ -2107,7 +2104,7 @@
             <option value="original">📄 حسب ورود الكلمات</option>
           </select>
 
-          <div class="flex items-center gap-1">
+          <div data-doc-only-ctrl="1" class="flex items-center gap-1">
             <button id="prev-page-btn" type="button" title="الصفحة السابقة" class="h-7 px-2 text-[11px] font-bold rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition cursor-pointer">◀</button>
             <select id="page-select" aria-label="تصفية حسب الصفحة" class="h-7 px-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-1 focus:ring-sky-500 font-semibold text-slate-700 cursor-pointer max-w-[120px]">
               <option value="all">📄 كل الصفحات</option>
@@ -2123,7 +2120,7 @@
         </div>
 
         <!-- Row 2: Essential Filter Chips -->
-        <div class="flex flex-wrap items-center gap-1" id="status-filters">
+        <div data-doc-only-ctrl="1" class="flex flex-wrap items-center gap-1" id="status-filters">
           <button type="button" data-status="all" class="status-filter-btn px-2 py-0.5 rounded-md text-[11px] font-bold border transition cursor-pointer bg-slate-900 text-white border-slate-900 ring-1 ring-slate-900">
             📚 الكل (<span id="filter-all-count">0</span>)
           </button>
@@ -2178,7 +2175,7 @@
             <span>➕ رفع ملف جديد</span>
           </button>
 
-          <div id="nav-study-actions" class="inline-flex items-center gap-1.5">
+          <div id="nav-study-actions" data-doc-only-ctrl="1" class="inline-flex items-center gap-1.5">
             <button
               id="export-standalone-btn"
               type="button"
@@ -2204,11 +2201,11 @@
             <span>🔊 اختبار الصوت</span>
           </button>
 
-          <button id="mark-visible-btn" type="button" class="inline-flex items-center gap-1 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md font-bold transition cursor-pointer">
+          <button id="mark-visible-btn" data-doc-only-ctrl="1" type="button" class="inline-flex items-center gap-1 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md font-bold transition cursor-pointer">
             ✅ تحديد المعروض كمحفوظ
           </button>
 
-          <button id="clear-review-btn" type="button" class="hidden inline-flex items-center gap-1 text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md font-bold transition cursor-pointer">
+          <button id="clear-review-btn" data-doc-only-ctrl="1" type="button" class="hidden inline-flex items-center gap-1 text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md font-bold transition cursor-pointer">
             ⭐ إخلاء المراجعة
           </button>
 
@@ -2377,6 +2374,52 @@
   <div id="view-study" class="hidden flex-1 flex flex-col">
     <!-- Main Content Area -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-4 py-2">
+      <!-- Standalone Clipboard Cards Mode Header Bar -->
+      <div id="clipboard-mode-bar" class="hidden max-w-[780px] mx-auto mb-2.5 px-3 py-2 rounded-2xl bg-gradient-to-l from-indigo-950 via-slate-900 to-teal-950 text-white border border-teal-400/50 shadow-md flex flex-wrap items-center justify-between gap-2 no-print">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-teal-200">
+            <span>📌</span>
+            <span>كروت الحافظة الذكية المشتركة</span>
+          </span>
+          <div class="flex items-center gap-1.5" role="group" aria-label="تصفية كروت الحافظة">
+            <button
+              id="clip-deck-filter-all"
+              type="button"
+              data-clip-deck-filter="all"
+              class="px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition cursor-pointer bg-teal-500 text-slate-950 border-teal-300 shadow-xs"
+            >
+              الكل (<span id="clip-deck-all-count">0</span>)
+            </button>
+            <button
+              id="clip-deck-filter-special"
+              type="button"
+              data-clip-deck-filter="special"
+              class="px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition cursor-pointer bg-slate-800/90 text-amber-200 border-amber-400/40 hover:bg-amber-500/20"
+            >
+              ★ مميز جداً (<span id="clip-deck-special-count">0</span>)
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button
+            id="clip-deck-sort-btn"
+            type="button"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600 transition cursor-pointer"
+            title="تبديل ترتيب الكروت"
+          >
+            🕒 الأحدث أولاً
+          </button>
+          <button
+            id="clip-deck-back-btn"
+            type="button"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white/10 hover:bg-white/20 text-white border border-white/25 transition cursor-pointer flex items-center gap-1"
+            title="العودة إلى الملف أو مكتبة الملفات"
+          >
+            <span>← العودة للملفات</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Slim Auto-Hiding Enrichment Progress Strip (visible ONLY while running) -->
       <div id="doc-enrich-progress-strip" class="hidden max-w-[780px] mx-auto mb-2 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-bold flex items-center justify-between gap-2 no-print">
         <span id="doc-enrich-progress-text">⏳ جاري تنظيم وتحليل الملف وإضافة النسب والمرادفات...</span>
@@ -2816,8 +2859,15 @@
       'use strict';
 
       // Routing & State
+      let viewMode = 'document'; // 'library' | 'document' | 'clipboard'
       let currentDocumentId = null;
+      let previousDocumentId = null;
+      let clipboardReturnTarget = null;
       let vocabItems = [];
+      let clipboardVirtualItems = [];
+      let clipboardDeckFilter = 'all'; // 'all' | 'special'
+      let clipboardSortOrder = 'newest'; // 'newest' | 'alpha'
+      const enrichingClipIds = new Set();
       let currentDocInfo = null;
       let documentsList = [];
 
@@ -2827,36 +2877,11 @@
       let openExampleIds = new Set();
       let showAllExamples = false;
 
-      // Feature 2 & Instant Companion Rotation Pool State (0ms)
-      const ROTATION_PREFS_KEY = 'vocab_rotation_prefs_v1';
+      // Smart 10-Word Review Dialogues State
       let groupReviewCache = {};
       let openGroupReviewIndices = new Set();
       let loadingGroupReviewIndices = new Set();
-      let rotationPoolItems = [];
-      let rotationPoolCounts = { total: 0, clipboard: 0, starred: 0, total_clipboard: 0, total_starred: 0, missing_clip_sentences: 0 };
-      let loadingClipKeys = new Set();
-      let rotationPrepRunning = false;
-      let rotationPrepAbort = false;
-      let lastPoolFocusSyncAt = 0;
-
-      let rotationPrefs = (() => {
-        try {
-          const parsed = JSON.parse(localStorage.getItem(ROTATION_PREFS_KEY) || '{}');
-          const src = ['all', 'clipboard', 'starred'].includes(parsed.source) ? parsed.source : 'all';
-          return {
-            enabled: parsed.enabled !== false,
-            source: src
-          };
-        } catch (_) {
-          return { enabled: true, source: 'all' };
-        }
-      })();
-
-      function saveRotationPrefs() {
-        try {
-          localStorage.setItem(ROTATION_PREFS_KEY, JSON.stringify(rotationPrefs));
-        } catch (_) {}
-      }
+      let lastClipsFocusSyncAt = 0;
 
       // AI Examples State & Persistent Cache
       const AI_EX_CACHE_KEY = 'vocab_ai_examples_v2';
@@ -3222,7 +3247,9 @@
         const hash = window.location.hash || '';
         const docMatch = hash.match(/^#\/doc\/(\d+)$/);
 
-        if (docMatch) {
+        if (hash === '#/clipboard' || hash === '#/clips') {
+          await showClipboardCardsView();
+        } else if (docMatch) {
           const docId = parseInt(docMatch[1], 10);
           await showStudyView(docId);
         } else if (hash === '#/' || hash === '#/library') {
@@ -3300,6 +3327,9 @@
       // 1. LIBRARY VIEW FUNCTIONS
       // ==========================================
       async function showLibraryView() {
+        viewMode = 'library';
+        if (typeof stopAutoReview === 'function') stopAutoReview(false);
+        setClipboardModeActiveUI(false);
         viewStudy.classList.add('hidden');
         if (studyInlineControls) studyInlineControls.classList.add('hidden');
         if (studyInlineRight) studyInlineRight.classList.add('hidden');
@@ -3454,8 +3484,14 @@
       // 2. STUDY VIEW FUNCTIONS (صفحة دراسة الملف المحدد)
       // ==========================================
       async function showStudyView(docId) {
+        viewMode = 'document';
         isRestoringPosition = true;
         currentDocumentId = docId;
+        previousDocumentId = docId;
+        currentSearch = '';
+        if (searchInput) searchInput.value = '';
+        if (clearSearchBtn) clearSearchBtn.classList.add('hidden');
+        setClipboardModeActiveUI(false);
         try {
           localStorage.setItem('vocab_tutor_last_doc_id', String(docId));
           localStorage.setItem(LAST_DOC_ID_V1_KEY, String(docId));
@@ -3466,6 +3502,7 @@
         if (studyInlineRight) studyInlineRight.classList.remove('hidden');
         viewStudy.classList.remove('hidden');
         setStudyDrawerOpen(false);
+        closeClipsDrawer();
         updateTopChromeSpacer();
         window.scrollTo({ top: 0, behavior: 'auto' });
         await loadDocumentWords(docId);
@@ -3622,9 +3659,8 @@
           studyDocBadge.textContent = 'جارٍ التحميل...';
           studyMainTitle.textContent = 'جارٍ تحميل كلمات الملف...';
 
-          const [res, poolRes] = await Promise.all([
+          const [res] = await Promise.all([
             fetch(`/api/documents/${docId}/words`),
-            fetch(`/api/documents/${docId}/rotation-pool?source=${encodeURIComponent(rotationPrefs.source)}&sort=${encodeURIComponent(currentSort || 'alpha')}`, { cache: 'no-store' }).catch(() => null),
             ensureDocumentsLoaded()
           ]);
           if (!res.ok) {
@@ -3633,19 +3669,6 @@
             await showLibraryView();
             return;
           }
-
-          if (poolRes && poolRes.ok) {
-            try {
-              const pData = await poolRes.json();
-              rotationPoolItems = Array.isArray(pData.items) ? pData.items : [];
-              rotationPoolCounts = pData.counts || rotationPoolCounts;
-            } catch (_) {
-              rotationPoolItems = [];
-            }
-          } else {
-            rotationPoolItems = [];
-          }
-          updateRotationReviewUI();
 
           const data = await res.json();
           currentDocInfo = data.document;
@@ -3733,8 +3756,6 @@
           groupReviewCache = {};
           openGroupReviewIndices.clear();
           loadingGroupReviewIndices.clear();
-          loadingClipKeys.clear();
-          rotationPrepAbort = true;
           isRestoringPosition = true;
           clearTimeout(scrollSaveTimer);
           renderList({ reset: true });
@@ -3821,13 +3842,18 @@
       }
 
       function updateProgressUI() {
+        if (viewMode === 'clipboard') {
+          updateClipboardModeHeaderUI();
+          return;
+        }
         const total = vocabItems.length;
         const learnedCount = learnedSet.size;
         const specialCount = vocabItems.filter(i => Boolean(i.is_special)).length;
         const prepCount = vocabItems.filter(i => Boolean(i.preposition_meta && i.preposition_meta.usage_mode !== 'direct_only' && i.preposition_meta.has_preposition && Array.isArray(i.preposition_meta.items) && i.preposition_meta.items.length > 0)).length;
         const verbsCount = vocabItems.filter(i => Boolean(i.perfekt || i.praeteritum || i.is_verb)).length;
 
-        if (studyWordCountPill) studyWordCountPill.textContent = `${total} كلمة`;
+        if (studyWordCountText) studyWordCountText.textContent = `${total} كلمة`;
+        else if (studyWordCountPill) studyWordCountPill.textContent = `${total} كلمة`;
 
         const filterAllEl = document.getElementById('filter-all-count');
         if (filterAllEl) filterAllEl.textContent = total;
@@ -3890,6 +3916,37 @@
 
       function getFilteredItems() {
         const q = currentSearch.trim().toLowerCase();
+        if (viewMode === 'clipboard') {
+          const base = clipboardDeckFilter === 'special'
+            ? clipboardVirtualItems.filter(item => Boolean(item.is_special))
+            : clipboardVirtualItems;
+          if (!q) return base.slice();
+          const qNum = q.replace(/^#/, '');
+          return base.filter(item => {
+            if (String(item.page_word_num) === qNum || String(item.id) === qNum) return true;
+            if (item.word.toLowerCase().includes(q)) return true;
+            if (item.spokenWord.toLowerCase().includes(q)) return true;
+            if (item.arabic && item.arabic.toLowerCase().includes(q)) return true;
+            if (item.grammar_explanation && item.grammar_explanation.toLowerCase().includes(q)) return true;
+            if (item.synonym && item.synonym.toLowerCase().includes(q)) return true;
+            const um = item.usage_meta;
+            if (um) {
+              if (um.quick_example && String(um.quick_example).toLowerCase().includes(q)) return true;
+              if (um.quick_example_ar && String(um.quick_example_ar).toLowerCase().includes(q)) return true;
+              if (um.street_alternative && String(um.street_alternative).toLowerCase().includes(q)) return true;
+              if (um.street_example && String(um.street_example).toLowerCase().includes(q)) return true;
+              if (um.spoken_note && String(um.spoken_note).toLowerCase().includes(q)) return true;
+            }
+            if (Array.isArray(item.examples)) {
+              for (const ex of item.examples) {
+                const de = typeof ex === 'string' ? ex : String((ex && (ex.de || ex.german)) || '');
+                const ar = (ex && typeof ex === 'object' && (ex.ar || ex.arabic)) ? String(ex.ar || ex.arabic) : '';
+                if (de.toLowerCase().includes(q) || ar.toLowerCase().includes(q)) return true;
+              }
+            }
+            return false;
+          });
+        }
         return vocabItems.filter(item => {
           if (currentPage !== 'all' && item.page !== parseInt(currentPage, 10)) return false;
 
@@ -4061,7 +4118,6 @@
 
           await loadVocabClips();
           broadcastClipsSync();
-          await loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
         } catch (err) {
           console.warn('Special sync error:', err);
           showToast('⚠️ تعذر مزامنة «مميز جداً» مع الحافظة.');
@@ -4416,12 +4472,12 @@
 
         if (!exDe && Array.isArray(itemOrClip.examples) && itemOrClip.examples.length > 0 && !opts.requireMetaQuick) {
           const firstValid = itemOrClip.examples.find(ex => {
-            const de = String(ex && ex.de ? ex.de : '').trim();
+            const de = typeof ex === 'string' ? ex.trim() : String((ex && (ex.de || ex.german)) || '').trim();
             return de && !_GENERIC_EXAMPLE_FRAGMENTS.some(frag => de.includes(frag));
           });
           if (firstValid) {
-            exDe = String(firstValid.de || '').trim();
-            exAr = String(firstValid.ar || '').trim();
+            exDe = typeof firstValid === 'string' ? firstValid.trim() : String(firstValid.de || firstValid.german || '').trim();
+            exAr = (typeof firstValid === 'object' && firstValid) ? String(firstValid.ar || firstValid.arabic || '').trim() : '';
           }
         }
         if (!exDe) return '';
@@ -5457,186 +5513,411 @@
         const meta = item.usage_meta;
         let exDe = meta && typeof meta.quick_example === 'string' ? meta.quick_example.trim() : '';
         if (!exDe && Array.isArray(item.examples) && item.examples.length > 0) {
-          const valid = item.examples.find(ex => ex && ex.de && String(ex.de).trim());
-          if (valid) exDe = String(valid.de).trim();
+          const valid = item.examples.find(ex => {
+            const de = typeof ex === 'string' ? ex.trim() : String((ex && (ex.de || ex.german)) || '').trim();
+            return Boolean(de) && !_GENERIC_EXAMPLE_FRAGMENTS.some(frag => de.includes(frag));
+          });
+          if (valid) exDe = typeof valid === 'string' ? valid.trim() : String(valid.de || valid.german || '').trim();
         }
         return exDe ? cleanSpokenStreetAlt(exDe) : '';
       }
 
-      function normalizeCompanionCompareKey(str) {
-        let t = String(str || '').toLowerCase().trim();
-        t = t.replace(/[🔊📌⭐🔁⚡▶◀⏹✕—–•\*→➜]+/g, ' ').replace(/\s+/g, ' ').trim();
-        t = t.replace(/^(der|die|das)\s+/i, '').trim();
-        return t;
+      // ==========================================
+      // STANDALONE CLIPBOARD CARDS DECK ("كروت الحافظة")
+      // ==========================================
+      function cleanClipForTts(raw) {
+        let w = String(raw || '').trim();
+        if (!w) return '';
+        w = w.replace(/\([^)]*\)/g, ' ');
+        w = w.replace(/\+\s*(AKK|DAT|GEN|NOM)\b\.?/gi, '');
+        w = w.replace(/\s*\/\s*/g, '');
+        return w.replace(/\s+/g, ' ').trim();
       }
 
-      function updateRotationReviewUI() {
-        const pill = document.getElementById('rotation-review-count-pill');
-        const clipStat = document.getElementById('rot-clip-stat');
-        const starredStat = document.getElementById('rot-starred-stat');
-        const missingEl = document.getElementById('rot-missing-count');
-        const prepBtn = document.getElementById('rot-prep-missing-btn');
-        const enabledCb = document.getElementById('rot-enabled-cb');
-        const total = rotationPoolCounts.total || rotationPoolItems.length || 0;
-
-        if (pill) {
-          if (total > 0) {
-            pill.textContent = String(total);
-            pill.classList.remove('hidden');
-          } else {
-            pill.classList.add('hidden');
-          }
-        }
-        if (clipStat) clipStat.textContent = `📋 ${rotationPoolCounts.total_clipboard ?? rotationPoolCounts.clipboard ?? 0}`;
-        if (starredStat) starredStat.textContent = `★ ${rotationPoolCounts.total_starred ?? rotationPoolCounts.starred ?? 0}`;
-        const missingCount = Number(rotationPoolCounts.missing_clip_sentences || 0);
-        if (missingEl) missingEl.textContent = String(missingCount);
-        if (prepBtn && !rotationPrepRunning) {
-          prepBtn.disabled = missingCount === 0;
-          prepBtn.classList.toggle('opacity-50', missingCount === 0);
-          prepBtn.classList.toggle('cursor-not-allowed', missingCount === 0);
-        }
-        if (enabledCb) enabledCb.checked = Boolean(rotationPrefs.enabled);
-
-        document.querySelectorAll('.rot-src-pill').forEach(btn => {
-          const isActive = btn.getAttribute('data-rot-source') === rotationPrefs.source;
-          btn.className = isActive
-            ? 'rot-src-pill py-1 px-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition bg-teal-600 text-white border-teal-600'
-            : 'rot-src-pill py-1 px-1.5 rounded-lg border text-[11px] font-extrabold cursor-pointer transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
-        });
+      function cleanClipForYouglish(raw) {
+        return cleanClipForTts(raw)
+          .replace(/^(der|die|das)\s+/i, '')
+          .replace(/^sich\s+/i, '')
+          .replace(/[,;،]+.*$/, '')
+          .trim();
       }
 
-      function pickCompanionItemForCard(cardItem, cardIndex) {
-        if (!rotationPrefs.enabled) return null;
-        if (!Array.isArray(rotationPoolItems) || rotationPoolItems.length === 0) return null;
-        const len = rotationPoolItems.length;
-        let idx = ((Number(cardIndex || 0) % len) + len) % len;
-        let chosen = rotationPoolItems[idx];
-        const cardKey = normalizeCompanionCompareKey(cardItem ? (cardItem.spokenWord || cardItem.word) : '');
-        const chosenKey = normalizeCompanionCompareKey(chosen ? chosen.word_de : '');
-        if (cardKey && chosenKey && cardKey === chosenKey && len > 1) {
-          idx = (idx + 1) % len;
-          chosen = rotationPoolItems[idx];
-        }
-        if (!chosen) return null;
+      function mapClipToVirtualCard(clip, idx) {
+        const text = String((clip && clip.text) || '').trim();
+        const spoken = cleanClipForTts(text) || text;
+        const yg = cleanClipForYouglish(text) || spoken;
+        const examples = Array.isArray(clip && clip.examples) ? clip.examples : [];
+        const synonyms = Array.isArray(clip && clip.synonyms) ? clip.synonyms : [];
         return {
-          item: chosen,
-          cyclePos: idx + 1,
-          cycleTotal: len
+          id: Number(clip.id),
+          clipId: Number(clip.id),
+          isClipCard: true,
+          word: text,
+          spokenWord: spoken,
+          youglishQuery: yg,
+          arabic: String((clip && clip.arabic_meaning) || '').trim(),
+          label: String((clip && clip.label) || '').trim(),
+          grammar_explanation: String((clip && clip.grammar_explanation) || '').trim(),
+          examples: examples,
+          synonymList: synonyms,
+          synonym_meta: Array.isArray(clip && clip.synonym_meta) ? clip.synonym_meta : null,
+          synonym: synonyms.join(', '),
+          is_special: Boolean(clip && clip.is_special),
+          usage_meta: (clip && clip.usage_meta && typeof clip.usage_meta === 'object') ? clip.usage_meta : null,
+          preposition_meta: (clip && clip.preposition_meta && typeof clip.preposition_meta === 'object') ? clip.preposition_meta : null,
+          deep_explain: (clip && clip.deep_explain && typeof clip.deep_explain === 'object') ? clip.deep_explain : null,
+          created_at: (clip && clip.created_at) || '',
+          updated_at: (clip && clip.updated_at) || '',
+          page: 1,
+          page_word_num: idx + 1,
+          perfekt: '',
+          praeteritum: '',
         };
       }
 
-      function renderCompanionReviewBoxHTML(cardItem, cardIndex) {
-        if (!cardItem) return '';
-        const pick = pickCompanionItemForCard(cardItem, cardIndex);
-        if (!pick || !pick.item) return '';
-        const c = pick.item;
-        const isClip = c.source === 'clipboard';
-        const badgeCls = isClip
-          ? 'bg-teal-100 text-teal-900 border-teal-300'
-          : 'bg-amber-100 text-amber-900 border-amber-300';
-        const badgeLabel = isClip
-          ? `📋 الحافظة (${pick.cyclePos}/${pick.cycleTotal})`
-          : `★ مميز (${pick.cyclePos}/${pick.cycleTotal})`;
-        const isLoadingClip = isClip && loadingClipKeys.has(c.key);
-        const tokenEntries = c.word_de ? [{ term: c.word_de, cls: 'hl-recycled-word' }] : [];
+      function rebuildClipboardVirtualItems() {
+        const src = Array.isArray(cachedVocabClips) ? cachedVocabClips.slice() : [];
+        if (clipboardSortOrder === 'alpha') {
+          src.sort((a, b) => germanSortKey(a.text).localeCompare(germanSortKey(b.text), 'de'));
+        } else {
+          // Newest first (highest SQLite id first, matching shared clipboard drawer order)
+          src.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+        }
+        clipboardVirtualItems = src.map((clip, idx) => mapClipToVirtualCard(clip, idx));
+      }
+
+      function updateClipboardCountBadges() {
+        const items = Array.isArray(cachedVocabClips) ? cachedVocabClips : [];
+        const totalCount = items.length;
+        const specialCount = items.filter(c => Boolean(c.is_special)).length;
+        sharedClipsCount = totalCount;
+
+        if (vocabClipsCountBadge) vocabClipsCountBadge.textContent = totalCount;
+        if (libClipsCountBadge) libClipsCountBadge.textContent = totalCount;
+        if (drawerClipsCountBadge) drawerClipsCountBadge.textContent = totalCount;
+        if (drawerFilterAllCount) drawerFilterAllCount.textContent = totalCount;
+        if (drawerFilterSpecialCount) drawerFilterSpecialCount.textContent = specialCount;
+
+        const rotPill = document.getElementById('rotation-review-count-pill');
+        if (rotPill) {
+          rotPill.textContent = String(totalCount);
+          rotPill.classList.toggle('hidden', totalCount === 0);
+        }
+        const deckAllCount = document.getElementById('clip-deck-all-count');
+        const deckSpecialCount = document.getElementById('clip-deck-special-count');
+        if (deckAllCount) deckAllCount.textContent = String(totalCount);
+        if (deckSpecialCount) deckSpecialCount.textContent = String(specialCount);
+      }
+
+      function updateClipboardModeHeaderUI() {
+        updateClipboardCountBadges();
+        const btnAll = document.getElementById('clip-deck-filter-all');
+        const btnSpecial = document.getElementById('clip-deck-filter-special');
+        const sortBtn = document.getElementById('clip-deck-sort-btn');
+        if (btnAll) {
+          const active = clipboardDeckFilter === 'all';
+          btnAll.className = active
+            ? 'px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition cursor-pointer bg-teal-500 text-slate-950 border-teal-300 shadow-xs'
+            : 'px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition cursor-pointer bg-slate-800/90 text-slate-200 border-slate-600 hover:bg-slate-700';
+        }
+        if (btnSpecial) {
+          const active = clipboardDeckFilter === 'special';
+          btnSpecial.className = active
+            ? 'px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition cursor-pointer bg-amber-400 text-slate-950 border-amber-300 shadow-xs'
+            : 'px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition cursor-pointer bg-slate-800/90 text-amber-200 border-amber-400/40 hover:bg-amber-500/20';
+        }
+        if (sortBtn) {
+          sortBtn.textContent = clipboardSortOrder === 'alpha' ? '🔤 أبجدي (A–Z)' : '🕒 الأحدث أولاً';
+        }
+        const bar = document.getElementById('clipboard-mode-bar');
+        if (bar) {
+          bar.classList.toggle('max-w-[780px]', cardLayout !== 'grid');
+          bar.classList.toggle('mx-auto', cardLayout !== 'grid');
+        }
+      }
+
+      function setClipboardModeActiveUI(active) {
+        const isClip = Boolean(active);
+        const bar = document.getElementById('clipboard-mode-bar');
+        if (bar) bar.classList.toggle('hidden', !isClip);
+        if (isClip) hideEnrichmentProgressStrip();
+        const rotBtn = document.getElementById('rotation-review-toggle-btn');
+        if (rotBtn) {
+          rotBtn.classList.toggle('ring-2', isClip);
+          rotBtn.classList.toggle('ring-teal-300', isClip);
+          rotBtn.classList.toggle('bg-teal-500', isClip);
+        }
+        document.querySelectorAll('[data-doc-only-ctrl="1"]').forEach(el => {
+          el.classList.toggle('hidden', isClip);
+        });
+      }
+
+      function getActiveSourceItems() {
+        return viewMode === 'clipboard' ? clipboardVirtualItems : vocabItems;
+      }
+
+      function findActiveCardItemById(id) {
+        const nid = Number(id);
+        return getActiveSourceItems().find(x => Number(x.id) === nid) || null;
+      }
+
+      function buildClipboardExtraExamplesHTML(item) {
+        const examples = Array.isArray(item.examples) ? item.examples : [];
+        const starterText = getWordPrimaryExampleText(item);
+        const extras = examples.filter(ex => {
+          const de = typeof ex === 'string' ? ex.trim() : String((ex && (ex.de || ex.german)) || '').trim();
+          if (!de || _GENERIC_EXAMPLE_FRAGMENTS.some(frag => de.includes(frag))) return false;
+          if (starterText && cleanSpokenStreetAlt(de) === starterText) return false;
+          return true;
+        });
+        const hasGrammar = Boolean(item.grammar_explanation);
+        if (!hasGrammar && extras.length === 0) return '';
+
+        const extrasHTML = extras.map(ex => {
+          const de = typeof ex === 'string' ? ex.trim() : String((ex && (ex.de || ex.german)) || '').trim();
+          const ar = (ex && typeof ex === 'object') ? String(ex.ar || ex.arabic || '').trim() : '';
+          return `
+            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+              <div class="starter-ex-de-row">
+                <button type="button" class="starter-ex-speak" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(de))}" title="استمع للمثال">🔊</button>
+                <span class="text-xs sm:text-sm font-bold font-german text-slate-900" dir="ltr">${highlightStarterTargetHTML(de, item.word)}</span>
+              </div>
+              ${ar ? `<div class="starter-ex-ar">${formatMixedArabicHTML(ar)}</div>` : ''}
+            </div>
+          `;
+        }).join('');
 
         return `
-          <div class="companion-review-strip space-y-1.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full border shrink-0 ${badgeCls}">${badgeLabel}</span>
-                <span class="text-xs font-black font-german text-slate-900" dir="ltr">${escapeHTML(c.word_de)}</span>
-                ${c.meaning_ar ? `<span class="text-[11px] font-bold text-slate-600">— ${escapeHTML(c.meaning_ar)}</span>` : ''}
-              </div>
-              <div class="flex items-center gap-1 shrink-0 no-print">
-                ${c.sentence_de ? `<button type="button" data-speak-alt="${escapeHTML(c.sentence_de)}" class="text-xs px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-200 font-bold cursor-pointer" title="نطق الجملة">🔊</button>` : ''}
-                ${isClip && c.sentence_de ? `<button type="button" data-regen-clip-key="${escapeHTML(c.key)}" class="text-xs px-1.5 py-0.5 rounded bg-white hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold cursor-pointer" title="إعادة توليد جملة هذا العنصر">🔄</button>` : ''}
-              </div>
+          <details class="mt-1 text-xs no-print">
+            <summary class="cursor-pointer font-bold text-slate-500 hover:text-slate-800 select-none py-0.5">
+              ${hasGrammar ? '📖 الشرح النحوي' : '📖 أمثلة إضافية'}${extras.length > 0 ? ` (${extras.length})` : ''}
+            </summary>
+            <div class="mt-1.5 space-y-1.5">
+              ${hasGrammar ? `<div class="p-2 rounded-lg bg-indigo-50/70 border border-indigo-200 text-indigo-950 font-semibold leading-relaxed">${formatMixedArabicHTML(item.grammar_explanation)}</div>` : ''}
+              ${extrasHTML}
             </div>
-            ${c.sentence_de ? `
-              <p class="text-xs sm:text-sm font-bold font-german text-slate-900 leading-relaxed" dir="ltr">
-                ${highlightTokensSafeHTML(c.sentence_de, tokenEntries)}
-              </p>
-              ${c.sentence_ar ? `<p class="text-xs font-semibold text-slate-700 border-t border-slate-200/80 pt-1">${escapeHTML(c.sentence_ar)}</p>` : ''}
-            ` : `
-              <div class="flex items-center justify-between gap-2 pt-0.5">
-                <span class="text-[11px] font-semibold text-slate-500">لا توجد جملة مثال محفوظة لهذا العنصر بعد</span>
-                <button
-                  type="button"
-                  data-gen-clip-key="${escapeHTML(c.key)}"
-                  ${isLoadingClip ? 'disabled' : ''}
-                  class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer no-print ${isLoadingClip ? 'opacity-60 cursor-not-allowed' : ''}"
-                >${isLoadingClip ? '⏳ جاري التوليد...' : '✨ ولّد جملة'}</button>
-              </div>
-            `}
-          </div>
+          </details>
         `;
       }
 
-      function refreshAllVisibleCompanionSlots() {
-        const indexById = new Map();
-        (currentFilteredItems || []).forEach((it, idx) => {
-          if (it) indexById.set(Number(it.id), idx);
+      function buildClipboardCardHTML(item, itemNum) {
+        const isSpecial = Boolean(item.is_special);
+        const cardStyleClass = isSpecial ? 'card-special' : 'card-default';
+        const hasStarterEx = Boolean(getWordPrimaryExampleText(item));
+        const hasUsageMeta = Boolean(item.usage_meta && typeof item.usage_meta === 'object' && item.usage_meta.quick_example);
+        const needsEnrich = !hasStarterEx || !hasUsageMeta;
+        const isEnriching = enrichingClipIds.has(Number(item.id));
+        const hasSyns = Array.isArray(item.synonymList) && item.synonymList.length > 0;
+        const usageDetailsHtml = renderUsageMetaHTML(item.usage_meta);
+        const synsHtml = hasSyns
+          ? renderSynonymChipsListHTML(item.synonymList, item.synonym_meta, { isClip: true, clipId: item.id, slotKey: `deck-clip-${item.id}` })
+          : '';
+        const prepHtml = renderPrepositionMetaHTML(item.preposition_meta, {
+          clipId: item.id,
+          deepExplain: item.deep_explain,
+          contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}`
         });
-        document.querySelectorAll('[data-companion-review-slot]').forEach(slot => {
-          const wid = parseInt(slot.getAttribute('data-companion-review-slot'), 10);
-          if (!Number.isFinite(wid)) return;
-          const item = vocabItems.find(x => Number(x.id) === wid);
-          const cardIdx = indexById.has(wid) ? indexById.get(wid) : 0;
-          slot.innerHTML = item ? renderCompanionReviewBoxHTML(item, cardIdx) : '';
-        });
+        const extraHtml = buildClipboardExtraExamplesHTML(item);
+
+        return `
+          <article data-word-card="${item.id}" data-clip-card="${item.id}" class="vocab-card ${cardStyleClass}">
+            <!-- ZONE 1: Slim Top Metadata Bar -->
+            <div class="card-meta-bar">
+              <div class="flex items-center gap-1 flex-wrap">
+                <span class="meta-chip font-extrabold text-slate-800" title="الترتيب #${itemNum}">#${itemNum}</span>
+                ${renderUsageTopPillHTML(item.usage_meta)}
+                ${isSpecial ? '<span class="meta-chip" style="background:#fef3c7;color:#92400e;border-color:#fcd34d;">⭐ مميز جداً</span>' : ''}
+                ${(!isSpecial && item.label) ? `<span class="meta-chip text-slate-500">${escapeHTML(item.label)}</span>` : ''}
+              </div>
+
+              <div class="flex items-center gap-1 no-print">
+                <button type="button" data-popup-type="images" data-word-id="${item.id}" class="meta-util-btn" title="صور الكلمة">🖼️ صور</button>
+                <button type="button" data-popup-type="youglish" data-word-id="${item.id}" class="meta-util-btn" title="نطق بالفيديو على YouGlish">🎬 YouGlish</button>
+                <button
+                  type="button"
+                  data-clip-toggle-special="${item.id}"
+                  class="meta-util-btn${isSpecial ? ' active-special' : ''}"
+                  title="${isSpecial ? 'إزالة من مميز جداً' : 'إضافة إلى مميز جداً'}"
+                >⭐ مميز</button>
+                <button
+                  type="button"
+                  data-clip-delete="${item.id}"
+                  class="meta-util-btn clip-del-btn"
+                  title="حذف من الحافظة المشتركة"
+                >🗑 حذف</button>
+              </div>
+            </div>
+
+            <!-- ZONE 2: Hero German Word + TTS + Start Auto-Review + Arabic Meaning + Starter Example -->
+            <div>
+              <div class="hero-word-row">
+                ${HEADWORD_ARROW_HTML}
+                <button
+                  type="button"
+                  data-speak-id="${item.id}"
+                  data-spoken-word="${escapeHTML(item.spokenWord)}"
+                  title="اضغط لسماع النطق الألماني الدقيق"
+                  class="word-speak-btn hero-word-btn font-german"
+                  dir="ltr"
+                >
+                  <span>${highlightGermanGendersHtml(cleanDisplayHeadword(item.word))}</span>
+                  <span class="text-xs opacity-65">🔊</span>
+                </button>
+                ${buildStartFromHereButtonHTML(item.id)}
+              </div>
+
+              ${item.arabic ? `<p class="hero-ar-meaning">${escapeHTML(item.arabic)}</p>` : ''}
+
+              <div data-starter-slot="${item.id}" data-starter-compact="0">${renderStarterExampleHTML(item)}</div>
+            </div>
+
+            <!-- ZONE 3: Usage/Register Badges, Synonyms, Prepositions, Extra Notes (Only When Present) -->
+            ${(usageDetailsHtml || synsHtml || prepHtml || extraHtml) ? `
+              <div class="space-y-1.5">
+                ${usageDetailsHtml}
+                ${synsHtml ? `<div class="pt-1">${synsHtml}</div>` : ''}
+                ${prepHtml}
+                ${extraHtml}
+              </div>
+            ` : ''}
+
+            ${needsEnrich ? `
+              <div class="pt-1 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap text-[11px] no-print">
+                <button
+                  type="button"
+                  data-clip-enrich="${item.id}"
+                  ${isEnriching ? 'disabled' : ''}
+                  class="clip-enrich-inline-btn"
+                  title="توليد مثال وسياق ونوع الاستخدام عند الطلب فقط"
+                >${isEnriching ? '⏳ جاري الإضافة...' : '✨ إضافة مثال وسياق'}</button>
+              </div>
+            ` : ''}
+          </article>
+        `;
       }
 
-      async function loadRotationPoolForDocument(docId, { preserveScroll = false } = {}) {
-        if (!docId) return null;
-        try {
-          const qs = new URLSearchParams({
-            source: rotationPrefs.source || 'all',
-            sort: currentSort || 'alpha'
-          });
-          const res = await fetch(`/api/documents/${docId}/rotation-pool?${qs.toString()}`, { cache: 'no-store' });
-          if (!res.ok || String(docId) !== String(currentDocumentId)) return null;
-          const payload = await res.json();
-          const prevScrollY = preserveScroll ? window.scrollY : 0;
-          rotationPoolItems = Array.isArray(payload.items) ? payload.items : [];
-          rotationPoolCounts = payload.counts || rotationPoolCounts;
-          updateRotationReviewUI();
-          refreshAllVisibleCompanionSlots();
-          if (preserveScroll && Math.abs(window.scrollY - prevScrollY) > 4) {
-            window.scrollTo({ top: prevScrollY, behavior: 'auto' });
-          }
-          return payload;
-        } catch (_) {
-          return null;
+      function buildClipboardTableRowHTML(item, itemNum) {
+        const isSpecial = Boolean(item.is_special);
+        const trClass = isSpecial ? 'bg-amber-50/70' : 'hover:bg-slate-50';
+        const hasStarterEx = Boolean(getWordPrimaryExampleText(item));
+        const hasUsageMeta = Boolean(item.usage_meta && typeof item.usage_meta === 'object' && item.usage_meta.quick_example);
+        const needsEnrich = !hasStarterEx || !hasUsageMeta;
+        return `
+          <tr data-word-card="${item.id}" data-clip-card="${item.id}" class="${trClass} transition">
+            <td class="py-3 px-3 text-center align-top">
+              <div class="font-extrabold text-slate-800 text-sm">#${itemNum}</div>
+              <div class="text-[11px] text-indigo-600 font-bold">📌 الحافظة</div>
+            </td>
+            <td class="py-3 px-3 text-center align-top no-print">
+              <div class="flex flex-col gap-1.5 items-center">
+                <button type="button" data-clip-toggle-special="${item.id}" class="w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer ${isSpecial ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'}">⭐ مميز</button>
+                <button type="button" data-clip-delete="${item.id}" class="w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-600 hover:text-white">🗑 حذف</button>
+                ${needsEnrich ? `<button type="button" data-clip-enrich="${item.id}" class="w-full text-[11px] font-extrabold px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-500 hover:text-white cursor-pointer">✨ مثال وسياق</button>` : ''}
+              </div>
+            </td>
+            <td class="py-3 px-4 align-top" dir="ltr">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${HEADWORD_ARROW_HTML}
+                <button type="button" data-speak-id="${item.id}" data-spoken-word="${escapeHTML(item.spokenWord)}" class="text-left font-black font-german text-slate-900 hover:text-sky-600 text-sm sm:text-base flex items-center gap-1.5 cursor-pointer">
+                  <span>${highlightGermanGendersHtml(cleanDisplayHeadword(item.word))}</span>
+                  <span class="text-xs text-sky-600">🔊</span>
+                </button>
+                ${buildStartFromHereButtonHTML(item.id)}
+              </div>
+              <div class="mt-1 flex items-center gap-2 text-xs no-print">
+                <button type="button" data-popup-type="youglish" data-word-id="${item.id}" class="text-rose-600 hover:underline">🎬 YouGlish</button>
+                <span>•</span>
+                <button type="button" data-popup-type="images" data-word-id="${item.id}" class="text-indigo-600 hover:underline">🖼️ صور</button>
+              </div>
+            </td>
+            <td class="py-3 px-4 align-top">
+              ${item.arabic ? `<div class="font-bold text-slate-900 text-sm">${escapeHTML(item.arabic)}</div>` : ''}
+              <div data-starter-slot="${item.id}" data-starter-compact="1">${renderStarterExampleHTML(item, { compact: true })}</div>
+              ${renderUsageMetaHTML(item.usage_meta)}
+              ${renderPrepositionMetaHTML(item.preposition_meta, { clipId: item.id, deepExplain: item.deep_explain, contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}` })}
+            </td>
+            <td class="py-3 px-4 align-top" dir="ltr">
+              ${(item.synonymList && item.synonymList.length > 0) ? renderSynonymChipsListHTML(item.synonymList, item.synonym_meta, { isClip: true, clipId: item.id, slotKey: `deck-tbl-${item.id}` }) : ''}
+            </td>
+          </tr>
+        `;
+      }
+
+      function refreshClipboardDeckPreserveScroll() {
+        updateClipboardCountBadges();
+        if (viewMode !== 'clipboard') return;
+        const prevY = window.scrollY;
+        rebuildClipboardVirtualItems();
+        updateClipboardModeHeaderUI();
+        if (typeof arState !== 'undefined' && (arState.playing || arState.paused)) {
+          const activeItem = currentFilteredItems[arState.index];
+          const stillExists = activeItem && clipboardVirtualItems.some(it => Number(it.id) === Number(activeItem.id));
+          if (!stillExists) stopAutoReview(false);
+        }
+        renderList({ reset: false });
+        if (Math.abs(window.scrollY - prevY) > 4) {
+          window.scrollTo({ top: prevY, behavior: 'auto' });
         }
       }
 
-      async function generateSingleClipSentence(clipKey, force = false) {
-        if (!clipKey || loadingClipKeys.has(clipKey)) return;
-        loadingClipKeys.add(clipKey);
-        refreshAllVisibleCompanionSlots();
-        try {
-          const res = await fetch('/api/rotation-pool/generate-missing-clips', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              clip_key: clipKey,
-              force: Boolean(force),
-              doc_id: currentDocumentId || 1
-            })
-          });
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.detail || `HTTP ${res.status}`);
-          }
-          await loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
-        } catch (err) {
-          showToast(`⚠️ ${(err && err.message) || 'تعذر توليد الجملة'}`, 3500);
-        } finally {
-          loadingClipKeys.delete(clipKey);
-          refreshAllVisibleCompanionSlots();
+      async function showClipboardCardsView() {
+        viewMode = 'clipboard';
+        if (typeof stopAutoReview === 'function') stopAutoReview(false);
+        isRestoringPosition = false;
+        currentSearch = '';
+        if (searchInput) searchInput.value = '';
+        if (clearSearchBtn) clearSearchBtn.classList.add('hidden');
+        currentView = 'cards';
+        applyViewSwitcherUI();
+        viewLibrary.classList.add('hidden');
+        if (libraryInlineControls) libraryInlineControls.classList.add('hidden');
+        if (studyInlineControls) studyInlineControls.classList.remove('hidden');
+        if (studyInlineRight) studyInlineRight.classList.remove('hidden');
+        viewStudy.classList.remove('hidden');
+        setStudyDrawerOpen(false);
+        closeClipsDrawer();
+        setClipboardModeActiveUI(true);
+        updateClipboardModeHeaderUI();
+        updateTopChromeSpacer();
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        await loadVocabClips();
+        rebuildClipboardVirtualItems();
+        updateClipboardModeHeaderUI();
+        renderList({ reset: true });
+        ensureDocumentsLoaded();
+      }
+
+      function openClipboardCardsMode() {
+        clipboardDeckFilter = 'all';
+        if (viewMode === 'library' || (viewLibrary && !viewLibrary.classList.contains('hidden'))) {
+          clipboardReturnTarget = { type: 'library' };
+        } else if (currentDocumentId) {
+          previousDocumentId = currentDocumentId;
+          clipboardReturnTarget = { type: 'doc', docId: currentDocumentId };
+        } else if (previousDocumentId) {
+          clipboardReturnTarget = { type: 'doc', docId: previousDocumentId };
+        } else {
+          clipboardReturnTarget = { type: 'library' };
         }
+        closeClipsDrawer();
+        if (window.location.hash === '#/clipboard') {
+          showClipboardCardsView();
+        } else {
+          window.location.hash = '#/clipboard';
+        }
+      }
+
+      function returnFromClipboardMode() {
+        if (typeof stopAutoReview === 'function') stopAutoReview(false);
+        if (clipboardReturnTarget && clipboardReturnTarget.type === 'doc' && clipboardReturnTarget.docId) {
+          window.location.hash = `#/doc/${clipboardReturnTarget.docId}`;
+          return;
+        }
+        if (previousDocumentId) {
+          window.location.hash = `#/doc/${previousDocumentId}`;
+          return;
+        }
+        window.location.hash = '#/';
       }
 
       async function loadCachedReviewsForDocument(docId) {
@@ -5886,7 +6167,6 @@
                 <span>${(showAllExamples || openExampleIds.has(item.id)) ? '🔼 إخفاء الأمثلة الإضافية' : 'إظهار أمثلة إضافية (A1–C1)'}</span>
               </button>
             </div>
-            <div data-companion-review-slot="${item.id}">${renderCompanionReviewBoxHTML(item, itemNum - 1)}</div>
           </article>
         `;
       }
@@ -5997,7 +6277,7 @@
       }
 
       function saveLastViewedPosition(docId, wordId, index) {
-        if (!docId || !Number.isFinite(index) || index < 0) return;
+        if (viewMode !== 'document' || !docId || !Number.isFinite(index) || index < 0) return;
         try {
           const map = getSavedPositionsMap();
           map[String(docId)] = {
@@ -6082,7 +6362,7 @@
               setTimeout(() => cardEl.classList.remove('vocab-card-jump-pulse'), 1550);
             }
           }
-          if (updateSaved && currentDocumentId) {
+          if (updateSaved && viewMode === 'document' && currentDocumentId) {
             saveLastViewedPosition(currentDocumentId, targetItem.id, idx);
           }
           return true;
@@ -6162,7 +6442,9 @@
             scrollFooter.textContent = '';
           } else if (loaded >= total) {
             scrollFooter.classList.remove('hidden');
-            scrollFooter.textContent = `تم عرض جميع الكلمات (${total})`;
+            scrollFooter.textContent = viewMode === 'clipboard'
+              ? `تم عرض جميع كروت الحافظة (${total})`
+              : `تم عرض جميع الكلمات (${total})`;
           } else {
             scrollFooter.classList.add('hidden');
             scrollFooter.textContent = '';
@@ -6185,16 +6467,20 @@
 
         slice.forEach((item, offset) => {
           const itemNum = renderedItemsCount + offset + 1;
-          const cCase = getItemCase(item);
-          if (currentSort === 'akk_then_dat' && cCase !== renderLastGroup) {
-            renderLastGroup = cCase;
-            pieces.push(buildGroupBannerHTML(cCase, isTable));
-          }
-          pieces.push(isTable ? buildVocabTableRowHTML(item, itemNum) : buildVocabCardHTML(item, itemNum, cCase));
-          if (!isTable && itemNum % 10 === 0) {
-            const groupIdx = Math.floor((itemNum - 1) / 10);
-            const startNum = groupIdx * 10 + 1;
-            pieces.push(buildGroupReviewStripHTML(groupIdx, startNum, itemNum));
+          if (viewMode === 'clipboard') {
+            pieces.push(isTable ? buildClipboardTableRowHTML(item, itemNum) : buildClipboardCardHTML(item, itemNum));
+          } else {
+            const cCase = getItemCase(item);
+            if (currentSort === 'akk_then_dat' && cCase !== renderLastGroup) {
+              renderLastGroup = cCase;
+              pieces.push(buildGroupBannerHTML(cCase, isTable));
+            }
+            pieces.push(isTable ? buildVocabTableRowHTML(item, itemNum) : buildVocabCardHTML(item, itemNum, cCase));
+            if (!isTable && itemNum % 10 === 0) {
+              const groupIdx = Math.floor((itemNum - 1) / 10);
+              const startNum = groupIdx * 10 + 1;
+              pieces.push(buildGroupReviewStripHTML(groupIdx, startNum, itemNum));
+            }
           }
         });
 
@@ -6248,12 +6534,28 @@
           else if (typeof updateAutoReviewDockUI === 'function') updateAutoReviewDockUI();
         }
 
+        if (viewMode === 'clipboard') {
+          updateClipboardModeHeaderUI();
+        }
+
         if (currentFilteredItems.length === 0) {
           renderedItemsCount = 0;
           renderLastGroup = null;
           cardsContainer.innerHTML = '';
           tableBody.innerHTML = '';
           if (infiniteObserver && scrollSentinel) infiniteObserver.unobserve(scrollSentinel);
+          const emptyTitle = emptyState ? emptyState.querySelector('h3') : null;
+          const emptyResetBtn = document.getElementById('reset-filters-btn');
+          if (emptyTitle) {
+            emptyTitle.textContent = viewMode === 'clipboard'
+              ? 'لا توجد كلمات في الحافظة مطابقة للبحث أو الفلتر الحالي'
+              : 'لا توجد كلمات مطابقة لبحثك في هذا الملف';
+          }
+          if (emptyResetBtn) {
+            emptyResetBtn.textContent = viewMode === 'clipboard'
+              ? 'إعادة عرض جميع كروت الحافظة'
+              : 'إعادة عرض جميع كلمات الملف';
+          }
           emptyState.classList.remove('hidden');
           updateInfiniteStatusUI();
           return;
@@ -6276,16 +6578,17 @@
         renderedItemsCount = 0;
         renderLastGroup = null;
 
+        const baseBatch = viewMode === 'clipboard' ? Math.max(INFINITE_BATCH_SIZE, 250) : INFINITE_BATCH_SIZE;
         const targetCount = shouldReset
-          ? INFINITE_BATCH_SIZE
-          : Math.max(INFINITE_BATCH_SIZE, prevLoaded);
+          ? baseBatch
+          : Math.max(baseBatch, prevLoaded);
         appendNextBatch(Math.min(currentFilteredItems.length, targetCount));
         ensureInfiniteScrollObserver();
       }
 
       function applyViewSwitcherUI() {
-        const activeCls = 'flex-1 py-0.5 px-1 text-[10px] font-bold rounded bg-white text-sky-700 shadow-sm transition cursor-pointer text-center whitespace-nowrap';
-        const idleCls = 'flex-1 py-0.5 px-1 text-[10px] font-bold rounded text-slate-600 hover:text-slate-900 transition cursor-pointer text-center whitespace-nowrap';
+        const activeCls = 'py-0.5 px-1.5 text-[10px] font-bold rounded bg-white text-sky-700 shadow-sm transition cursor-pointer text-center whitespace-nowrap';
+        const idleCls = 'py-0.5 px-1.5 text-[10px] font-bold rounded text-slate-300 hover:text-white transition cursor-pointer text-center whitespace-nowrap';
         if (viewCardsBtn) viewCardsBtn.className = (currentView === 'cards' && cardLayout === 'vertical') ? activeCls : idleCls;
         if (viewGridBtn) viewGridBtn.className = (currentView === 'cards' && cardLayout === 'grid') ? activeCls : idleCls;
         if (viewTableBtn) viewTableBtn.className = currentView === 'table' ? activeCls : idleCls;
@@ -6402,10 +6705,11 @@
             return;
           }
           if (cid && slotKey && swappedDe) {
-            const preview = document.querySelector(`[data-syn-clip-preview="${CSS.escape(slotKey)}"]`);
+            const scope = synSwapBtn.closest('.vocab-card, .clip-details-drawer, .clip-card, tr') || document;
+            const preview = scope.querySelector(`[data-syn-clip-preview="${CSS.escape(slotKey)}"]`);
             if (preview) {
               const isSame = preview.classList.contains('open') && preview.getAttribute('data-active-syn') === synWord;
-              synSwapBtn.closest('.clip-details-drawer')?.querySelectorAll('[data-syn-swap-word]').forEach(b => b.classList.remove('active'));
+              scope.querySelectorAll('[data-syn-swap-word]').forEach(b => b.classList.remove('active'));
               if (isSame) {
                 preview.classList.remove('open');
                 preview.removeAttribute('data-active-syn');
@@ -6534,10 +6838,11 @@
           const targetKey = synDiffBtn.getAttribute('data-syn-target') || '';
           const diffText = synDiffBtn.getAttribute('data-syn-diff') || '';
           const synWord = synDiffBtn.getAttribute('data-syn-word') || '';
-          const box = targetKey ? document.querySelector(`[data-syn-diff-box="${CSS.escape(targetKey)}"]`) : null;
+          const scope = synDiffBtn.closest('.vocab-card, .clip-details-drawer, .clip-card, tr') || document;
+          const box = targetKey ? scope.querySelector(`[data-syn-diff-box="${CSS.escape(targetKey)}"]`) : null;
           if (!box) return;
           const isSameOpen = box.classList.contains('open') && box.getAttribute('data-active-syn') === synWord;
-          document.querySelectorAll(`.syn-diff-btn[data-syn-target="${CSS.escape(targetKey)}"]`).forEach(b => b.classList.remove('active'));
+          scope.querySelectorAll(`.syn-diff-btn[data-syn-target="${CSS.escape(targetKey)}"]`).forEach(b => b.classList.remove('active'));
           if (isSameOpen) {
             box.classList.remove('open');
             box.removeAttribute('data-active-syn');
@@ -6598,12 +6903,13 @@
           return;
         }
 
-        // Explain Deeper (Clipboard Drawer Card)
+        // Explain Deeper (Clipboard Drawer & Clipboard Cards)
         const explainClipBtn = e.target.closest('[data-explain-clip]');
         if (explainClipBtn) {
           e.stopPropagation();
           const cid = parseInt(explainClipBtn.getAttribute('data-explain-clip'), 10);
-          const box = document.querySelector(`[data-deep-clip-box="${cid}"]`);
+          const scope = explainClipBtn.closest('.prep-guide-box, .vocab-card, .clip-card, tr') || document;
+          const box = scope.querySelector(`[data-deep-clip-box="${cid}"]`);
           if (!box) return;
           if (box.classList.contains('open')) {
             box.classList.remove('open');
@@ -6800,7 +7106,7 @@
         if (popupBtn) {
           const type = popupBtn.getAttribute('data-popup-type');
           const wid = parseInt(popupBtn.getAttribute('data-word-id'), 10);
-          const item = vocabItems.find(i => i.id === wid);
+          const item = findActiveCardItemById(wid);
           if (!item) return;
 
           let url = '';
@@ -6810,6 +7116,105 @@
           else if (type === 'glosbe') url = getGlosbeExamplesUrl(item.spokenWord);
 
           if (url) openSingleMiniPopup(url, `Popup_${type}`);
+          return;
+        }
+
+        // Clipboard Card: Toggle ★ مميز
+        const clipSpecBtn = e.target.closest('[data-clip-toggle-special]');
+        if (clipSpecBtn) {
+          e.stopPropagation();
+          const cid = parseInt(clipSpecBtn.getAttribute('data-clip-toggle-special'), 10);
+          const clip = (cachedVocabClips || []).find(c => Number(c.id) === cid);
+          if (!clip) return;
+          const nextVal = !Boolean(clip.is_special);
+          clipSpecBtn.disabled = true;
+          try {
+            const patchRes = await fetch(`/api/clips/${cid}/special`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ is_special: nextVal })
+            });
+            if (patchRes.ok) {
+              const updated = await patchRes.json().catch(() => null);
+              if (updated && updated.id) {
+                const idx = cachedVocabClips.findIndex(c => Number(c.id) === cid);
+                if (idx >= 0) cachedVocabClips[idx] = updated;
+              } else {
+                clip.is_special = nextVal;
+              }
+              refreshClipboardDeckPreserveScroll();
+              renderVocabClipsDrawer();
+              broadcastClipsSync();
+              showToast(nextVal ? `⭐ تمت إضافة "${clip.text}" إلى «مميز جداً»!` : `تمت إزالة "${clip.text}" من «مميز جداً».`);
+            } else {
+              showToast('⚠️ تعذر تحديث حالة «مميز جداً».');
+            }
+          } catch (_) {
+            showToast('⚠️ تعذر الاتصال بالخادم.');
+          } finally {
+            clipSpecBtn.disabled = false;
+          }
+          return;
+        }
+
+        // Clipboard Card: Delete clip cleanly without window.confirm()
+        const clipDelBtn = e.target.closest('[data-clip-delete]');
+        if (clipDelBtn) {
+          e.stopPropagation();
+          const cid = parseInt(clipDelBtn.getAttribute('data-clip-delete'), 10);
+          if (!cid) return;
+          const clip = (cachedVocabClips || []).find(c => Number(c.id) === cid);
+          clipDelBtn.disabled = true;
+          try {
+            const delRes = await fetch(`/api/clips/${cid}`, { method: 'DELETE' });
+            if (delRes.ok) {
+              cachedVocabClips = (cachedVocabClips || []).filter(c => Number(c.id) !== cid);
+              refreshClipboardDeckPreserveScroll();
+              renderVocabClipsDrawer();
+              broadcastClipsSync();
+              showToast(clip ? `🗑️ تم حذف "${clip.text}" من الحافظة.` : '🗑️ تم حذف العنصر من الحافظة.');
+            } else {
+              showToast('⚠️ تعذر حذف العنصر من الحافظة.');
+              clipDelBtn.disabled = false;
+            }
+          } catch (_) {
+            showToast('⚠️ تعذر الاتصال بالخادم.');
+            clipDelBtn.disabled = false;
+          }
+          return;
+        }
+
+        // Clipboard Card: On-demand 1-click enrich (NEVER called automatically on render)
+        const clipEnrichBtn = e.target.closest('[data-clip-enrich]');
+        if (clipEnrichBtn) {
+          e.stopPropagation();
+          const cid = parseInt(clipEnrichBtn.getAttribute('data-clip-enrich'), 10);
+          if (!cid || enrichingClipIds.has(cid)) return;
+          enrichingClipIds.add(cid);
+          clipEnrichBtn.disabled = true;
+          clipEnrichBtn.textContent = '⏳ جاري الإضافة...';
+          try {
+            const expRes = await fetch(`/api/clips/${cid}/explain`, { method: 'POST' });
+            if (expRes.ok) {
+              const updated = await expRes.json();
+              const idx = (cachedVocabClips || []).findIndex(c => Number(c.id) === cid);
+              if (idx >= 0 && updated && updated.id) {
+                cachedVocabClips[idx] = updated;
+              }
+              refreshClipboardDeckPreserveScroll();
+              renderVocabClipsDrawer();
+              broadcastClipsSync();
+              showToast('✅ تم إضافة المثال والسياق بنجاح!');
+            } else {
+              const err = await expRes.json().catch(() => ({}));
+              showToast(`⚠️ ${err.detail || 'تعذر تجهيز المثال حالياً.'}`);
+            }
+          } catch (_) {
+            showToast('⚠️ تعذر الاتصال بالخادم.');
+          } finally {
+            enrichingClipIds.delete(cid);
+            refreshClipboardDeckPreserveScroll();
+          }
           return;
         }
 
@@ -6872,22 +7277,7 @@
           return;
         }
 
-        // Companion Review Strip: generate or regenerate single clipboard item sentence
-        const genClipBtn = e.target.closest('[data-gen-clip-key]');
-        if (genClipBtn) {
-          e.stopPropagation();
-          const ck = genClipBtn.getAttribute('data-gen-clip-key');
-          if (ck) generateSingleClipSentence(ck, false);
-          return;
-        }
-
-        const regenClipBtn = e.target.closest('[data-regen-clip-key]');
-        if (regenClipBtn) {
-          e.stopPropagation();
-          const ck = regenClipBtn.getAttribute('data-regen-clip-key');
-          if (ck) generateSingleClipSentence(ck, true);
-          return;
-        }
+        // Companion strip legacy guards removed (standalone Clipboard Cards Mode handles all clips)
 
         // Toggle Review (legacy)
         const toggleReviewBtn = e.target.closest('[data-toggle-review]');
@@ -7064,9 +7454,11 @@
         currentPage = 'all';
         currentStatus = 'all';
         currentSearch = '';
+        clipboardDeckFilter = 'all';
         searchInput.value = '';
-        pageSelect.value = 'all';
+        if (pageSelect) pageSelect.value = 'all';
         clearSearchBtn.classList.add('hidden');
+        if (viewMode === 'clipboard') updateClipboardModeHeaderUI();
         renderList({ reset: true });
       });
 
@@ -7231,14 +7623,7 @@
       function renderVocabClipsDrawer() {
         const items = cachedVocabClips || [];
         const totalCount = items.length;
-        const specialCount = items.filter(c => Boolean(c.is_special)).length;
-        sharedClipsCount = totalCount;
-
-        if (vocabClipsCountBadge) vocabClipsCountBadge.textContent = totalCount;
-        if (libClipsCountBadge) libClipsCountBadge.textContent = totalCount;
-        if (drawerClipsCountBadge) drawerClipsCountBadge.textContent = totalCount;
-        if (drawerFilterAllCount) drawerFilterAllCount.textContent = totalCount;
-        if (drawerFilterSpecialCount) drawerFilterSpecialCount.textContent = specialCount;
+        updateClipboardCountBadges();
 
         if (drawerFilterAllBtn) drawerFilterAllBtn.classList.toggle('active', currentClipsFilter === 'all');
         if (drawerFilterSpecialBtn) drawerFilterSpecialBtn.classList.toggle('active', currentClipsFilter === 'special');
@@ -7388,14 +7773,16 @@
       let clipsSynEnrichPending = false;
       async function loadVocabClips() {
         try {
-          const res = await fetch('/api/clips');
+          const res = await fetch('/api/clips', { cache: 'no-store' });
           if (!res.ok) return;
           const data = await res.json();
-          cachedVocabClips = data.items || [];
+          cachedVocabClips = Array.isArray(data.items) ? data.items : [];
           clipsLoadedOnce = true;
           cachedVocabClips.forEach(c => learnGenderFromGermanTerm(c.text));
           renderVocabClipsDrawer();
-          if (syncVocabItemsWithClips()) {
+          if (viewMode === 'clipboard') {
+            refreshClipboardDeckPreserveScroll();
+          } else if (syncVocabItemsWithClips()) {
             updateProgressUI();
             renderList();
           }
@@ -7420,20 +7807,9 @@
       if (vocabClipsBackdrop) vocabClipsBackdrop.addEventListener('click', closeClipsDrawer);
 
       if (btnViewClipsInDict) {
-        btnViewClipsInDict.addEventListener('click', async () => {
+        btnViewClipsInDict.addEventListener('click', () => {
           closeClipsDrawer();
-          try {
-            const res = await fetch('/api/documents');
-            if (res.ok) {
-              const docs = await res.json();
-              const clipDoc = docs.find(d => d.filename === '__smart_clipboard__' || d.file_type === 'clipboard');
-              if (clipDoc) {
-                window.location.hash = `#/doc/${clipDoc.id}`;
-                return;
-              }
-            }
-          } catch (_) {}
-          showToast('لا توجد كلمات محفوظة في القاموس بعد.');
+          openClipboardCardsMode();
         });
       }
 
@@ -7444,7 +7820,7 @@
             await fetch('/api/clips', { method: 'DELETE' });
             await loadVocabClips();
             showToast('🗑️ تم تفريغ الحافظة بالكامل.');
-            try { localStorage.setItem('german_clips_updated', Date.now()); } catch (_) {}
+            broadcastClipsSync();
           } catch (_) {}
         });
       }
@@ -7643,7 +8019,7 @@
               showToast(`📌 الكلمة موجودة بالفعل بالقاموس، وتم حفظها بالحافظة!`, 3000);
             }
 
-            if (dictData.word && dictData.word.id) {
+            if (viewMode === 'document' && dictData.word && dictData.word.id) {
               const existingItem = vocabItems.find(it => it.id === dictData.word.id);
               if (existingItem && dictData.word.is_special) {
                 existingItem.is_special = true;
@@ -7664,7 +8040,7 @@
             } else {
               showToast(`✅ تم حفظ "${cleanText}" بالحافظة وإضافتها ككارت بالقاموس!`, 3500);
             }
-            if (dictData.word) {
+            if (viewMode === 'document' && dictData.word) {
               const normalizedWord = {
                 ...dictData.word,
                 spokenWord: dictData.word.spokenWord || dictData.word.spoken_word || dictData.word.word || cleanText,
@@ -8267,7 +8643,6 @@
       window.addEventListener('storage', (e) => {
         if (e.key === 'german_clips_updated') {
           loadVocabClips();
-          if (currentDocumentId) loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
         } else if (e.key === 'vocab_documents_updated') {
           documentsList = [];
           ensureDocumentsLoaded();
@@ -8615,7 +8990,7 @@
         const item = currentFilteredItems[idx];
         clearAutoReviewHighlights();
         const cardEl = document.querySelector(`[data-word-card="${item.id}"]`);
-        if (currentDocumentId) {
+        if (viewMode === 'document' && currentDocumentId) {
           saveLastViewedPosition(currentDocumentId, item.id, idx);
         }
         if (cardEl) {
@@ -8814,11 +9189,12 @@
         window.addEventListener('message', (e) => {
           if (e.data && e.data.type === 'portal-tab-hidden') {
             if (arState.playing) pauseAutoReview('⏸️ متوقف (تم تغيير التبويب)');
+          } else if (e.data && e.data.type === 'portal-tab-shown') {
+            loadVocabClips();
           } else if (e.data && e.data.type === 'portal-zoom') {
             applyVocabZoom(e.data.zoomPct);
           } else if (e.data && e.data.type === 'de_coach_clips_updated') {
             loadVocabClips();
-            if (currentDocumentId) loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
           } else if (e.data && e.data.type === 'vocab_documents_updated') {
             documentsList = [];
             ensureDocumentsLoaded();
@@ -8826,150 +9202,59 @@
         });
       }
 
-      function setRotationPrepRunningUI(running, statusMsg = '') {
-        rotationPrepRunning = running;
-        const prepBtn = document.getElementById('rot-prep-missing-btn');
-        const stopBtn = document.getElementById('rot-prep-stop-btn');
-        const statusEl = document.getElementById('rot-prep-status');
-        if (prepBtn) {
-          const disabled = running || Number(rotationPoolCounts.missing_clip_sentences || 0) === 0;
-          prepBtn.disabled = disabled;
-          prepBtn.classList.toggle('opacity-50', disabled);
-          prepBtn.classList.toggle('cursor-not-allowed', disabled);
-        }
-        if (stopBtn) stopBtn.classList.toggle('hidden', !running);
-        if (statusEl) {
-          if (statusMsg) {
-            statusEl.textContent = statusMsg;
-            statusEl.classList.remove('hidden');
-          } else if (!running) {
-            statusEl.classList.add('hidden');
-          }
-        }
-      }
+      function initClipboardDeckControls() {
+        const rotBtn = document.getElementById('rotation-review-toggle-btn');
+        const filterAllBtn = document.getElementById('clip-deck-filter-all');
+        const filterSpecialBtn = document.getElementById('clip-deck-filter-special');
+        const sortBtn = document.getElementById('clip-deck-sort-btn');
+        const backBtn = document.getElementById('clip-deck-back-btn');
 
-      async function generateAllMissingClipSentencesBatch() {
-        if (!currentDocumentId || rotationPrepRunning) return;
-        const totalMissing = Number(rotationPoolCounts.missing_clip_sentences || 0);
-        if (totalMissing <= 0) {
-          showToast('كل عناصر الحافظة جاهزة بجملها بالفعل ✓');
-          return;
-        }
-        rotationPrepAbort = false;
-        let generatedTotal = 0;
-        setRotationPrepRunningUI(true, `⏳ جاري تجهيز ${totalMissing} عنصر (5 في الدفعة)...`);
-        try {
-          while (!rotationPrepAbort) {
-            const res = await fetch('/api/rotation-pool/generate-missing-clips', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ doc_id: currentDocumentId, force: false })
-            });
-            if (!res.ok) {
-              const err = await res.json().catch(() => ({}));
-              throw new Error(err.detail || `HTTP ${res.status}`);
-            }
-            const data = await res.json();
-            generatedTotal += Number(data.generated_count || 0);
-            await loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
-            const rem = Number(data.remaining_missing || 0);
-            if (rem <= 0 || Number(data.generated_count || 0) === 0) break;
-            setRotationPrepRunningUI(true, `⏳ تم تجهيز ${generatedTotal}، متبقي ${rem}...`);
-            if (!rotationPrepAbort) {
-              await new Promise(resolve => setTimeout(resolve, 1000));
-            }
-          }
-          if (rotationPrepAbort) {
-            setRotationPrepRunningUI(false, `⏹ تم الإيقاف (${generatedTotal} جملة جاهزة).`);
-          } else {
-            setRotationPrepRunningUI(false, `✅ اكتمل تجهيز جمل الحافظة (${generatedTotal})!`);
-            showToast(`✅ تم تجهيز ${generatedTotal} جملة لعناصر الحافظة!`);
-          }
-        } catch (err) {
-          setRotationPrepRunningUI(false, `⚠️ ${(err && err.message) || 'تعذر التوليد'}`);
-        }
-      }
-
-      function initRotationReviewPanel() {
-        const anchor = document.getElementById('rotation-review-anchor');
-        const toggleBtn = document.getElementById('rotation-review-toggle-btn');
-        const pop = document.getElementById('rotation-review-popover');
-        const enabledCb = document.getElementById('rot-enabled-cb');
-        const prepBtn = document.getElementById('rot-prep-missing-btn');
-        const stopBtn = document.getElementById('rot-prep-stop-btn');
-        const refreshBtn = document.getElementById('rot-refresh-btn');
-
-        updateRotationReviewUI();
-
-        function closeRotPop() {
-          if (pop) pop.classList.add('hidden');
-          if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
-        }
-
-        if (toggleBtn && pop) {
-          toggleBtn.addEventListener('click', (e) => {
+        if (rotBtn) {
+          rotBtn.addEventListener('click', (e) => {
+            e.preventDefault();
             e.stopPropagation();
-            const willOpen = pop.classList.contains('hidden');
-            if (willOpen) {
-              updateRotationReviewUI();
-              pop.classList.remove('hidden');
-              toggleBtn.setAttribute('aria-expanded', 'true');
-            } else {
-              closeRotPop();
-            }
-          });
-          pop.addEventListener('click', (e) => e.stopPropagation());
-        }
-
-        if (enabledCb) {
-          enabledCb.addEventListener('change', () => {
-            rotationPrefs.enabled = Boolean(enabledCb.checked);
-            saveRotationPrefs();
-            refreshAllVisibleCompanionSlots();
+            closeClipsDrawer();
+            openClipboardCardsMode();
           });
         }
-
-        document.querySelectorAll('.rot-src-pill').forEach(btn => {
-          btn.addEventListener('click', async () => {
-            const src = btn.getAttribute('data-rot-source');
-            if (!['all', 'clipboard', 'starred'].includes(src)) return;
-            rotationPrefs.source = src;
-            saveRotationPrefs();
-            updateRotationReviewUI();
-            if (currentDocumentId) {
-              await loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
-            }
+        if (filterAllBtn) {
+          filterAllBtn.addEventListener('click', () => {
+            clipboardDeckFilter = 'all';
+            updateClipboardModeHeaderUI();
+            renderList({ reset: true });
           });
-        });
-
-        if (prepBtn) prepBtn.addEventListener('click', generateAllMissingClipSentencesBatch);
-        if (stopBtn) stopBtn.addEventListener('click', () => { rotationPrepAbort = true; });
-        if (refreshBtn) {
-          refreshBtn.addEventListener('click', async () => {
-            if (!currentDocumentId) return;
-            await loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
-            showToast(`🔄 تم تحديث القائمة (${rotationPoolItems.length} عنصر)`);
+        }
+        if (filterSpecialBtn) {
+          filterSpecialBtn.addEventListener('click', () => {
+            clipboardDeckFilter = 'special';
+            updateClipboardModeHeaderUI();
+            renderList({ reset: true });
+          });
+        }
+        if (sortBtn) {
+          sortBtn.addEventListener('click', () => {
+            clipboardSortOrder = clipboardSortOrder === 'newest' ? 'alpha' : 'newest';
+            rebuildClipboardVirtualItems();
+            updateClipboardModeHeaderUI();
+            renderList({ reset: true });
+          });
+        }
+        if (backBtn) {
+          backBtn.addEventListener('click', () => {
+            returnFromClipboardMode();
           });
         }
 
-        document.addEventListener('click', (e) => {
-          if (anchor && !anchor.contains(e.target)) closeRotPop();
-        });
-        document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') closeRotPop();
-        });
-
-        function syncPoolOnReturn() {
+        function syncClipsOnFocusReturn() {
           const now = Date.now();
-          if (now - lastPoolFocusSyncAt < 3000) return;
-          if (!currentDocumentId || !viewStudy || viewStudy.classList.contains('hidden')) return;
-          lastPoolFocusSyncAt = now;
-          loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
+          if (now - lastClipsFocusSyncAt < 800) return;
+          lastClipsFocusSyncAt = now;
+          loadVocabClips();
         }
 
-        window.addEventListener('focus', syncPoolOnReturn);
+        window.addEventListener('focus', syncClipsOnFocusReturn);
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') syncPoolOnReturn();
+          if (document.visibilityState === 'visible') syncClipsOnFocusReturn();
         });
       }
 
@@ -9312,7 +9597,7 @@
               if (isSpecial) it.is_super_starred = true;
               await loadVocabClips();
               broadcastClipsSync();
-              if (currentDocumentId) loadRotationPoolForDocument(currentDocumentId, { preserveScroll: true });
+            loadVocabClips();
               showToast(isSpecial ? `★ تم حفظ "${it.word_de}" في «مميز جداً» والحافظة!` : `📋 تم حفظ "${it.word_de}" في الحافظة!`);
               renderPreviewItems();
             } catch (err) {
@@ -9499,7 +9784,7 @@
         // Update saved position when interacting directly with any card
         document.body.addEventListener('click', (e) => {
           const cardEl = e.target && e.target.closest ? e.target.closest('[data-word-card]') : null;
-          if (!cardEl || isRestoringPosition || !currentDocumentId || (currentSearch || '').trim()) return;
+          if (!cardEl || isRestoringPosition || viewMode !== 'document' || !currentDocumentId || (currentSearch || '').trim()) return;
           const wid = parseInt(cardEl.getAttribute('data-word-card'), 10);
           const idx = currentFilteredItems.findIndex(it => Number(it.id) === wid);
           if (idx >= 0) saveLastViewedPosition(currentDocumentId, wid, idx);
@@ -9507,11 +9792,11 @@
 
         // Debounced scroll tracker guarded by isRestoringPosition
         window.addEventListener('scroll', () => {
-          if (isRestoringPosition || !currentDocumentId || !viewStudy || viewStudy.classList.contains('hidden')) return;
+          if (isRestoringPosition || viewMode !== 'document' || !currentDocumentId || !viewStudy || viewStudy.classList.contains('hidden')) return;
           if ((currentSearch || '').trim()) return;
           clearTimeout(scrollSaveTimer);
           scrollSaveTimer = setTimeout(() => {
-            if (isRestoringPosition || !currentDocumentId || !viewStudy || viewStudy.classList.contains('hidden')) return;
+            if (isRestoringPosition || viewMode !== 'document' || !currentDocumentId || !viewStudy || viewStudy.classList.contains('hidden')) return;
             if ((currentSearch || '').trim()) return;
             const idx = getCurrentVisibleCardIndex();
             const item = currentFilteredItems[idx];
@@ -9524,7 +9809,7 @@
       setupStaticTopChromeObserver();
       setupSelectionPopup();
       initAutoReviewPlayer();
-      initRotationReviewPanel();
+      initClipboardDeckControls();
       initB2ExtractorModal();
       initWordJumpAndPositionTracker();
       loadVocabClips();
