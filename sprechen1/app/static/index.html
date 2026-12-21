@@ -1932,6 +1932,72 @@
       border-radius: 10px;
       padding: 7px 10px;
     }
+
+    /* MP3 Playlist Exporter & Per-Card Selection */
+    .vocab-card.card-mp3-selected {
+      border-color: #10b981 !important;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35), 0 4px 12px rgba(16, 185, 129, 0.12) !important;
+      background-color: #f0fdf4 !important;
+    }
+    .mp3-card-select-btn {
+      background: #f8fafc;
+      color: #475569;
+      border-color: #cbd5e1;
+    }
+    .mp3-card-select-btn:hover {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #6ee7b7;
+    }
+    .mp3-card-select-btn.active-mp3-sel {
+      background: #10b981 !important;
+      color: #ffffff !important;
+      border-color: #059669 !important;
+    }
+    .mp3-range-shortcut {
+      display: none;
+      align-items: center;
+      gap: 2px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      border: 1px solid #a7f3d0;
+      background: #ecfdf5;
+      color: #065f46;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mp3-range-shortcut:hover {
+      background: #10b981;
+      color: #ffffff;
+      border-color: #059669;
+    }
+    body.mp3-panel-open .mp3-range-shortcut {
+      display: inline-flex;
+    }
+    .mp3-pill-btn {
+      padding: 3px 9px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .mp3-pill-btn:hover {
+      border-color: #10b981;
+      background: #ecfdf5;
+      color: #065f46;
+    }
+    .mp3-pill-btn.active {
+      background: #059669;
+      border-color: #047857;
+      color: #ffffff;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -1980,6 +2046,17 @@
             >
               <span>▶️</span>
               <span>مراجعة تلقائية</span>
+            </button>
+
+            <button
+              id="mp3-export-toggle-btn"
+              type="button"
+              class="h-7 px-2.5 text-[11px] font-extrabold rounded-md border border-emerald-400/70 bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
+              title="تجهيز وتحميل ملف صوتي MP3 مخصص للمذاكرة بالسماعة"
+            >
+              <span>🎧</span>
+              <span>تحميل MP3</span>
+              <span id="mp3-export-sel-badge" class="hidden text-[10px] font-black bg-slate-950/30 px-1 rounded">0</span>
             </button>
 
             <div id="rotation-review-anchor" class="relative shrink-0">
@@ -2842,6 +2919,159 @@
             </button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MP3 Playlist Exporter Modal (Zero Gemini, Edge TTS + FFmpeg) -->
+  <div id="mp3-export-modal" class="hidden fixed inset-0 z-[100045] bg-slate-950/65 backdrop-blur-[2px] flex items-center justify-center p-3 no-print" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="mp3-modal-title">
+    <div class="w-full max-w-xl max-h-[92vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-xs">
+      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-lg shrink-0">🎧</span>
+          <div class="min-w-0">
+            <h3 id="mp3-modal-title" class="text-sm font-black truncate">تجهيز ملف صوتي MP3 للمذاكرة بالسماعة</h3>
+            <div class="flex items-center gap-2 text-[11px] text-slate-300 flex-wrap">
+              <span id="mp3-source-badge" class="font-bold text-emerald-300">0 كلمة معروضة</span>
+              <span class="text-slate-500">•</span>
+              <span>حد أقصى 200 كلمة لكل ملف</span>
+            </div>
+          </div>
+        </div>
+        <button id="mp3-modal-close-btn" type="button" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm cursor-pointer shrink-0">✕</button>
+      </div>
+
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <!-- Selection Mode Switch -->
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5" role="group" aria-label="طريقة اختيار الكلمات">
+              <button id="mp3-mode-range-btn" type="button" class="mp3-pill-btn active">📏 بالنطاق</button>
+              <button id="mp3-mode-manual-btn" type="button" class="mp3-pill-btn">
+                ☑ المحددة يدوياً (<span id="mp3-manual-count">0</span>)
+              </button>
+            </div>
+            <button id="mp3-clear-manual-btn" type="button" class="hidden px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer">
+              مسح التحديد
+            </button>
+          </div>
+
+          <div id="mp3-range-controls" class="space-y-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <label class="flex items-center gap-1.5 font-bold text-slate-700">
+                <span>من كلمة #</span>
+                <input id="mp3-range-from" type="number" min="1" value="1" class="w-20 h-7 px-2 rounded-lg border border-slate-300 bg-white font-extrabold text-slate-900 text-center focus:outline-none focus:border-emerald-500">
+              </label>
+              <label class="flex items-center gap-1.5 font-bold text-slate-700">
+                <span>إلى كلمة #</span>
+                <input id="mp3-range-to" type="number" min="1" value="20" class="w-20 h-7 px-2 rounded-lg border border-slate-300 bg-white font-extrabold text-slate-900 text-center focus:outline-none focus:border-emerald-500">
+              </label>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-mp3-quick-range="20" class="mp3-pill-btn">أول 20</button>
+              <button type="button" data-mp3-quick-range="30" class="mp3-pill-btn">أول 30</button>
+              <button type="button" data-mp3-quick-range="50" class="mp3-pill-btn">أول 50</button>
+              <button type="button" data-mp3-quick-range="100" class="mp3-pill-btn">أول 100</button>
+              <button id="mp3-quick-range-all" type="button" data-mp3-quick-range="all" class="mp3-pill-btn">الكل (0)</button>
+            </div>
+          </div>
+
+          <div id="mp3-manual-controls" class="hidden text-[11px] font-bold text-slate-600 leading-relaxed">
+            اضغط زر <span class="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-800">☐🎧</span> بجانب أي كارت لتحديده أو إلغائه، أو استخدم <span class="text-emerald-700 font-extrabold">Shift + Click</span> لتحديد نطاق متتالي بسرعة.
+          </div>
+        </div>
+
+        <!-- Repetition & Silence Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-extrabold text-slate-800">🔁 عدد تكرار الكلمة</span>
+              <input id="mp3-repeat-input" type="number" min="1" max="10" value="3" class="w-16 h-7 px-2 rounded-lg border border-slate-300 bg-white font-extrabold text-slate-900 text-center focus:outline-none focus:border-emerald-500">
+            </div>
+            <div class="flex items-center gap-1 flex-wrap">
+              <button type="button" data-mp3-repeat="1" class="mp3-pill-btn">1</button>
+              <button type="button" data-mp3-repeat="2" class="mp3-pill-btn">2</button>
+              <button type="button" data-mp3-repeat="3" class="mp3-pill-btn active">3</button>
+              <button type="button" data-mp3-repeat="4" class="mp3-pill-btn">4</button>
+              <button type="button" data-mp3-repeat="5" class="mp3-pill-btn">5</button>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-extrabold text-slate-800">⏱ مدة السكون (ثانية)</span>
+              <input id="mp3-silence-input" type="number" min="0.5" max="30" step="0.5" value="2" class="w-16 h-7 px-2 rounded-lg border border-slate-300 bg-white font-extrabold text-slate-900 text-center focus:outline-none focus:border-emerald-500">
+            </div>
+            <div class="flex items-center gap-1 flex-wrap">
+              <button type="button" data-mp3-silence="1" class="mp3-pill-btn">1ث</button>
+              <button type="button" data-mp3-silence="2" class="mp3-pill-btn active">2ث</button>
+              <button type="button" data-mp3-silence="5" class="mp3-pill-btn">5ث</button>
+              <button type="button" data-mp3-silence="10" class="mp3-pill-btn">10ث</button>
+              <button type="button" data-mp3-silence="20" class="mp3-pill-btn">20ث</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Audio Settings -->
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer">
+              <input id="mp3-include-arabic" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+              <span>نطق المعنى العربي</span>
+            </label>
+            <select id="mp3-arabic-position" aria-label="موقع نطق المعنى العربي" class="h-7 px-2 rounded-lg border border-slate-300 bg-white text-[11px] font-bold text-slate-700 cursor-pointer">
+              <option value="after">بعد الكلمة</option>
+              <option value="before">قبل الكلمة</option>
+            </select>
+            <label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer">
+              <input id="mp3-include-example" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+              <span>نطق المثال الألماني</span>
+            </label>
+          </div>
+          <div class="flex items-center gap-1" role="group" aria-label="سرعة النطق">
+            <button type="button" data-mp3-speed="0.85" class="mp3-pill-btn">0.85x بطيء</button>
+            <button type="button" data-mp3-speed="1.0" class="mp3-pill-btn active">1.0x عادي</button>
+            <button type="button" data-mp3-speed="1.15" class="mp3-pill-btn">1.15x سريع</button>
+          </div>
+        </div>
+
+        <!-- Live 1-Line Pattern Preview -->
+        <div id="mp3-pattern-preview" class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-extrabold text-[11.5px] leading-relaxed">
+          النمط: ...
+        </div>
+
+        <!-- Progress Bar & Cancel -->
+        <div id="mp3-progress-box" class="hidden p-3 rounded-xl bg-slate-900 text-white border border-slate-700 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="mp3-progress-text" class="font-bold text-sky-300">جاري تجهيز الصوت...</span>
+            <div class="flex items-center gap-2">
+              <span id="mp3-progress-pct" class="font-black text-emerald-300">0%</span>
+              <button id="mp3-cancel-export-btn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-extrabold cursor-pointer">⏹ إلغاء</button>
+            </div>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="mp3-progress-fill" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-200" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Ready Download Link -->
+        <div id="mp3-download-ready-box" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-300 flex items-center justify-between gap-2 flex-wrap">
+          <div class="font-extrabold text-emerald-900 flex items-center gap-1.5">
+            <span>✅ تم تجهيز ملف MP3 بنجاح</span>
+            <span id="mp3-download-size" class="text-[11px] bg-white px-2 py-0.5 rounded-full border border-emerald-200 text-emerald-800"></span>
+          </div>
+          <a id="mp3-download-again-link" href="#" download="vocab_playlist.mp3" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold transition cursor-pointer">
+            ⬇ تحميل الملف مرة أخرى
+          </a>
+        </div>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <span id="mp3-selection-summary" class="text-[11px] font-bold text-slate-600">0 كلمة محددة</span>
+        <button id="mp3-start-export-btn" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-sm transition cursor-pointer flex items-center gap-1.5">
+          <span>⬇</span>
+          <span>تجهيز وتحميل MP3</span>
+        </button>
       </div>
     </div>
   </div>
@@ -5718,13 +5948,15 @@
           contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}`
         });
         const extraHtml = buildClipboardExtraExamplesHTML(item);
+        const isMp3Sel = isItemMp3Selected(item);
 
         return `
-          <article data-word-card="${item.id}" data-clip-card="${item.id}" class="vocab-card ${cardStyleClass}">
+          <article data-word-card="${item.id}" data-clip-card="${item.id}" class="vocab-card ${cardStyleClass}${isMp3Sel ? ' card-mp3-selected' : ''}">
             <!-- ZONE 1: Slim Top Metadata Bar -->
             <div class="card-meta-bar">
               <div class="flex items-center gap-1 flex-wrap">
                 <span class="meta-chip font-extrabold text-slate-800" title="الترتيب #${itemNum}">#${itemNum}</span>
+                ${buildMp3CardControlsHTML(item, itemNum)}
                 ${renderUsageTopPillHTML(item.usage_meta)}
                 ${isSpecial ? '<span class="meta-chip" style="background:#fef3c7;color:#92400e;border-color:#fcd34d;">⭐ مميز جداً</span>' : ''}
                 ${(!isSpecial && item.label) ? `<span class="meta-chip text-slate-500">${escapeHTML(item.label)}</span>` : ''}
@@ -5798,14 +6030,16 @@
 
       function buildClipboardTableRowHTML(item, itemNum) {
         const isSpecial = Boolean(item.is_special);
+        const isMp3Sel = isItemMp3Selected(item);
         const trClass = isSpecial ? 'bg-amber-50/70' : 'hover:bg-slate-50';
         const hasStarterEx = Boolean(getWordPrimaryExampleText(item));
         const hasUsageMeta = Boolean(item.usage_meta && typeof item.usage_meta === 'object' && item.usage_meta.quick_example);
         const needsEnrich = !hasStarterEx || !hasUsageMeta;
         return `
-          <tr data-word-card="${item.id}" data-clip-card="${item.id}" class="${trClass} transition">
+          <tr data-word-card="${item.id}" data-clip-card="${item.id}" class="${trClass}${isMp3Sel ? ' card-mp3-selected' : ''} transition">
             <td class="py-3 px-3 text-center align-top">
               <div class="font-extrabold text-slate-800 text-sm">#${itemNum}</div>
+              <div class="mt-1 flex items-center justify-center gap-1 flex-wrap">${buildMp3CardControlsHTML(item, itemNum)}</div>
               <div class="text-[11px] text-indigo-600 font-bold">📌 الحافظة</div>
             </td>
             <td class="py-3 px-3 text-center align-top no-print">
@@ -6089,6 +6323,7 @@
       function buildVocabCardHTML(item, itemNum, cCase) {
         const isLearned = learnedSet.has(item.id);
         const isSpecial = Boolean(item.is_special);
+        const isMp3Sel = isItemMp3Selected(item);
         const cardStyleClass = isSpecial ? 'card-special' : (isLearned ? 'card-learned' : 'card-default');
         const compactCaseTag = cCase === 'akk'
           ? '<span class="meta-chip" dir="ltr" title="Akkusativ (+A)">+A</span>'
@@ -6097,11 +6332,12 @@
             : (cCase === 'both' ? '<span class="meta-chip" dir="ltr" title="Dativ + Akkusativ">+D/+A</span>' : ''));
 
         return `
-          <article data-word-card="${item.id}" class="vocab-card ${cardStyleClass}">
+          <article data-word-card="${item.id}" class="vocab-card ${cardStyleClass}${isMp3Sel ? ' card-mp3-selected' : ''}">
             <!-- ZONE 1: Single Slim Top Metadata Bar -->
             <div class="card-meta-bar">
               <div class="flex items-center gap-1 flex-wrap">
                 <span class="meta-chip font-extrabold text-slate-800" title="الترتيب #${itemNum}">#${itemNum}</span>
+                ${buildMp3CardControlsHTML(item, itemNum)}
                 ${compactCaseTag}
                 <span data-usage-slot="${item.id}">${renderUsageTopPillHTML(item.usage_meta)}</span>
                 ${item.from_clipboard ? '<span class="meta-chip" title="من الحافظة">📌</span>' : ''}
@@ -6174,11 +6410,13 @@
       function buildVocabTableRowHTML(item, itemNum) {
         const isLearned = learnedSet.has(item.id);
         const isSpecial = Boolean(item.is_special);
+        const isMp3Sel = isItemMp3Selected(item);
         const trClass = isSpecial ? 'bg-amber-50/70' : (isLearned ? 'bg-emerald-50/60' : 'hover:bg-slate-50');
         return `
-          <tr data-word-card="${item.id}" class="${trClass} transition">
+          <tr data-word-card="${item.id}" class="${trClass}${isMp3Sel ? ' card-mp3-selected' : ''} transition">
             <td class="py-3 px-3 text-center align-top">
               <div class="font-extrabold text-slate-800 text-sm">#${itemNum}</div>
+              <div class="mt-1 flex items-center justify-center gap-1 flex-wrap">${buildMp3CardControlsHTML(item, itemNum)}</div>
               <div class="text-[11px] text-slate-400">ص ${item.page}</div>
             </td>
             <td class="py-3 px-3 text-center align-top no-print">
@@ -6584,6 +6822,9 @@
           : Math.max(baseBatch, prevLoaded);
         appendNextBatch(Math.min(currentFilteredItems.length, targetCount));
         ensureInfiniteScrollObserver();
+        if (typeof syncMp3PanelStateWithVisibleCards === 'function') {
+          syncMp3PanelStateWithVisibleCards();
+        }
       }
 
       function applyViewSwitcherUI() {
@@ -7242,6 +7483,41 @@
           const wid = parseInt(autoReviewFromBtn.getAttribute('data-autoreview-from'), 10);
           if (Number.isFinite(wid) && typeof startAutoReviewFromWordId === 'function') {
             startAutoReviewFromWordId(wid);
+          }
+          return;
+        }
+
+        // MP3 Exporter: Per-card toggle & range shortcuts
+        const mp3SelectBtn = e.target.closest('[data-mp3-select-id]');
+        if (mp3SelectBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          const wid = parseInt(mp3SelectBtn.getAttribute('data-mp3-select-id'), 10);
+          const idx = parseInt(mp3SelectBtn.getAttribute('data-mp3-select-index'), 10);
+          if (Number.isFinite(wid) && typeof toggleMp3CardSelection === 'function') {
+            toggleMp3CardSelection(wid, Number.isFinite(idx) ? idx : -1, Boolean(e.shiftKey));
+          }
+          return;
+        }
+
+        const mp3FromShortcut = e.target.closest('[data-mp3-range-from]');
+        if (mp3FromShortcut) {
+          e.preventDefault();
+          e.stopPropagation();
+          const pos = parseInt(mp3FromShortcut.getAttribute('data-mp3-range-from'), 10);
+          if (Number.isFinite(pos) && typeof applyMp3RangeEdge === 'function') {
+            applyMp3RangeEdge('from', pos);
+          }
+          return;
+        }
+
+        const mp3ToShortcut = e.target.closest('[data-mp3-range-to]');
+        if (mp3ToShortcut) {
+          e.preventDefault();
+          e.stopPropagation();
+          const pos = parseInt(mp3ToShortcut.getAttribute('data-mp3-range-to'), 10);
+          if (Number.isFinite(pos) && typeof applyMp3RangeEdge === 'function') {
+            applyMp3RangeEdge('to', pos);
           }
           return;
         }
@@ -9806,12 +10082,651 @@
       }
 
       // Initial Bootstrap
+      // ==========================================
+      // CUSTOMIZABLE MP3 PLAYLIST EXPORTER
+      // ==========================================
+      const MP3_PREFS_KEY = 'vocab_mp3_export_prefs_v1';
+      const selectedExportIds = new Set();
+      let mp3SelectionMode = 'range'; // 'range' | 'manual'
+      let mp3LastAnchorIdx = -1;
+      let mp3ActiveJobId = null;
+      let mp3PollTimer = null;
+      let mp3RangeFrom = 1;
+      let mp3RangeTo = 20;
+      let mp3Prefs = (() => {
+        const defaults = {
+          repeatCount: 3,
+          silenceSeconds: 2,
+          includeArabic: false,
+          arabicPosition: 'after',
+          includeExample: false,
+          speed: 1.0
+        };
+        try {
+          const raw = JSON.parse(localStorage.getItem(MP3_PREFS_KEY) || '{}');
+          if (raw && typeof raw === 'object') {
+            return {
+              repeatCount: Math.max(1, Math.min(10, parseInt(raw.repeatCount, 10) || defaults.repeatCount)),
+              silenceSeconds: Math.max(0.5, Math.min(30, parseFloat(raw.silenceSeconds) || defaults.silenceSeconds)),
+              includeArabic: Boolean(raw.includeArabic),
+              arabicPosition: raw.arabicPosition === 'before' ? 'before' : 'after',
+              includeExample: Boolean(raw.includeExample),
+              speed: [0.85, 1.0, 1.15].includes(Number(raw.speed)) ? Number(raw.speed) : 1.0
+            };
+          }
+        } catch (_) {}
+        return defaults;
+      })();
+
+      function saveMp3Prefs() {
+        try { localStorage.setItem(MP3_PREFS_KEY, JSON.stringify(mp3Prefs)); } catch (_) {}
+      }
+
+      function getMp3SelectionKey(item) {
+        if (!item) return '';
+        const scope = viewMode === 'clipboard' ? 'clip' : `doc:${currentDocumentId || 0}`;
+        return `${scope}:${item.id}`;
+      }
+
+      function isItemMp3Selected(item) {
+        const k = getMp3SelectionKey(item);
+        return Boolean(k && selectedExportIds.has(k));
+      }
+
+      function buildMp3CardControlsHTML(item, itemNum) {
+        const isSel = isItemMp3Selected(item);
+        const idx = itemNum - 1;
+        return `
+          <button
+            type="button"
+            data-mp3-select-id="${item.id}"
+            data-mp3-select-index="${idx}"
+            aria-pressed="${isSel ? 'true' : 'false'}"
+            class="meta-util-btn mp3-card-select-btn${isSel ? ' active-mp3-sel' : ''} no-print"
+            title="تحديد للتحميل MP3 (اضغط Shift لتحديد نطاق)"
+          >${isSel ? '☑🎧' : '☐🎧'}</button>
+          <button type="button" data-mp3-range-from="${itemNum}" class="mp3-range-shortcut no-print" title="بداية النطاق من هنا">من هنا</button>
+          <button type="button" data-mp3-range-to="${itemNum}" class="mp3-range-shortcut no-print" title="نهاية النطاق إلى هنا">إلى هنا</button>
+        `;
+      }
+
+      function getManualSelectedItems() {
+        const list = Array.isArray(currentFilteredItems) ? currentFilteredItems : [];
+        return list.filter(it => isItemMp3Selected(it));
+      }
+
+      function getResolvedRangeBounds() {
+        const list = Array.isArray(currentFilteredItems) ? currentFilteredItems : [];
+        const total = list.length;
+        if (total === 0) return { from: 0, to: 0, total: 0 };
+        let f = parseInt(mp3RangeFrom, 10);
+        let t = parseInt(mp3RangeTo, 10);
+        if (!Number.isFinite(f) || f < 1) f = 1;
+        if (!Number.isFinite(t) || t < 1) t = Math.min(20, total);
+        f = Math.max(1, Math.min(f, total));
+        t = Math.max(f, Math.min(t, total));
+        return { from: f, to: t, total };
+      }
+
+      function getMp3ExportSelectedItems() {
+        const list = Array.isArray(currentFilteredItems) ? currentFilteredItems : [];
+        if (list.length === 0) return [];
+        if (mp3SelectionMode === 'manual') {
+          return getManualSelectedItems();
+        }
+        const { from, to } = getResolvedRangeBounds();
+        if (from <= 0 || to < from) return [];
+        return list.slice(from - 1, to);
+      }
+
+      function updateVisibleMp3CardHighlights() {
+        const list = Array.isArray(currentFilteredItems) ? currentFilteredItems : [];
+        const selById = new Map();
+        list.forEach(it => selById.set(String(it.id), isItemMp3Selected(it)));
+        document.querySelectorAll('[data-word-card]').forEach(card => {
+          const wid = card.getAttribute('data-word-card');
+          const isSel = Boolean(selById.get(String(wid)));
+          card.classList.toggle('card-mp3-selected', isSel);
+        });
+        document.querySelectorAll('[data-mp3-select-id]').forEach(btn => {
+          const wid = btn.getAttribute('data-mp3-select-id');
+          const isSel = Boolean(selById.get(String(wid)));
+          btn.classList.toggle('active-mp3-sel', isSel);
+          btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+          btn.textContent = isSel ? '☑🎧' : '☐🎧';
+        });
+      }
+
+      function formatSilenceLabelAr(sec) {
+        const n = Number(sec);
+        if (!Number.isFinite(n)) return '2ث';
+        return Number.isInteger(n) ? `${n}ث` : `${n.toFixed(1)}ث`;
+      }
+
+      function renderMp3PatternPreview() {
+        const previewEl = document.getElementById('mp3-pattern-preview');
+        const summaryEl = document.getElementById('mp3-selection-summary');
+        const selected = getMp3ExportSelectedItems();
+        const count = selected.length;
+        const firstWord = selected[0] ? cleanDisplayHeadword(selected[0].spokenWord || selected[0].word) : 'Wort';
+        const rep = Math.max(1, Math.min(10, parseInt(mp3Prefs.repeatCount, 10) || 1));
+        const silLabel = formatSilenceLabelAr(mp3Prefs.silenceSeconds);
+
+        const parts = [];
+        if (mp3Prefs.includeArabic && mp3Prefs.arabicPosition === 'before') {
+          parts.push('المعنى العربي', 'سكون 1ث');
+        }
+        for (let i = 0; i < rep; i++) {
+          parts.push(firstWord, `سكون ${silLabel}`);
+        }
+        if (mp3Prefs.includeArabic && mp3Prefs.arabicPosition === 'after') {
+          parts.push('المعنى العربي');
+          if (mp3Prefs.includeExample) parts.push('سكون 1ث');
+        }
+        if (mp3Prefs.includeExample) {
+          parts.push('المثال الألماني');
+        }
+        parts.push('الكلمة التالية');
+
+        if (previewEl) {
+          previewEl.textContent = `النمط: ${parts.join(' ← ')} (${count} كلمة)`;
+        }
+        if (summaryEl) {
+          if (count === 0) {
+            summaryEl.textContent = '0 كلمة محددة';
+          } else if (count > 200) {
+            summaryEl.textContent = `⚠️ المحدد ${count} كلمة (الحد الأقصى للملف الواحد 200 كلمة)`;
+          } else {
+            summaryEl.textContent = `سيتم تجهيز ${count} كلمة (${mp3Prefs.speed}x)`;
+          }
+        }
+      }
+
+      function syncMp3PanelStateWithVisibleCards() {
+        const total = Array.isArray(currentFilteredItems) ? currentFilteredItems.length : 0;
+        const manualItems = getManualSelectedItems();
+        const manualCount = manualItems.length;
+
+        const badge = document.getElementById('mp3-export-sel-badge');
+        if (badge) {
+          badge.textContent = String(manualCount);
+          badge.classList.toggle('hidden', manualCount === 0);
+        }
+        const manualSpan = document.getElementById('mp3-manual-count');
+        if (manualSpan) manualSpan.textContent = String(manualCount);
+
+        const clearManualBtn = document.getElementById('mp3-clear-manual-btn');
+        if (clearManualBtn) clearManualBtn.classList.toggle('hidden', manualCount === 0);
+
+        const srcBadge = document.getElementById('mp3-source-badge');
+        if (srcBadge) {
+          const srcName = viewMode === 'clipboard'
+            ? 'كروت الحافظة'
+            : ((currentDocInfo && currentDocInfo.title) ? currentDocInfo.title : 'الملف الحالي');
+          srcBadge.textContent = `${srcName} • ${total} كلمة معروضة`;
+        }
+
+        const quickAllBtn = document.getElementById('mp3-quick-range-all');
+        if (quickAllBtn) {
+          quickAllBtn.textContent = total > 200 ? `أول 200 (من ${total})` : `الكل (${total})`;
+        }
+
+        const fromInput = document.getElementById('mp3-range-from');
+        const toInput = document.getElementById('mp3-range-to');
+        if (total > 0) {
+          if (!Number.isFinite(mp3RangeFrom) || mp3RangeFrom < 1 || mp3RangeFrom > total) mp3RangeFrom = 1;
+          if (!Number.isFinite(mp3RangeTo) || mp3RangeTo < mp3RangeFrom) mp3RangeTo = Math.min(20, total);
+          if (mp3RangeTo > total) mp3RangeTo = total;
+        }
+        if (fromInput) {
+          fromInput.max = String(Math.max(1, total));
+          fromInput.value = String(total > 0 ? mp3RangeFrom : 1);
+        }
+        if (toInput) {
+          toInput.max = String(Math.max(1, total));
+          toInput.value = String(total > 0 ? mp3RangeTo : 1);
+        }
+
+        const modeRangeBtn = document.getElementById('mp3-mode-range-btn');
+        const modeManualBtn = document.getElementById('mp3-mode-manual-btn');
+        const rangeBox = document.getElementById('mp3-range-controls');
+        const manualBox = document.getElementById('mp3-manual-controls');
+        if (modeRangeBtn) modeRangeBtn.classList.toggle('active', mp3SelectionMode === 'range');
+        if (modeManualBtn) modeManualBtn.classList.toggle('active', mp3SelectionMode === 'manual');
+        if (rangeBox) rangeBox.classList.toggle('hidden', mp3SelectionMode !== 'range');
+        if (manualBox) manualBox.classList.toggle('hidden', mp3SelectionMode !== 'manual');
+
+        renderMp3PatternPreview();
+      }
+
+      function toggleMp3CardSelection(wordId, itemIndex, isShift) {
+        const list = Array.isArray(currentFilteredItems) ? currentFilteredItems : [];
+        if (list.length === 0) return;
+
+        if (isShift && mp3LastAnchorIdx >= 0 && itemIndex >= 0 && mp3LastAnchorIdx < list.length && itemIndex < list.length) {
+          const start = Math.min(mp3LastAnchorIdx, itemIndex);
+          const end = Math.max(mp3LastAnchorIdx, itemIndex);
+          for (let i = start; i <= end; i++) {
+            const k = getMp3SelectionKey(list[i]);
+            if (k) selectedExportIds.add(k);
+          }
+          mp3LastAnchorIdx = itemIndex;
+        } else {
+          const foundIdx = itemIndex >= 0 && itemIndex < list.length
+            ? itemIndex
+            : list.findIndex(it => Number(it.id) === Number(wordId));
+          const item = foundIdx >= 0 ? list[foundIdx] : list.find(it => Number(it.id) === Number(wordId));
+          if (!item) return;
+          const k = getMp3SelectionKey(item);
+          if (selectedExportIds.has(k)) {
+            selectedExportIds.delete(k);
+          } else {
+            selectedExportIds.add(k);
+          }
+          mp3LastAnchorIdx = foundIdx;
+        }
+
+        if (getManualSelectedItems().length > 0) {
+          mp3SelectionMode = 'manual';
+        }
+        updateVisibleMp3CardHighlights();
+        syncMp3PanelStateWithVisibleCards();
+      }
+
+      function applyMp3RangeEdge(edge, pos1) {
+        const total = Array.isArray(currentFilteredItems) ? currentFilteredItems.length : 0;
+        if (total === 0) return;
+        const clamped = Math.max(1, Math.min(pos1, total));
+        if (edge === 'from') {
+          mp3RangeFrom = clamped;
+          if (mp3RangeTo < mp3RangeFrom) mp3RangeTo = Math.min(total, mp3RangeFrom + 19);
+        } else {
+          mp3RangeTo = clamped;
+          if (mp3RangeTo < mp3RangeFrom) mp3RangeFrom = 1;
+        }
+        mp3SelectionMode = 'range';
+        syncMp3PanelStateWithVisibleCards();
+        showToast(edge === 'from' ? `🎧 بداية النطاق من #${mp3RangeFrom}` : `🎧 نهاية النطاق إلى #${mp3RangeTo}`);
+      }
+
+      function formatBytesHuman(bytes) {
+        const n = Number(bytes) || 0;
+        if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+        if (n >= 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+        return `${n} B`;
+      }
+
+      function triggerBrowserMp3Download(url, filename) {
+        if (!url) return;
+        try {
+          const a = document.createElement('a');
+          a.href = url;
+          a.setAttribute('download', filename || 'vocab_playlist.mp3');
+          a.style.display = 'none';
+          if (document.body && typeof document.body.appendChild === 'function') {
+            document.body.appendChild(a);
+            if (typeof a.click === 'function') a.click();
+            if (typeof a.remove === 'function') a.remove();
+          }
+        } catch (_) {}
+      }
+
+      function setMp3ModalOpen(open) {
+        const modal = document.getElementById('mp3-export-modal');
+        if (!modal) return;
+        const isOpen = Boolean(open);
+        modal.classList.toggle('hidden', !isOpen);
+        if (document.body && document.body.classList) {
+          document.body.classList.toggle('mp3-panel-open', isOpen);
+        }
+        if (isOpen) {
+          const total = Array.isArray(currentFilteredItems) ? currentFilteredItems.length : 0;
+          if (total > 0 && mp3RangeTo > total) mp3RangeTo = Math.min(20, total);
+          if (total > 0 && (!mp3RangeTo || mp3RangeTo < 1)) mp3RangeTo = Math.min(20, total);
+          syncMp3PanelStateWithVisibleCards();
+        }
+      }
+
+      function initMp3ExporterModal() {
+        const toggleBtn = document.getElementById('mp3-export-toggle-btn');
+        const modal = document.getElementById('mp3-export-modal');
+        const closeBtn = document.getElementById('mp3-modal-close-btn');
+        const modeRangeBtn = document.getElementById('mp3-mode-range-btn');
+        const modeManualBtn = document.getElementById('mp3-mode-manual-btn');
+        const clearManualBtn = document.getElementById('mp3-clear-manual-btn');
+        const fromInput = document.getElementById('mp3-range-from');
+        const toInput = document.getElementById('mp3-range-to');
+        const repeatInput = document.getElementById('mp3-repeat-input');
+        const silenceInput = document.getElementById('mp3-silence-input');
+        const incArabicCb = document.getElementById('mp3-include-arabic');
+        const arPosSelect = document.getElementById('mp3-arabic-position');
+        const incExampleCb = document.getElementById('mp3-include-example');
+        const startBtn = document.getElementById('mp3-start-export-btn');
+        const cancelBtn = document.getElementById('mp3-cancel-export-btn');
+        const progBox = document.getElementById('mp3-progress-box');
+        const progText = document.getElementById('mp3-progress-text');
+        const progPct = document.getElementById('mp3-progress-pct');
+        const progFill = document.getElementById('mp3-progress-fill');
+        const readyBox = document.getElementById('mp3-download-ready-box');
+        const readySize = document.getElementById('mp3-download-size');
+        const readyLink = document.getElementById('mp3-download-again-link');
+
+        if (!toggleBtn || !modal) return;
+
+        function applyPrefsToControls() {
+          if (repeatInput) repeatInput.value = String(mp3Prefs.repeatCount);
+          if (silenceInput) silenceInput.value = String(mp3Prefs.silenceSeconds);
+          if (incArabicCb) incArabicCb.checked = Boolean(mp3Prefs.includeArabic);
+          if (arPosSelect) {
+            arPosSelect.value = mp3Prefs.arabicPosition;
+            arPosSelect.disabled = !mp3Prefs.includeArabic;
+          }
+          if (incExampleCb) incExampleCb.checked = Boolean(mp3Prefs.includeExample);
+
+          modal.querySelectorAll('[data-mp3-repeat]').forEach(b => {
+            b.classList.toggle('active', Number(b.getAttribute('data-mp3-repeat')) === Number(mp3Prefs.repeatCount));
+          });
+          modal.querySelectorAll('[data-mp3-silence]').forEach(b => {
+            b.classList.toggle('active', Number(b.getAttribute('data-mp3-silence')) === Number(mp3Prefs.silenceSeconds));
+          });
+          modal.querySelectorAll('[data-mp3-speed]').forEach(b => {
+            b.classList.toggle('active', Math.abs(Number(b.getAttribute('data-mp3-speed')) - Number(mp3Prefs.speed)) < 0.01);
+          });
+        }
+
+        function stopPolling() {
+          if (mp3PollTimer) {
+            clearInterval(mp3PollTimer);
+            mp3PollTimer = null;
+          }
+        }
+
+        applyPrefsToControls();
+        syncMp3PanelStateWithVisibleCards();
+
+        toggleBtn.addEventListener('click', () => {
+          const willOpen = modal.classList.contains('hidden');
+          setMp3ModalOpen(willOpen);
+        });
+        if (closeBtn) closeBtn.addEventListener('click', () => setMp3ModalOpen(false));
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) setMp3ModalOpen(false);
+        });
+
+        if (modeRangeBtn) {
+          modeRangeBtn.addEventListener('click', () => {
+            mp3SelectionMode = 'range';
+            syncMp3PanelStateWithVisibleCards();
+          });
+        }
+        if (modeManualBtn) {
+          modeManualBtn.addEventListener('click', () => {
+            mp3SelectionMode = 'manual';
+            syncMp3PanelStateWithVisibleCards();
+          });
+        }
+        if (clearManualBtn) {
+          clearManualBtn.addEventListener('click', () => {
+            const list = Array.isArray(currentFilteredItems) ? currentFilteredItems : [];
+            list.forEach(it => selectedExportIds.delete(getMp3SelectionKey(it)));
+            mp3LastAnchorIdx = -1;
+            updateVisibleMp3CardHighlights();
+            syncMp3PanelStateWithVisibleCards();
+          });
+        }
+
+        if (fromInput) {
+          fromInput.addEventListener('input', () => {
+            mp3RangeFrom = parseInt(fromInput.value, 10) || 1;
+            mp3SelectionMode = 'range';
+            renderMp3PatternPreview();
+          });
+        }
+        if (toInput) {
+          toInput.addEventListener('input', () => {
+            mp3RangeTo = parseInt(toInput.value, 10) || 1;
+            mp3SelectionMode = 'range';
+            renderMp3PatternPreview();
+          });
+        }
+
+        modal.querySelectorAll('[data-mp3-quick-range]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const total = Array.isArray(currentFilteredItems) ? currentFilteredItems.length : 0;
+            if (total === 0) return;
+            const raw = btn.getAttribute('data-mp3-quick-range');
+            mp3RangeFrom = 1;
+            mp3RangeTo = raw === 'all' ? Math.min(200, total) : Math.min(parseInt(raw, 10) || 20, total);
+            mp3SelectionMode = 'range';
+            syncMp3PanelStateWithVisibleCards();
+          });
+        });
+
+        modal.querySelectorAll('[data-mp3-repeat]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            mp3Prefs.repeatCount = Math.max(1, Math.min(10, parseInt(btn.getAttribute('data-mp3-repeat'), 10) || 3));
+            saveMp3Prefs();
+            applyPrefsToControls();
+            renderMp3PatternPreview();
+          });
+        });
+        if (repeatInput) {
+          repeatInput.addEventListener('input', () => {
+            const val = parseInt(repeatInput.value, 10);
+            if (Number.isFinite(val)) {
+              mp3Prefs.repeatCount = Math.max(1, Math.min(10, val));
+              saveMp3Prefs();
+              modal.querySelectorAll('[data-mp3-repeat]').forEach(b => {
+                b.classList.toggle('active', Number(b.getAttribute('data-mp3-repeat')) === Number(mp3Prefs.repeatCount));
+              });
+              renderMp3PatternPreview();
+            }
+          });
+        }
+
+        modal.querySelectorAll('[data-mp3-silence]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            mp3Prefs.silenceSeconds = Math.max(0.5, Math.min(30, parseFloat(btn.getAttribute('data-mp3-silence')) || 2));
+            saveMp3Prefs();
+            applyPrefsToControls();
+            renderMp3PatternPreview();
+          });
+        });
+        if (silenceInput) {
+          silenceInput.addEventListener('input', () => {
+            const val = parseFloat(silenceInput.value);
+            if (Number.isFinite(val)) {
+              mp3Prefs.silenceSeconds = Math.max(0.5, Math.min(30, val));
+              saveMp3Prefs();
+              modal.querySelectorAll('[data-mp3-silence]').forEach(b => {
+                b.classList.toggle('active', Number(b.getAttribute('data-mp3-silence')) === Number(mp3Prefs.silenceSeconds));
+              });
+              renderMp3PatternPreview();
+            }
+          });
+        }
+
+        if (incArabicCb) {
+          incArabicCb.addEventListener('change', () => {
+            mp3Prefs.includeArabic = Boolean(incArabicCb.checked);
+            if (arPosSelect) arPosSelect.disabled = !mp3Prefs.includeArabic;
+            saveMp3Prefs();
+            renderMp3PatternPreview();
+          });
+        }
+        if (arPosSelect) {
+          arPosSelect.addEventListener('change', () => {
+            mp3Prefs.arabicPosition = arPosSelect.value === 'before' ? 'before' : 'after';
+            saveMp3Prefs();
+            renderMp3PatternPreview();
+          });
+        }
+        if (incExampleCb) {
+          incExampleCb.addEventListener('change', () => {
+            mp3Prefs.includeExample = Boolean(incExampleCb.checked);
+            saveMp3Prefs();
+            renderMp3PatternPreview();
+          });
+        }
+
+        modal.querySelectorAll('[data-mp3-speed]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            mp3Prefs.speed = parseFloat(btn.getAttribute('data-mp3-speed')) || 1.0;
+            saveMp3Prefs();
+            applyPrefsToControls();
+            renderMp3PatternPreview();
+          });
+        });
+
+        async function pollExportStatus(jobId) {
+          if (!jobId || jobId !== mp3ActiveJobId) return;
+          try {
+            const res = await fetch(`/vocab/api/tts/export-mp3/${encodeURIComponent(jobId)}/status`, { cache: 'no-store' });
+            if (!res.ok) {
+              throw new Error(`HTTP ${res.status}`);
+            }
+            const st = await res.json();
+            if (jobId !== mp3ActiveJobId) return;
+
+            const total = Math.max(1, Number(st.total) || 1);
+            const completed = Math.max(0, Number(st.completed) || 0);
+            const pct = st.status === 'done'
+              ? 100
+              : Math.min(95, Math.round((completed / total) * 90));
+
+            if (progText) progText.textContent = st.stage_ar || `جاري تجهيز الصوت ${completed} / ${total}...`;
+            if (progPct) progPct.textContent = `${pct}%`;
+            if (progFill) progFill.style.width = `${pct}%`;
+
+            if (st.status === 'done') {
+              stopPolling();
+              mp3ActiveJobId = null;
+              if (startBtn) startBtn.disabled = false;
+              if (cancelBtn) cancelBtn.classList.add('hidden');
+              const dlUrl = `/vocab/api/tts/export-mp3/${encodeURIComponent(jobId)}/download`;
+              const fname = st.filename || 'vocab_playlist.mp3';
+              if (readyBox) readyBox.classList.remove('hidden');
+              if (readySize) readySize.textContent = formatBytesHuman(st.file_size_bytes || 0);
+              if (readyLink) {
+                readyLink.setAttribute('href', dlUrl);
+                readyLink.setAttribute('download', fname);
+              }
+              triggerBrowserMp3Download(dlUrl, fname);
+              showToast('✅ تم تجهيز وتحميل ملف MP3 بنجاح!');
+            } else if (st.status === 'cancelled') {
+              stopPolling();
+              mp3ActiveJobId = null;
+              if (startBtn) startBtn.disabled = false;
+              if (cancelBtn) cancelBtn.classList.add('hidden');
+              showToast('⏹ تم إلغاء تجهيز ملف MP3.');
+            } else if (st.status === 'error') {
+              stopPolling();
+              mp3ActiveJobId = null;
+              if (startBtn) startBtn.disabled = false;
+              if (cancelBtn) cancelBtn.classList.add('hidden');
+              showToast(`⚠️ ${st.error || 'تعذر تجهيز ملف MP3.'}`, 4000);
+            }
+          } catch (err) {
+            stopPolling();
+            mp3ActiveJobId = null;
+            if (startBtn) startBtn.disabled = false;
+            if (cancelBtn) cancelBtn.classList.add('hidden');
+            if (progText) progText.textContent = '⚠️ تعذر متابعة حالة التجهيز.';
+          }
+        }
+
+        if (startBtn) {
+          startBtn.addEventListener('click', async () => {
+            const chosen = getMp3ExportSelectedItems();
+            if (chosen.length === 0) {
+              showToast('⚠️ اختر كلمة واحدة على الأقل أولاً.');
+              return;
+            }
+            if (chosen.length > 200) {
+              showToast('⚠️ الحد الأقصى للملف الواحد 200 كلمة — قسّم النطاق على ملفين.', 3500);
+              return;
+            }
+
+            stopPolling();
+            if (readyBox) readyBox.classList.add('hidden');
+            if (progBox) progBox.classList.remove('hidden');
+            if (cancelBtn) cancelBtn.classList.remove('hidden');
+            if (progText) progText.textContent = `جاري تجهيز الصوت 0 / ${chosen.length}...`;
+            if (progPct) progPct.textContent = '0%';
+            if (progFill) progFill.style.width = '5%';
+            startBtn.disabled = true;
+
+            const bounds = getResolvedRangeBounds();
+            const prefix = viewMode === 'clipboard' ? 'clipboard' : 'vocab';
+            const label = mp3SelectionMode === 'range'
+              ? `${prefix}_${bounds.from}_to_${bounds.to}`
+              : `${prefix}_selected_${chosen.length}`;
+
+            const payload = {
+              items: chosen.map(it => ({
+                word: String(it.spokenWord || it.word || '').trim(),
+                arabic: String(it.arabic || '').trim(),
+                example_de: getWordPrimaryExampleText(it) || ''
+              })).filter(it => it.word),
+              repeat_count: mp3Prefs.repeatCount,
+              silence_seconds: mp3Prefs.silenceSeconds,
+              between_words_silence: mp3Prefs.silenceSeconds,
+              include_arabic: Boolean(mp3Prefs.includeArabic),
+              arabic_position: mp3Prefs.arabicPosition,
+              include_example: Boolean(mp3Prefs.includeExample),
+              rate: mp3Prefs.speed,
+              filename_label: label
+            };
+
+            try {
+              const res = await fetch('/vocab/api/tts/export-mp3', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.detail || `HTTP ${res.status}`);
+              }
+              const data = await res.json();
+              mp3ActiveJobId = data.job_id;
+              await pollExportStatus(mp3ActiveJobId);
+              if (mp3ActiveJobId) {
+                mp3PollTimer = setInterval(() => pollExportStatus(mp3ActiveJobId), 600);
+              }
+            } catch (err) {
+              startBtn.disabled = false;
+              if (cancelBtn) cancelBtn.classList.add('hidden');
+              if (progText) progText.textContent = `⚠️ ${(err && err.message) || 'تعذر بدء تجهيز الملف.'}`;
+              showToast(`⚠️ ${(err && err.message) || 'تعذر بدء تجهيز الملف.'}`, 4000);
+            }
+          });
+        }
+
+        if (cancelBtn) {
+          cancelBtn.addEventListener('click', async () => {
+            const jid = mp3ActiveJobId;
+            if (!jid) return;
+            stopPolling();
+            mp3ActiveJobId = null;
+            cancelBtn.classList.add('hidden');
+            if (startBtn) startBtn.disabled = false;
+            if (progText) progText.textContent = 'تم إلغاء التجهيز';
+            try {
+              await fetch(`/vocab/api/tts/export-mp3/${encodeURIComponent(jid)}/cancel`, { method: 'POST' });
+            } catch (_) {}
+            showToast('⏹ تم إلغاء تجهيز ملف MP3.');
+          });
+        }
+      }
+
       setupStaticTopChromeObserver();
       setupSelectionPopup();
       initAutoReviewPlayer();
       initClipboardDeckControls();
       initB2ExtractorModal();
       initWordJumpAndPositionTracker();
+      initMp3ExporterModal();
       loadVocabClips();
       handleRouting();
     })();

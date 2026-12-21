@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v89" in html
+    assert "v90" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v89"
+    assert client.get("/api/version").json()["current_tag"] == "v90"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v89"',
-        'data-src="/coach/?v=v89"',
-        'data-src="/sentences/?v=v89"',
-        'data-src="/audio-trimmer/?v=v89"',
-        'data-src="/reader/?v=v89"',
-        'data-src="/en/vocab/?v=v89"',
-        'data-src="/en/coach/?v=v89"',
+        'data-src="/vocab/?v=v90"',
+        'data-src="/coach/?v=v90"',
+        'data-src="/sentences/?v=v90"',
+        'data-src="/audio-trimmer/?v=v90"',
+        'data-src="/reader/?v=v90"',
+        'data-src="/en/vocab/?v=v90"',
+        'data-src="/en/coach/?v=v90"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v89"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v89"
+    assert launch_app.get_current_version() == "v90"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v90"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -812,4 +812,68 @@ def test_portal_ask_proxy_forwarding_and_silent_launcher(client, monkeypatch):
     assert "pythonw.exe" in bat_text
     assert "launch_app.py" in bat_text
     assert "\npause" not in bat_text.lower()
+
+
+def test_tts_export_mp3_proxy_routes_and_no_store(client):
+    from unittest.mock import AsyncMock, patch
+    from fastapi.responses import JSONResponse, StreamingResponse
+
+    from app.main import app as portal_app
+
+    paths = {getattr(r, "path", "") for r in portal_app.routes}
+    for expected_path in (
+        "/api/tts/export-mp3",
+        "/api/tts/export-mp3/{job_id}/status",
+        "/api/tts/export-mp3/{job_id}/cancel",
+        "/api/tts/export-mp3/{job_id}/download",
+        "/vocab/api/tts/export-mp3",
+        "/vocab/api/tts/export-mp3/{job_id}/status",
+        "/vocab/api/tts/export-mp3/{job_id}/cancel",
+        "/vocab/api/tts/export-mp3/{job_id}/download",
+    ):
+        assert expected_path in paths
+
+    mock_json = JSONResponse(
+        content={"job_id": "abc123", "status": "running", "total": 2, "completed": 1},
+        status_code=200,
+    )
+    with patch("app.main.forward_request", new=AsyncMock(return_value=mock_json)) as mock_fwd:
+        r_post = client.post("/vocab/api/tts/export-mp3", json={"items": [{"word": "das Tal"}]})
+        assert r_post.status_code == 200
+        assert "no-store" in r_post.headers.get("cache-control", "")
+        assert mock_fwd.await_args_list[0].kwargs["custom_path"] == "/api/tts/export-mp3"
+
+        r_st = client.get("/vocab/api/tts/export-mp3/abc123/status")
+        assert r_st.status_code == 200
+        assert "no-store" in r_st.headers.get("cache-control", "")
+        assert mock_fwd.await_args_list[1].kwargs["custom_path"] == "/api/tts/export-mp3/abc123/status"
+
+        r_can = client.post("/vocab/api/tts/export-mp3/abc123/cancel")
+        assert r_can.status_code == 200
+        assert "no-store" in r_can.headers.get("cache-control", "")
+        assert mock_fwd.await_args_list[2].kwargs["custom_path"] == "/api/tts/export-mp3/abc123/cancel"
+
+    async def _fake_stream_resp(*_a, **_kw):
+        async def _chunks():
+            yield b"ID3\x03\x00\x00\x00\x00\x00\x00FAKE_MP3"
+
+        return StreamingResponse(
+            _chunks(),
+            status_code=200,
+            media_type="audio/mpeg",
+            headers={
+                "Content-Disposition": 'attachment; filename="vocab_1_to_2.mp3"',
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            },
+        )
+
+    with patch("app.main.forward_streaming_request", side_effect=_fake_stream_resp) as mock_stream:
+        r_dl = client.get("/vocab/api/tts/export-mp3/abc123/download")
+        assert r_dl.status_code == 200
+        assert "audio/mpeg" in r_dl.headers.get("content-type", "")
+        assert 'attachment; filename="vocab_1_to_2.mp3"' in r_dl.headers.get("content-disposition", "")
+        assert "no-store" in r_dl.headers.get("cache-control", "")
+        assert r_dl.content.startswith(b"ID3")
+        assert mock_stream.await_args_list[0].kwargs["custom_path"] == "/api/tts/export-mp3/abc123/download"
+
 

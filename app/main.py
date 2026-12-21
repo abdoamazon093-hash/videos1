@@ -155,7 +155,10 @@ app.add_middleware(
 @app.middleware("http")
 async def enforce_no_cache_headers(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/api/tts") or request.url.path.startswith("/en/api/tts"):
+    if (
+        (request.url.path.startswith("/api/tts") and not request.url.path.startswith("/api/tts/export-mp3"))
+        or request.url.path.startswith("/en/api/tts")
+    ):
         if "cache-control" not in response.headers:
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
@@ -220,7 +223,7 @@ async def forward_request(
         response_headers = dict(resp.headers)
         response_headers.pop("content-length", None)
         response_headers.pop("content-encoding", None)
-        if path.startswith("/api/audio-trimmer"):
+        if path.startswith("/api/audio-trimmer") or path.startswith("/api/tts/export-mp3"):
             response_headers["cache-control"] = "no-store, no-cache, must-revalidate, max-age=0"
 
         return Response(
@@ -305,6 +308,8 @@ async def forward_streaming_request(
     response_headers.pop("keep-alive", None)
     if had_content_encoding:
         response_headers.pop("content-length", None)
+    if path.startswith("/api/tts/export-mp3"):
+        response_headers["cache-control"] = "no-store, no-cache, must-revalidate, max-age=0"
 
     if request.method.upper() == "HEAD":
         try:
@@ -509,7 +514,7 @@ async def _fetch_upstream_version(url: str, fallback: str) -> str:
 
 @app.get("/api/version")
 async def get_version(request: Request):
-    portal_ver = _read_version_from_dir(BASE_DIR, "v89")
+    portal_ver = _read_version_from_dir(BASE_DIR, "v90")
     de_vocab_ver, en_vocab_ver, en_coach_ver = await asyncio.gather(
         _fetch_upstream_version(VOCAB_URL, _read_version_from_dir(SPRECHEN_DIR, "v48")),
         _fetch_upstream_version(EN_VOCAB_URL, portal_ver),
@@ -761,6 +766,30 @@ async def proxy_tts(request: Request):
 @app.api_route("/vocab/api/tts", methods=["GET", "HEAD", "OPTIONS"])
 async def proxy_vocab_prefixed_tts(request: Request):
     return await forward_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request))
+
+
+@app.api_route("/api/tts/export-mp3", methods=["POST", "OPTIONS"])
+@app.api_route("/api/tts/export-mp3/{job_id}/status", methods=["GET", "HEAD", "OPTIONS"])
+@app.api_route("/api/tts/export-mp3/{job_id}/cancel", methods=["POST", "OPTIONS"])
+async def proxy_tts_export_control(request: Request, job_id: Optional[str] = None):
+    return await forward_request(VOCAB_URL, request)
+
+
+@app.api_route("/api/tts/export-mp3/{job_id}/download", methods=["GET", "HEAD", "OPTIONS"])
+async def proxy_tts_export_download(job_id: str, request: Request):
+    return await forward_streaming_request(VOCAB_URL, request, timeout_sec=300.0)
+
+
+@app.api_route("/vocab/api/tts/export-mp3", methods=["POST", "OPTIONS"])
+@app.api_route("/vocab/api/tts/export-mp3/{job_id}/status", methods=["GET", "HEAD", "OPTIONS"])
+@app.api_route("/vocab/api/tts/export-mp3/{job_id}/cancel", methods=["POST", "OPTIONS"])
+async def proxy_vocab_prefixed_tts_export_control(request: Request, job_id: Optional[str] = None):
+    return await forward_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request))
+
+
+@app.api_route("/vocab/api/tts/export-mp3/{job_id}/download", methods=["GET", "HEAD", "OPTIONS"])
+async def proxy_vocab_prefixed_tts_export_download(job_id: str, request: Request):
+    return await forward_streaming_request(VOCAB_URL, request, custom_path=_strip_vocab_prefix(request), timeout_sec=300.0)
 
 
 # ============================================================================

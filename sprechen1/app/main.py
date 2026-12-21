@@ -13,7 +13,7 @@ import httpx
 from app.config import BASE_DIR, HOST, PORT, COACH_URL
 from app.db import init_db
 from app.services.seeder import seed_werkstatt_b2
-from app.routers import upload, documents, vocab, export, backup, memorizer, audio_trimmer, b2_extractor, reader
+from app.routers import upload, documents, vocab, export, backup, memorizer, audio_trimmer, b2_extractor, reader, tts_export
 
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("application/wasm", ".wasm")
@@ -78,6 +78,7 @@ app.include_router(memorizer.router)
 app.include_router(audio_trimmer.router)
 app.include_router(b2_extractor.router)
 app.include_router(reader.router)
+app.include_router(tts_export.router)
 
 # Static files
 STATIC_DIR = BASE_DIR / "app" / "static"
