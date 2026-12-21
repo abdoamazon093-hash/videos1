@@ -2673,3 +2673,290 @@ console.log(JSON.stringify({{ openCardHtml, closedCardHtml }}));
     assert "ملحوظة دائمة على س11 حتى لو الشات مقفول" in closed_html
     assert "✏️ تعديل" in closed_html
     assert "🗑 حذف" in closed_html
+
+
+def test_reader_compact_popover_and_auto_yellow_clip_highlight(client):
+    c, _ = client
+    res = c.get("/reader/")
+    assert res.status_code == 200
+    html = res.text
+
+    # 1. Verify compact popover CSS & single-row controls
+    for tok in (
+        "width: 256px;",
+        "width: 290px;",
+        "padding: 7px 9px;",
+        "border-radius: 10px;",
+        "gap: 5px;",
+        "flex-wrap: nowrap;",
+        "height: 26px;",
+        "font-size: 11px;",
+        "width: 16px;",
+        "height: 16px;",
+        "width: 20px;",
+        "height: 20px;",
+        "pop-source-caption",
+        "🎨 15",
+        "📋 حافظة",
+        "★ مميز",
+        "📝 ملحوظة",
+        "🔊 نطق",
+        "hasExistingDocumentYellowHighlight",
+        "hasExistingLesenYellowStroke",
+        "applyPopoverHighlight",
+    ):
+        assert tok in html, f"Missing compact popover/auto-yellow token: {tok}"
+
+    # Verify old bloated popover patterns were removed
+    for removed in (
+        "width: 345px;",
+        "🖍️ تظليل الكلمة:",
+        "🖍️ حفظ التظليل:",
+        "pop-provider-tag",
+    ):
+        assert removed not in html, f"Old bloated popover token still present: {removed}"
+
+    # 2. Validate inline JS syntax cleanly with Node
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert len(scripts) >= 1
+    main_script = scripts[-1]
+    for i, s in enumerate(scripts):
+        chk = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert chk.returncode == 0, f"reader.html script #{i} syntax error:\n{chk.stderr}"
+
+    # 3. Execute real extracted JS helpers in Node:
+    #    - auto-yellow highlight on clip save (PDF + Lesen drawer)
+    #    - duplicate guard on same page/rect & same Lesen stroke
+    #    - compact popover HTML & single action row
+    fn_extract_start = main_script.index("function _extractPageRectList(")
+    fn_extract_end = main_script.index("function matchOcrPageRectsForPhrase(")
+    extract_rect_js = main_script[fn_extract_start:fn_extract_end]
+
+    pop_fn_start = main_script.index("function normalizeHighlightMatchText(")
+    pop_fn_end = main_script.index("function fetchWordTranslationForPopover(")
+    pop_js = main_script[pop_fn_start:pop_fn_end]
+
+    apply_fn_start = main_script.index("async function applyPopoverHighlight(")
+    apply_fn_end = main_script.index("readerPopover.addEventListener('click',", apply_fn_start)
+    apply_js = main_script[apply_fn_start:apply_fn_end]
+
+    click_handler_start = apply_fn_end
+    click_handler_end = main_script.index("// Dismiss Popover on outside click", click_handler_start)
+    click_handler_js = main_script[click_handler_start:click_handler_end]
+    assert "applyPopoverHighlight(snap, 'yellow'" in click_handler_js
+    assert "skipIfAlreadyColor: true" in click_handler_js
+    assert "preserveMode: true" in click_handler_js
+    assert "activeSelection = snap;" in click_handler_js
+
+    node_harness = f"""
+const READER_COLORS = [
+  {{ key: 'yellow', hex: '#fde047', label: 'أصفر' }},
+  {{ key: 'green', hex: '#4ade80', label: 'أخضر' }},
+  {{ key: 'pink', hex: '#f472b6', label: 'وردي' }},
+  {{ key: 'blue', hex: '#38bdf8', label: 'أزرق سماوي' }},
+];
+function getColorEntry(k) {{ return READER_COLORS.find((x) => x.key === k) || READER_COLORS[0]; }}
+function escHtml(s) {{
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}}
+const savedClipsStatusMap = new Map();
+const lesenDrawingsMap = new Map();
+let highlightsList = [];
+let currentDoc = {{ id: 1, file_type: 'pdf' }};
+let currentPage = 2;
+let activeLesenAnalysis = {{ id: 7 }};
+let lesenResultsArea = null;
+let portalZoomScale = 1.0;
+let activeSelection = null;
+let popoverState = null;
+function isPdfCleanModeActive() {{ return false; }}
+function computeWordRectsObj() {{ return []; }}
+function positionPopover() {{}}
+
+const classSet = new Set(['hidden']);
+const readerPopover = {{
+  innerHTML: '',
+  style: {{}},
+  classList: {{
+    add: (c) => classSet.add(c),
+    remove: (c) => classSet.delete(c),
+    toggle: (c, force) => {{
+      if (force === undefined) {{
+        if (classSet.has(c)) classSet.delete(c);
+        else classSet.add(c);
+      }} else if (force) {{
+        classSet.add(c);
+      }} else {{
+        classSet.delete(c);
+      }}
+    }},
+    contains: (c) => classSet.has(c),
+  }},
+}};
+
+const savedDocHighlights = [];
+const savedLesenStrokes = [];
+async function saveNewHighlight({{ pageNum, color, selectedText, rectsObj }}) {{
+  const created = {{
+    id: 100 + savedDocHighlights.length + 1,
+    doc_id: 1,
+    page_num: pageNum,
+    color,
+    selected_text: selectedText,
+    rects: rectsObj,
+  }};
+  savedDocHighlights.push(created);
+  highlightsList.push(created);
+  return created;
+}}
+async function changeHighlightColor(hlId, newColor) {{
+  const item = highlightsList.find((x) => x.id === hlId);
+  if (item) item.color = newColor;
+}}
+async function commitLesenDrawingStroke(aid, payload) {{
+  const row = {{ id: 200 + savedLesenStrokes.length + 1, analysis_id: aid, ...payload }};
+  savedLesenStrokes.push(row);
+  const arr = lesenDrawingsMap.get(aid) || [];
+  arr.push(row);
+  lesenDrawingsMap.set(aid, arr);
+  return row;
+}}
+
+{extract_rect_js}
+{pop_js}
+{apply_js}
+
+(async () => {{
+  const wordSnap = {{
+    mode: 'word',
+    sourceType: 'document',
+    word: 'Verantwortung',
+    pageNum: 2,
+    rectsObj: [{{ x: 0.12, y: 0.30, w: 0.15, h: 0.025 }}],
+    anchorRect: {{ left: 100, right: 180, top: 200, bottom: 220, width: 80, height: 20 }},
+    trStatus: 'done',
+    trData: {{ context_meaning_ar: 'المسؤولية', other_meanings_ar: '', cached: true }},
+  }};
+
+  // First click on للحافظة -> creates persistent yellow highlight
+  const r1 = await applyPopoverHighlight(wordSnap, 'yellow', {{ skipIfAlreadyColor: true, preserveMode: true }});
+  // Second click on same page & rect -> duplicate guard skips creation!
+  const wordSnap2 = {{ ...wordSnap, autoCreatedHl: null, justHighlighted: false }};
+  const r2 = await applyPopoverHighlight(wordSnap2, 'yellow', {{ skipIfAlreadyColor: true, preserveMode: true }});
+  // Same word at a DIFFERENT rect on page 2 -> creates yellow highlight!
+  const wordSnapOtherRect = {{
+    ...wordSnap,
+    autoCreatedHl: null,
+    justHighlighted: false,
+    rectsObj: [{{ x: 0.55, y: 0.72, w: 0.15, h: 0.025 }}],
+  }};
+  const r3 = await applyPopoverHighlight(wordSnapOtherRect, 'yellow', {{ skipIfAlreadyColor: true, preserveMode: true }});
+  // Existing green highlight at a new rect does NOT block auto-yellow highlight
+  highlightsList.push({{
+    id: 999,
+    page_num: 2,
+    color: 'green',
+    selected_text: 'Bedeutung',
+    rects: [{{ x: 0.2, y: 0.5, w: 0.12, h: 0.02 }}],
+  }});
+  const greenWordSnap = {{
+    mode: 'word',
+    sourceType: 'document',
+    word: 'Bedeutung',
+    pageNum: 2,
+    rectsObj: [{{ x: 0.2, y: 0.5, w: 0.12, h: 0.02 }}],
+  }};
+  const r4 = await applyPopoverHighlight(greenWordSnap, 'yellow', {{ skipIfAlreadyColor: true, preserveMode: true }});
+
+  // Lesen drawer auto-yellow + duplicate guard
+  const lesenSnap = {{
+    mode: 'word',
+    sourceType: 'lesen_drawer',
+    lesenAnalysisId: 7,
+    lesenSectionKey: 'q_10',
+    lesenDrawSegments: [{{ points: [[0.10, 0.25], [0.28, 0.25]], strokeWidth: 0.04 }}],
+    word: 'keinesfalls',
+  }};
+  const l1 = await applyPopoverHighlight(lesenSnap, 'yellow', {{ skipIfAlreadyColor: true, preserveMode: true }});
+  const l2 = await applyPopoverHighlight({{ ...lesenSnap, justLesenHighlighted: false }}, 'yellow', {{ skipIfAlreadyColor: true, preserveMode: true }});
+
+  // Render compact word popover (with empty other_meanings_ar) and passage popover
+  popoverState = wordSnap;
+  renderPopover();
+  const wordHtml = readerPopover.innerHTML;
+  const wordIsWide = classSet.has('is-wide');
+
+  popoverState = {{
+    mode: 'passage',
+    sourceType: 'document',
+    selectedText: 'Die Verantwortung liegt bei uns allen.',
+    pageNum: 2,
+    rectsObj: [{{ x: 0.1, y: 0.4, w: 0.5, h: 0.03 }}],
+    anchorRect: {{ left: 100, right: 260, top: 240, bottom: 260, width: 160, height: 20 }},
+    trStatus: 'done',
+    trData: {{ translation_ar: 'المسؤولية تقع على عاتقنا جميعاً.', provider: 'groq', cached: false }},
+  }};
+  renderPopover();
+  const passageHtml = readerPopover.innerHTML;
+  const passageIsWide = classSet.has('is-wide');
+
+  console.log(JSON.stringify({{
+    savedDocCount: savedDocHighlights.length,
+    savedDocColors: savedDocHighlights.map((x) => x.color),
+    r1Created: Boolean(r1.created),
+    r2SkippedDup: Boolean(r2.alreadyHighlighted),
+    r3Created: Boolean(r3.created),
+    r4Created: Boolean(r4.created),
+    savedLesenCount: savedLesenStrokes.length,
+    savedLesenColor: savedLesenStrokes[0] && savedLesenStrokes[0].color,
+    l1Created: Boolean(l1.created),
+    l2SkippedDup: Boolean(l2.alreadyHighlighted),
+    wordHtml,
+    wordIsWide,
+    passageHtml,
+    passageIsWide,
+  }}));
+}})();
+"""
+    run = subprocess.run(["node", "-"], input=node_harness, text=True, capture_output=True)
+    assert run.returncode == 0, f"Node popover harness error:\n{run.stderr}"
+    out = json.loads(run.stdout)
+
+    assert out["r1Created"] is True
+    assert out["r2SkippedDup"] is True
+    assert out["r3Created"] is True
+    assert out["r4Created"] is True
+    assert out["savedDocCount"] == 3
+    assert out["savedDocColors"] == ["yellow", "yellow", "yellow"]
+
+    assert out["l1Created"] is True
+    assert out["l2SkippedDup"] is True
+    assert out["savedLesenCount"] == 1
+    assert out["savedLesenColor"] == "yellow"
+
+    word_html = out["wordHtml"]
+    assert out["wordIsWide"] is False
+    assert word_html.count('class="pop-actions"') == 1
+    assert "📋 حافظة" in word_html
+    assert "★ مميز" in word_html
+    assert "📝 ملحوظة" in word_html
+    assert "🔊 نطق" in word_html
+    assert "pop-source-caption" in word_html
+    assert "SQLite" in word_html
+    assert "pop-meaning-sub" not in word_html
+    assert "pop-provider-tag" not in word_html
+
+    passage_html = out["passageHtml"]
+    assert out["passageIsWide"] is True
+    assert passage_html.count('class="pop-actions"') == 1
+    assert "📋 حافظة" in passage_html
+    assert "★ مميز" in passage_html
+    assert "📝 ملحوظة" in passage_html
+    assert "🔊 نطق" in passage_html
+    assert "Groq" in passage_html
+    assert "pop-provider-tag" not in passage_html
+

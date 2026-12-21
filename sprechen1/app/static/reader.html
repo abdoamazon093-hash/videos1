@@ -2508,41 +2508,68 @@
     .reader-popover {
       position: fixed;
       z-index: 950;
-      width: 345px;
-      max-width: calc(100vw - 20px);
+      width: 256px;
+      max-width: calc(100vw - 16px);
       background: #0f172a;
       color: #f8fafc;
       border: 1px solid #475569;
-      border-radius: 14px;
-      padding: 12px;
-      box-shadow: 0 18px 42px rgba(2, 6, 23, 0.48);
+      border-radius: 10px;
+      padding: 7px 9px;
+      box-shadow: 0 14px 32px rgba(2, 6, 23, 0.48);
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 5px;
       direction: rtl;
+    }
+    .reader-popover.is-wide {
+      width: 290px;
     }
 
     .pop-head {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
+      margin: 0;
       border-bottom: 1px solid #1e293b;
-      padding-bottom: 7px;
+      padding-bottom: 3px;
+    }
+    .pop-head-main {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
     .pop-word {
-      font-size: 1.02rem;
+      font-size: 13.5px;
       font-weight: 800;
+      line-height: 1.25;
       color: #f8fafc;
       word-break: break-word;
     }
+    .pop-lemma-pill {
+      font-size: 10px;
+      font-weight: 700;
+      background: #334155;
+      color: #fde68a;
+      padding: 0 5px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
     .pop-snippet {
-      font-size: 0.82rem;
+      font-size: 11.5px;
       font-weight: 600;
       color: #e2e8f0;
-      max-height: 54px;
+      max-height: 32px;
       overflow: hidden;
-      line-height: 1.35;
+      line-height: 1.28;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      word-break: break-word;
     }
     .pop-close {
       background: #1e293b;
@@ -2555,121 +2582,170 @@
       flex-shrink: 0;
       font-weight: 800;
     }
+    .reader-popover .pop-close {
+      border-radius: 5px;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      font-size: 11px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pop-close:hover { background: #334155; color: #ffffff; }
 
     .pop-meaning-box {
       background: #1e293b;
       border: 1px solid #334155;
-      border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 0.86rem;
-      line-height: 1.5;
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .pop-meaning-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
     }
     .pop-meaning-main {
-      font-size: 0.96rem;
+      font-size: 14px;
       font-weight: 800;
+      line-height: 1.3;
       color: #38bdf8;
+      min-width: 0;
+    }
+    .reader-popover.is-wide .pop-meaning-main {
+      font-size: 13px;
+      color: #e0f2fe;
     }
     .pop-meaning-sub {
-      font-size: 0.76rem;
+      font-size: 11px;
       color: #cbd5e1;
-      margin-top: 4px;
+      opacity: 0.85;
+      margin-top: 2px;
+      line-height: 1.28;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .pop-provider-tag {
-      display: inline-block;
-      margin-top: 5px;
-      font-size: 0.66rem;
+    .pop-source-caption {
+      font-size: 9.5px;
       font-weight: 700;
-      padding: 1px 7px;
-      border-radius: 999px;
-      background: rgba(99, 102, 241, 0.25);
-      color: #c7d2fe;
+      opacity: 0.65;
+      color: #94a3b8;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .pop-hl-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
+      min-height: 24px;
       background: rgba(255, 255, 255, 0.04);
-      border-radius: 9px;
-      padding: 5px 9px;
+      border-radius: 6px;
+      padding: 2px 6px;
     }
     .pop-hl-dots {
       display: flex;
       align-items: center;
-      gap: 7px;
+      justify-content: space-between;
+      gap: 5px;
+      flex: 1 1 auto;
+    }
+    .pop-hl-quick {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
     .pop-color-dot {
-      width: 22px;
-      height: 22px;
+      width: 16px;
+      height: 16px;
+      padding: 0;
       border-radius: 999px;
-      border: 2px solid rgba(255, 255, 255, 0.35);
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
       cursor: pointer;
+      flex-shrink: 0;
       transition: transform 0.12s ease;
     }
-    .pop-color-dot:hover { transform: scale(1.14); border-color: #ffffff; }
+    .pop-color-dot:hover { transform: scale(1.15); border-color: #ffffff; }
     .pop-color-dot.active { border-color: #ffffff; box-shadow: 0 0 0 2px #818cf8; }
+    .reader-popover .palette-trigger-btn {
+      height: 22px;
+      font-size: 10.5px;
+      padding: 0 6px;
+      gap: 3px;
+      border-radius: 6px;
+    }
+    .reader-popover .palette-swatch-dot {
+      width: 10px;
+      height: 10px;
+    }
     .pop-all-colors-grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
-      padding: 7px 9px;
+      gap: 5px;
+      padding: 5px 7px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid #334155;
-      border-radius: 10px;
+      border-radius: 8px;
       justify-items: center;
     }
 
     .pop-note-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
     .pop-note-input {
       flex: 1 1 auto;
       min-width: 0;
-      height: 30px;
-      padding: 4px 8px;
-      border-radius: 8px;
+      height: 26px;
+      padding: 2px 7px;
+      border-radius: 6px;
       border: 1px solid #334155;
       background: #1e293b;
       color: #f8fafc;
-      font-size: 0.78rem;
+      font-size: 11px;
       outline: none;
     }
     .pop-note-input:focus { border-color: #818cf8; }
     .pop-note-save {
       flex: 0 0 auto;
-      height: 30px;
-      padding: 0 10px;
-      border-radius: 8px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 6px;
       border: 1px solid #334155;
       background: #334155;
       color: #f8fafc;
-      font-size: 0.75rem;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
     }
     .pop-note-save:hover { background: #475569; }
     .pop-hl-badge {
       display: inline-block;
-      font-size: 0.7rem;
+      font-size: 9.5px;
       font-weight: 700;
-      padding: 1px 7px;
+      padding: 0 5px;
       border-radius: 999px;
       background: rgba(34, 197, 94, 0.22);
       color: #86efac;
-      margin-inline-start: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .pop-actions {
       display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
+      flex-wrap: nowrap;
+      gap: 4px;
     }
     .pop-btn {
       flex: 1 1 auto;
-      min-height: 31px;
+      min-height: 29px;
       padding: 4px 9px;
       border-radius: 8px;
       border: 1px solid #334155;
@@ -2684,6 +2760,17 @@
       justify-content: center;
       gap: 4px;
     }
+    .reader-popover .pop-btn {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 26px;
+      min-height: 26px;
+      padding: 0 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      white-space: nowrap;
+      gap: 3px;
+    }
     .pop-btn:hover:not(:disabled) { background: #334155; }
     .pop-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .pop-btn.btn-tts { background: #0284c7; border-color: #38bdf8; }
@@ -2691,6 +2778,7 @@
     .pop-btn.btn-clip { background: #0f766e; border-color: #14b8a6; }
     .pop-btn.btn-special { background: #b45309; border-color: #f59e0b; }
     .pop-btn.btn-delete { background: #9f1239; border-color: #fb7185; }
+    .reader-popover .pop-btn.btn-delete { flex: 0 0 28px; padding: 0; }
     .pop-btn.is-saved { background: #065f46; border-color: #34d399; }
 
     /* Toast */
@@ -6492,6 +6580,7 @@
         if (!popoverState && !activeSelection && readerPopover.classList.contains('hidden')) return;
         popoverState = null;
         activeSelection = null;
+        readerPopover.classList.remove('is-wide');
         readerPopover.classList.add('hidden');
         readerPopover.innerHTML = '';
       }
@@ -6499,11 +6588,11 @@
       function positionPopover(rect) {
         if (!rect) return;
         const z = portalZoomScale || 1.0;
-        const pad = 10;
+        const pad = 8;
         const vw = (window.innerWidth || 1024) / z;
         const vh = (window.innerHeight || 768) / z;
-        const popW = readerPopover.offsetWidth || 345;
-        const popH = readerPopover.offsetHeight || 220;
+        const popW = readerPopover.offsetWidth || (popoverState && popoverState.mode !== 'word' ? 290 : 256);
+        const popH = readerPopover.offsetHeight || 145;
 
         const rLeft = rect.left / z;
         const rTop = rect.top / z;
@@ -6513,13 +6602,158 @@
         let left = rLeft + (rWidth / 2) - (popW / 2);
         left = Math.max(pad, Math.min(vw - popW - pad, left));
 
-        let top = rBottom + 10;
+        let top = rBottom + 6;
         if (top + popH > vh - pad) {
-          const above = rTop - popH - 10;
+          const above = rTop - popH - 6;
           top = above >= pad ? above : Math.max(pad, vh - popH - pad);
         }
         readerPopover.style.left = `${Math.round(left)}px`;
         readerPopover.style.top = `${Math.round(top)}px`;
+      }
+
+      function normalizeHighlightMatchText(text) {
+        return String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      }
+
+      function computeRectCoverageRatio(rectsA, rectsB) {
+        if (!Array.isArray(rectsA) || !Array.isArray(rectsB) || rectsA.length === 0 || rectsB.length === 0) return 0;
+        let totalAreaA = 0;
+        let coveredArea = 0;
+        for (const a of rectsA) {
+          if (!a || typeof a.x !== 'number' || typeof a.y !== 'number') continue;
+          const aw = Math.max(0, Number(a.w || 0));
+          const ah = Math.max(0, Number(a.h || 0));
+          const areaA = aw * ah;
+          if (areaA <= 0) continue;
+          totalAreaA += areaA;
+          let hitSum = 0;
+          for (const b of rectsB) {
+            if (!b || typeof b.x !== 'number' || typeof b.y !== 'number') continue;
+            const bw = Math.max(0, Number(b.w || 0));
+            const bh = Math.max(0, Number(b.h || 0));
+            const ix = Math.max(0, Math.min(a.x + aw, b.x + bw) - Math.max(a.x, b.x));
+            const iy = Math.max(0, Math.min(a.y + ah, b.y + bh) - Math.max(a.y, b.y));
+            hitSum += ix * iy;
+          }
+          coveredArea += Math.min(areaA, hitSum);
+        }
+        return totalAreaA > 0 ? coveredArea / totalAreaA : 0;
+      }
+
+      function hasExistingDocumentYellowHighlight(highlights, candidate) {
+        if (!Array.isArray(highlights) || highlights.length === 0 || !candidate) return false;
+        const targetPg = Number(candidate.pageNum || 1);
+        const normNeedle = normalizeHighlightMatchText(candidate.selectedText);
+        const rectsObj = candidate.rectsObj;
+        const newPdfRects = Array.isArray(rectsObj)
+          ? rectsObj
+          : (rectsObj && Array.isArray(rectsObj.page_rects) ? rectsObj.page_rects : []);
+        const isBlockAnchor = Boolean(rectsObj && !Array.isArray(rectsObj) && rectsObj.block_index != null);
+
+        return highlights.some((h) => {
+          if (!h || String(h.color || '').toLowerCase() !== 'yellow') return false;
+          if (Number(h.page_num || 1) !== targetPg) return false;
+          const existingRects = _extractPageRectList(h);
+          if (newPdfRects.length > 0 && existingRects.length > 0) {
+            const cov = computeRectCoverageRatio(newPdfRects, existingRects);
+            if (cov >= 0.55) return true;
+            const hNorm = normalizeHighlightMatchText(h.selected_text);
+            if (normNeedle && hNorm === normNeedle && cov >= 0.3) return true;
+            return false;
+          }
+          const hRawObj = h.rects && !Array.isArray(h.rects) ? h.rects : null;
+          if (isBlockAnchor && hRawObj && hRawObj.block_index != null) {
+            if (Number(hRawObj.block_index) !== Number(rectsObj.block_index)) return false;
+            const sA = Number(rectsObj.start_offset || 0);
+            const eA = Number(rectsObj.end_offset || 0);
+            const sB = Number(hRawObj.start_offset || 0);
+            const eB = Number(hRawObj.end_offset || 0);
+            const lenA = Math.max(1, eA - sA);
+            const inter = Math.max(0, Math.min(eA, eB) - Math.max(sA, sB));
+            return (inter / lenA) >= 0.55;
+          }
+          const hNorm = normalizeHighlightMatchText(h.selected_text);
+          return Boolean(normNeedle && hNorm && hNorm === normNeedle);
+        });
+      }
+
+      function hasExistingLesenYellowStroke(drawings, sectionKey, seg) {
+        if (!Array.isArray(drawings) || drawings.length === 0 || !sectionKey || !seg) return false;
+        if (!Array.isArray(seg.points) || seg.points.length < 2) return false;
+        const sec = String(sectionKey);
+        const sx0 = Math.min(Number(seg.points[0][0]), Number(seg.points[seg.points.length - 1][0]));
+        const sx1 = Math.max(Number(seg.points[0][0]), Number(seg.points[seg.points.length - 1][0]));
+        const sy = (Number(seg.points[0][1]) + Number(seg.points[seg.points.length - 1][1])) / 2;
+        const sLen = Math.max(0.002, sx1 - sx0);
+
+        return drawings.some((d) => {
+          if (!d || String(d.section_key) !== sec) return false;
+          if (String(d.tool || '') !== 'highlighter') return false;
+          if (String(d.color || '').toLowerCase() !== 'yellow') return false;
+          if (!Array.isArray(d.points) || d.points.length < 2) return false;
+          let dx0 = Infinity;
+          let dx1 = -Infinity;
+          let dySum = 0;
+          for (const pt of d.points) {
+            const px = Number(pt[0]);
+            const py = Number(pt[1]);
+            if (px < dx0) dx0 = px;
+            if (px > dx1) dx1 = px;
+            dySum += py;
+          }
+          const dy = dySum / d.points.length;
+          const yTol = Math.max(0.024, Number(d.stroke_width || 0.04) * 0.75, Number(seg.strokeWidth || 0.04) * 0.75);
+          if (Math.abs(dy - sy) > yTol) return false;
+          const inter = Math.max(0, Math.min(dx1, sx1) - Math.max(dx0, sx0));
+          return (inter / sLen) >= 0.55;
+        });
+      }
+
+      function resolveLesenHighlightSegments(snap) {
+        if (!snap) return [];
+        const aid = Number(snap.lesenAnalysisId || (activeLesenAnalysis && activeLesenAnalysis.id) || 0);
+        const secKey = snap.lesenSectionKey || 'panel';
+        let segments = Array.isArray(snap.lesenDrawSegments) ? snap.lesenDrawSegments : [];
+        if (segments.length === 0 && snap.anchorRect && lesenResultsArea) {
+          const secEl = lesenResultsArea.querySelector(`.lesen-drawable[data-lesen-analysis-id="${aid}"][data-lesen-section="${secKey}"]`)
+            || lesenResultsArea.querySelector(`.lesen-drawable[data-lesen-section="${secKey}"]`);
+          if (secEl) {
+            const secRect = secEl.getBoundingClientRect();
+            if (secRect.width > 1 && secRect.height > 1) {
+              const clamp01 = (v) => Math.max(0, Math.min(1, Number(v.toFixed(5))));
+              const x0 = clamp01((snap.anchorRect.left - secRect.left) / secRect.width);
+              const x1 = clamp01((snap.anchorRect.right - secRect.left) / secRect.width);
+              const yc = clamp01((((snap.anchorRect.top + snap.anchorRect.bottom) / 2) - secRect.top) / secRect.height);
+              const sw = Math.max(0.015, Math.min(0.11, Number(((snap.anchorRect.height || 18) / secRect.width).toFixed(5))));
+              segments = [{ points: [[x0, yc], [Math.max(x0 + 0.002, x1), yc]], strokeWidth: sw }];
+            }
+          }
+        }
+        return segments;
+      }
+
+      function _buildCompactQuickHlRowHtml(activeColorKey, colorsExpanded, showActiveSwatch = false) {
+        const activeColorEntry = showActiveSwatch ? getColorEntry(activeColorKey || 'yellow') : null;
+        const triggerContent = showActiveSwatch
+          ? `<span class="palette-swatch-dot" style="background:${escHtml(activeColorEntry.hex)};"></span><span>15</span>`
+          : '🎨 15';
+        return `
+          <div class="pop-hl-row">
+            <span style="font-size:12px; line-height:1;" title="تظليل">🖍️</span>
+            <div class="pop-hl-dots">
+              <div class="pop-hl-quick">
+                <button type="button" class="pop-color-dot ${activeColorKey === 'yellow' ? 'active' : ''}" style="background:#fde047;" data-pop-hl="yellow" title="أصفر"></button>
+                <button type="button" class="pop-color-dot ${activeColorKey === 'green' ? 'active' : ''}" style="background:#4ade80;" data-pop-hl="green" title="أخضر"></button>
+                <button type="button" class="pop-color-dot ${activeColorKey === 'pink' ? 'active' : ''}" style="background:#f472b6;" data-pop-hl="pink" title="وردي"></button>
+                <button type="button" class="pop-color-dot ${activeColorKey === 'blue' ? 'active' : ''}" style="background:#38bdf8;" data-pop-hl="blue" title="أزرق سماوي"></button>
+              </div>
+              <button type="button" class="palette-trigger-btn ${colorsExpanded ? 'active' : ''}" data-pop-toggle-colors="1" title="اختيار من 15 لون">${triggerContent}</button>
+            </div>
+          </div>
+          ${colorsExpanded ? `<div class="pop-all-colors-grid">${READER_COLORS.map((c) =>
+            `<button type="button" class="pop-color-dot ${activeColorKey === c.key ? 'active' : ''}" style="background:${c.hex};" data-pop-hl="${c.key}" title="${escHtml(c.label)}"></button>`
+          ).join('')}</div>` : ''}
+        `;
       }
 
       function renderPopover() {
@@ -6533,40 +6767,39 @@
             : st.selectedText;
 
         const clipInfo = savedClipsStatusMap.get(String(lookupText || '').trim().toLowerCase()) || { saved: false, isSpecial: false };
-        const clipBtnText = clipInfo.saved ? '✓ في الحافظة' : '📋 للحافظة';
-        const specBtnText = clipInfo.isSpecial ? '★ مميز جداً ✓' : '★ مميز جداً';
+        const clipBtnText = clipInfo.saved ? '✓ حافظة' : '📋 حافظة';
+        const specBtnText = clipInfo.isSpecial ? '★ مميز ✓' : '★ مميز';
 
         let bodyHtml = '';
 
         if (st.mode === 'word') {
-          let trHtml = '<div style="color:#94a3b8; font-size:0.8rem;">⏳ جاري الترجمة السياقية...</div>';
+          let trHtml = '<div style="color:#94a3b8; font-size:11.5px;">⏳ جاري الترجمة...</div>';
+          let lemmaPill = '';
           if (st.trStatus === 'done' && st.trData) {
             const d = st.trData;
             const mainAr = d.context_meaning_ar || d.meaning_ar || '—';
-            const otherAr = d.other_meanings_ar ? `<div class="pop-meaning-sub">معانٍ أخرى: ${escHtml(d.other_meanings_ar)}</div>` : '';
-            const lemmaBadge = (d.lemma && d.lemma.toLowerCase() !== st.word.toLowerCase())
-              ? `<span style="font-size:0.72rem; background:#334155; color:#fde68a; padding:1px 7px; border-radius:999px; margin-inline-start:6px;" class="font-ltr">${escHtml(d.lemma)}</span>`
+            const otherAr = d.other_meanings_ar
+              ? `<div class="pop-meaning-sub" title="${escHtml(d.other_meanings_ar)}">معانٍ أخرى: ${escHtml(d.other_meanings_ar)}</div>`
               : '';
-            const provLabel = d.cached ? 'مخبأ • SQLite' : (d.provider === 'groq' ? 'Groq • سياق' : 'ترجمة فورية');
+            if (d.lemma && d.lemma.toLowerCase() !== st.word.toLowerCase()) {
+              lemmaPill = `<span class="pop-lemma-pill font-ltr">${escHtml(d.lemma)}</span>`;
+            }
+            const provLabel = d.cached ? 'SQLite' : (d.provider === 'groq' ? 'Groq' : 'محلي');
             trHtml = `
-              <div class="pop-meaning-main">${escHtml(mainAr)}</div>
+              <div class="pop-meaning-top">
+                <div class="pop-meaning-main">${escHtml(mainAr)}</div>
+                <span class="pop-source-caption">${escHtml(provLabel)}</span>
+              </div>
               ${otherAr}
-              <div><span class="pop-provider-tag">${escHtml(provLabel)}</span>${lemmaBadge}</div>
             `;
           } else if (st.trStatus === 'error') {
-            trHtml = '<div style="color:#fda4af; font-size:0.78rem;">تعذر جلب الترجمة الآن.</div>';
+            trHtml = '<div style="color:#fda4af; font-size:11.5px;">تعذر جلب الترجمة الآن.</div>';
           }
-
-          const popAllGridHtml = st.colorsExpanded
-            ? `<div class="pop-all-colors-grid">${READER_COLORS.map((c) =>
-                `<button type="button" class="pop-color-dot" style="background:${c.hex};" data-pop-hl="${c.key}" title="${escHtml(c.label)}"></button>`
-              ).join('')}</div>`
-            : '';
 
           const popWordNoteInputHtml = st.noteInputOpen
             ? `
               <div class="pop-note-row">
-                <input type="text" class="pop-note-input" data-pop-word-note-input="1" value="${escHtml(st.noteDraft || '')}" placeholder="اكتب ملحوظة على الكلمة (عربي / ألماني)..." maxlength="500" dir="auto" />
+                <input type="text" class="pop-note-input" data-pop-word-note-input="1" value="${escHtml(st.noteDraft || '')}" placeholder="اكتب ملحوظة (عربي / ألماني)..." maxlength="500" dir="auto" />
                 <button type="button" class="pop-note-save" data-pop-word-note-save="1">✓ حفظ</button>
               </div>
             `
@@ -6574,68 +6807,53 @@
 
           const isLesenSrc = st.sourceType === 'lesen_drawer';
           const canLesenHl = !isLesenSrc || (Array.isArray(st.lesenDrawSegments) && st.lesenDrawSegments.length > 0);
-          const hlBadge = (isLesenSrc && st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ تم التظليل</span>' : '';
+          const hlActiveColor = (st.autoCreatedHl && st.autoCreatedHl.color) || ((st.justHighlighted || st.justLesenHighlighted) ? 'yellow' : '');
+          const hlBadge = (st.justHighlighted || st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ مظلّل</span>' : '';
 
           bodyHtml = `
             <div class="pop-head">
-              <div>
-                <div class="pop-word font-ltr">${escHtml(st.word)}</div>
+              <div class="pop-head-main">
+                <span class="pop-word font-ltr">${escHtml(st.word)}</span>
+                ${lemmaPill}
                 ${hlBadge}
               </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
             </div>
             <div class="pop-meaning-box">${trHtml}</div>
-            ${canLesenHl ? `
-            <div class="pop-hl-row">
-              <span style="font-size:0.75rem; font-weight:700; color:#cbd5e1;">🖍️ تظليل الكلمة:</span>
-              <div class="pop-hl-dots">
-                <button type="button" class="pop-color-dot" style="background:#fde047;" data-pop-hl="yellow" title="أصفر"></button>
-                <button type="button" class="pop-color-dot" style="background:#4ade80;" data-pop-hl="green" title="أخضر"></button>
-                <button type="button" class="pop-color-dot" style="background:#f472b6;" data-pop-hl="pink" title="وردي"></button>
-                <button type="button" class="pop-color-dot" style="background:#38bdf8;" data-pop-hl="blue" title="أزرق سماوي"></button>
-                <button type="button" class="palette-trigger-btn ${st.colorsExpanded ? 'active' : ''}" data-pop-toggle-colors="1" title="اختيار من 15 لون">🎨 15 لون</button>
-              </div>
-            </div>
-            ${popAllGridHtml}
-            ` : ''}
+            ${canLesenHl ? _buildCompactQuickHlRowHtml(hlActiveColor, st.colorsExpanded, false) : ''}
             ${isLesenSrc ? '' : popWordNoteInputHtml}
             <div class="pop-actions">
-              <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : (isLesenSrc ? '🔊 استماع' : '🔊 نطق')}</button>
-              ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1">📝 ملحوظة</button>`}
-              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
-              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
+              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" title="حفظ في الحافظة (وتظليل أصفر تلقائي)" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
+              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="حفظ في مميز جداً" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
+              ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
+              <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="نطق">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
             </div>
           `;
         } else if (st.mode === 'passage') {
-          const wordsCnt = st.selectedText.split(/\s+/).filter(Boolean).length;
           let trBox = '';
           if (st.trStatus === 'loading') {
-            trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:0.8rem;">⏳ جاري الترجمة في السياق...</div></div>';
+            trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:11.5px;">⏳ جاري الترجمة...</div></div>';
           } else if (st.trStatus === 'done' && st.trData) {
-            const prov = st.trData.cached ? 'في السياق • مخبأ 0ms' : (st.trData.provider === 'groq' ? 'في السياق • Groq' : 'في السياق • ترجمة سريعة');
+            const prov = st.trData.cached ? 'SQLite' : (st.trData.provider === 'groq' ? 'Groq' : 'سريعة');
             trBox = `
               <div class="pop-meaning-box">
-                <div class="pop-meaning-main" style="font-size:0.88rem; color:#e0f2fe;">${escHtml(st.trData.translation_ar)}</div>
-                <span class="pop-provider-tag">${escHtml(prov)}</span>
+                <div class="pop-meaning-top">
+                  <div class="pop-meaning-main">${escHtml(st.trData.translation_ar)}</div>
+                  <span class="pop-source-caption">${escHtml(prov)}</span>
+                </div>
               </div>
             `;
           } else if (st.trStatus === 'error') {
-            trBox = `<div class="pop-meaning-box" style="color:#fda4af; font-size:0.78rem;">⚠️ ${escHtml(st.trError || 'تعذر ترجمة القطعة حالياً.')}</div>`;
+            trBox = `<div class="pop-meaning-box" style="color:#fda4af; font-size:11.5px;">⚠️ ${escHtml(st.trError || 'تعذر ترجمة القطعة حالياً.')}</div>`;
           }
 
           const showTranslateBtn = st.trStatus === 'idle' || st.trStatus === 'error';
-          const translateBtnLabel = st.trStatus === 'error' ? '🔄 إعادة ترجمة القطعة' : '🌐 ترجمة القطعة في السياق';
-
-          const popAllGridHtml = st.colorsExpanded
-            ? `<div class="pop-all-colors-grid">${READER_COLORS.map((c) =>
-                `<button type="button" class="pop-color-dot" style="background:${c.hex};" data-pop-hl="${c.key}" title="تظليل ${escHtml(c.label)}"></button>`
-              ).join('')}</div>`
-            : '';
+          const translateBtnLabel = st.trStatus === 'error' ? '🔄 ترجمة' : '🌐 ترجمة';
 
           const popPassageNoteInputHtml = st.noteInputOpen
             ? `
               <div class="pop-note-row">
-                <input type="text" class="pop-note-input" data-pop-word-note-input="1" value="${escHtml(st.noteDraft || '')}" placeholder="اكتب ملحوظة على التحديد (عربي / ألماني)..." maxlength="500" dir="auto" />
+                <input type="text" class="pop-note-input" data-pop-word-note-input="1" value="${escHtml(st.noteDraft || '')}" placeholder="اكتب ملحوظة (عربي / ألماني)..." maxlength="500" dir="auto" />
                 <button type="button" class="pop-note-save" data-pop-word-note-save="1">✓ حفظ</button>
               </div>
             `
@@ -6643,110 +6861,83 @@
 
           const isLesenSrc = st.sourceType === 'lesen_drawer';
           const canLesenHl = !isLesenSrc || (Array.isArray(st.lesenDrawSegments) && st.lesenDrawSegments.length > 0);
-          const hlBadge = (isLesenSrc && st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ تم التظليل</span>' : '';
+          const hlActiveColor = (st.autoCreatedHl && st.autoCreatedHl.color) || ((st.justHighlighted || st.justLesenHighlighted) ? 'yellow' : '');
+          const hlBadge = (st.justHighlighted || st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ مظلّل</span>' : '';
 
           bodyHtml = `
             <div class="pop-head">
-              <div>
-                <div style="font-size:0.7rem; color:#94a3b8; font-weight:700; margin-bottom:2px;">تحديد (${wordsCnt} كلمة)${hlBadge}</div>
+              <div class="pop-head-main">
                 <div class="pop-snippet font-ltr">${escHtml(st.selectedText)}</div>
+                ${hlBadge}
               </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
             </div>
-            ${canLesenHl ? `
-            <div class="pop-hl-row">
-              <span style="font-size:0.75rem; font-weight:700; color:#cbd5e1;">🖍️ حفظ التظليل:</span>
-              <div class="pop-hl-dots">
-                <button type="button" class="pop-color-dot" style="background:#fde047;" data-pop-hl="yellow" title="تظليل أصفر"></button>
-                <button type="button" class="pop-color-dot" style="background:#4ade80;" data-pop-hl="green" title="تظليل أخضر"></button>
-                <button type="button" class="pop-color-dot" style="background:#f472b6;" data-pop-hl="pink" title="تظليل وردي"></button>
-                <button type="button" class="pop-color-dot" style="background:#38bdf8;" data-pop-hl="blue" title="تظليل أزرق سماوي"></button>
-                <button type="button" class="palette-trigger-btn ${st.colorsExpanded ? 'active' : ''}" data-pop-toggle-colors="1" title="اختيار من 15 لون">🎨 15 لون</button>
-              </div>
-            </div>
-            ${popAllGridHtml}
-            ` : ''}
             ${trBox}
+            ${canLesenHl ? _buildCompactQuickHlRowHtml(hlActiveColor, st.colorsExpanded, false) : ''}
             ${isLesenSrc ? '' : popPassageNoteInputHtml}
             <div class="pop-actions">
-              ${showTranslateBtn ? `<button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1">${translateBtnLabel}</button>` : ''}
-              <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : (isLesenSrc ? '🔊 استماع' : '🔊 استماع للقطعة')}</button>
-              ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1">📝 ملحوظة</button>`}
-            </div>
-            <div class="pop-actions">
-              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
-              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
+              ${showTranslateBtn ? `<button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1" title="ترجمة القطعة في السياق">${translateBtnLabel}</button>` : ''}
+              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" title="حفظ في الحافظة (وتظليل أصفر تلقائي)" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
+              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="حفظ في مميز جداً" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
+              ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
+              <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="استماع للقطعة">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
             </div>
           `;
         } else if (st.mode === 'highlight') {
           const hl = st.hl;
           let trBox = '';
           if (st.trStatus === 'loading') {
-            trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:0.8rem;">⏳ جاري الترجمة في السياق...</div></div>';
+            trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:11.5px;">⏳ جاري الترجمة...</div></div>';
           } else if (st.trStatus === 'done' && st.trData) {
             const mainTr = st.trData.context_meaning_ar || st.trData.translation_ar || st.trData.meaning_ar || '';
-            const otherTr = st.trData.other_meanings_ar ? `<div class="pop-meaning-sub">معانٍ أخرى: ${escHtml(st.trData.other_meanings_ar)}</div>` : '';
-            const prov = st.trData.cached ? 'في السياق • مخبأ 0ms' : (st.trData.provider === 'groq' ? 'في السياق • Groq' : 'في السياق • ترجمة سريعة');
+            const otherTr = st.trData.other_meanings_ar
+              ? `<div class="pop-meaning-sub" title="${escHtml(st.trData.other_meanings_ar)}">معانٍ أخرى: ${escHtml(st.trData.other_meanings_ar)}</div>`
+              : '';
+            const prov = st.trData.cached ? 'SQLite' : (st.trData.provider === 'groq' ? 'Groq' : 'سريعة');
             trBox = `
               <div class="pop-meaning-box">
-                <div class="pop-meaning-main" style="font-size:0.9rem; color:#e0f2fe;">${escHtml(mainTr)}</div>
+                <div class="pop-meaning-top">
+                  <div class="pop-meaning-main">${escHtml(mainTr)}</div>
+                  <span class="pop-source-caption">${escHtml(prov)}</span>
+                </div>
                 ${otherTr}
-                <span class="pop-provider-tag">${escHtml(prov)}</span>
               </div>
             `;
           } else if (st.trStatus === 'error') {
-            trBox = `<div class="pop-meaning-box" style="color:#fda4af; font-size:0.78rem;">⚠️ ${escHtml(st.trError || 'تعذر جلب الترجمة الآن.')} <button type="button" class="pop-btn btn-translate" style="margin-top:6px; width:100%;" data-pop-translate-passage="1">🔄 إعادة المحاولة</button></div>`;
+            trBox = `<div class="pop-meaning-box" style="color:#fda4af; font-size:11.5px;">⚠️ ${escHtml(st.trError || 'تعذر جلب الترجمة الآن.')} <button type="button" class="pop-btn btn-translate" style="margin-top:4px; width:100%;" data-pop-translate-passage="1">🔄 إعادة المحاولة</button></div>`;
           }
           const wordChip = (st.clickedWordInfo && st.clickedWordInfo.word.toLowerCase() !== String(hl.selected_text || '').trim().toLowerCase())
-            ? `<button type="button" class="pop-btn" style="background:#334155;" data-pop-inspect-word="1">🔍 كلمة: <span class="font-ltr">${escHtml(st.clickedWordInfo.word)}</span></button>`
+            ? `<button type="button" class="pop-btn" style="background:#334155; flex:0 0 auto; max-width:74px; overflow:hidden; text-overflow:ellipsis;" data-pop-inspect-word="1" title="كلمة: ${escHtml(st.clickedWordInfo.word)}">🔍 <span class="font-ltr">${escHtml(st.clickedWordInfo.word)}</span></button>`
             : '';
-          const hlBadge = st.justHighlighted ? '<span class="pop-hl-badge">✓ تم التظليل</span>' : '';
+          const hlBadge = st.justHighlighted ? '<span class="pop-hl-badge">✓ مظلّل</span>' : '';
           const activeColorEntry = getColorEntry(hl.color || 'yellow');
-          const recolorAllGridHtml = st.colorsExpanded
-            ? `<div class="pop-all-colors-grid">${READER_COLORS.map((c) =>
-                `<button type="button" class="pop-color-dot ${activeColorEntry.key === c.key ? 'active' : ''}" style="background:${c.hex};" data-pop-recolor="${c.key}" title="${escHtml(c.label)}"></button>`
-              ).join('')}</div>`
-            : '';
 
           bodyHtml = `
             <div class="pop-head">
-              <div>
-                <div style="font-size:0.7rem; color:#fbbf24; font-weight:800; margin-bottom:2px;">🖍️ تظليل محفوظ${hlBadge}</div>
+              <div class="pop-head-main">
+                <span style="font-size:11.5px;" title="تظليل محفوظ">🖍️</span>
                 <div class="pop-snippet font-ltr">${escHtml(hl.selected_text)}</div>
+                ${hlBadge}
               </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
             </div>
             ${trBox}
-            <div class="pop-hl-row">
-              <span style="font-size:0.74rem; font-weight:700; color:#cbd5e1;">تغيير اللون:</span>
-              <div class="pop-hl-dots">
-                <button type="button" class="pop-color-dot ${hl.color === 'yellow' ? 'active' : ''}" style="background:#fde047;" data-pop-recolor="yellow" title="أصفر"></button>
-                <button type="button" class="pop-color-dot ${hl.color === 'green' ? 'active' : ''}" style="background:#4ade80;" data-pop-recolor="green" title="أخضر"></button>
-                <button type="button" class="pop-color-dot ${hl.color === 'pink' ? 'active' : ''}" style="background:#f472b6;" data-pop-recolor="pink" title="وردي"></button>
-                <button type="button" class="pop-color-dot ${hl.color === 'blue' ? 'active' : ''}" style="background:#38bdf8;" data-pop-recolor="blue" title="أزرق سماوي"></button>
-                <button type="button" class="palette-trigger-btn ${st.colorsExpanded ? 'active' : ''}" data-pop-toggle-colors="1" title="اختيار من 15 لون">
-                  <span class="palette-swatch-dot" style="background:${escHtml(activeColorEntry.hex)};"></span>
-                  <span>15 لون</span>
-                </button>
-              </div>
-            </div>
-            ${recolorAllGridHtml}
+            ${_buildCompactQuickHlRowHtml(activeColorEntry.key, st.colorsExpanded, true)}
             <div class="pop-note-row">
               <input type="text" class="pop-note-input" data-pop-note-input="1" value="${escHtml(hl.note || '')}" placeholder="ملاحظة سريعة (اختياري)..." maxlength="240" />
-              <button type="button" class="pop-note-save" data-pop-save-note="1">💾 حفظ</button>
-            </div>
-            <div class="pop-actions">
-              <button type="button" class="pop-btn btn-tts" data-pop-tts="1">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 استماع'}</button>
-              <button type="button" class="pop-btn btn-delete" data-pop-del-hl="${hl.id}">🗑 إزالة التظليل</button>
+              <button type="button" class="pop-note-save" data-pop-save-note="1">💾</button>
             </div>
             <div class="pop-actions">
               ${wordChip}
-              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
-              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
+              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" title="حفظ في الحافظة" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
+              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="حفظ في مميز جداً" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
+              <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="استماع">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
+              <button type="button" class="pop-btn btn-delete" data-pop-del-hl="${hl.id}" title="إزالة التظليل">🗑</button>
             </div>
           `;
         }
 
+        readerPopover.classList.toggle('is-wide', st.mode !== 'word');
         readerPopover.innerHTML = bodyHtml;
         readerPopover.classList.remove('hidden');
         positionPopover(st.anchorRect);
@@ -12319,7 +12510,7 @@
 
       // Auto-close stale popover immediately on scroll or pointer/mouse press outside popover
       function handleGlobalPointerOrMouseDown(e) {
-        if (popoverState && !isEventInsidePopover(e)) {
+        if (popoverState && !popoverState.clipBusy && !isEventInsidePopover(e)) {
           closePopover();
         }
         if (editingNoteId != null) {
@@ -12446,6 +12637,122 @@
         }
       });
 
+      async function applyPopoverHighlight(snap, color = 'yellow', opts = {}) {
+        if (!snap) return { skipped: true };
+        const targetColor = String(color || 'yellow').trim().toLowerCase() || 'yellow';
+        const skipIfAlreadyColor = Boolean(opts.skipIfAlreadyColor);
+        const preserveMode = Boolean(opts.preserveMode);
+
+        if (snap.mode === 'highlight') {
+          if (!skipIfAlreadyColor && snap.hl && snap.hl.id) {
+            await changeHighlightColor(snap.hl.id, targetColor);
+            const updated = highlightsList.find((x) => Number(x.id) === Number(snap.hl.id)) || snap.hl;
+            return { updated };
+          }
+          return { alreadyHighlighted: true, hl: snap.hl || null };
+        }
+
+        if (snap.sourceType === 'lesen_drawer') {
+          const aid = Number(snap.lesenAnalysisId || (activeLesenAnalysis && activeLesenAnalysis.id) || 0);
+          const secKey = snap.lesenSectionKey || 'panel';
+          const segments = resolveLesenHighlightSegments(snap);
+          if (!aid || segments.length === 0) {
+            return { skipped: true, reason: 'no_lesen_segments' };
+          }
+          const existingDrawings = lesenDrawingsMap.get(aid) || [];
+          const targetSegments = (skipIfAlreadyColor && targetColor === 'yellow')
+            ? segments.filter((seg) => !hasExistingLesenYellowStroke(existingDrawings, secKey, seg))
+            : segments;
+
+          if (targetSegments.length === 0) {
+            snap.justLesenHighlighted = true;
+            return { alreadyHighlighted: true };
+          }
+          for (const seg of targetSegments) {
+            await commitLesenDrawingStroke(
+              aid,
+              {
+                section_key: secKey,
+                tool: 'highlighter',
+                color: targetColor,
+                stroke_width: seg.strokeWidth || 0.04,
+                opacity: 0.38,
+                points: seg.points,
+              },
+              null,
+              true
+            );
+          }
+          snap.justLesenHighlighted = true;
+          return { created: true };
+        }
+
+        if (!currentDoc) return { skipped: true, reason: 'no_doc' };
+
+        if (!skipIfAlreadyColor && snap.autoCreatedHl && snap.autoCreatedHl.id) {
+          await changeHighlightColor(snap.autoCreatedHl.id, targetColor);
+          const updated = highlightsList.find((x) => Number(x.id) === Number(snap.autoCreatedHl.id)) || snap.autoCreatedHl;
+          snap.autoCreatedHl = updated;
+          if (!preserveMode) {
+            snap.mode = 'highlight';
+            snap.hl = updated;
+            snap.justHighlighted = true;
+          }
+          return { updated };
+        }
+
+        let rectsObj = snap.rectsObj;
+        const textVal = snap.mode === 'word' ? snap.word : (snap.text_de || snap.selectedText);
+        const targetPg = snap.pageNum || snap.page_num || currentPage;
+        if (snap.mode === 'word') {
+          const hasRects = Array.isArray(rectsObj) ? rectsObj.length > 0 : Boolean(rectsObj && typeof rectsObj === 'object');
+          if (!hasRects) {
+            rectsObj = computeWordRectsObj(snap.wordRange, snap.word, targetPg, snap.anchorRect);
+            snap.rectsObj = rectsObj;
+          }
+          if (currentDoc.file_type === 'pdf' && !isPdfCleanModeActive() && (!Array.isArray(rectsObj) || rectsObj.length === 0)) {
+            if (skipIfAlreadyColor) return { skipped: true, reason: 'no_pdf_rects' };
+            throw new Error('تعذر تحديد موضع الكلمة للتظليل.');
+          }
+        }
+
+        if (
+          skipIfAlreadyColor &&
+          targetColor === 'yellow' &&
+          hasExistingDocumentYellowHighlight(highlightsList, {
+            pageNum: targetPg,
+            selectedText: textVal,
+            rectsObj,
+          })
+        ) {
+          snap.justHighlighted = true;
+          snap.autoYellowMatched = true;
+          return { alreadyHighlighted: true };
+        }
+
+        const created = await saveNewHighlight({
+          pageNum: targetPg,
+          color: targetColor,
+          selectedText: textVal,
+          rectsObj,
+        });
+        if (created) {
+          snap.autoCreatedHl = created;
+          snap.justHighlighted = true;
+          if (!preserveMode) {
+            snap.mode = 'highlight';
+            snap.hl = created;
+            if (snap.trData && !snap.trData.translation_ar) {
+              snap.trData = {
+                ...snap.trData,
+                translation_ar: snap.trData.context_meaning_ar || snap.trData.meaning_ar || '',
+              };
+            }
+          }
+        }
+        return { created };
+      }
+
       readerPopover.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (!popoverState) return;
@@ -12499,91 +12806,17 @@
         const hlDot = e.target.closest('[data-pop-hl]');
         if (hlDot) {
           const color = hlDot.getAttribute('data-pop-hl') || 'yellow';
-          if (snap.sourceType === 'lesen_drawer') {
-            const aid = Number(snap.lesenAnalysisId || (activeLesenAnalysis && activeLesenAnalysis.id) || 0);
-            const secKey = snap.lesenSectionKey || 'panel';
-            let segments = Array.isArray(snap.lesenDrawSegments) ? snap.lesenDrawSegments : [];
-            if (segments.length === 0 && snap.anchorRect && lesenResultsArea) {
-              const secEl = lesenResultsArea.querySelector(`.lesen-drawable[data-lesen-analysis-id="${aid}"][data-lesen-section="${secKey}"]`)
-                || lesenResultsArea.querySelector(`.lesen-drawable[data-lesen-section="${secKey}"]`);
-              if (secEl) {
-                const secRect = secEl.getBoundingClientRect();
-                if (secRect.width > 1 && secRect.height > 1) {
-                  const clamp01 = (v) => Math.max(0, Math.min(1, Number(v.toFixed(5))));
-                  const x0 = clamp01((snap.anchorRect.left - secRect.left) / secRect.width);
-                  const x1 = clamp01((snap.anchorRect.right - secRect.left) / secRect.width);
-                  const yc = clamp01((((snap.anchorRect.top + snap.anchorRect.bottom) / 2) - secRect.top) / secRect.height);
-                  const sw = Math.max(0.015, Math.min(0.11, Number(((snap.anchorRect.height || 18) / secRect.width).toFixed(5))));
-                  segments = [{ points: [[x0, yc], [Math.max(x0 + 0.002, x1), yc]], strokeWidth: sw }];
-                }
-              }
-            }
-            if (!aid || segments.length === 0) {
+          try {
+            const res = await applyPopoverHighlight(snap, color, { skipIfAlreadyColor: false, preserveMode: false });
+            if (snap.sourceType === 'lesen_drawer' && res && res.skipped) {
               showToast('⚠️ تعذر تحديد موضع التظليل داخل اللوحة');
               return;
             }
-            try {
-              for (const seg of segments) {
-                await commitLesenDrawingStroke(
-                  aid,
-                  {
-                    section_key: secKey,
-                    tool: 'highlighter',
-                    color,
-                    stroke_width: seg.strokeWidth || 0.04,
-                    opacity: 0.38,
-                    points: seg.points,
-                  },
-                  null,
-                  true
-                );
-              }
-              try { window.getSelection().removeAllRanges(); } catch (_) {}
-              snap.justLesenHighlighted = true;
-              activeSelection = snap;
-              popoverState = snap;
-              renderPopover();
-              showToast('🖍️ تم حفظ التظليل داخل لوحة Lesen!');
-            } catch (err) {
-              showToast(`⚠️ ${err.message}`, 3500);
-            }
-            return;
-          }
-          try {
-            let rectsObj = snap.rectsObj;
-            let textVal = snap.mode === 'word' ? snap.word : (snap.text_de || snap.selectedText);
-            let targetPg = snap.pageNum || snap.page_num || currentPage;
-            if (snap.mode === 'word') {
-              const hasRects = Array.isArray(rectsObj) ? rectsObj.length > 0 : Boolean(rectsObj && typeof rectsObj === 'object');
-              if (!hasRects) {
-                rectsObj = computeWordRectsObj(snap.wordRange, snap.word, targetPg, snap.anchorRect);
-              }
-              if (currentDoc && currentDoc.file_type === 'pdf' && !isPdfCleanModeActive() && (!Array.isArray(rectsObj) || rectsObj.length === 0)) {
-                throw new Error('تعذر تحديد موضع الكلمة للتظليل.');
-              }
-            }
-            const created = await saveNewHighlight({
-              pageNum: targetPg,
-              color,
-              selectedText: textVal,
-              rectsObj,
-            });
             try { window.getSelection().removeAllRanges(); } catch (_) {}
-            if (created) {
-              snap.mode = 'highlight';
-              snap.hl = created;
-              snap.justHighlighted = true;
-              if (snap.trData && !snap.trData.translation_ar) {
-                snap.trData = {
-                  ...snap.trData,
-                  translation_ar: snap.trData.context_meaning_ar || snap.trData.meaning_ar || '',
-                };
-              }
-              activeSelection = snap;
-              popoverState = snap;
-              renderPopover();
-            }
-            showToast('🖍️ تم حفظ التظليل بنجاح!');
+            activeSelection = snap;
+            popoverState = snap;
+            renderPopover();
+            showToast(snap.sourceType === 'lesen_drawer' ? '🖍️ تم حفظ التظليل داخل لوحة Lesen!' : '🖍️ تم حفظ التظليل بنجاح!');
           } catch (err) {
             showToast(`⚠️ ${err.message}`, 3500);
           }
@@ -12626,6 +12859,8 @@
               ? snap.hl.selected_text
               : (snap.text_de || snap.selectedText);
           snap.clipBusy = true;
+          activeSelection = snap;
+          popoverState = snap;
           renderPopover();
           try {
             if (snap.trStatus === 'loading' && snap.trPromise) {
@@ -12646,7 +12881,28 @@
               arabicMeaning: arMeaning,
               isSpecial,
             });
-            showToast(isSpecial ? '★ تم الحفظ في «مميز جداً» والحافظة!' : '📋 تم الحفظ في الحافظة بنجاح!');
+            let hlResult = null;
+            if (!isSpecial && (snap.mode === 'word' || snap.mode === 'passage')) {
+              try {
+                hlResult = await applyPopoverHighlight(snap, 'yellow', {
+                  skipIfAlreadyColor: true,
+                  preserveMode: true,
+                });
+              } catch (hlErr) {
+                showToast(`⚠️ تم الحفظ في الحافظة لكن تعذر التظليل: ${hlErr.message}`, 3500);
+              }
+            }
+            if (hlResult && (hlResult.created || hlResult.alreadyHighlighted)) {
+              try { window.getSelection().removeAllRanges(); } catch (_) {}
+            }
+            activeSelection = snap;
+            if (isSpecial) {
+              showToast('★ تم الحفظ في «مميز جداً» والحافظة!');
+            } else if (hlResult && hlResult.created) {
+              showToast('📋 تم الحفظ في الحافظة والتظليل بالأصفر!');
+            } else {
+              showToast('📋 تم الحفظ في الحافظة بنجاح!');
+            }
           } catch (err) {
             showToast(`⚠️ ${err.message}`, 4000);
           } finally {
