@@ -262,9 +262,63 @@ GROQ_CONTEXT_MODELS = [
         os.getenv("GROQ_CONTEXT_TRANSLATE_MODEL", "").strip(),
         "qwen/qwen3.8-27b",
         "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
     ])
     if m
 ]
+
+_GERMAN_SUSPENDED_CONJ = frozenset({"und", "oder", "bzw", "sowie", "bis", "zu"})
+
+
+def _dehyphenate_german_text(text: str) -> str:
+    """Rejoins soft hyphens and German line-break hyphenated words like 'Gesundheits-\\nfragen'."""
+    raw = str(text or "")
+    if not raw:
+        return ""
+    cleaned = re.sub(r"\u00ad[ \t]*(?:\r?\n[ \t]*)?", "", raw)
+
+    def _join_match(match: re.Match[str]) -> str:
+        left = match.group(1)
+        right = match.group(2)
+        if right.lower() in _GERMAN_SUSPENDED_CONJ:
+            return f"{left}- {right}"
+        if len(left) >= 2 and right and right[0].islower():
+            return f"{left}{right}"
+        return f"{left}-{right}"
+
+    return re.sub(r"([A-Za-zÄÖÜäöüß0-9]{1,})-[ \t]*\r?\n[ \t]*([A-Za-zÄÖÜäöüß]+)", _join_match, cleaned)
+
+
+def _normalize_display_lemma(raw_lemma: str) -> str:
+    val = _clean_text(raw_lemma)
+    if not val:
+        return ""
+    val = re.sub(r"\s*\|\s*", "|", val)
+    val = re.sub(r"\+\s*([ADG])\b", r"+ \1", val)
+    return val
+
+
+def _normalize_other_meanings(raw_other: Any, main_meaning: str) -> tuple[List[str], str]:
+    items: List[str] = []
+    if isinstance(raw_other, list):
+        candidates = [str(x) for x in raw_other]
+    else:
+        raw_str = _clean_text(str(raw_other or ""))
+        if not raw_str:
+            return [], ""
+        if "•" in raw_str:
+            candidates = raw_str.split("•")
+        else:
+            candidates = re.split(r"\s*[|;؛]+\s*", raw_str)
+            if len(candidates) == 1:
+                candidates = re.split(r"\s*[,،/]+\s*", raw_str)
+    for cand in candidates:
+        c = _clean_text(cand)
+        if c and c != main_meaning and c not in items:
+            items.append(c)
+        if len(items) >= 3:
+            break
+    return items, " • ".join(items)
 
 
 def _resolve_groq_api_key() -> str:
@@ -286,8 +340,8 @@ def _resolve_groq_api_key() -> str:
     return ""
 
 
-def _trim_context_around_word(word: str, context_sentence: str, max_len: int = 300) -> str:
-    norm = _clean_text(context_sentence)
+def _trim_context_around_word(word: str, context_sentence: str, max_len: int = 800) -> str:
+    norm = _clean_text(_dehyphenate_german_text(context_sentence))
     if not norm or len(norm) <= max_len:
         return norm
     idx = norm.lower().find(word.lower())
@@ -315,30 +369,39 @@ def _strip_json_response(raw_text: str) -> str:
     return txt.strip()
 
 
-async def _call_groq_context_meaning(word: str, context_sentence: str) -> Optional[Dict[str, str]]:
-    """Fast Groq-only contextual German->Arabic word lookup (4.5s timeout, ZERO Gemini)."""
+async def _call_groq_context_meaning(word: str, context_sentence: str) -> Optional[Dict[str, Any]]:
+    """Fast Groq-only contextual German->Arabic word & verb-frame lookup (ZERO Gemini)."""
     api_key = _resolve_groq_api_key()
     if not api_key:
         return None
 
-    trimmed = _trim_context_around_word(word, context_sentence, max_len=300)
-    if not trimmed:
+    clean_word = _clean_text(_dehyphenate_german_text(word))
+    trimmed = _trim_context_around_word(clean_word, context_sentence, max_len=800)
+    if not clean_word or not trimmed:
         return None
 
     system_prompt = (
-        "You are a precise German-Arabic lexicographer. "
+        "You are an expert German-Arabic lexicographer and German valency grammarian. "
+        "Analyze the selected German word strictly within the provided full sentence. "
         "Respond ONLY with valid JSON. Never include extra commentary."
     )
     user_prompt = (
-        f'Selected German word: "{word}"\n'
-        f'Surrounding German sentence: "{trimmed}"\n\n'
-        "Task: Determine the exact Arabic meaning of the selected word STRICTLY as used in this sentence.\n"
-        "Return ONLY this JSON object:\n"
+        f'Selected German word: "{clean_word}"\n'
+        f'Full German sentence: "{trimmed}"\n\n'
+        "Analyze the selected word IN THIS EXACT SENTENCE and return ONLY valid JSON with these exact keys:\n"
         "{\n"
-        '  "context_meaning_ar": "1-4 concise Arabic words strictly for this sentence context",\n'
-        '  "other_meanings_ar": "1-3 other common everyday Arabic meanings separated by \' • \', or empty string if there is only one main meaning",\n'
-        '  "lemma": "base German dictionary form (e.g. bloß, infinitive verb, or noun)"\n'
-        "}"
+        '  "display_lemma": "base citation form following the rules below",\n'
+        '  "meaning_in_context": "1-5 concise Arabic words specifically translating the detected word or verb frame as used in this sentence (match sentence voice/tense; avoid imperative unless the German sentence is imperative)",\n'
+        '  "other_meanings": ["1-3 other common everyday Arabic meanings of the base word/verb (or with other common prepositions), or [] if only one main meaning"]\n'
+        "}\n\n"
+        "STRICT RULES for display_lemma:\n"
+        "1) Reflexive & Prepositional Verbs: If the selected word is a verb active with a reflexive pronoun (sich) and/or a governed preposition in THIS sentence, return the full frame with short case notation (+ A for Akkusativ, + D for Dativ, + G for Genitiv).\n"
+        "   - Detect pronominal adverbs (da-/wo- compounds like daran, darauf, darüber, damit, dafür, davon, dazu, woran, worauf, womit...) governed by the verb and resolve them to the preposition + case.\n"
+        "   - Examples: 'richtet' in 'Das Interesse richtet sich auf Krankheiten' -> 'sich richten auf + A'; 'zweifeln' in 'zweifeln daran, dass...' -> 'zweifeln an + D'; 'erinnert' in 'Er erinnert sich.' -> 'sich erinnern'.\n"
+        "2) Separable Verbs (trennbare Verben): Check the ENTIRE sentence for a detached separable prefix (ab, an, auf, aus, bei, ein, fern, fest, fort, her, hin, los, mit, nach, teil, vor, weg, weiter, wieder, zu, zurück, zusammen, etc.) belonging to the clicked verb stem, OR if the clicked word IS the detached prefix find its verb stem in the sentence, OR if it is a ge-/zu- form (angeklickt, anzuklicken). Combine them using '|' between prefix and stem.\n"
+        "   - Examples: clicking 'klicken' OR clicking 'an' in 'klicken Gesundheitsportale an' -> 'an|klicken'; if also prepositional (e.g. 'hängt davon ab') -> 'ab|hängen von + D'.\n"
+        "3) GUARDRAIL (NO HALLUCINATIONS): ONLY attach a preposition, reflexive 'sich', or separable prefix if it ACTUALLY appears in this sentence and is grammatically linked to the clicked word. Never attach prepositions from unrelated adjuncts (e.g. 'am Montag', 'auf dem Tisch', 'in Berlin' with a plain verb like 'lesen' or 'kaufen'), and never turn an ordinary preposition (e.g. 'an der Tür', 'zweifeln an') into a separable verb.\n"
+        "4) Regular verbs, nouns, adjectives, adverbs without a special frame in this sentence: return the normal German dictionary base form (infinitive verb, singular noun, or base adjective)."
     )
 
     client = _get_http_client()
@@ -359,7 +422,7 @@ async def _call_groq_context_meaning(word: str, context_sentence: str) -> Option
                     "temperature": 0.1,
                     "response_format": {"type": "json_object"},
                 },
-                timeout=httpx.Timeout(4.5, connect=2.0),
+                timeout=httpx.Timeout(6.5, connect=2.0),
             )
             if resp.status_code != 200:
                 logger.debug("Groq context translate model %s returned HTTP %s", model, resp.status_code)
@@ -373,24 +436,63 @@ async def _call_groq_context_meaning(word: str, context_sentence: str) -> Option
             parsed = json.loads(_strip_json_response(raw_content))
             if not isinstance(parsed, dict):
                 continue
-            cm = _clean_text(str(parsed.get("context_meaning_ar") or ""))
+            cm = _clean_text(str(parsed.get("meaning_in_context") or parsed.get("context_meaning_ar") or ""))
             if not cm:
                 continue
-            om = _clean_text(str(parsed.get("other_meanings_ar") or ""))
-            if om:
-                parts = [p.strip() for p in re.split(r"\s*[•|,/؛،]+\s*", om) if p.strip()]
-                parts = [p for p in parts if p != cm][:3]
-                om = " • ".join(parts)
-            lm = _clean_text(str(parsed.get("lemma") or ""))
+            raw_other = parsed.get("other_meanings")
+            if raw_other is None:
+                raw_other = parsed.get("other_meanings_ar")
+            om_list, om_joined = _normalize_other_meanings(raw_other, cm)
+            dl = _normalize_display_lemma(str(parsed.get("display_lemma") or parsed.get("lemma") or ""))
             return {
+                "display_lemma": dl,
+                "lemma": dl,
+                "meaning_in_context": cm,
                 "context_meaning_ar": cm,
-                "other_meanings_ar": om,
-                "lemma": lm,
+                "other_meanings": om_list,
+                "other_meanings_ar": om_joined,
             }
         except Exception as exc:
             logger.debug("Groq context translate model %s failed: %s", model, exc)
             continue
     return None
+
+
+def _build_quick_translate_result(
+    text: str,
+    source_lang: str,
+    target_lang: str,
+    meaning_ar: str = "",
+    other_meanings: Optional[List[str]] = None,
+    other_meanings_ar: str = "",
+    display_lemma: str = "",
+    is_contextual: bool = False,
+    cached: bool = False,
+    provider: str = "fallback",
+    source: str = "unavailable",
+    elapsed_ms: int = 0,
+) -> Dict[str, Any]:
+    om_list = list(other_meanings or [])
+    om_joined = other_meanings_ar or " • ".join(om_list)
+    return {
+        "text": text,
+        "source_lang": source_lang,
+        "target_lang": target_lang,
+        "translated_text": meaning_ar,
+        "arabic_meaning": meaning_ar,
+        "meaning_ar": meaning_ar,
+        "meaning_in_context": meaning_ar,
+        "context_meaning_ar": meaning_ar,
+        "other_meanings": om_list,
+        "other_meanings_ar": om_joined,
+        "display_lemma": display_lemma,
+        "lemma": display_lemma,
+        "is_contextual": is_contextual,
+        "cached": cached,
+        "provider": provider,
+        "source": source,
+        "elapsed_ms": elapsed_ms,
+    }
 
 
 async def quick_translate_de_to_ar(
@@ -403,105 +505,86 @@ async def quick_translate_de_to_ar(
     Zero-Gemini contextual + free-fallback fast translator:
     When `context_sentence` is provided (DE->AR short word/phrase):
       1) SQLite `context_word_translations` cache by (word + sha256(sentence)) (0ms)
-      2) Groq-first (4.5s tight timeout, ZERO Gemini)
+      2) Groq-first (context-aware verb frame + meaning, ZERO Gemini)
       3) Fallback to free SQLite + Google Translate HTTP + MyMemory
     """
     t0 = time.perf_counter()
-    clean = _clean_text(text)
+    clean = _clean_text(_dehyphenate_german_text(text))
     sl = (source_lang or "de").strip().lower()
     tl = (target_lang or "ar").strip().lower()
     if not clean:
-        return {
-            "text": "",
-            "source_lang": sl,
-            "target_lang": tl,
-            "translated_text": "",
-            "arabic_meaning": "",
-            "meaning_ar": "",
-            "context_meaning_ar": "",
-            "other_meanings_ar": "",
-            "lemma": "",
-            "is_contextual": False,
-            "cached": False,
-            "provider": "fallback",
-            "source": "empty",
-            "elapsed_ms": 0,
-        }
+        return _build_quick_translate_result("", sl, tl, source="empty")
 
-    trimmed_ctx = _trim_context_around_word(clean, context_sentence, max_len=300)
+    trimmed_ctx = _trim_context_around_word(clean, context_sentence, max_len=800)
     word_count = len([w for w in clean.split(" ") if w])
     if trimmed_ctx and sl == "de" and tl == "ar" and 1 <= word_count <= 5:
         ctx_hit = await asyncio.to_thread(get_cached_context_translation, clean, trimmed_ctx)
         if ctx_hit:
             cm = ctx_hit["context_meaning_ar"]
-            return {
-                "text": clean,
-                "source_lang": sl,
-                "target_lang": tl,
-                "translated_text": cm,
-                "arabic_meaning": cm,
-                "meaning_ar": cm,
-                "context_meaning_ar": cm,
-                "other_meanings_ar": ctx_hit["other_meanings_ar"],
-                "lemma": ctx_hit["lemma"],
-                "is_contextual": True,
-                "cached": True,
-                "provider": ctx_hit["provider"] or "groq",
-                "source": "context_sqlite_cache",
-                "elapsed_ms": int((time.perf_counter() - t0) * 1000),
-            }
+            om_list, om_joined = _normalize_other_meanings(ctx_hit.get("other_meanings_ar", ""), cm)
+            dl = _normalize_display_lemma(ctx_hit.get("lemma", ""))
+            return _build_quick_translate_result(
+                clean,
+                sl,
+                tl,
+                meaning_ar=cm,
+                other_meanings=om_list,
+                other_meanings_ar=om_joined,
+                display_lemma=dl,
+                is_contextual=True,
+                cached=True,
+                provider=ctx_hit["provider"] or "groq",
+                source="context_sqlite_cache",
+                elapsed_ms=int((time.perf_counter() - t0) * 1000),
+            )
 
         groq_res = await _call_groq_context_meaning(clean, trimmed_ctx)
-        if groq_res and groq_res.get("context_meaning_ar"):
-            cm = groq_res["context_meaning_ar"]
-            om = groq_res.get("other_meanings_ar", "")
-            lm = groq_res.get("lemma", "")
-            await asyncio.to_thread(
-                save_cached_context_translation,
-                clean,
-                trimmed_ctx,
-                cm,
-                om,
-                lm,
-                "groq",
-            )
-            return {
-                "text": clean,
-                "source_lang": sl,
-                "target_lang": tl,
-                "translated_text": cm,
-                "arabic_meaning": cm,
-                "meaning_ar": cm,
-                "context_meaning_ar": cm,
-                "other_meanings_ar": om,
-                "lemma": lm,
-                "is_contextual": True,
-                "cached": False,
-                "provider": "groq",
-                "source": "groq_context",
-                "elapsed_ms": int((time.perf_counter() - t0) * 1000),
-            }
+        if groq_res:
+            cm = _clean_text(str(groq_res.get("meaning_in_context") or groq_res.get("context_meaning_ar") or ""))
+            if cm:
+                raw_om = groq_res.get("other_meanings")
+                if raw_om is None:
+                    raw_om = groq_res.get("other_meanings_ar", "")
+                om_list, om_joined = _normalize_other_meanings(raw_om, cm)
+                dl = _normalize_display_lemma(str(groq_res.get("display_lemma") or groq_res.get("lemma") or ""))
+                await asyncio.to_thread(
+                    save_cached_context_translation,
+                    clean,
+                    trimmed_ctx,
+                    cm,
+                    om_joined,
+                    dl,
+                    "groq",
+                )
+                return _build_quick_translate_result(
+                    clean,
+                    sl,
+                    tl,
+                    meaning_ar=cm,
+                    other_meanings=om_list,
+                    other_meanings_ar=om_joined,
+                    display_lemma=dl,
+                    is_contextual=True,
+                    cached=False,
+                    provider="groq",
+                    source="groq_context",
+                    elapsed_ms=int((time.perf_counter() - t0) * 1000),
+                )
 
     # Layer 1: SQLite permanent cache
     cached_val = await asyncio.to_thread(get_cached_translation, clean, sl, tl)
     if cached_val and not _is_suspicious_short_translation(clean, cached_val):
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
-        return {
-            "text": clean,
-            "source_lang": sl,
-            "target_lang": tl,
-            "translated_text": cached_val,
-            "arabic_meaning": cached_val,
-            "meaning_ar": cached_val,
-            "context_meaning_ar": cached_val,
-            "other_meanings_ar": "",
-            "lemma": "",
-            "is_contextual": False,
-            "cached": True,
-            "provider": "fallback",
-            "source": "sqlite_cache",
-            "elapsed_ms": elapsed_ms,
-        }
+        return _build_quick_translate_result(
+            clean,
+            sl,
+            tl,
+            meaning_ar=cached_val,
+            cached=True,
+            provider="fallback",
+            source="sqlite_cache",
+            elapsed_ms=elapsed_ms,
+        )
 
     translated = ""
     source_used = "unavailable"
@@ -571,40 +654,25 @@ async def quick_translate_de_to_ar(
     if translated:
         await asyncio.to_thread(save_cached_translation, clean, translated, sl, tl)
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
-        return {
-            "text": clean,
-            "source_lang": sl,
-            "target_lang": tl,
-            "translated_text": translated,
-            "arabic_meaning": translated,
-            "meaning_ar": translated,
-            "context_meaning_ar": translated,
-            "other_meanings_ar": "",
-            "lemma": "",
-            "is_contextual": False,
-            "cached": False,
-            "provider": "fallback",
-            "source": source_used,
-            "elapsed_ms": elapsed_ms,
-        }
+        return _build_quick_translate_result(
+            clean,
+            sl,
+            tl,
+            meaning_ar=translated,
+            cached=False,
+            provider="fallback",
+            source=source_used,
+            elapsed_ms=elapsed_ms,
+        )
 
     elapsed_ms = int((time.perf_counter() - t0) * 1000)
-    return {
-        "text": clean,
-        "source_lang": sl,
-        "target_lang": tl,
-        "translated_text": "",
-        "arabic_meaning": "",
-        "meaning_ar": "",
-        "context_meaning_ar": "",
-        "other_meanings_ar": "",
-        "lemma": "",
-        "is_contextual": False,
-        "cached": False,
-        "provider": "fallback",
-        "source": "unavailable",
-        "elapsed_ms": elapsed_ms,
-    }
+    return _build_quick_translate_result(
+        clean,
+        sl,
+        tl,
+        source="unavailable",
+        elapsed_ms=elapsed_ms,
+    )
 
 
 async def translate_text_fast(

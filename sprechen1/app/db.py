@@ -314,11 +314,14 @@ def _ensure_context_translations_table(conn: sqlite3.Connection) -> None:
     )
 
 
+CONTEXT_CACHE_SCHEMA_VERSION = "v2"
+
+
 def context_translation_cache_key(word: str, context_sentence: str) -> tuple[str, str, str]:
     clean_word = " ".join((word or "").split())
-    norm_sent = " ".join((context_sentence or "").split())[:300]
+    norm_sent = " ".join((context_sentence or "").split())[:800]
     sent_hash = hashlib.sha256(norm_sent.lower().encode("utf-8")).hexdigest()
-    return f"{clean_word.lower()}::{sent_hash}", clean_word, sent_hash
+    return f"{clean_word.lower()}::{CONTEXT_CACHE_SCHEMA_VERSION}::{sent_hash}", clean_word, sent_hash
 
 
 def get_cached_context_translation(word: str, context_sentence: str):

@@ -27,6 +27,7 @@ from app.services.fast_media import (
     GROQ_CHAT_URL,
     MYMEMORY_SAFE_MAX_BYTES,
     _decode_and_validate_mymemory,
+    _dehyphenate_german_text,
     _resolve_groq_api_key,
     _strip_json_response,
     _translate_via_mymemory,
@@ -1461,13 +1462,15 @@ async def translate_reader_passage(text_de: str, context_de: str = "") -> Dict[s
     2) Groq (`llama-3.3-70b-versatile`)
     3) Free translator HTTP fallback
     """
-    clean_text = " ".join((text_de or "").split()).strip()
+    clean_text = " ".join(_dehyphenate_german_text(text_de or "").split()).strip()
     if not clean_text:
         raise ValueError("النص المحدد للترجمة فارغ.")
     if len(clean_text) > MAX_PASSAGE_CHARS:
         clean_text = clean_text[:MAX_PASSAGE_CHARS].rsplit(" ", 1)[0].strip() or clean_text[:MAX_PASSAGE_CHARS]
 
-    passage_hash = hashlib.sha256(clean_text.encode("utf-8")).hexdigest()
+    clean_ctx = " ".join(_dehyphenate_german_text(context_de or "").split()).strip()[:800]
+    cache_material = f"{clean_text}::{clean_ctx.lower()}" if (clean_ctx and clean_ctx.lower() != clean_text.lower()) else clean_text
+    passage_hash = hashlib.sha256(cache_material.encode("utf-8")).hexdigest()
     cached = await asyncio.to_thread(_get_cached_passage_translation, passage_hash)
     if cached:
         return {
@@ -1477,7 +1480,7 @@ async def translate_reader_passage(text_de: str, context_de: str = "") -> Dict[s
         }
 
     provider = "groq"
-    translated = await _call_groq_passage_translate(clean_text, context_de=context_de)
+    translated = await _call_groq_passage_translate(clean_text, context_de=clean_ctx)
     if not translated:
         provider = "fallback"
         translated = await _translate_passage_free_fallback(clean_text)

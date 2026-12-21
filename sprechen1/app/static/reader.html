@@ -2518,7 +2518,7 @@
     .reader-popover {
       position: fixed;
       z-index: 950;
-      width: 256px;
+      width: 284px;
       max-width: calc(100vw - 16px);
       background: #0f172a;
       color: #f8fafc;
@@ -2532,17 +2532,17 @@
       direction: rtl;
     }
     .reader-popover.is-wide {
-      width: 290px;
+      width: 316px;
     }
 
     .pop-head {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 6px;
       margin: 0;
       border-bottom: 1px solid #1e293b;
-      padding-bottom: 3px;
+      padding-bottom: 4px;
     }
     .pop-head-main {
       display: flex;
@@ -2560,14 +2560,18 @@
       word-break: break-word;
     }
     .pop-lemma-pill {
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 700;
       background: #334155;
       color: #fde68a;
-      padding: 0 5px;
+      padding: 1px 6px;
       border-radius: 999px;
-      white-space: nowrap;
-      flex-shrink: 0;
+      max-width: 100%;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      line-height: 1.3;
+      flex-shrink: 1;
     }
     .pop-snippet {
       font-size: 11.5px;
@@ -2633,12 +2637,17 @@
     .pop-meaning-sub {
       font-size: 11px;
       color: #cbd5e1;
-      opacity: 0.85;
-      margin-top: 2px;
-      line-height: 1.28;
-      white-space: nowrap;
+      opacity: 0.9;
+      margin-top: 4px;
+      padding-top: 3px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.25);
+      line-height: 1.32;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      word-break: break-word;
     }
     .pop-source-caption {
       font-size: 9.5px;
@@ -2775,7 +2784,7 @@
       min-width: 0;
       height: 26px;
       min-height: 26px;
-      padding: 0 6px;
+      padding: 0 5px;
       border-radius: 6px;
       font-size: 11px;
       white-space: nowrap;
@@ -2787,8 +2796,42 @@
     .pop-btn.btn-translate { background: #4f46e5; border-color: #818cf8; }
     .pop-btn.btn-clip { background: #0f766e; border-color: #14b8a6; }
     .pop-btn.btn-special { background: #b45309; border-color: #f59e0b; }
+    .pop-btn.btn-copy {
+      background: #1e293b;
+      border-color: #64748b;
+      color: #e2e8f0;
+      position: relative;
+    }
+    .pop-btn.btn-copy:hover:not(:disabled) {
+      background: #334155;
+      border-color: #94a3b8;
+      color: #ffffff;
+    }
+    .pop-btn.btn-copy.is-copied {
+      background: #065f46;
+      border-color: #34d399;
+      color: #ecfdf5;
+    }
+    .reader-popover .pop-btn.btn-copy { flex: 0 0 26px; padding: 0; }
+    .pop-copy-tip {
+      position: absolute;
+      bottom: calc(100% + 4px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #065f46;
+      color: #ecfdf5;
+      border: 1px solid #34d399;
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-size: 9.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 4px 10px rgba(2, 6, 23, 0.4);
+      z-index: 5;
+    }
     .pop-btn.btn-delete { background: #9f1239; border-color: #fb7185; }
-    .reader-popover .pop-btn.btn-delete { flex: 0 0 28px; padding: 0; }
+    .reader-popover .pop-btn.btn-delete { flex: 0 0 26px; padding: 0; }
     .pop-btn.is-saved { background: #065f46; border-color: #34d399; }
 
     /* Toast */
@@ -5149,6 +5192,7 @@
               spaceSpan.style.top = `${(ny * 100).toFixed(4)}%`;
               spaceSpan.style.height = `${(nh * 100).toFixed(4)}%`;
             } else {
+              spaceSpan.dataset.eol = '1';
               const edgeX = Math.min(0.998, nx + nw);
               const edgeW = Math.max(0.001, 2 / Math.max(1, refW));
               spaceSpan.dataset.normX = String(edgeX);
@@ -6881,6 +6925,9 @@
       // ======================================================================
 
       const WORD_CHAR_RE = /[\p{L}\p{M}]/u;
+      const GERMAN_SUSPENDED_CONJ = new Set(['und', 'oder', 'bzw', 'sowie', 'bis', 'zu']);
+      const GERMAN_ABBREV_BEFORE_DOT_RE = /(?:^|[\s(„"'(])(?:z\.?\s*B|d\.?\s*h|u\.?\s*a|o\.?\s*ä|u\.?\s*ä|v\.?\s*a|s\.?\s*o|s\.?\s*u|bzw|usw|etc|ca|vgl|bzgl|inkl|exkl|evtl|ggf|max|min|Dr|Prof|Med|Dipl|Ing|Nr|Abs|Art|Bd|S|Jg|Hrsg|Mio|Mrd|Tel|Str|Std|Min|Sek|Jan|Feb|Mär|Apr|Jun|Jul|Aug|Sep|Okt|Nov|Dez|Mo|Di|Mi|Do|Fr|Sa|So)$/i;
+      const GERMAN_ORDINAL_NEXT_RE = /^(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Jahrhundert|Jh\.|Mal|Platz|Teil|Kapitel|Klasse|Stock|Etage|Prozent|Rang|Schritt|Stelle|Auflage)\b/i;
 
       function getCaretPoint(x, y) {
         if (document.caretPositionFromPoint) {
@@ -6894,23 +6941,382 @@
         return null;
       }
 
+      function dehyphenateGermanTextWithOffsets(rawText, rawStart = -1, rawEnd = -1) {
+        const src = String(rawText || '');
+        let s = rawStart;
+        let e = rawEnd;
+        const mapOffset = (pos, mStart, mEnd, replLen, outBase) => {
+          if (pos < 0) return -1;
+          if (pos <= mStart) return pos;
+          if (pos >= mEnd) return pos + (replLen - (mEnd - mStart));
+          return outBase + Math.min(replLen, pos - mStart);
+        };
+
+        // Pass 1: remove soft hyphens
+        let pass1 = '';
+        let last1 = 0;
+        const softRe = /\u00AD[ \t]*(?:\r?\n[ \t]*)?/g;
+        let m1;
+        let curS = s;
+        let curE = e;
+        let delta1 = 0;
+        while ((m1 = softRe.exec(src)) !== null) {
+          const ms = m1.index;
+          const me = ms + m1[0].length;
+          pass1 += src.slice(last1, ms);
+          const outPos = pass1.length;
+          if (s >= 0) {
+            if (s > ms && s < me) curS = outPos;
+            else if (s >= me) curS -= (me - ms);
+          }
+          if (e >= 0) {
+            if (e > ms && e < me) curE = outPos;
+            else if (e >= me) curE -= (me - ms);
+          }
+          delta1 += (me - ms);
+          last1 = me;
+        }
+        pass1 += src.slice(last1);
+        s = curS;
+        e = curE;
+
+        // Pass 2: rejoin German line-break hyphenated words ("Gesundheits-\nfragen" -> "Gesundheitsfragen")
+        const hyphRe = /([\p{L}\p{N}]{1,})-[ \t]*\r?\n[ \t]*([\p{L}]+)/gu;
+        let pass2 = '';
+        let last2 = 0;
+        let nextS = s;
+        let nextE = e;
+        let m2;
+        while ((m2 = hyphRe.exec(pass1)) !== null) {
+          const ms = m2.index;
+          const me = ms + m2[0].length;
+          const left = m2[1];
+          const right = m2[2];
+          let repl;
+          if (GERMAN_SUSPENDED_CONJ.has(right.toLowerCase())) {
+            repl = `${left}- ${right}`;
+          } else if (left.length >= 2 && /^[\p{Ll}]/u.test(right)) {
+            repl = `${left}${right}`;
+          } else {
+            repl = `${left}-${right}`;
+          }
+          pass2 += pass1.slice(last2, ms);
+          const outBase = pass2.length;
+          pass2 += repl;
+          const midStart = ms + left.length;
+          const midEnd = me - right.length;
+          const adj = (origPos) => {
+            if (origPos < 0) return -1;
+            if (origPos <= ms) return origPos;
+            if (origPos >= me) return origPos + (repl.length - (me - ms));
+            if (origPos <= midStart) return outBase + (origPos - ms);
+            if (origPos >= midEnd) return outBase + (repl.length - right.length) + (origPos - midEnd);
+            return outBase + left.length;
+          };
+          if (s >= 0) {
+            if (s <= ms) { /* unchanged before ms */ }
+            else if (s >= me) nextS += (repl.length - (me - ms));
+            else nextS = adj(s);
+          }
+          if (e >= 0) {
+            if (e <= ms) { /* unchanged before ms */ }
+            else if (e >= me) nextE += (repl.length - (me - ms));
+            else nextE = adj(e);
+          }
+          last2 = me;
+        }
+        pass2 += pass1.slice(last2);
+        return { text: pass2, start: nextS, end: nextE };
+      }
+
+      function dehyphenateGermanText(rawText) {
+        return dehyphenateGermanTextWithOffsets(rawText, -1, -1).text;
+      }
+
+      function normalizeWhitespaceWithOffsets(text, startOff = -1, endOff = -1) {
+        let out = '';
+        let mappedStart = startOff >= 0 ? 0 : -1;
+        let mappedEnd = endOff >= 0 ? 0 : -1;
+        let setStart = false;
+        let setEnd = false;
+        const len = text.length;
+        let i = 0;
+        while (i < len) {
+          if (startOff >= 0 && !setStart && i >= startOff) { mappedStart = out.length; setStart = true; }
+          if (endOff >= 0 && !setEnd && i >= endOff) { mappedEnd = out.length; setEnd = true; }
+          const ch = text[i];
+          if (ch === '\r' || ch === '\n' || ch === ' ' || ch === '\t') {
+            let nlCount = 0;
+            let j = i;
+            while (j < len && (text[j] === '\r' || text[j] === '\n' || text[j] === ' ' || text[j] === '\t')) {
+              if (startOff >= 0 && !setStart && j === startOff) { mappedStart = out.length; setStart = true; }
+              if (endOff >= 0 && !setEnd && j === endOff) { mappedEnd = out.length; setEnd = true; }
+              if (text[j] === '\n') nlCount += 1;
+              j += 1;
+            }
+            if (out.length > 0 && j < len) {
+              out += nlCount >= 2 ? '\n\n' : ' ';
+            }
+            i = j;
+          } else {
+            out += ch;
+            i += 1;
+          }
+        }
+        if (startOff >= 0 && !setStart) mappedStart = out.length;
+        if (endOff >= 0 && !setEnd) mappedEnd = out.length;
+        return { text: out, start: mappedStart, end: mappedEnd };
+      }
+
+      function isTrueSentenceBoundary(norm, idx) {
+        const ch = norm[idx];
+        if (!ch) return false;
+        if (ch === '\n') return true;
+        if (ch === '!' || ch === '?' || ch === '…' || ch === '؟') return true;
+        if (ch !== '.') return false;
+
+        let after = idx + 1;
+        while (after < norm.length && /["'”»’)\]]/.test(norm[after])) after += 1;
+        if (after < norm.length && !/\s/.test(norm[after])) return false;
+
+        const beforeSlice = norm.slice(Math.max(0, idx - 18), idx);
+        if (GERMAN_ABBREV_BEFORE_DOT_RE.test(beforeSlice)) return false;
+
+        if (/(?:^|\s)[\p{L}]$/u.test(beforeSlice)) {
+          const nextRest = norm.slice(after).replace(/^\s+/, '');
+          if (/^[\p{L}]\./u.test(nextRest)) return false;
+        }
+        if (/\d+$/.test(beforeSlice)) {
+          const nextRest = norm.slice(after).replace(/^\s+/, '');
+          if (/^[\p{Ll}]/u.test(nextRest) || GERMAN_ORDINAL_NEXT_RE.test(nextRest)) return false;
+        }
+        return true;
+      }
+
+      function extractSentenceAroundOffset(norm, anchorStart, anchorEnd, needleFallback = '') {
+        if (!norm) return String(needleFallback || '').trim();
+        const aStart = Math.max(0, Math.min(norm.length, Number(anchorStart) || 0));
+        const aEnd = Math.max(aStart, Math.min(norm.length, Number(anchorEnd) || aStart));
+        const MAX_BOUNDARY_SEARCH = 450;
+        const FALLBACK_WINDOW = 250;
+
+        let start = -1;
+        const minSearch = Math.max(0, aStart - MAX_BOUNDARY_SEARCH);
+        for (let i = aStart - 1; i >= minSearch; i--) {
+          if (norm[i] === '\n') {
+            start = i + 1;
+            break;
+          }
+          if (isTrueSentenceBoundary(norm, i)) {
+            let sPos = i + 1;
+            while (sPos < aStart && /["'”»’)\]\s]/.test(norm[sPos])) sPos += 1;
+            start = sPos;
+            break;
+          }
+        }
+        if (start < 0) {
+          if (aStart <= FALLBACK_WINDOW) {
+            start = 0;
+          } else {
+            const rawStart = Math.max(0, aStart - FALLBACK_WINDOW);
+            const sp = norm.indexOf(' ', rawStart);
+            start = (sp >= rawStart && sp < aStart) ? sp + 1 : rawStart;
+          }
+        }
+
+        let end = -1;
+        const maxSearch = Math.min(norm.length, aEnd + MAX_BOUNDARY_SEARCH);
+        for (let i = aEnd; i < maxSearch; i++) {
+          if (norm[i] === '\n') {
+            end = i;
+            break;
+          }
+          if (isTrueSentenceBoundary(norm, i)) {
+            let ePos = i + 1;
+            while (ePos < norm.length && /["'”»’)\]]/.test(norm[ePos])) ePos += 1;
+            end = ePos;
+            break;
+          }
+        }
+        if (end < 0) {
+          if (norm.length - aEnd <= FALLBACK_WINDOW) {
+            end = norm.length;
+          } else {
+            const rawEnd = Math.min(norm.length, aEnd + FALLBACK_WINDOW);
+            const sp = norm.lastIndexOf(' ', rawEnd);
+            end = (sp > aEnd && sp <= rawEnd) ? sp : rawEnd;
+          }
+        }
+
+        const extracted = norm.slice(start, end).replace(/\s+/g, ' ').trim();
+        if (extracted) return extracted.slice(0, 800);
+        return String(needleFallback || norm.slice(0, 300)).trim();
+      }
+
       function extractSentenceFromText(fullText, needle) {
-        const norm = String(fullText || '').replace(/\s+/g, ' ').trim();
-        if (!norm) return needle;
-        const idx = norm.toLowerCase().indexOf(needle.toLowerCase());
-        if (idx < 0) return norm.slice(0, 280);
-        let start = idx;
-        while (start > 0 && !/[.!?\n]/.test(norm[start - 1])) {
-          start -= 1;
-          if (idx - start > 180) break;
+        const cleanNeedle = dehyphenateGermanText(String(needle || '')).replace(/\s+/g, ' ').trim();
+        const dehyph = dehyphenateGermanText(fullText || '');
+        const norm = normalizeWhitespaceWithOffsets(dehyph, -1, -1).text;
+        if (!norm) return cleanNeedle;
+        if (!cleanNeedle) return norm.slice(0, 500).trim();
+
+        let idx = -1;
+        let matchLen = cleanNeedle.length;
+        try {
+          const escaped = cleanNeedle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const wbRe = new RegExp(`(^|[^\\p{L}\\p{N}])(${escaped})(?=$|[^\\p{L}\\p{N}])`, 'iu');
+          const m = wbRe.exec(norm);
+          if (m) {
+            idx = m.index + m[1].length;
+            matchLen = m[2].length;
+          }
+        } catch (_) {}
+        if (idx < 0) {
+          idx = norm.toLowerCase().indexOf(cleanNeedle.toLowerCase());
         }
-        let end = idx + needle.length;
-        while (end < norm.length && !/[.!?\n]/.test(norm[end])) {
-          end += 1;
-          if (end - idx > 220) break;
+        if (idx < 0) {
+          return norm.replace(/\s+/g, ' ').trim().slice(0, 500);
         }
-        if (end < norm.length && /[.!?]/.test(norm[end])) end += 1;
-        return norm.slice(start, end).trim().slice(0, 300);
+        return extractSentenceAroundOffset(norm, idx, idx + matchLen, cleanNeedle);
+      }
+
+      function extractDomTextAndRangeOffsets(rootEl, targetRange, isPdfTextLayer = false) {
+        if (!rootEl) return { rawText: '', startOffset: -1, endOffset: -1 };
+        let rawText = '';
+        let startOffset = -1;
+        let endOffset = -1;
+        let prevRect = null;
+        let prevParentEl = null;
+        const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'TR', 'SECTION', 'ARTICLE']);
+
+        const getRect = (el) => {
+          if (!el || typeof el.getBoundingClientRect !== 'function') return null;
+          try {
+            const r = el.getBoundingClientRect();
+            return (r && r.width > 0 && r.height > 0) ? r : null;
+          } catch (_) {
+            return null;
+          }
+        };
+
+        const walk = (node) => {
+          if (!node) return;
+          if (node.nodeType === 1) {
+            const cls = node.classList;
+            if (cls && cls.contains('endOfContent')) return;
+            if (typeof node.getAttribute === 'function' && node.getAttribute('aria-hidden') === 'true') return;
+            const tag = String(node.tagName || '').toUpperCase();
+            if (tag === 'SCRIPT' || tag === 'STYLE') return;
+            if (tag === 'BR') {
+              if (rawText && !rawText.endsWith('\n')) rawText += '\n';
+              prevRect = null;
+              prevParentEl = null;
+              return;
+            }
+            if (cls && cls.contains('ocr-space-span')) {
+              const isEol = node.dataset && node.dataset.eol === '1';
+              if (targetRange) {
+                const fn = node.firstChild;
+                if (targetRange.startContainer === node || (fn && targetRange.startContainer === fn)) startOffset = rawText.length;
+                if (targetRange.endContainer === node || (fn && targetRange.endContainer === fn)) endOffset = rawText.length;
+              }
+              if (isEol) {
+                if (rawText && !rawText.endsWith('\n')) rawText += '\n';
+              } else if (rawText && !/\s$/.test(rawText)) {
+                rawText += ' ';
+              }
+              prevRect = null;
+              prevParentEl = null;
+              return;
+            }
+            const isBlock = !isPdfTextLayer && node !== rootEl && BLOCK_TAGS.has(tag);
+            if (isBlock && rawText && !rawText.endsWith('\n\n')) {
+              rawText += rawText.endsWith('\n') ? '\n' : '\n\n';
+            }
+            const chs = node.childNodes || [];
+            for (let i = 0; i < chs.length; i++) {
+              if (targetRange && targetRange.startContainer === node && targetRange.startOffset === i && startOffset < 0) {
+                startOffset = rawText.length;
+              }
+              if (targetRange && targetRange.endContainer === node && targetRange.endOffset === i && endOffset < 0) {
+                endOffset = rawText.length;
+              }
+              walk(chs[i]);
+            }
+            if (targetRange && targetRange.startContainer === node && targetRange.startOffset >= chs.length && startOffset < 0) {
+              startOffset = rawText.length;
+            }
+            if (targetRange && targetRange.endContainer === node && targetRange.endOffset >= chs.length && endOffset < 0) {
+              endOffset = rawText.length;
+            }
+            if (isBlock && rawText && !rawText.endsWith('\n\n')) {
+              rawText += rawText.endsWith('\n') ? '\n' : '\n\n';
+            }
+            return;
+          }
+
+          if (node.nodeType === 3) {
+            const val = node.nodeValue || '';
+            if (val.length > 0 && isPdfTextLayer) {
+              const parentEl = node.parentElement;
+              const curRect = getRect(parentEl);
+              if (rawText.length > 0 && parentEl && parentEl !== prevParentEl) {
+                const endsWs = /\s$/.test(rawText);
+                const startsWs = /^\s/.test(val);
+                if (prevRect && curRect) {
+                  const minH = Math.max(4, Math.min(prevRect.height, curRect.height));
+                  const sameLine = Math.abs(curRect.top - prevRect.top) < Math.max(6, minH * 0.65)
+                    && curRect.left >= (prevRect.left - 12);
+                  if (!sameLine) {
+                    if (!rawText.endsWith('\n')) rawText += '\n';
+                  } else if (!endsWs && !startsWs) {
+                    const gap = curRect.left - prevRect.right;
+                    if (gap > Math.max(2, minH * 0.14)) {
+                      rawText += ' ';
+                    }
+                  }
+                } else if (!endsWs && !startsWs && !/^[,.;:!?)\]}»"']/.test(val)) {
+                  rawText += ' ';
+                }
+              }
+              if (curRect) prevRect = curRect;
+              prevParentEl = parentEl || prevParentEl;
+            }
+            if (targetRange) {
+              if (targetRange.startContainer === node) {
+                startOffset = rawText.length + Math.max(0, Math.min(val.length, Number(targetRange.startOffset) || 0));
+              }
+              if (targetRange.endContainer === node) {
+                endOffset = rawText.length + Math.max(0, Math.min(val.length, Number(targetRange.endOffset) || 0));
+              }
+            }
+            rawText += val;
+          }
+        };
+
+        walk(rootEl);
+        return { rawText, startOffset, endOffset };
+      }
+
+      function extractRangeSentenceContext(rootEl, targetRange, needle, opts = {}) {
+        const isPdfTextLayer = Boolean(opts.isPdfTextLayer);
+        const fallbackPageNum = opts.fallbackPageNum;
+        if (rootEl && targetRange) {
+          const domInfo = extractDomTextAndRangeOffsets(rootEl, targetRange, isPdfTextLayer);
+          if (domInfo.rawText && domInfo.startOffset >= 0) {
+            if (typeof dehyphenateGermanTextWithOffsets === 'function' && typeof normalizeWhitespaceWithOffsets === 'function' && typeof extractSentenceAroundOffset === 'function') {
+              const dehyph = dehyphenateGermanTextWithOffsets(domInfo.rawText, domInfo.startOffset, domInfo.endOffset >= 0 ? domInfo.endOffset : domInfo.startOffset);
+              const normInfo = normalizeWhitespaceWithOffsets(dehyph.text, dehyph.start, dehyph.end);
+              if (normInfo.text && normInfo.start >= 0) {
+                return extractSentenceAroundOffset(normInfo.text, normInfo.start, normInfo.end, needle);
+              }
+            }
+          }
+        }
+        const fallbackText = (fallbackPageNum != null && typeof getPagePlainText === 'function' && getPagePlainText(fallbackPageNum))
+          || (rootEl && rootEl.textContent)
+          || needle;
+        return extractSentenceFromText(fallbackText, needle);
       }
 
       function getEdgeTextNode(el, fromEnd = false) {
@@ -7047,11 +7453,17 @@
 
         let contextSentence = mergedWord;
         if (rootEl === lesenResultsArea) {
-          contextSentence = extractLesenContextSentence(caret.node, mergedWord);
+          contextSentence = extractLesenContextSentence(caret.node, mergedWord, wordRange);
         } else if (rootEl === docxContent || rootEl === cleanContent) {
           const blk = caret.node.parentElement && caret.node.parentElement.closest('[data-block-idx]');
-          const fullText = blk ? blk.textContent : rootEl.textContent;
-          contextSentence = extractSentenceFromText(fullText, mergedWord);
+          const ctxRoot = blk || rootEl;
+          contextSentence = (typeof extractRangeSentenceContext === 'function')
+            ? extractRangeSentenceContext(ctxRoot, wordRange, mergedWord, { isPdfTextLayer: false, fallbackPageNum: inferredPage })
+            : extractSentenceFromText(ctxRoot.textContent, mergedWord);
+        } else if (textLayerAncestor) {
+          contextSentence = (typeof extractRangeSentenceContext === 'function')
+            ? extractRangeSentenceContext(textLayerAncestor, wordRange, mergedWord, { isPdfTextLayer: true, fallbackPageNum: inferredPage })
+            : extractSentenceFromText(getPagePlainText(inferredPage) || mergedWord, mergedWord);
         } else {
           const spanEl = caret.node.parentElement;
           const spanText = (spanEl && spanEl.textContent) || '';
@@ -7065,6 +7477,7 @@
 
         return {
           word: mergedWord,
+          selectedText: mergedWord,
           pageNum: inferredPage,
           wordRange,
           wordBoxRects,
@@ -7140,7 +7553,7 @@
         if (currentDoc && currentDoc.file_type === 'pdf') {
           const pText = getPagePlainText(hl.page_num || currentPage);
           if (pText) {
-            return extractSentenceFromText(pText, selected.slice(0, 60));
+            return extractSentenceFromText(pText, selected.slice(0, 140));
           }
         }
         const rj = hl && hl.rects_json;
@@ -7148,13 +7561,17 @@
           const containerEl = isPdfCleanModeActive() ? cleanContent : docxContent;
           const blk = containerEl && containerEl.querySelector(`[data-block-idx="${rj.block_index}"]`);
           if (blk && blk.textContent) {
-            return extractSentenceFromText(blk.textContent, selected.slice(0, 60));
+            return extractSentenceFromText(blk.textContent, selected.slice(0, 140));
           }
         }
         return selected;
       }
 
       function closePopover() {
+        if (popoverState && popoverState.copyFeedbackTimer) {
+          try { clearTimeout(popoverState.copyFeedbackTimer); } catch (_) {}
+          popoverState.copyFeedbackTimer = null;
+        }
         if (!popoverState && !activeSelection && readerPopover.classList.contains('hidden')) return;
         popoverState = null;
         activeSelection = null;
@@ -7169,7 +7586,7 @@
         const pad = 8;
         const vw = (window.innerWidth || 1024) / z;
         const vh = (window.innerHeight || 768) / z;
-        const popW = readerPopover.offsetWidth || (popoverState && popoverState.mode !== 'word' ? 290 : 256);
+        const popW = readerPopover.offsetWidth || (popoverState && popoverState.mode !== 'word' ? 316 : 284);
         const popH = readerPopover.offsetHeight || 145;
 
         const rLeft = rect.left / z;
@@ -7334,6 +7751,55 @@
         `;
       }
 
+      function hashContextStr(str) {
+        let h = 2166136261;
+        const s = String(str || '');
+        for (let i = 0; i < s.length; i++) {
+          h ^= s.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0).toString(36);
+      }
+
+      function normalizeLookupContext(contextDe) {
+        const cleaned = typeof dehyphenateGermanText === 'function'
+          ? dehyphenateGermanText(String(contextDe || ''))
+          : String(contextDe || '');
+        return cleaned.replace(/\s+/g, ' ').trim();
+      }
+
+      function makeWordLookupCacheKey(word, contextDe) {
+        const w = String(word || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const normCtx = normalizeLookupContext(contextDe).toLowerCase();
+        if (!normCtx || normCtx === w) return `${w}::noctx`;
+        return `${w}::v2::${hashContextStr(normCtx)}::${normCtx.length}`;
+      }
+
+      function makePassageLookupCacheKey(textDe, contextDe) {
+        const clean = normalizeLookupContext(textDe).toLowerCase();
+        const normCtx = normalizeLookupContext(contextDe).toLowerCase();
+        if (!normCtx || normCtx === clean) return `${clean}::noctx`;
+        return `${clean}::${hashContextStr(normCtx)}::${normCtx.length}`;
+      }
+
+      function getPopoverSelectedText(snap) {
+        if (!snap) return '';
+        if (snap.selectedText != null && String(snap.selectedText).trim()) {
+          return String(snap.selectedText).trim();
+        }
+        if (snap.mode === 'word') return String(snap.word || '').trim();
+        if (snap.mode === 'highlight' && snap.hl) return String(snap.hl.selected_text || '').trim();
+        return String(snap.text_de || '').trim();
+      }
+
+      function formatOtherMeaningsText(d) {
+        if (!d) return '';
+        if (Array.isArray(d.other_meanings) && d.other_meanings.length > 0) {
+          return d.other_meanings.map((x) => String(x || '').trim()).filter(Boolean).join(' • ');
+        }
+        return String(d.other_meanings_ar || '').trim();
+      }
+
       function renderPopover() {
         const st = popoverState;
         if (!st) return;
@@ -7347,6 +7813,8 @@
         const clipInfo = savedClipsStatusMap.get(String(lookupText || '').trim().toLowerCase()) || { saved: false, isSpecial: false };
         const clipBtnText = clipInfo.saved ? '✓ حافظة' : '📋 حافظة';
         const specBtnText = clipInfo.isSpecial ? '★ مميز ✓' : '★ مميز';
+        const copySvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+        const copyBtnHtml = `<button type="button" class="pop-btn btn-copy ${st.copyFeedback ? 'is-copied' : ''}" data-pop-copy="1" title="${st.copyFeedback ? 'تم النسخ' : 'نسخ النص المحدد'}" aria-label="${st.copyFeedback ? 'تم النسخ' : 'نسخ'}">${st.copyFeedback ? '✓' : copySvg}${st.copyFeedback ? '<span class="pop-copy-tip">تم النسخ</span>' : ''}</button>`;
 
         let bodyHtml = '';
 
@@ -7355,12 +7823,14 @@
           let lemmaPill = '';
           if (st.trStatus === 'done' && st.trData) {
             const d = st.trData;
-            const mainAr = d.context_meaning_ar || d.meaning_ar || '—';
-            const otherAr = d.other_meanings_ar
-              ? `<div class="pop-meaning-sub" title="${escHtml(d.other_meanings_ar)}">معانٍ أخرى: ${escHtml(d.other_meanings_ar)}</div>`
+            const mainAr = d.meaning_in_context || d.context_meaning_ar || d.meaning_ar || '—';
+            const otherStr = formatOtherMeaningsText(d);
+            const otherAr = otherStr
+              ? `<div class="pop-meaning-sub" title="${escHtml(otherStr)}">معانٍ أخرى: ${escHtml(otherStr)}</div>`
               : '';
-            if (d.lemma && d.lemma.toLowerCase() !== st.word.toLowerCase()) {
-              lemmaPill = `<span class="pop-lemma-pill font-ltr">${escHtml(d.lemma)}</span>`;
+            const dispLemma = String(d.display_lemma || d.lemma || '').trim();
+            if (dispLemma && dispLemma.toLowerCase() !== st.word.toLowerCase()) {
+              lemmaPill = `<span class="pop-lemma-pill font-ltr" title="${escHtml(dispLemma)}">${escHtml(dispLemma)}</span>`;
             }
             const provLabel = d.cached ? 'SQLite' : (d.provider === 'groq' ? 'Groq' : 'محلي');
             trHtml = `
@@ -7405,6 +7875,7 @@
               <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="حفظ في مميز جداً" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
               ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="نطق">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
+              ${copyBtnHtml}
             </div>
           `;
         } else if (st.mode === 'passage') {
@@ -7459,18 +7930,25 @@
               <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="حفظ في مميز جداً" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
               ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="استماع للقطعة">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
+              ${copyBtnHtml}
             </div>
           `;
         } else if (st.mode === 'highlight') {
           const hl = st.hl;
           let trBox = '';
+          let hlLemmaPill = '';
           if (st.trStatus === 'loading') {
             trBox = '<div class="pop-meaning-box"><div style="color:#94a3b8; font-size:11.5px;">⏳ جاري الترجمة...</div></div>';
           } else if (st.trStatus === 'done' && st.trData) {
-            const mainTr = st.trData.context_meaning_ar || st.trData.translation_ar || st.trData.meaning_ar || '';
-            const otherTr = st.trData.other_meanings_ar
-              ? `<div class="pop-meaning-sub" title="${escHtml(st.trData.other_meanings_ar)}">معانٍ أخرى: ${escHtml(st.trData.other_meanings_ar)}</div>`
+            const mainTr = st.trData.meaning_in_context || st.trData.context_meaning_ar || st.trData.translation_ar || st.trData.meaning_ar || '';
+            const otherStr = formatOtherMeaningsText(st.trData);
+            const otherTr = otherStr
+              ? `<div class="pop-meaning-sub" title="${escHtml(otherStr)}">معانٍ أخرى: ${escHtml(otherStr)}</div>`
               : '';
+            const dispLemma = String(st.trData.display_lemma || st.trData.lemma || '').trim();
+            if (dispLemma && dispLemma.toLowerCase() !== String(hl.selected_text || '').trim().toLowerCase()) {
+              hlLemmaPill = `<span class="pop-lemma-pill font-ltr" title="${escHtml(dispLemma)}">${escHtml(dispLemma)}</span>`;
+            }
             const prov = st.trData.cached ? 'SQLite' : (st.trData.provider === 'groq' ? 'Groq' : 'سريعة');
             trBox = `
               <div class="pop-meaning-box">
@@ -7489,12 +7967,14 @@
             : '';
           const hlBadge = st.justHighlighted ? '<span class="pop-hl-badge">✓ مظلّل</span>' : '';
           const activeColorEntry = getColorEntry(hl.color || 'yellow');
+          const hlNoteVal = st.hlNoteDraft !== undefined ? st.hlNoteDraft : (hl.note || '');
 
           bodyHtml = `
             <div class="pop-head">
               <div class="pop-head-main">
                 <span style="font-size:11.5px;" title="تظليل محفوظ">🖍️</span>
                 <div class="pop-snippet font-ltr">${escHtml(hl.selected_text)}</div>
+                ${hlLemmaPill}
                 ${hlBadge}
               </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
@@ -7502,7 +7982,7 @@
             ${trBox}
             ${_buildCompactQuickHlRowHtml(activeColorEntry.key, st.colorsExpanded, true)}
             <div class="pop-note-row">
-              <input type="text" class="pop-note-input" data-pop-note-input="1" value="${escHtml(hl.note || '')}" placeholder="ملاحظة سريعة (اختياري)..." maxlength="240" />
+              <input type="text" class="pop-note-input" data-pop-note-input="1" value="${escHtml(hlNoteVal)}" placeholder="ملاحظة سريعة (اختياري)..." maxlength="240" />
               <button type="button" class="pop-note-save" data-pop-save-note="1">💾</button>
             </div>
             <div class="pop-actions">
@@ -7510,6 +7990,7 @@
               <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" title="حفظ في الحافظة" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
               <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="حفظ في مميز جداً" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="استماع">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
+              ${copyBtnHtml}
               <button type="button" class="pop-btn btn-delete" data-pop-del-hl="${hl.id}" title="إزالة التظليل">🗑</button>
             </div>
           `;
@@ -7522,7 +8003,8 @@
       }
 
       function fetchWordTranslationForPopover(snap) {
-        const key = `${snap.word.toLowerCase()}::${(snap.contextSentence || '').slice(0, 120)}`;
+        const cleanContext = normalizeLookupContext(snap.contextSentence || snap.word);
+        const key = makeWordLookupCacheKey(snap.word, cleanContext);
         if (wordTranslationCache.has(key)) {
           snap.trStatus = 'done';
           snap.trData = wordTranslationCache.get(key);
@@ -7539,7 +8021,7 @@
                 text: snap.word,
                 source: 'de',
                 target: 'ar',
-                context_sentence: snap.contextSentence || snap.word,
+                context_sentence: cleanContext || snap.word,
               }),
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -7560,17 +8042,18 @@
       }
 
       function fetchPassageTranslationForPopover(snap, textDe, contextDe) {
-        const clean = String(textDe || '').replace(/\s+/g, ' ').trim();
+        const clean = normalizeLookupContext(textDe);
         if (!clean) return Promise.resolve(null);
+        const cleanContext = normalizeLookupContext(contextDe || clean);
         const singleWord = isSingleGermanWord(clean);
         if (singleWord) {
-          const key = `${singleWord.toLowerCase()}::${String(contextDe || '').slice(0, 120)}`;
+          const key = makeWordLookupCacheKey(singleWord, cleanContext);
           if (wordTranslationCache.has(key)) {
             const d = wordTranslationCache.get(key);
             snap.trStatus = 'done';
             snap.trData = {
               ...d,
-              translation_ar: d.context_meaning_ar || d.meaning_ar || '',
+              translation_ar: d.meaning_in_context || d.context_meaning_ar || d.meaning_ar || '',
             };
             snap.trPromise = Promise.resolve(snap.trData);
             if (popoverState === snap) renderPopover();
@@ -7584,7 +8067,7 @@
               const res = await fetch('/api/translate/quick', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text: singleWord, source: 'de', target: 'ar', context_sentence: contextDe || singleWord }),
+                body: JSON.stringify({ text: singleWord, source: 'de', target: 'ar', context_sentence: cleanContext || singleWord }),
               });
               if (!res.ok) throw new Error(`HTTP ${res.status}`);
               const d = await res.json();
@@ -7592,7 +8075,7 @@
               snap.trStatus = 'done';
               snap.trData = {
                 ...d,
-                translation_ar: d.context_meaning_ar || d.meaning_ar || '',
+                translation_ar: d.meaning_in_context || d.context_meaning_ar || d.meaning_ar || '',
                 provider: d.provider || 'groq',
                 cached: Boolean(d.cached),
               };
@@ -7607,9 +8090,10 @@
           return p;
         }
 
-        if (passageTranslationCache.has(clean)) {
+        const passageKey = makePassageLookupCacheKey(clean, cleanContext);
+        if (passageTranslationCache.has(passageKey)) {
           snap.trStatus = 'done';
-          snap.trData = passageTranslationCache.get(clean);
+          snap.trData = passageTranslationCache.get(passageKey);
           snap.trPromise = Promise.resolve(snap.trData);
           if (popoverState === snap) renderPopover();
           return snap.trPromise;
@@ -7624,7 +8108,7 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 text_de: clean.slice(0, 2000),
-                context_de: String(contextDe || '').slice(0, 800),
+                context_de: cleanContext.slice(0, 800),
               }),
             });
             if (!res.ok) {
@@ -7632,7 +8116,7 @@
               throw new Error(errData.detail || `HTTP ${res.status}`);
             }
             const data = await res.json();
-            passageTranslationCache.set(clean, data);
+            passageTranslationCache.set(passageKey, data);
             snap.trStatus = 'done';
             snap.trData = data;
           } catch (err) {
@@ -7653,6 +8137,7 @@
           : (wordInfo.rectsObj !== undefined
               ? wordInfo.rectsObj
               : computeWordRectsObj(wordInfo.wordRange, wordInfo.word, wordInfo.pageNum || currentPage, wordInfo.anchorRect, wordInfo.wordBoxRects));
+        const exactSelected = String(wordInfo.selectedText || wordInfo.word || '').trim();
         const snap = {
           mode: 'word',
           sourceType: wordInfo.sourceType || 'document',
@@ -7661,6 +8146,7 @@
           lesenDrawSegments: Array.isArray(wordInfo.lesenDrawSegments) ? wordInfo.lesenDrawSegments : [],
           justLesenHighlighted: false,
           word: wordInfo.word,
+          selectedText: exactSelected,
           text_de: wordInfo.word,
           context_de: wordInfo.contextSentence || wordInfo.word,
           pageNum: wordInfo.pageNum || currentPage,
@@ -7678,6 +8164,8 @@
           trError: '',
           ttsPlaying: false,
           clipBusy: false,
+          copyFeedback: false,
+          copyFeedbackTimer: null,
         };
         activeSelection = snap;
         popoverState = snap;
@@ -7721,6 +8209,7 @@
         const snap = {
           mode: 'highlight',
           hl,
+          selectedText: String((hl && hl.selected_text) || '').trim(),
           text_de: hl.selected_text,
           context_de: contextSentence,
           page_num: hl.page_num || currentPage,
@@ -7734,6 +8223,8 @@
           ttsPlaying: false,
           clipBusy: false,
           justHighlighted: false,
+          copyFeedback: false,
+          copyFeedbackTimer: null,
         };
         activeSelection = snap;
         popoverState = snap;
@@ -8069,7 +8560,11 @@
             isAdjustingPdfSelection = false;
           }
         }
-        const selectedText = sel ? sel.toString().replace(/\s+/g, ' ').trim() : '';
+        const rawSelText = sel ? sel.toString() : '';
+        const selectedText = rawSelText.replace(/\s+/g, ' ').trim();
+        const lookupSelectedText = (typeof dehyphenateGermanText === 'function'
+          ? dehyphenateGermanText(rawSelText)
+          : rawSelText).replace(/\s+/g, ' ').trim() || selectedText;
 
         if (sel && !sel.isCollapsed && selectedText.length > 0 && activeRoot.contains(sel.anchorNode)) {
           if (isPdfCanvasLayer && (!anchorLayerEl || !isValidPdfSelectionNode(sel.anchorNode, anchorLayerEl))) {
@@ -8081,11 +8576,12 @@
           const anchorRect = range.getBoundingClientRect();
           let targetPageNum = currentPage;
           let rectsObj = [];
+          let slotCtxForSel = null;
 
           if (isPdfCanvasLayer) {
-            const slotCtx = getPdfSlotContextFromNode(sel.anchorNode);
-            targetPageNum = slotCtx ? slotCtx.pageNum : currentPage;
-            rectsObj = extractNormalizedPdfRectsFromRange(range, slotCtx);
+            slotCtxForSel = getPdfSlotContextFromNode(sel.anchorNode);
+            targetPageNum = slotCtxForSel ? slotCtxForSel.pageNum : currentPage;
+            rectsObj = extractNormalizedPdfRectsFromRange(range, slotCtxForSel);
           } else if (isPdfCleanModeActive()) {
             const startEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
             const cardEl = startEl && startEl.closest('.clean-page-card[data-page-num]');
@@ -8118,27 +8614,33 @@
             return;
           }
 
-          let contextDe = selectedText;
+          let contextDe = lookupSelectedText;
           if (isPdfCanvasLayer) {
-            const pText = getPagePlainText(targetPageNum);
-            contextDe = pText ? extractSentenceFromText(pText, selectedText.slice(0, 60)) : selectedText;
+            const textLayerRoot = (slotCtxForSel && slotCtxForSel.textLayerEl) || anchorLayerEl;
+            contextDe = (typeof extractRangeSentenceContext === 'function' && textLayerRoot)
+              ? extractRangeSentenceContext(textLayerRoot, range, lookupSelectedText, { isPdfTextLayer: true, fallbackPageNum: targetPageNum })
+              : extractSentenceFromText(getPagePlainText(targetPageNum) || lookupSelectedText, lookupSelectedText);
           } else {
             const blk = range.startContainer.nodeType === 3
               ? range.startContainer.parentElement.closest('[data-block-idx]')
               : range.startContainer.closest && range.startContainer.closest('[data-block-idx]');
-            contextDe = blk ? blk.textContent.trim() : selectedText;
+            const ctxRoot = blk || activeRoot;
+            contextDe = (typeof extractRangeSentenceContext === 'function' && ctxRoot)
+              ? extractRangeSentenceContext(ctxRoot, range, lookupSelectedText, { isPdfTextLayer: false, fallbackPageNum: targetPageNum })
+              : extractSentenceFromText((ctxRoot && ctxRoot.textContent) || lookupSelectedText, lookupSelectedText);
           }
 
-          const singleWord = isSingleGermanWord(selectedText);
+          const singleWord = isSingleGermanWord(lookupSelectedText);
           if (singleWord) {
-            const wordContext = (contextDe && contextDe !== selectedText)
+            const wordContext = (contextDe && contextDe !== lookupSelectedText)
               ? contextDe
               : extractSentenceFromText(
-                isPdfCanvasLayer ? (getPagePlainText(targetPageNum) || selectedText) : (contextDe || selectedText),
+                isPdfCanvasLayer ? (getPagePlainText(targetPageNum) || lookupSelectedText) : (contextDe || lookupSelectedText),
                 singleWord
               );
             openWordPopover({
               word: singleWord,
+              selectedText,
               pageNum: targetPageNum,
               wordRange: range.cloneRange(),
               anchorRect,
@@ -8151,7 +8653,7 @@
           const snap = {
             mode: 'passage',
             selectedText,
-            text_de: selectedText,
+            text_de: lookupSelectedText,
             context_de: contextDe,
             pageNum: targetPageNum,
             page_num: targetPageNum,
@@ -8167,12 +8669,14 @@
             trError: '',
             ttsPlaying: false,
             clipBusy: false,
+            copyFeedback: false,
+            copyFeedbackTimer: null,
           };
           activeSelection = snap;
           popoverState = snap;
           renderPopover();
           if (selectedText.length <= 350) {
-            fetchPassageTranslationForPopover(snap, selectedText, contextDe);
+            fetchPassageTranslationForPopover(snap, lookupSelectedText, contextDe);
           }
           return;
         }
@@ -9274,18 +9778,28 @@
       }
 
       async function copyTextToClipboardSafe(text) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(text);
-          return;
+        const val = String(text ?? '');
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(val);
+            return;
+          } catch (_) {}
         }
         const ta = document.createElement('textarea');
-        ta.value = text;
+        ta.value = val;
+        ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
         ta.style.opacity = '0';
         document.body.appendChild(ta);
+        ta.focus();
         ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
+        try {
+          document.execCommand('copy');
+        } finally {
+          document.body.removeChild(ta);
+        }
       }
 
       async function jumpToExamHighlight(hlKey, pageNum, analysisId = null) {
@@ -10217,11 +10731,12 @@
           const segments = (ctx && ctx.sectionEl)
             ? computeLesenDrawHighlightRects(range, ctx.sectionEl)
             : [];
-          const contextDe = extractLesenContextSentence(sel.anchorNode, selectedText.slice(0, 60));
+          const contextDe = extractLesenContextSentence(sel.anchorNode, selectedText, range);
           const singleWord = isSingleGermanWord(selectedText);
           if (singleWord) {
             openWordPopover({
               word: singleWord,
+              selectedText,
               wordRange: range.cloneRange(),
               anchorRect,
               contextSentence: contextDe,
@@ -10255,6 +10770,8 @@
             trError: '',
             ttsPlaying: false,
             clipBusy: false,
+            copyFeedback: false,
+            copyFeedbackTimer: null,
           };
           activeSelection = snap;
           popoverState = snap;
@@ -10294,10 +10811,13 @@
         return { sectionEl: secEl, sectionKey, analysisId };
       }
 
-      function extractLesenContextSentence(node, needle) {
+      function extractLesenContextSentence(node, needle, range = null) {
         const el = node && node.nodeType === 3 ? node.parentElement : node;
         if (!el || !el.closest) return needle;
         const blk = el.closest('.lk-quote-text, .lk-purple-pill, li, .lesen-strategy-inner > div, .lesen-qa-msg-body, .lesen-pinned-note-body, .lesen-q-card');
+        if (blk && range && typeof extractRangeSentenceContext === 'function') {
+          return extractRangeSentenceContext(blk, range, needle, { isPdfTextLayer: false });
+        }
         const txt = (blk && blk.textContent) || needle;
         return extractSentenceFromText(txt, needle);
       }
@@ -13357,6 +13877,8 @@
         const snap = activeSelection || popoverState;
         const inp = e.target.closest && e.target.closest('[data-pop-word-note-input]');
         if (inp) snap.noteDraft = inp.value;
+        const hlInp = e.target.closest && e.target.closest('[data-pop-note-input]');
+        if (hlInp) snap.hlNoteDraft = hlInp.value;
       });
 
       readerPopover.addEventListener('keydown', (e) => {
@@ -13627,6 +14149,24 @@
 
         if (e.target.closest('[data-pop-close]')) {
           closePopover();
+          return;
+        }
+        if (e.target.closest('[data-pop-copy]')) {
+          const copyVal = getPopoverSelectedText(snap);
+          if (!copyVal) return;
+          try {
+            await copyTextToClipboardSafe(copyVal);
+            if (snap.copyFeedbackTimer) clearTimeout(snap.copyFeedbackTimer);
+            snap.copyFeedback = true;
+            if (popoverState === snap) renderPopover();
+            snap.copyFeedbackTimer = setTimeout(() => {
+              snap.copyFeedback = false;
+              snap.copyFeedbackTimer = null;
+              if (popoverState === snap) renderPopover();
+            }, 1200);
+          } catch (err) {
+            showToast(`⚠️ تعذر النسخ: ${(err && err.message) || 'خطأ'}`, 2500);
+          }
           return;
         }
         if (e.target.closest('[data-pop-toggle-word-note]')) {

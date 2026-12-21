@@ -2683,8 +2683,8 @@ def test_reader_compact_popover_and_auto_yellow_clip_highlight(client):
 
     # 1. Verify compact popover CSS & single-row controls
     for tok in (
-        "width: 256px;",
-        "width: 290px;",
+        "width: 284px;",
+        "width: 316px;",
         "padding: 7px 9px;",
         "border-radius: 10px;",
         "gap: 5px;",
@@ -2696,6 +2696,8 @@ def test_reader_compact_popover_and_auto_yellow_clip_highlight(client):
         "width: 20px;",
         "height: 20px;",
         "pop-source-caption",
+        "btn-copy",
+        "data-pop-copy",
         "🎨 15",
         "📋 حافظة",
         "★ مميز",
@@ -3765,6 +3767,396 @@ console.log(JSON.stringify({{
     assert out["resolvedBottomText"] == "hinauf."
     assert out["resolvedBottomOffset"] == 7
     assert out["blockedJumpIsNull"] is True
+
+
+def test_reader_context_sentence_extraction_and_dehyphenation(client):
+    c, _ = client
+    html = c.get("/reader/").text
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert len(scripts) >= 1
+    main_script = scripts[-1]
+
+    ctx_slice = main_script[
+        main_script.index("const WORD_CHAR_RE =")
+        : main_script.index("function getEdgeTextNode(")
+    ]
+    dom_slice = main_script[
+        main_script.index("function extractDomTextAndRangeOffsets(")
+        : main_script.index("function getEdgeTextNode(")
+    ]
+    # Remove duplicate if ctx_slice already contains dom_slice
+    if "function extractDomTextAndRangeOffsets(" in ctx_slice:
+        dom_slice = ""
+
+    node_code = f"""
+{ctx_slice}
+{dom_slice}
+
+// 1. Dehyphenation: Gesundheits-\\nfragen -> Gesundheitsfragen, suspended hyphen preserved
+const dehyph1 = dehyphenateGermanText('Viele Patienten haben Gesundheits-\\nfragen im Alltag.');
+const dehyph2 = dehyphenateGermanText('Es gibt viele Gesundheits-\\nund Sozialfragen.');
+
+// 2. Sentence extraction with German abbreviations & ordinal dates intact
+const multiSent = 'Am 12. Mai sprach Dr. Müller z. B. über Sport. Das Interesse richtet sich auf Krankheiten. Viele zweifeln daran, dass diese Portale stimmen.';
+const sRichtet = extractSentenceFromText(multiSent, 'richtet');
+const sDr = extractSentenceFromText(multiSent, 'Müller');
+
+// 3. Missing punctuation fallback (~250 chars before & after)
+const leftWords = Array.from({{ length: 65 }}, (_, i) => `WortL${{i}}`).join(' ');
+const rightWords = Array.from({{ length: 65 }}, (_, i) => `WortR${{i}}`).join(' ');
+const noPunct = `${{leftWords}} Zielwort ${{rightWords}}`;
+const sNoPunct = extractSentenceFromText(noPunct, 'Zielwort');
+const targetPos = sNoPunct.indexOf('Zielwort');
+
+// 4. DOM .textLayer extraction: repeated word ('an') picks EXACT clicked occurrence + joins hyphenated line-break
+function makeTextLayerSpan(txt, rect) {{
+  const tn = {{ nodeType: 3, nodeValue: txt }};
+  const el = {{
+    nodeType: 1,
+    tagName: 'SPAN',
+    classList: {{ contains: () => false }},
+    dataset: {{}},
+    childNodes: [tn],
+    getAttribute: () => null,
+    getBoundingClientRect: () => rect,
+  }};
+  tn.parentElement = el;
+  return {{ el, tn }};
+}}
+
+const s1 = makeTextLayerSpan('Die Zahl steigt an.', {{ left: 10, top: 10, right: 140, bottom: 26, width: 130, height: 16 }});
+const s2 = makeTextLayerSpan('Viele Nutzer klicken', {{ left: 10, top: 40, right: 150, bottom: 56, width: 140, height: 16 }});
+const s3a = makeTextLayerSpan('Gesund', {{ left: 156, top: 40, right: 205, bottom: 56, width: 49, height: 16 }});
+const s3b = makeTextLayerSpan('heits-', {{ left: 205, top: 40, right: 245, bottom: 56, width: 40, height: 16 }});
+const s4 = makeTextLayerSpan('portale', {{ left: 10, top: 62, right: 65, bottom: 78, width: 55, height: 16 }});
+const s5 = makeTextLayerSpan('an.', {{ left: 71, top: 62, right: 92, bottom: 78, width: 21, height: 16 }});
+const eoc = {{ nodeType: 1, tagName: 'DIV', classList: {{ contains: (c) => c === 'endOfContent' }}, childNodes: [] }};
+
+const textLayerEl = {{
+  nodeType: 1,
+  tagName: 'DIV',
+  classList: {{ contains: () => false }},
+  childNodes: [s1.el, s2.el, s3a.el, s3b.el, s4.el, s5.el, eoc],
+  getAttribute: () => null,
+}};
+
+const clickedAnRange = {{
+  startContainer: s5.tn,
+  startOffset: 0,
+  endContainer: s5.tn,
+  endOffset: 2,
+}};
+const exactCtxForSecondAn = extractRangeSentenceContext(textLayerEl, clickedAnRange, 'an', {{ isPdfTextLayer: true }});
+
+const clickedFirstAnRange = {{
+  startContainer: s1.tn,
+  startOffset: 16,
+  endContainer: s1.tn,
+  endOffset: 18,
+}};
+const exactCtxForFirstAn = extractRangeSentenceContext(textLayerEl, clickedFirstAnRange, 'an', {{ isPdfTextLayer: true }});
+
+console.log(JSON.stringify({{
+  dehyph1,
+  dehyph2,
+  sRichtet,
+  sDr,
+  sNoPunctLen: sNoPunct.length,
+  beforeTargetLen: targetPos,
+  afterTargetLen: sNoPunct.length - (targetPos + 'Zielwort'.length),
+  exactCtxForSecondAn,
+  exactCtxForFirstAn,
+}}));
+"""
+    run = subprocess.run(["node", "-"], input=node_code, text=True, capture_output=True)
+    assert run.returncode == 0, f"Context extraction Node test error:\n{run.stderr}"
+    out = json.loads(run.stdout)
+
+    assert out["dehyph1"] == "Viele Patienten haben Gesundheitsfragen im Alltag."
+    assert out["dehyph2"] == "Es gibt viele Gesundheits- und Sozialfragen."
+    assert out["sRichtet"] == "Das Interesse richtet sich auf Krankheiten."
+    assert out["sDr"] == "Am 12. Mai sprach Dr. Müller z. B. über Sport."
+    assert 180 <= out["beforeTargetLen"] <= 260
+    assert 180 <= out["afterTargetLen"] <= 260
+    assert out["exactCtxForSecondAn"] == "Viele Nutzer klicken Gesundheitsportale an."
+    assert out["exactCtxForFirstAn"] == "Die Zahl steigt an."
+
+
+def test_reader_popup_display_lemma_copy_button_and_context_cache(client):
+    c, _ = client
+    html = c.get("/reader/").text
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    main_script = scripts[-1]
+
+    pop_slice = main_script[
+        main_script.index("function closePopover(")
+        : main_script.index("function hitTestPdfHighlight(")
+    ]
+    copy_slice = main_script[
+        main_script.index("async function copyTextToClipboardSafe(")
+        : main_script.index("async function jumpToExamHighlight(")
+    ]
+    click_slice = main_script[
+        main_script.index("readerPopover.addEventListener('click',")
+        : main_script.index("// Dismiss Popover on outside click")
+    ]
+
+    node_code = f"""
+const assert = require('assert');
+function dehyphenateGermanText(s) {{ return String(s || '').replace(/([A-Za-zÄÖÜäöüß]{{2,}})-[ \\t]*\\r?\\n[ \\t]*([a-zäöüß]+)/g, '$1$2'); }}
+function isSingleGermanWord(s) {{ const c = String(s || '').trim(); return c && !/\\s/.test(c) ? c : ''; }}
+const savedClipsStatusMap = new Map();
+const wordTranslationCache = new Map();
+const passageTranslationCache = new Map();
+const READER_COLORS = [{{ key: 'yellow', hex: '#fde047', label: 'أصفر' }}];
+function getColorEntry() {{ return READER_COLORS[0]; }}
+function escHtml(v) {{ return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }}
+function computeWordRectsObj() {{ return []; }}
+function speakGermanText() {{}}
+function stopAllAudio() {{}}
+function showToast() {{}}
+function isPdfCleanModeActive() {{ return false; }}
+let currentDoc = {{ id: 1, file_type: 'pdf' }};
+let currentPage = 1;
+let portalZoomScale = 1.0;
+let autoTtsEnabled = false;
+let popoverState = null;
+let activeSelection = null;
+const window = {{ innerWidth: 1280, innerHeight: 800 }};
+function positionPopover() {{}}
+
+const classSet = new Set(['hidden']);
+const listeners = {{}};
+const readerPopover = {{
+  innerHTML: '',
+  style: {{}},
+  classList: {{
+    add: (x) => classSet.add(x),
+    remove: (x) => classSet.delete(x),
+    toggle: (x, f) => (f ? classSet.add(x) : classSet.delete(x)),
+    contains: (x) => classSet.has(x),
+  }},
+  addEventListener: (ev, fn) => {{ listeners[ev] = fn; }},
+  querySelector: () => null,
+}};
+
+let clipboardCalls = [];
+let execCopyCalls = [];
+let useClipboardReject = false;
+const navigator = {{
+  clipboard: {{
+    writeText: async (txt) => {{
+      if (useClipboardReject) throw new Error('denied');
+      clipboardCalls.push(txt);
+    }},
+  }},
+}};
+const document = {{
+  createElement: () => ({{
+    value: '',
+    style: {{}},
+    setAttribute: () => {{}},
+    focus: () => {{}},
+    select: () => {{}},
+  }}),
+  body: {{
+    appendChild: (el) => {{ document._lastTa = el; }},
+    removeChild: () => {{}},
+  }},
+  execCommand: (cmd) => {{
+    if (cmd === 'copy' && document._lastTa) execCopyCalls.push(document._lastTa.value);
+    return true;
+  }},
+}};
+
+const fetchCalls = [];
+async function fetch(url, opts) {{
+  fetchCalls.push({{ url, body: JSON.parse(opts.body) }});
+  return {{
+    ok: true,
+    status: 200,
+    json: async () => ({{
+      display_lemma: 'sich richten auf + A',
+      lemma: 'sich richten auf + A',
+      meaning_in_context: 'يتركز على',
+      context_meaning_ar: 'يتركز على',
+      other_meanings: ['يوجه نحو', 'يضبط'],
+      other_meanings_ar: 'يوجه نحو • يضبط',
+      provider: 'groq',
+      cached: false,
+    }}),
+  }};
+}}
+
+{pop_slice}
+{copy_slice}
+async function applyPopoverHighlight() {{ return {{}}; }}
+{click_slice}
+
+(async () => {{
+  // 1. Context-aware frontend cache key differentiates same prefix > 120 chars with different endings
+  const longPrefix = 'In einem ausführlichen Bericht über moderne medizinische Informationsportale und digitale Beratung für Patienten im Alltag ';
+  const k1 = makeWordLookupCacheKey('klicken', longPrefix + 'klicken sie Gesundheitsportale an.');
+  const k2 = makeWordLookupCacheKey('klicken', longPrefix + 'klicken sie das Video weg.');
+  assert.notStrictEqual(k1, k2);
+
+  // 2. Open word popover -> renders display_lemma pill, meaning_in_context, other_meanings, and compact Copy button
+  openWordPopover({{
+    word: 'richtet',
+    selectedText: 'richtet',
+    pageNum: 1,
+    anchorRect: {{ left: 50, right: 100, top: 100, bottom: 120, width: 50, height: 20 }},
+    contextSentence: 'Das Interesse richtet sich auf Krankheiten.',
+    rectsObj: [],
+  }});
+  await popoverState.trPromise;
+
+  assert(readerPopover.innerHTML.includes('pop-lemma-pill'));
+  assert(readerPopover.innerHTML.includes('sich richten auf + A'));
+  assert(readerPopover.innerHTML.includes('يتركز على'));
+  assert(readerPopover.innerHTML.includes('يوجه نحو • يضبط'));
+  assert(readerPopover.innerHTML.includes('data-pop-copy="1"'));
+  assert(!classSet.has('hidden'));
+
+  // 3. Click Copy on word mode -> copies exact selectedText ('richtet'), NOT display_lemma, keeps popup open!
+  await listeners.click({{
+    stopPropagation: () => {{}},
+    target: {{ closest: (sel) => (sel === '[data-pop-copy]' ? {{}} : null) }},
+  }});
+  assert.deepStrictEqual(clipboardCalls, ['richtet']);
+  assert(!classSet.has('hidden'), 'Popup must stay open after Copy');
+  assert(readerPopover.innerHTML.includes('تم النسخ'));
+  assert(readerPopover.innerHTML.includes('is-copied'));
+
+  // Wait ~1.3s for Copy feedback to reset cleanly
+  await new Promise((r) => setTimeout(r, 1300));
+  assert(!readerPopover.innerHTML.includes('تم النسخ'));
+
+  // 4. Multi-word passage Copy with fallback execCommand when navigator.clipboard rejects
+  useClipboardReject = true;
+  const passageSnap = {{
+    mode: 'passage',
+    sourceType: 'document',
+    selectedText: 'klicken Gesundheitsportale an',
+    text_de: 'klicken Gesundheitsportale an',
+    anchorRect: {{ left: 50, right: 200, top: 100, bottom: 120, width: 150, height: 20 }},
+    trStatus: 'done',
+    trData: {{ translation_ar: 'ينقرون على البوابات الصحية', provider: 'groq', cached: false }},
+  }};
+  activeSelection = passageSnap;
+  popoverState = passageSnap;
+  renderPopover();
+  assert(readerPopover.innerHTML.includes('data-pop-copy="1"'));
+
+  await listeners.click({{
+    stopPropagation: () => {{}},
+    target: {{ closest: (sel) => (sel === '[data-pop-copy]' ? {{}} : null) }},
+  }});
+  assert.deepStrictEqual(execCopyCalls, ['klicken Gesundheitsportale an']);
+  assert(!classSet.has('hidden'));
+  closePopover();
+
+  console.log('POPUP_COPY_AND_LEMMA_OK');
+}})().catch((e) => {{
+  console.error(e);
+  process.exit(1);
+}});
+"""
+    run = subprocess.run(["node", "-"], input=node_code, text=True, capture_output=True)
+    assert run.returncode == 0, f"Popup Node test error:\n{run.stderr}"
+    assert "POPUP_COPY_AND_LEMMA_OK" in run.stdout
+
+
+def test_groq_context_verb_frames_and_safe_cache_api(client, monkeypatch):
+    from unittest.mock import AsyncMock
+    from app.db import context_translation_cache_key, get_db
+    from app.services import fast_media as fm
+
+    c, _ = client
+    with get_db() as conn:
+        conn.execute("DELETE FROM context_word_translations")
+
+    sent_a = "Das Interesse richtet sich auf Krankheiten."
+    sent_b = "Er richtet das neue Zimmer gemütlich ein."
+    sent_c = "Viele Nutzer klicken Gesundheits-\nportale an."
+
+    async def fake_groq(word: str, context_sentence: str):
+        norm_ctx = fm._clean_text(fm._dehyphenate_german_text(context_sentence))
+        if word == "richtet" and "auf Krankheiten" in norm_ctx:
+            return {
+                "display_lemma": "sich richten auf + A",
+                "lemma": "sich richten auf + A",
+                "meaning_in_context": "يتركز على",
+                "context_meaning_ar": "يتركز على",
+                "other_meanings": ["يوجه نحو", "يضبط"],
+                "other_meanings_ar": "يوجه نحو • يضبط",
+            }
+        if word == "richtet" and "ein." in norm_ctx:
+            return {
+                "display_lemma": "ein|richten",
+                "lemma": "ein|richten",
+                "meaning_in_context": "يُجهز / يؤثث",
+                "context_meaning_ar": "يُجهز / يؤثث",
+                "other_meanings": ["يؤسس"],
+                "other_meanings_ar": "يؤسس",
+            }
+        if word in ("klicken", "an") and "Gesundheitsportale" in norm_ctx:
+            return {
+                "display_lemma": "an|klicken",
+                "lemma": "an|klicken",
+                "meaning_in_context": "ينقر على",
+                "context_meaning_ar": "ينقر على",
+                "other_meanings": ["يضغط"],
+                "other_meanings_ar": "يضغط",
+            }
+        return None
+
+    groq_mock = AsyncMock(side_effect=fake_groq)
+    monkeypatch.setattr(fm, "_call_groq_context_meaning", groq_mock)
+
+    try:
+        # 1. Reflexive + prepositional frame
+        r1 = c.post("/api/translate/quick", json={"text": "richtet", "context_sentence": sent_a})
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["display_lemma"] == "sich richten auf + A"
+        assert d1["lemma"] == "sich richten auf + A"
+        assert d1["meaning_in_context"] == "يتركز على"
+        assert d1["other_meanings"] == ["يوجه نحو", "يضبط"]
+        assert d1["cached"] is False
+
+        # 2. Same word 'richtet' in different sentence MUST NOT collide in SQLite cache!
+        r2 = c.post("/api/translate/quick", json={"text": "richtet", "context_sentence": sent_b})
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["display_lemma"] == "ein|richten"
+        assert d2["meaning_in_context"] == "يُجهز / يؤثث"
+        assert d2["cached"] is False
+        assert groq_mock.await_count == 2
+
+        # 3. Repeat sent_a -> hits SQLite cache with 0 extra Groq calls
+        r1_hit = c.post("/api/translate/quick", json={"text": "richtet", "context_sentence": sent_a})
+        assert r1_hit.status_code == 200
+        d1_hit = r1_hit.json()
+        assert d1_hit["cached"] is True
+        assert d1_hit["display_lemma"] == "sich richten auf + A"
+        assert d1_hit["other_meanings"] == ["يوجه نحو", "يضبط"]
+        assert groq_mock.await_count == 2
+
+        # 4. Dehyphenated context + separable prefix click
+        r3 = c.post("/api/translate/quick", json={"text": "an", "context_sentence": sent_c})
+        assert r3.status_code == 200
+        d3 = r3.json()
+        assert d3["display_lemma"] == "an|klicken"
+        assert d3["meaning_in_context"] == "ينقر على"
+
+        ck1, _, _ = context_translation_cache_key("richtet", sent_a)
+        ck2, _, _ = context_translation_cache_key("richtet", sent_b)
+        assert ck1 != ck2
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM context_word_translations")
+
 
 
 
