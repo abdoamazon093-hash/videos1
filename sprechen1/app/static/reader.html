@@ -902,10 +902,12 @@
     .pdfViewer .page {
       margin: 0 auto 16px;
       box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16);
-      border: 1px solid #cbd5e1;
+      border: none;
+      outline: 1px solid #cbd5e1;
+      padding: 0;
       background: #ffffff;
       position: relative;
-      box-sizing: content-box;
+      box-sizing: border-box;
       direction: ltr !important;
       unicode-bidi: isolate;
       text-align: left;
@@ -964,6 +966,8 @@
 
     .pdfViewer .page canvas {
       display: block;
+      width: 100%;
+      height: 100%;
     }
 
     .pdfViewer .page .highlight-layer {
@@ -983,6 +987,12 @@
     .pdfViewer .page .textLayer {
       position: absolute;
       inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      margin: 0;
+      border: 0;
+      box-sizing: border-box;
       z-index: 3 !important;
       direction: ltr !important;
       unicode-bidi: isolate;
@@ -2884,14 +2894,34 @@
     .ocr-space-span {
       position: absolute;
       display: inline-block;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border: 0;
       color: transparent;
       background: transparent;
       line-height: 1;
-      white-space: pre;
+      white-space: nowrap;
+      transform-origin: left top;
       user-select: text;
       -webkit-user-select: text;
       cursor: text;
       font-family: 'Inter', Arial, sans-serif;
+    }
+    .pdfViewer .page .textLayer .ocr-word-span,
+    .pdfViewer .page .textLayer .ocr-space-span {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      line-height: 1;
+      white-space: nowrap;
+      transform-origin: left top;
+      --scale-x: 1;
+      --rotate: 0deg;
+    }
+    .pdfViewer .page .textLayer .ocr-space-span {
+      white-space: pre;
     }
 
     /* Mode 2: Clean Digital Reading View (Continuous Virtualized Cards) */
@@ -3811,6 +3841,7 @@
       let isAdjustingPdfSelection = false;
       let lastPdfMouseDownDetail = 1;
       let lastValidPdfSelection = null;
+      let lastPdfPointerPos = null;
 
       let readerViewMode = 'original';
       try {
@@ -4929,6 +4960,122 @@
         return (meta && meta.plainText) ? meta.plainText : '';
       }
 
+      let _ocrMeasureCtx = null;
+      function measureOcrTextWidthPx(text, fontPx, fontFamily = "'Inter', Arial, sans-serif") {
+        if (!_ocrMeasureCtx) {
+          const cv = document.createElement('canvas');
+          _ocrMeasureCtx = cv.getContext ? cv.getContext('2d') : null;
+        }
+        if (!_ocrMeasureCtx) return 0;
+        _ocrMeasureCtx.font = `${fontPx}px ${fontFamily}`;
+        return _ocrMeasureCtx.measureText(String(text || '')).width || 0;
+      }
+
+      function sortOcrWordsForOverlay(words) {
+        const list = Array.isArray(words) ? words.filter((w) => w && w.text) : [];
+        if (list.length <= 1) return list;
+        const byBlock = new Map();
+        for (const w of list) {
+          const blk = Number(w.block ?? 1);
+          if (!byBlock.has(blk)) byBlock.set(blk, []);
+          byBlock.get(blk).push(w);
+        }
+        const ordered = [];
+        const sortedBlocks = Array.from(byBlock.keys()).sort((a, b) => a - b);
+        for (const blk of sortedBlocks) {
+          const bw = byBlock.get(blk);
+          bw.sort((a, b) => {
+            const ay = Number(a.y || 0) + Number(a.h || 0) * 0.5;
+            const by = Number(b.y || 0) + Number(b.h || 0) * 0.5;
+            return (ay - by) || (Number(a.x || 0) - Number(b.x || 0)) || (Number(a.i || 0) - Number(b.i || 0));
+          });
+          const lines = [];
+          for (const w of bw) {
+            const wy = Number(w.y || 0);
+            const wh = Math.max(0.004, Number(w.h || 0.015));
+            const wcy = wy + wh * 0.5;
+            let matched = null;
+            for (let li = lines.length - 1; li >= 0 && li >= lines.length - 4; li--) {
+              const ln = lines[li];
+              const vOv = Math.min(ln.maxY, wy + wh) - Math.max(ln.minY, wy);
+              const minH = Math.min(ln.maxY - ln.minY, wh);
+              const sameRow = (minH > 0 && (vOv / minH) > 0.35) || Math.abs(ln.cy - wcy) <= Math.max(ln.maxY - ln.minY, wh) * 0.48;
+              if (sameRow) {
+                matched = ln;
+                break;
+              }
+            }
+            if (matched) {
+              matched.words.push(w);
+              matched.minY = Math.min(matched.minY, wy);
+              matched.maxY = Math.max(matched.maxY, wy + wh);
+              matched.cy = (matched.minY + matched.maxY) * 0.5;
+            } else {
+              lines.push({ minY: wy, maxY: wy + wh, cy: wcy, words: [w] });
+            }
+          }
+          lines.sort((a, b) => a.cy - b.cy);
+          for (const ln of lines) {
+            ln.words.sort((a, b) => (Number(a.x || 0) - Number(b.x || 0)) || (Number(a.i || 0) - Number(b.i || 0)));
+            for (const w of ln.words) ordered.push(w);
+          }
+        }
+        return ordered;
+      }
+
+      function rescaleOcrTextOverlay(slot, overrideW = 0, overrideH = 0) {
+        if (!slot || !slot.textLayerEl) return;
+        const textLayer = slot.textLayerEl;
+        const spans = textLayer.querySelectorAll('.ocr-word-span, .ocr-space-span');
+        if (!spans || spans.length === 0) return;
+
+        const layerRect = textLayer.getBoundingClientRect();
+        const useDomMeasure = Boolean(layerRect && layerRect.width > 10 && layerRect.height > 10);
+        const refW = overrideW > 1
+          ? overrideW
+          : (textLayer.clientWidth > 1 ? textLayer.clientWidth : (slot.viewport ? slot.viewport.width : 595));
+        const refH = overrideH > 1
+          ? overrideH
+          : (textLayer.clientHeight > 1 ? textLayer.clientHeight : (slot.viewport ? slot.viewport.height : 842));
+
+        const records = [];
+        for (const span of spans) {
+          const nw = parseFloat(span.dataset.normW || '0');
+          const nh = parseFloat(span.dataset.normH || '0');
+          if (!(nw > 0 && nh > 0)) continue;
+          const fontPx = Math.max(4, Number((nh * refH * 0.90).toFixed(2)));
+          span.style.fontSize = `${fontPx}px`;
+          span.style.transformOrigin = 'left top';
+          span.style.transform = 'none';
+          records.push({ span, nw, nh, fontPx });
+        }
+
+        const scales = [];
+        for (const rec of records) {
+          let actualW = 0;
+          let targetW = rec.nw * refW;
+          if (useDomMeasure) {
+            const sr = rec.span.getBoundingClientRect();
+            if (sr && sr.width > 0.25) {
+              actualW = sr.width;
+              targetW = rec.nw * layerRect.width;
+            }
+          }
+          if (!(actualW > 0.25)) {
+            actualW = measureOcrTextWidthPx(rec.span.textContent || ' ', rec.fontPx);
+            targetW = rec.nw * refW;
+          }
+          const sx = (actualW > 0.25 && targetW > 0.25)
+            ? Math.max(0.1, Math.min(20.0, targetW / actualW))
+            : 1;
+          scales.push(sx);
+        }
+
+        for (let i = 0; i < records.length; i++) {
+          records[i].span.style.transform = `scaleX(${scales[i].toFixed(5)})`;
+        }
+      }
+
       function renderOcrTextOverlay(ocrData, viewport, targetSlot = null) {
         const slot = targetSlot || pageSlotsMap.get(currentPage);
         if (!slot || !slot.textLayerEl || !viewport) return;
@@ -4942,49 +5089,76 @@
         const scaleStr = String(viewport.scale || 1);
         textLayer.style.setProperty('--scale-factor', scaleStr);
         textLayer.style.setProperty('--total-scale-factor', scaleStr);
-        textLayer.style.width = `${viewport.width}px`;
-        textLayer.style.height = `${viewport.height}px`;
+        textLayer.style.width = '100%';
+        textLayer.style.height = '100%';
 
-        const sorted = [...words].sort((a, b) =>
-          (a.block - b.block) || (a.par - b.par) || (a.line - b.line) || (a.x - b.x) || (a.i - b.i)
-        );
+        const sorted = sortOcrWordsForOverlay(words);
 
         const frag = document.createDocumentFragment();
-        const spanRecords = [];
+        const refW = textLayer.clientWidth > 1 ? textLayer.clientWidth : viewport.width;
+        const refH = textLayer.clientHeight > 1 ? textLayer.clientHeight : viewport.height;
+        const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+
         for (let idx = 0; idx < sorted.length; idx++) {
           const wObj = sorted[idx];
           if (!wObj || !wObj.text) continue;
-          const fontPx = Math.max(8, Math.round(Number(wObj.h || 0.018) * viewport.height * 0.88));
+          const nx = clamp01(wObj.x);
+          const ny = clamp01(wObj.y);
+          const nw = Math.max(0.001, Math.min(1 - nx, Number(wObj.w || 0.02)));
+          const nh = Math.max(0.001, Math.min(1 - ny, Number(wObj.h || 0.018)));
+          const fontPx = Math.max(4, Number((nh * refH * 0.90).toFixed(2)));
+
           const span = document.createElement('span');
           span.className = 'ocr-word-span';
           span.setAttribute('data-ocr-word-idx', String(wObj.i ?? idx));
+          span.dataset.normX = String(nx);
+          span.dataset.normY = String(ny);
+          span.dataset.normW = String(nw);
+          span.dataset.normH = String(nh);
           span.textContent = String(wObj.text);
-          span.style.left = `${(Number(wObj.x) * 100).toFixed(4)}%`;
-          span.style.top = `${(Number(wObj.y) * 100).toFixed(4)}%`;
-          span.style.height = `${(Number(wObj.h) * 100).toFixed(4)}%`;
+          span.style.left = `${(nx * 100).toFixed(4)}%`;
+          span.style.top = `${(ny * 100).toFixed(4)}%`;
+          span.style.height = `${(nh * 100).toFixed(4)}%`;
           span.style.fontSize = `${fontPx}px`;
           frag.appendChild(span);
-          spanRecords.push({ span, targetW: Number(wObj.w || 0.02) * viewport.width });
 
           const nextW = sorted[idx + 1];
           if (nextW) {
-            const sameLine = nextW.block === wObj.block && nextW.par === wObj.par && nextW.line === wObj.line;
+            const n2x = clamp01(nextW.x);
+            const n2y = clamp01(nextW.y);
+            const n2h = Math.max(0.001, Number(nextW.h || 0.018));
+            const vOv = Math.min(ny + nh, n2y + n2h) - Math.max(ny, n2y);
+            const minH = Math.min(nh, n2h);
+            const sameLineMeta = nextW.block === wObj.block && nextW.par === wObj.par && nextW.line === wObj.line;
+            const sameLineGeom = Number(nextW.block ?? 1) === Number(wObj.block ?? 1)
+              && n2x >= (nx + nw * 0.4)
+              && ((minH > 0 && (vOv / minH) > 0.35) || Math.abs((ny + nh * 0.5) - (n2y + n2h * 0.5)) <= Math.max(nh, n2h) * 0.48);
+            const sameLine = sameLineMeta || sameLineGeom;
             const spaceSpan = document.createElement('span');
             spaceSpan.className = 'ocr-space-span';
             spaceSpan.textContent = ' ';
             spaceSpan.style.fontSize = `${fontPx}px`;
             if (sameLine) {
-              const gapLeft = Number(wObj.x) + Number(wObj.w);
-              const gapW = Math.max(0.002, Number(nextW.x) - gapLeft);
+              const gapLeft = Math.min(1, nx + nw);
+              const gapW = Math.max(0.002, Math.min(1 - gapLeft, n2x - gapLeft));
+              spaceSpan.dataset.normX = String(gapLeft);
+              spaceSpan.dataset.normY = String(ny);
+              spaceSpan.dataset.normW = String(gapW);
+              spaceSpan.dataset.normH = String(nh);
               spaceSpan.style.left = `${(gapLeft * 100).toFixed(4)}%`;
-              spaceSpan.style.top = `${(Number(wObj.y) * 100).toFixed(4)}%`;
-              spaceSpan.style.width = `${(gapW * 100).toFixed(4)}%`;
-              spaceSpan.style.height = `${(Number(wObj.h) * 100).toFixed(4)}%`;
+              spaceSpan.style.top = `${(ny * 100).toFixed(4)}%`;
+              spaceSpan.style.height = `${(nh * 100).toFixed(4)}%`;
             } else {
-              spaceSpan.style.left = `${((Number(wObj.x) + Number(wObj.w)) * 100).toFixed(4)}%`;
-              spaceSpan.style.top = `${(Number(wObj.y) * 100).toFixed(4)}%`;
+              const edgeX = Math.min(0.998, nx + nw);
+              const edgeW = Math.max(0.001, 2 / Math.max(1, refW));
+              spaceSpan.dataset.normX = String(edgeX);
+              spaceSpan.dataset.normY = String(ny);
+              spaceSpan.dataset.normW = String(edgeW);
+              spaceSpan.dataset.normH = String(nh);
+              spaceSpan.style.left = `${(edgeX * 100).toFixed(4)}%`;
+              spaceSpan.style.top = `${(ny * 100).toFixed(4)}%`;
               spaceSpan.style.width = '2px';
-              spaceSpan.style.height = `${(Number(wObj.h) * 100).toFixed(4)}%`;
+              spaceSpan.style.height = `${(nh * 100).toFixed(4)}%`;
             }
             frag.appendChild(spaceSpan);
           }
@@ -4996,15 +5170,7 @@
         textLayer.appendChild(frag);
         slot.endOfContentEl = endOfContent;
 
-        // Align horizontal span scale to match exact scanned word width regardless of zoom
-        for (const rec of spanRecords) {
-          const actualW = rec.span.offsetWidth;
-          if (actualW > 1 && rec.targetW > 1) {
-            const sx = Math.max(0.25, Math.min(4.0, rec.targetW / actualW));
-            rec.span.style.transformOrigin = '0% 0%';
-            rec.span.style.transform = `scaleX(${sx.toFixed(4)})`;
-          }
-        }
+        rescaleOcrTextOverlay(slot, refW, refH);
 
         const activeParas = (Array.isArray(ocrData && ocrData.cleaned_paragraphs) && ocrData.cleaned_paragraphs.length > 0)
           ? ocrData.cleaned_paragraphs
@@ -5439,14 +5605,18 @@
           }
 
           const baseViewport = page.getViewport({ scale: 1.0 });
-          slot.aspectRatio = baseViewport.height / Math.max(1, baseViewport.width);
+          slot.baseWidth = baseViewport.width || 595;
+          slot.baseHeight = baseViewport.height || 842;
+          slot.aspectRatio = slot.baseHeight / Math.max(1, slot.baseWidth);
           const scale = currentZoom;
           const viewport = page.getViewport({ scale });
           const outputScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2.5);
           const scaleStr = String(viewport.scale);
+          const cssW = Number(viewport.width.toFixed(2));
+          const cssH = Number(viewport.height.toFixed(2));
 
-          slot.slotEl.style.width = `${Math.round(viewport.width)}px`;
-          slot.slotEl.style.height = `${Math.round(viewport.height)}px`;
+          slot.slotEl.style.width = `${cssW}px`;
+          slot.slotEl.style.height = `${cssH}px`;
           slot.slotEl.style.setProperty('--scale-factor', scaleStr);
           slot.slotEl.style.setProperty('--total-scale-factor', scaleStr);
           slot.slotEl.classList.toggle('warm-paper', warmPaperEnabled);
@@ -5455,8 +5625,8 @@
           const canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.floor(viewport.width * outputScale));
           canvas.height = Math.max(1, Math.floor(viewport.height * outputScale));
-          canvas.style.width = `${viewport.width}px`;
-          canvas.style.height = `${viewport.height}px`;
+          canvas.style.width = '100%';
+          canvas.style.height = '100%';
 
           const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
           ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -5509,8 +5679,10 @@
             slot.textLayerTask = null;
             if (myGen !== renderGeneration) return;
 
-            slot.textLayerEl.style.width = `${viewport.width}px`;
-            slot.textLayerEl.style.height = `${viewport.height}px`;
+            if (!viewport.rotation || viewport.rotation % 180 === 0) {
+              slot.textLayerEl.style.width = '100%';
+              slot.textLayerEl.style.height = '100%';
+            }
             const endOfContent = document.createElement('div');
             endOfContent.className = 'endOfContent';
             slot.textLayerEl.appendChild(endOfContent);
@@ -5522,8 +5694,10 @@
             } else {
               if (activeSelectionTextLayerEl === slot.textLayerEl) resetTextLayerSelectionTrap();
               slot.textLayerEl.innerHTML = '';
-              slot.textLayerEl.style.width = `${viewport.width}px`;
-              slot.textLayerEl.style.height = `${viewport.height}px`;
+              slot.textLayerEl.style.setProperty('--scale-factor', scaleStr);
+              slot.textLayerEl.style.setProperty('--total-scale-factor', scaleStr);
+              slot.textLayerEl.style.width = '100%';
+              slot.textLayerEl.style.height = '100%';
               const endOfContent = document.createElement('div');
               endOfContent.className = 'endOfContent';
               slot.textLayerEl.appendChild(endOfContent);
@@ -5643,8 +5817,9 @@
         currentZoom = scale;
         updateZoomUI();
 
-        const defW = Math.round(pdfDefaultBaseWidth * scale);
-        const defH = Math.round(pdfDefaultBaseHeight * scale);
+        const defW = Number((pdfDefaultBaseWidth * scale).toFixed(2));
+        const defH = Number((pdfDefaultBaseHeight * scale).toFixed(2));
+        const scaleStr = String(scale);
         const defaultAspect = pdfDefaultBaseHeight / Math.max(1, pdfDefaultBaseWidth);
 
         const frag = document.createDocumentFragment();
@@ -5655,6 +5830,8 @@
           slotEl.setAttribute('dir', 'ltr');
           slotEl.style.width = `${defW}px`;
           slotEl.style.height = `${defH}px`;
+          slotEl.style.setProperty('--scale-factor', scaleStr);
+          slotEl.style.setProperty('--total-scale-factor', scaleStr);
           slotEl.innerHTML = `
             <div class="pdf-page-slot-badge">صفحة ${p}</div>
             <div class="pdf-slot-placeholder-msg">صفحة ${p}</div>
@@ -5667,13 +5844,18 @@
             <div class="notes-layer${notesVisible ? '' : ' hidden'}"></div>
           `;
           frag.appendChild(slotEl);
+          const textLayerEl = slotEl.querySelector('.textLayer');
+          if (textLayerEl) {
+            textLayerEl.style.setProperty('--scale-factor', scaleStr);
+            textLayerEl.style.setProperty('--total-scale-factor', scaleStr);
+          }
           pageSlotsMap.set(p, {
             pageNum: p,
             slotEl,
             wrapperEl: slotEl.querySelector('.canvasWrapper'),
             hlLayerEl: slotEl.querySelector('.highlight-layer'),
             examHlLayerEl: slotEl.querySelector('.exam-highlight-layer'),
-            textLayerEl: slotEl.querySelector('.textLayer'),
+            textLayerEl,
             drawLayerEl: slotEl.querySelector('.draw-layer'),
             notesArrowsSvgEl: slotEl.querySelector('.notes-arrows-svg'),
             notesLayerEl: slotEl.querySelector('.notes-layer'),
@@ -5681,6 +5863,8 @@
             state: 'idle',
             renderTask: null,
             textLayerTask: null,
+            baseWidth: pdfDefaultBaseWidth,
+            baseHeight: pdfDefaultBaseHeight,
             aspectRatio: defaultAspect,
             renderedKey: '',
             viewport: null,
@@ -5733,20 +5917,32 @@
         }
         updateZoomUI();
 
+        const zoomStr = String(currentZoom);
         pageSlotsMap.forEach((slot) => {
-          const w = Math.round(pdfDefaultBaseWidth * currentZoom);
-          const h = Math.round(w * (slot.aspectRatio || (pdfDefaultBaseHeight / Math.max(1, pdfDefaultBaseWidth))));
+          const bw = slot.baseWidth || pdfDefaultBaseWidth;
+          const bh = slot.baseHeight || (bw * (slot.aspectRatio || (pdfDefaultBaseHeight / Math.max(1, pdfDefaultBaseWidth))));
+          const w = Number((bw * currentZoom).toFixed(2));
+          const h = Number((bh * currentZoom).toFixed(2));
           slot.slotEl.style.width = `${w}px`;
           slot.slotEl.style.height = `${h}px`;
+          slot.slotEl.style.setProperty('--scale-factor', zoomStr);
+          slot.slotEl.style.setProperty('--total-scale-factor', zoomStr);
           slot.renderedKey = '';
           const cv = slot.wrapperEl && slot.wrapperEl.querySelector('canvas');
           if (cv) {
-            cv.style.width = `${w}px`;
-            cv.style.height = `${h}px`;
+            cv.style.width = '100%';
+            cv.style.height = '100%';
           }
           if (slot.textLayerEl) {
-            slot.textLayerEl.style.width = `${w}px`;
-            slot.textLayerEl.style.height = `${h}px`;
+            slot.textLayerEl.style.setProperty('--scale-factor', zoomStr);
+            slot.textLayerEl.style.setProperty('--total-scale-factor', zoomStr);
+            if (!slot.viewport || !slot.viewport.rotation || slot.viewport.rotation % 180 === 0) {
+              slot.textLayerEl.style.width = '100%';
+              slot.textLayerEl.style.height = '100%';
+            }
+            if (slot.textLayerEl.querySelector('.ocr-word-span')) {
+              rescaleOcrTextOverlay(slot, w, h);
+            }
           }
         });
 
@@ -5966,6 +6162,19 @@
         return slot || null;
       }
 
+      function getPdfPageContentRect(slot) {
+        if (!slot) return null;
+        const refEl = slot.textLayerEl || slot.hlLayerEl || slot.wrapperEl || slot.slotEl;
+        if (!refEl || typeof refEl.getBoundingClientRect !== 'function') return null;
+        const r = refEl.getBoundingClientRect();
+        if (r && r.width > 0 && r.height > 0) return r;
+        if (slot.slotEl && typeof slot.slotEl.getBoundingClientRect === 'function') {
+          const sr = slot.slotEl.getBoundingClientRect();
+          if (sr && sr.width > 0 && sr.height > 0) return sr;
+        }
+        return null;
+      }
+
       function getPdfSlotFromPoint(clientX, clientY) {
         if (!pdfViewerRoot) return null;
         const el = document.elementFromPoint(clientX, clientY);
@@ -5973,8 +6182,8 @@
         if (fromEl) return fromEl;
         for (const slot of pageSlotsMap.values()) {
           if (!slot || !slot.slotEl || slot.state === 'idle') continue;
-          const r = slot.slotEl.getBoundingClientRect();
-          if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+          const r = getPdfPageContentRect(slot);
+          if (r && clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
             return slot;
           }
         }
@@ -6101,17 +6310,54 @@
       }
 
       function mergeLineRects(normRects) {
-        if (normRects.length <= 1) return normRects;
-        const sorted = [...normRects].sort((a, b) => (a.y - b.y) || (a.x - b.x));
+        if (!Array.isArray(normRects) || normRects.length <= 1) return normRects || [];
+        const valid = normRects
+          .filter((r) => r && typeof r.x === 'number' && typeof r.y === 'number' && r.w > 0 && r.h > 0)
+          .map((r) => ({ ...r }));
+        if (valid.length <= 1) {
+          return valid.map((r) => ({
+            x: Number(Math.max(0, Math.min(1, r.x)).toFixed(5)),
+            y: Number(Math.max(0, Math.min(1, r.y)).toFixed(5)),
+            w: Number(Math.max(0.002, Math.min(1, r.w)).toFixed(5)),
+            h: Number(Math.max(0.002, Math.min(1, r.h)).toFixed(5)),
+          }));
+        }
+
+        // Group rects into visual lines first (by vertical band/center) so tall vs short letters never reorder a line
+        valid.sort((a, b) => ((a.y + a.h * 0.5) - (b.y + b.h * 0.5)) || (a.x - b.x));
+        const lines = [];
+        for (const cur of valid) {
+          const curCy = cur.y + cur.h * 0.5;
+          let targetLine = null;
+          for (let li = lines.length - 1; li >= 0 && li >= lines.length - 4; li--) {
+            const ln = lines[li];
+            const lnH = ln.maxY - ln.minY;
+            const vOverlap = Math.min(ln.maxY, cur.y + cur.h) - Math.max(ln.minY, cur.y);
+            const minH = Math.min(lnH, cur.h);
+            const sameLine = (minH > 0 && (vOverlap / minH) > 0.35)
+              || Math.abs(ln.cy - curCy) <= Math.max(lnH, cur.h) * 0.45;
+            if (sameLine) {
+              targetLine = ln;
+              break;
+            }
+          }
+          if (targetLine) {
+            targetLine.rects.push(cur);
+            targetLine.minY = Math.min(targetLine.minY, cur.y);
+            targetLine.maxY = Math.max(targetLine.maxY, cur.y + cur.h);
+            targetLine.cy = (targetLine.minY + targetLine.maxY) * 0.5;
+          } else {
+            lines.push({ minY: cur.y, maxY: cur.y + cur.h, cy: curCy, rects: [cur] });
+          }
+        }
+
+        lines.sort((a, b) => a.cy - b.cy);
         const merged = [];
-        for (const cur of sorted) {
-          const prev = merged[merged.length - 1];
-          if (prev) {
-            const vOverlap = Math.min(prev.y + prev.h, cur.y + cur.h) - Math.max(prev.y, cur.y);
-            const minH = Math.min(prev.h, cur.h);
-            const sameLine = minH > 0 && (vOverlap / minH) > 0.55;
-            const closeHoriz = cur.x <= (prev.x + prev.w + 0.015);
-            if (sameLine && closeHoriz) {
+        for (const ln of lines) {
+          ln.rects.sort((a, b) => (a.x - b.x) || (a.y - b.y));
+          let prev = null;
+          for (const cur of ln.rects) {
+            if (prev && cur.x <= (prev.x + prev.w + 0.045)) {
               const nx = Math.min(prev.x, cur.x);
               const ny = Math.min(prev.y, cur.y);
               const nr = Math.max(prev.x + prev.w, cur.x + cur.w);
@@ -6120,11 +6366,13 @@
               prev.y = ny;
               prev.w = nr - nx;
               prev.h = nb - ny;
-              continue;
+            } else {
+              prev = { ...cur };
+              merged.push(prev);
             }
           }
-          merged.push({ ...cur });
         }
+
         return merged.map((r) => ({
           x: Number(Math.max(0, Math.min(1, r.x)).toFixed(5)),
           y: Number(Math.max(0, Math.min(1, r.y)).toFixed(5)),
@@ -6133,20 +6381,93 @@
         }));
       }
 
+      function getOcrSpanNormalizedBox(spanEl) {
+        if (!spanEl || !spanEl.dataset) return null;
+        const x = parseFloat(spanEl.dataset.normX);
+        const y = parseFloat(spanEl.dataset.normY);
+        const w = parseFloat(spanEl.dataset.normW);
+        const h = parseFloat(spanEl.dataset.normH);
+        if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+          return { x, y, w, h };
+        }
+        return null;
+      }
+
       function extractNormalizedPdfRectsFromRange(range, explicitSlot = null) {
         const slot = explicitSlot || getPdfSlotContextFromNode(range && range.startContainer) || pageSlotsMap.get(currentPage);
         if (!slot || !slot.slotEl) return [];
-        const boxRect = slot.slotEl.getBoundingClientRect();
+        const boxRect = getPdfPageContentRect(slot);
         if (!boxRect || boxRect.width <= 0 || boxRect.height <= 0) return [];
-        const rawRects = Array.from(range.getClientRects());
+
         const norm = [];
+        const ocrSpans = slot.textLayerEl && slot.textLayerEl.querySelectorAll
+          ? Array.from(slot.textLayerEl.querySelectorAll('.ocr-word-span'))
+          : [];
+
+        if (ocrSpans.length > 0 && typeof range.intersectsNode === 'function') {
+          const startSpan = range.startContainer && (range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer);
+          const endSpan = range.endContainer && (range.endContainer.nodeType === 3 ? range.endContainer.parentElement : range.endContainer);
+          for (const sp of ocrSpans) {
+            let hits = false;
+            try { hits = range.intersectsNode(sp); } catch (_) { hits = false; }
+            if (!hits) continue;
+            const nBox = getOcrSpanNormalizedBox(sp);
+            if (!nBox) continue;
+
+            const spText = sp.textContent || '';
+            const isStart = startSpan && (sp === startSpan || sp.contains(startSpan));
+            const isEnd = endSpan && (sp === endSpan || sp.contains(endSpan));
+
+            if (isStart || isEnd) {
+              const sOff = isStart ? Math.max(0, Math.min(spText.length, range.startOffset || 0)) : 0;
+              const eOff = isEnd ? Math.max(0, Math.min(spText.length, range.endOffset || spText.length)) : spText.length;
+              if (eOff <= sOff) continue;
+              const selectedSlice = spText.slice(sOff, eOff).trim();
+              const cleanFull = spText.replace(/^[\s.,;:!?¡¿"'«»„“‚‘()\[\]{}<>—–-]+|[\s.,;:!?¡¿"'«»„“‚‘()\[\]{}<>—–-]+$/g, '');
+              const cleanSel = selectedSlice.replace(/^[\s.,;:!?¡¿"'«»„“‚‘()\[\]{}<>—–-]+|[\s.,;:!?¡¿"'«»„“‚‘()\[\]{}<>—–-]+$/g, '');
+              if ((sOff === 0 && eOff >= spText.length) || (cleanFull && cleanSel === cleanFull)) {
+                norm.push(nBox);
+                continue;
+              }
+              const subRange = document.createRange();
+              const tn = sp.firstChild && sp.firstChild.nodeType === 3 ? sp.firstChild : sp;
+              subRange.setStart(tn, tn === sp ? 0 : sOff);
+              subRange.setEnd(tn, tn === sp ? sp.childNodes.length : eOff);
+              const subRects = Array.from(subRange.getClientRects ? subRange.getClientRects() : []);
+              let addedSub = false;
+              for (const cr of subRects) {
+                if (cr.width < 0.5 || cr.height < 0.5) continue;
+                const left = Math.max(boxRect.left, Math.min(boxRect.right, cr.left));
+                const right = Math.max(boxRect.left, Math.min(boxRect.right, cr.right));
+                const top = Math.max(boxRect.top, Math.min(boxRect.bottom, cr.top));
+                const bottom = Math.max(boxRect.top, Math.min(boxRect.bottom, cr.bottom));
+                if (right - left < 0.5 || bottom - top < 0.5) continue;
+                norm.push({
+                  x: (left - boxRect.left) / boxRect.width,
+                  y: nBox.y,
+                  w: Math.max(0.002, (right - left) / boxRect.width),
+                  h: nBox.h,
+                });
+                addedSub = true;
+              }
+              if (!addedSub) norm.push(nBox);
+            } else {
+              norm.push(nBox);
+            }
+          }
+          if (norm.length > 0) {
+            return mergeLineRects(norm);
+          }
+        }
+
+        const rawRects = Array.from(range.getClientRects ? range.getClientRects() : []);
         for (const cr of rawRects) {
-          if (cr.width < 2 || cr.height < 2) continue;
+          if (cr.width < 0.5 || cr.height < 0.5) continue;
           const left = Math.max(boxRect.left, Math.min(boxRect.right, cr.left));
           const right = Math.max(boxRect.left, Math.min(boxRect.right, cr.right));
           const top = Math.max(boxRect.top, Math.min(boxRect.bottom, cr.top));
           const bottom = Math.max(boxRect.top, Math.min(boxRect.bottom, cr.bottom));
-          if (right - left < 2 || bottom - top < 2) continue;
+          if (right - left < 0.5 || bottom - top < 0.5) continue;
           norm.push({
             x: (left - boxRect.left) / boxRect.width,
             y: (top - boxRect.top) / boxRect.height,
@@ -6592,6 +6913,20 @@
         return norm.slice(start, end).trim().slice(0, 300);
       }
 
+      function getEdgeTextNode(el, fromEnd = false) {
+        if (!el) return null;
+        if (el.nodeType === Node.TEXT_NODE) return el;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+        let found = null;
+        let n;
+        while ((n = walker.nextNode())) {
+          if (!n.nodeValue) continue;
+          if (!fromEnd) return n;
+          found = n;
+        }
+        return found;
+      }
+
       function detectClickedWordInfo(clientX, clientY, rootEl) {
         const caret = getCaretPoint(clientX, clientY);
         if (!caret || !caret.node || caret.node.nodeType !== Node.TEXT_NODE) return null;
@@ -6623,7 +6958,14 @@
         wordRange.setStart(caret.node, start);
         wordRange.setEnd(caret.node, end);
 
-        const wRect = wordRange.getBoundingClientRect();
+        const textLayerAncestor = caret.node.parentElement && caret.node.parentElement.closest('.textLayer');
+        const ocrSpanEl = (currentDoc && currentDoc.file_type === 'pdf' && textLayerAncestor && caret.node.parentElement.closest)
+          ? caret.node.parentElement.closest('.ocr-word-span')
+          : null;
+        const ocrNormBox = ocrSpanEl ? getOcrSpanNormalizedBox(ocrSpanEl) : null;
+        const wRect = (ocrSpanEl && ocrSpanEl.getBoundingClientRect)
+          ? ocrSpanEl.getBoundingClientRect()
+          : wordRange.getBoundingClientRect();
         if (!wRect || wRect.width <= 0 || wRect.height <= 0) return null;
         if (
           clientX < wRect.left - 14 ||
@@ -6639,23 +6981,30 @@
 
         // If PDF.js split one German word across touching spans, merge adjacent letter fragments
         let mergedWord = word;
-        const textLayerAncestor = caret.node.parentElement && caret.node.parentElement.closest('.textLayer');
+        let wordBoxRects = null;
+        let mergedAnyNeighbor = false;
         if (currentDoc && currentDoc.file_type === 'pdf' && textLayerAncestor) {
-          const curSpan = caret.node.parentElement;
+          const curSpan = ocrSpanEl || caret.node.parentElement;
+          const zoomScale = Math.max(1, Number(currentZoom || 1));
+          const maxGap = Math.max(4, 4 * zoomScale);
+          const maxOverlap = Math.max(5, 5 * zoomScale);
           let curRect = curSpan.getBoundingClientRect();
           if (start === 0) {
             let prevEl = curSpan.previousElementSibling;
             let guard = 0;
-            while (prevEl && guard++ < 3 && prevEl.tagName === 'SPAN') {
+            while (prevEl && guard++ < 12 && prevEl.tagName === 'SPAN') {
               const pTxt = prevEl.textContent || '';
               if (!pTxt || /\s$/.test(pTxt)) break;
               const pRect = prevEl.getBoundingClientRect();
               const sameLine = Math.abs(pRect.top - curRect.top) < Math.max(6, curRect.height * 0.65);
-              const touching = (curRect.left - pRect.right) >= -4 && (curRect.left - pRect.right) <= 3.5;
+              const touching = (curRect.left - pRect.right) >= -maxOverlap && (curRect.left - pRect.right) <= maxGap;
               const m = pTxt.match(/[\p{L}\p{M}-]+$/u);
-              if (sameLine && touching && m) {
+              const pNode = getEdgeTextNode(prevEl, true);
+              if (sameLine && touching && m && pNode) {
+                const pVal = pNode.nodeValue || pTxt;
                 mergedWord = m[0] + mergedWord;
-                wordRange.setStart(prevEl.firstChild || prevEl, Math.max(0, pTxt.length - m[0].length));
+                wordRange.setStart(pNode, Math.max(0, pVal.length - m[0].length));
+                mergedAnyNeighbor = true;
                 if (m[0].length < pTxt.length) break;
                 curRect = pRect;
                 prevEl = prevEl.previousElementSibling;
@@ -6666,16 +7015,18 @@
             let nextEl = curSpan.nextElementSibling;
             let rEdge = curSpan.getBoundingClientRect();
             let guard = 0;
-            while (nextEl && guard++ < 3 && nextEl.tagName === 'SPAN') {
+            while (nextEl && guard++ < 12 && nextEl.tagName === 'SPAN') {
               const nTxt = nextEl.textContent || '';
               if (!nTxt || /^\s/.test(nTxt)) break;
               const nRect = nextEl.getBoundingClientRect();
               const sameLine = Math.abs(nRect.top - rEdge.top) < Math.max(6, rEdge.height * 0.65);
-              const touching = (nRect.left - rEdge.right) >= -4 && (nRect.left - rEdge.right) <= 3.5;
+              const touching = (nRect.left - rEdge.right) >= -maxOverlap && (nRect.left - rEdge.right) <= maxGap;
               const m = nTxt.match(/^[\p{L}\p{M}-]+/u);
-              if (sameLine && touching && m) {
+              const nNode = getEdgeTextNode(nextEl, false);
+              if (sameLine && touching && m && nNode) {
                 mergedWord = mergedWord + m[0];
-                wordRange.setEnd(nextEl.firstChild || nextEl, m[0].length);
+                wordRange.setEnd(nNode, Math.min((nNode.nodeValue || nTxt).length, m[0].length));
+                mergedAnyNeighbor = true;
                 if (m[0].length < nTxt.length) break;
                 rEdge = nRect;
                 nextEl = nextEl.nextElementSibling;
@@ -6683,6 +7034,9 @@
             }
           }
           mergedWord = mergedWord.replace(/^-+|-+$/g, '').trim() || word;
+          if (ocrSpanEl && ocrNormBox && !mergedAnyNeighbor && !/\s/.test((ocrSpanEl.textContent || '').trim())) {
+            wordBoxRects = [ocrNormBox];
+          }
         }
 
         const slotCtx = getPdfSlotContextFromNode(caret.node);
@@ -6705,11 +7059,16 @@
           contextSentence = extractSentenceFromText(pText || spanText, mergedWord);
         }
 
+        const finalRect = (ocrSpanEl && !mergedAnyNeighbor)
+          ? wRect
+          : (wordRange.getBoundingClientRect() || wRect);
+
         return {
           word: mergedWord,
           pageNum: inferredPage,
           wordRange,
-          anchorRect: wordRange.getBoundingClientRect() || wRect,
+          wordBoxRects,
+          anchorRect: finalRect,
           contextSentence,
         };
       }
@@ -6725,7 +7084,7 @@
         return cleaned && !/\s/.test(cleaned) ? cleaned : '';
       }
 
-      function computeWordRectsObj(wordRange, word, pageNum, anchorRect = null) {
+      function computeWordRectsObj(wordRange, word, pageNum, anchorRect = null, wordBoxRects = null) {
         if (!currentDoc) return [];
         const targetPg = pageNum || currentPage;
         if (isPdfCleanModeActive()) {
@@ -6739,17 +7098,25 @@
           return extractBlockAnchorFromRange(wordRange, word, cardBodyEl, 'clean_ocr', pg);
         }
         if (currentDoc.file_type === 'pdf') {
+          if (Array.isArray(wordBoxRects) && wordBoxRects.length > 0) {
+            return wordBoxRects.map((r) => ({
+              x: Number(Math.max(0, Math.min(1, r.x)).toFixed(5)),
+              y: Number(Math.max(0, Math.min(1, r.y)).toFixed(5)),
+              w: Number(Math.max(0.002, Math.min(1, r.w)).toFixed(5)),
+              h: Number(Math.max(0.002, Math.min(1, r.h)).toFixed(5)),
+            }));
+          }
           const slotCtx = (wordRange && getPdfSlotContextFromNode(wordRange.startContainer)) || pageSlotsMap.get(Number(targetPg));
           let rects = wordRange ? extractNormalizedPdfRectsFromRange(wordRange, slotCtx) : [];
           if ((!Array.isArray(rects) || rects.length === 0) && slotCtx && slotCtx.slotEl) {
-            const boxRect = slotCtx.slotEl.getBoundingClientRect();
+            const boxRect = getPdfPageContentRect(slotCtx);
             const fallbackRect = anchorRect || (wordRange && wordRange.getBoundingClientRect());
             if (boxRect && boxRect.width > 0 && boxRect.height > 0 && fallbackRect && fallbackRect.width > 0 && fallbackRect.height > 0) {
               const left = Math.max(boxRect.left, Math.min(boxRect.right, fallbackRect.left));
               const right = Math.max(boxRect.left, Math.min(boxRect.right, fallbackRect.right));
               const top = Math.max(boxRect.top, Math.min(boxRect.bottom, fallbackRect.top));
               const bottom = Math.max(boxRect.top, Math.min(boxRect.bottom, fallbackRect.bottom));
-              if (right - left >= 2 && bottom - top >= 2) {
+              if (right - left >= 0.5 && bottom - top >= 0.5) {
                 rects = [{
                   x: (left - boxRect.left) / boxRect.width,
                   y: (top - boxRect.top) / boxRect.height,
@@ -7285,7 +7652,7 @@
           ? []
           : (wordInfo.rectsObj !== undefined
               ? wordInfo.rectsObj
-              : computeWordRectsObj(wordInfo.wordRange, wordInfo.word, wordInfo.pageNum || currentPage, wordInfo.anchorRect));
+              : computeWordRectsObj(wordInfo.wordRange, wordInfo.word, wordInfo.pageNum || currentPage, wordInfo.anchorRect, wordInfo.wordBoxRects));
         const snap = {
           mode: 'word',
           sourceType: wordInfo.sourceType || 'document',
@@ -7325,7 +7692,7 @@
         if (!currentDoc || currentDoc.file_type !== 'pdf') return null;
         const slot = getPdfSlotFromPoint(clientX, clientY);
         if (!slot || !slot.slotEl) return null;
-        const boxRect = slot.slotEl.getBoundingClientRect();
+        const boxRect = getPdfPageContentRect(slot);
         if (!boxRect || boxRect.width <= 0 || boxRect.height <= 0) return null;
         const nx = (clientX - boxRect.left) / boxRect.width;
         const ny = (clientY - boxRect.top) / boxRect.height;
@@ -7414,11 +7781,52 @@
         return true;
       }
 
+      function resolveValidPdfFocusAtLayer(layerEl, focusNode, focusOffset, anchorNode, anchorOffset) {
+        if (!layerEl) return null;
+        const eocEl = activeSelectionEndOfContentEl || layerEl.querySelector('.endOfContent');
+        const ptrY = lastPdfPointerPos ? lastPdfPointerPos.y : null;
+
+        if (focusNode === layerEl) {
+          if (focusOffset <= 0) return null;
+          const idxLimit = Math.min(layerEl.childNodes.length, focusOffset);
+          const atLayerTail = focusOffset >= Math.max(1, layerEl.childNodes.length - 1);
+          for (let i = idxLimit - 1; i >= 0; i--) {
+            const ch = layerEl.childNodes[i];
+            if (!ch || ch === eocEl || (eocEl && eocEl.contains(ch))) continue;
+            if (ch.getAttribute && ch.getAttribute('aria-hidden') === 'true') continue;
+            const tn = getEdgeTextNode(ch, true);
+            if (!tn || !tn.nodeValue || !tn.nodeValue.trim()) continue;
+            if (ptrY != null && ch.getBoundingClientRect) {
+              const r = ch.getBoundingClientRect();
+              if (r && r.height > 0 && r.top > ptrY + 24) {
+                if (atLayerTail) return null;
+                continue;
+              }
+            }
+            const tLen = tn.nodeValue.length;
+            if (isDomPointBefore(anchorNode, anchorOffset, tn, tLen)) {
+              return { node: tn, offset: tLen };
+            }
+            return { node: tn, offset: 0 };
+          }
+          return null;
+        }
+
+        if (lastPdfPointerPos && typeof getCaretPoint === 'function') {
+          const caret = getCaretPoint(lastPdfPointerPos.x, lastPdfPointerPos.y);
+          if (caret && caret.node && isValidPdfSelectionNode(caret.node, layerEl)) {
+            return { node: caret.node, offset: caret.offset };
+          }
+        }
+        return null;
+      }
+
       function resetTextLayerSelectionTrap() {
         isSelectingPdfText = false;
         emptySpacePdfPointerDown = false;
         lastPdfMouseDownDetail = 1;
         lastValidPdfSelection = null;
+        lastPdfPointerPos = null;
         if (activeSelectionTextLayerEl) {
           activeSelectionTextLayerEl.classList.remove('selecting');
           if (activeSelectionEndOfContentEl) {
@@ -7462,6 +7870,7 @@
           emptySpacePdfPointerDown = true;
           isSelectingPdfText = false;
           lastValidPdfSelection = null;
+          lastPdfPointerPos = null;
           const sel = window.getSelection();
           if (sel && !sel.isCollapsed) {
             try { sel.removeAllRanges(); } catch (_) {}
@@ -7477,6 +7886,9 @@
         emptySpacePdfPointerDown = false;
         isSelectingPdfText = true;
         lastPdfMouseDownDetail = Math.max(1, Number(e.detail) || 1);
+        if (typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+          lastPdfPointerPos = { x: e.clientX, y: e.clientY };
+        }
         layerEl.classList.add('selecting');
         eoc.classList.add('active');
 
@@ -7545,23 +7957,40 @@
           return;
         }
 
-        const focusAtLayerEdge = focusNode === layerEl && (
-          focusOffset === 0 || focusOffset >= Math.max(1, layerEl.childNodes.length - 1)
-        );
-        const focusEscaped = !isValidPdfSelectionNode(focusNode, layerEl) && !(lastPdfMouseDownDetail >= 3 && focusNode === layerEl && !focusAtLayerEdge);
+        const focusAtLayerZero = focusNode === layerEl && focusOffset === 0;
+        const focusEscaped = !isValidPdfSelectionNode(focusNode, layerEl) && !(lastPdfMouseDownDetail >= 3 && focusNode === layerEl && !focusAtLayerZero);
 
-        if ((focusEscaped || focusAtLayerEdge) && lastValidPdfSelection) {
-          isAdjustingPdfSelection = true;
-          try {
-            sel.setBaseAndExtent(
-              lastValidPdfSelection.anchorNode,
-              lastValidPdfSelection.anchorOffset,
-              lastValidPdfSelection.focusNode,
-              lastValidPdfSelection.focusOffset
-            );
-          } catch (_) {}
-          isAdjustingPdfSelection = false;
-          return;
+        if (focusEscaped || focusAtLayerZero) {
+          const resolved = !focusAtLayerZero
+            ? resolveValidPdfFocusAtLayer(layerEl, focusNode, focusOffset, anchorNode, anchorOffset)
+            : null;
+          if (resolved && isValidPdfSelectionNode(resolved.node, layerEl)) {
+            lastValidPdfSelection = {
+              anchorNode,
+              anchorOffset,
+              focusNode: resolved.node,
+              focusOffset: resolved.offset,
+            };
+            isAdjustingPdfSelection = true;
+            try {
+              sel.setBaseAndExtent(anchorNode, anchorOffset, resolved.node, resolved.offset);
+            } catch (_) {}
+            isAdjustingPdfSelection = false;
+            return;
+          }
+          if (lastValidPdfSelection) {
+            isAdjustingPdfSelection = true;
+            try {
+              sel.setBaseAndExtent(
+                lastValidPdfSelection.anchorNode,
+                lastValidPdfSelection.anchorOffset,
+                lastValidPdfSelection.focusNode,
+                lastValidPdfSelection.focusOffset
+              );
+            } catch (_) {}
+            isAdjustingPdfSelection = false;
+            return;
+          }
         }
 
         if (isValidPdfSelectionNode(focusNode, layerEl)) {
@@ -7594,6 +8023,9 @@
         const activeRoot = getActiveTextRoot();
         if (!activeRoot) return;
         const isPdfCanvasLayer = currentDoc.file_type === 'pdf' && !isPdfCleanModeActive();
+        if (e && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+          lastPdfPointerPos = { x: e.clientX, y: e.clientY };
+        }
 
         const sel = window.getSelection();
         const anchorLayerEl = isPdfCanvasLayer && sel && sel.anchorNode
@@ -7607,19 +8039,35 @@
           anchorLayerEl &&
           anchorLayerEl.contains(sel.anchorNode) &&
           isValidPdfSelectionNode(sel.anchorNode, anchorLayerEl) &&
-          !isValidPdfSelectionNode(sel.focusNode, anchorLayerEl) &&
-          lastValidPdfSelection
+          !isValidPdfSelectionNode(sel.focusNode, anchorLayerEl)
         ) {
-          isAdjustingPdfSelection = true;
-          try {
-            sel.setBaseAndExtent(
-              lastValidPdfSelection.anchorNode,
-              lastValidPdfSelection.anchorOffset,
-              lastValidPdfSelection.focusNode,
-              lastValidPdfSelection.focusOffset
-            );
-          } catch (_) {}
-          isAdjustingPdfSelection = false;
+          const resolvedEnd = resolveValidPdfFocusAtLayer(
+            anchorLayerEl,
+            sel.focusNode,
+            sel.focusOffset,
+            sel.anchorNode,
+            sel.anchorOffset
+          );
+          const fallbackTarget = resolvedEnd
+            ? {
+                anchorNode: sel.anchorNode,
+                anchorOffset: sel.anchorOffset,
+                focusNode: resolvedEnd.node,
+                focusOffset: resolvedEnd.offset,
+              }
+            : lastValidPdfSelection;
+          if (fallbackTarget) {
+            isAdjustingPdfSelection = true;
+            try {
+              sel.setBaseAndExtent(
+                fallbackTarget.anchorNode,
+                fallbackTarget.anchorOffset,
+                fallbackTarget.focusNode,
+                fallbackTarget.focusOffset
+              );
+            } catch (_) {}
+            isAdjustingPdfSelection = false;
+          }
         }
         const selectedText = sel ? sel.toString().replace(/\s+/g, ' ').trim() : '';
 
@@ -10553,6 +11001,9 @@
             pdfActiveObserverSet.add(currentPage);
             schedulePdfRenderPump();
             renderPdfPageHighlights(null, currentPage);
+            if (slot && slot.textLayerEl && slot.textLayerEl.querySelector('.ocr-word-span')) {
+              requestAnimationFrame(() => rescaleOcrTextOverlay(slot));
+            }
             if (typeof renderPdfPageDrawings === 'function') renderPdfPageDrawings(currentPage);
             if (typeof renderPdfPageNotes === 'function') renderPdfPageNotes(currentPage);
             scheduleActivePageOcrCheck(currentDoc.id, currentPage);
@@ -11751,7 +12202,7 @@
 
       function getNormalizedPointFromEvent(slot, clientX, clientY) {
         if (!slot || !slot.slotEl) return null;
-        const rect = slot.slotEl.getBoundingClientRect();
+        const rect = getPdfPageContentRect(slot);
         if (!rect || rect.width <= 0 || rect.height <= 0) return null;
         const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
         const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
@@ -12712,6 +13163,11 @@
         pdfViewerRoot.addEventListener('pointerdown', handlePdfTextLayerDown);
         pdfViewerRoot.addEventListener('mousedown', handlePdfTextLayerDown);
       }
+      document.addEventListener('pointermove', (e) => {
+        if (isSelectingPdfText && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+          lastPdfPointerPos = { x: e.clientX, y: e.clientY };
+        }
+      }, { passive: true });
       document.addEventListener('selectionchange', handlePdfSelectionChange);
       document.addEventListener('mouseup', (e) => {
         const wasSelecting = isSelectingPdfText;
@@ -12728,6 +13184,27 @@
       });
       document.addEventListener('pointercancel', resetTextLayerSelectionTrap);
       window.addEventListener('blur', resetTextLayerSelectionTrap);
+
+      // Keep fit-width PDF pages & textLayer aligned 1:1 on viewport/drawer resize
+      let fitWidthResizeTimer = null;
+      let lastObservedViewportW = readerViewport ? readerViewport.clientWidth : 0;
+      const scheduleFitWidthReflow = () => {
+        if (!fitWidthActive || !currentDoc || currentDoc.file_type !== 'pdf' || isPdfCleanModeActive()) return;
+        const curW = readerViewport ? readerViewport.clientWidth : 0;
+        if (!curW || Math.abs(curW - lastObservedViewportW) < 4) return;
+        lastObservedViewportW = curW;
+        if (fitWidthResizeTimer) clearTimeout(fitWidthResizeTimer);
+        fitWidthResizeTimer = setTimeout(() => {
+          if (fitWidthActive && currentDoc && currentDoc.file_type === 'pdf' && !isPdfCleanModeActive()) {
+            applyPdfZoomChange(1.0, true, false);
+          }
+        }, 120);
+      };
+      if (typeof ResizeObserver !== 'undefined' && readerViewport) {
+        const vpRo = new ResizeObserver(scheduleFitWidthReflow);
+        vpRo.observe(readerViewport);
+      }
+      window.addEventListener('resize', scheduleFitWidthReflow, { passive: true });
 
       // Ctrl + Mouse Wheel smooth zoom (50% - 250%)
       readerViewport.addEventListener('wheel', (e) => {
@@ -12840,7 +13317,7 @@
             ax = Number(r0.x || 0) + Number(r0.w || 0.04) / 2;
             ay = Number(r0.y || 0) + Number(r0.h || 0.02) / 2;
           } else if (slot && slot.slotEl && snap.anchorRect) {
-            const box = slot.slotEl.getBoundingClientRect();
+            const box = getPdfPageContentRect(slot);
             if (box && box.width > 0 && box.height > 0) {
               const cx = (snap.anchorRect.left + snap.anchorRect.right) / 2;
               const cy = (snap.anchorRect.top + snap.anchorRect.bottom) / 2;
@@ -13408,6 +13885,20 @@
         } else if (e.data.type === 'portal-tab-hidden') {
           stopAllAudio();
           closePopover();
+        } else if (e.data.type === 'portal-tab-shown') {
+          if (currentDoc && currentDoc.file_type === 'pdf' && !isPdfCleanModeActive()) {
+            requestAnimationFrame(() => {
+              if (fitWidthActive) {
+                applyPdfZoomChange(1.0, true, false);
+              } else {
+                pageSlotsMap.forEach((slot) => {
+                  if (slot && slot.state === 'rendered' && slot.textLayerEl && slot.textLayerEl.querySelector('.ocr-word-span')) {
+                    rescaleOcrTextOverlay(slot);
+                  }
+                });
+              }
+            });
+          }
         } else if (e.data.type === 'de_coach_clips_updated') {
           preloadCoachClipsStatus();
         }

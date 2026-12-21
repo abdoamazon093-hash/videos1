@@ -3358,3 +3358,413 @@ function makeClickEvent(clipVal = '0') {{
     assert any("تعذر التظليل" in t for t in out["toasts"])
 
 
+def test_reader_text_layer_alignment_and_full_highlight_rects(tmp_path, monkeypatch):
+    """
+    Verifies 1:1 textLayer/OCR overlay alignment, zoom rescaling, single-word full-box
+    highlights (e.g. Almhütte / Blick), bottom-of-page multi-line highlight merging,
+    and bottom-edge selection trap resolution without stopping short.
+    """
+    import json
+    import re
+    import subprocess
+    from fastapi.testclient import TestClient
+    from app import config as app_config
+    from app.db import init_db
+    from app.main import app
+
+    monkeypatch.setattr(app_config, "DB_PATH", tmp_path / "reader_alignment_test.db")
+    init_db()
+
+    c = TestClient(app)
+    res = c.get("/reader/")
+    assert res.status_code == 200
+    html = res.text
+
+    for expected_tok in (
+        "outline: 1px solid #cbd5e1;",
+        "box-sizing: border-box;",
+        "transform-origin: left top;",
+        "white-space: nowrap;",
+        "rescaleOcrTextOverlay",
+        "measureOcrTextWidthPx",
+        "sortOcrWordsForOverlay",
+        "getPdfPageContentRect",
+        "getOcrSpanNormalizedBox",
+        "resolveValidPdfFocusAtLayer",
+        "scheduleFitWidthReflow",
+    ):
+        assert expected_tok in html, f"Missing expected alignment token: {expected_tok}"
+
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert len(scripts) >= 1
+    main_script = scripts[-1]
+    for i, s in enumerate(scripts):
+        chk = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert chk.returncode == 0, f"reader.html script #{i} syntax error:\n{chk.stderr}"
+
+    ocr_slice = main_script[
+        main_script.index("let _ocrMeasureCtx = null;")
+        : main_script.index("async function fetchCachedPageOcr(")
+    ]
+    rect_ctx_slice = main_script[
+        main_script.index("function getPdfPageContentRect(")
+        : main_script.index("function _extractPageRectList(")
+    ]
+    merge_slice = main_script[
+        main_script.index("function mergeLineRects(")
+        : main_script.index("function getOffsetInsideBlock(")
+    ]
+    word_slice = main_script[
+        main_script.index("function getEdgeTextNode(")
+        : main_script.index("function resolveHighlightContextSentence(")
+    ]
+    trap_slice = main_script[
+        main_script.index("function resolveValidPdfFocusAtLayer(")
+        : main_script.index("async function handleDocumentMouseUp(")
+    ]
+
+    node_test = f"""
+const Node = {{ TEXT_NODE: 3, DOCUMENT_POSITION_FOLLOWING: 4, DOCUMENT_POSITION_PRECEDING: 2 }};
+const NodeFilter = {{ SHOW_TEXT: 4 }};
+const WORD_CHAR_RE = /[\\p{{L}}\\p{{M}}]/u;
+let currentDoc = {{ id: 1, file_type: 'pdf' }};
+let currentPage = 1;
+let currentZoom = 1.0;
+let activeSelectionTextLayerEl = null;
+let activeSelectionEndOfContentEl = null;
+let isSelectingPdfText = false;
+let emptySpacePdfPointerDown = false;
+let isAdjustingPdfSelection = false;
+let lastPdfMouseDownDetail = 1;
+let lastValidPdfSelection = null;
+let lastPdfPointerPos = null;
+const pageMetaCache = new Map();
+const pageSlotsMap = new Map();
+
+function resetTextLayerSelectionTrap() {{
+  isSelectingPdfText = false;
+  lastValidPdfSelection = null;
+  lastPdfPointerPos = null;
+}}
+function isPdfCleanModeActive() {{ return false; }}
+function extractSentenceFromText(t, w) {{ return t || w; }}
+function extractDocxAnchorFromRange() {{ return {{}}; }}
+function extractBlockAnchorFromRange() {{ return {{}}; }}
+function getPagePlainText() {{ return ''; }}
+function getCaretPoint() {{ return null; }}
+function isDomPointBefore(a, ao, b, bo) {{
+  if (a === b) return ao <= bo;
+  return (a._order || 0) <= (b._order || 0);
+}}
+
+function makeEl(tag, opts = {{}}) {{
+  const attrs = new Map();
+  const el = {{
+    tagName: tag.toUpperCase(),
+    nodeType: 1,
+    className: opts.className || '',
+    style: {{ setProperty: () => {{}} }},
+    dataset: {{}},
+    children: [],
+    childNodes: [],
+    clientWidth: opts.clientWidth || 0,
+    clientHeight: opts.clientHeight || 0,
+    _rect: opts.rect || {{ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }},
+    setAttribute: (k, v) => attrs.set(String(k), String(v)),
+    getAttribute: (k) => attrs.has(String(k)) ? attrs.get(String(k)) : null,
+    classList: {{
+      contains: (c) => String(el.className || '').split(/\\s+/).includes(c),
+      add: (c) => {{ if (!el.classList.contains(c)) el.className = (el.className + ' ' + c).trim(); }},
+      remove: () => {{}},
+    }},
+    closest: (sel) => {{
+      let cur = el;
+      while (cur) {{
+        if (sel.includes('.ocr-word-span') && cur.classList && cur.classList.contains('ocr-word-span')) return cur;
+        if (sel.includes('.textLayer') && cur.classList && cur.classList.contains('textLayer')) return cur;
+        if (sel.includes('.pdf-page-slot') && cur.classList && cur.classList.contains('pdf-page-slot')) return cur;
+        cur = cur.parentElement;
+      }}
+      return null;
+    }},
+    contains: (node) => {{
+      if (node === el) return true;
+      for (const ch of el.childNodes) {{
+        if (ch === node || (ch.contains && ch.contains(node))) return true;
+      }}
+      return false;
+    }},
+    appendChild: (ch) => {{
+      if (ch.nodeType === 11) {{
+        for (const sub of ch.childNodes) el.appendChild(sub);
+        return ch;
+      }}
+      ch.parentNode = el;
+      ch.parentElement = el;
+      el.childNodes.push(ch);
+      if (ch.nodeType === 1) el.children.push(ch);
+      return ch;
+    }},
+    querySelector: (sel) => el.querySelectorAll(sel)[0] || null,
+    querySelectorAll: (sel) => {{
+      const wantsWord = sel.includes('.ocr-word-span');
+      const wantsSpace = sel.includes('.ocr-space-span');
+      const wantsEoc = sel.includes('.endOfContent');
+      const out = [];
+      const walk = (n) => {{
+        for (const c of (n.children || [])) {{
+          if ((wantsWord && c.classList.contains('ocr-word-span')) ||
+              (wantsSpace && c.classList.contains('ocr-space-span')) ||
+              (wantsEoc && c.classList.contains('endOfContent'))) {{
+            out.push(c);
+          }}
+          walk(c);
+        }}
+      }};
+      walk(el);
+      return out;
+    }},
+    getBoundingClientRect: () => {{
+      if (el._dynRect) return el._dynRect();
+      return el._rect;
+    }},
+  }};
+  Object.defineProperty(el, 'textContent', {{
+    get: () => el.childNodes.map((n) => n.nodeValue != null ? n.nodeValue : (n.textContent || '')).join(''),
+    set: (v) => {{
+      const txtNode = {{ nodeType: 3, nodeValue: String(v || ''), parentNode: el, parentElement: el }};
+      el.childNodes = [txtNode];
+      el.children = [];
+      el.firstChild = txtNode;
+    }},
+  }});
+  return el;
+}}
+
+const document = {{
+  createElement: (tag) => {{
+    if (tag === 'canvas') {{
+      return {{
+        getContext: () => ({{
+          font: '',
+          measureText: (txt) => {{
+            const m = String(document._lastFont || _ocrMeasureCtxFont || '12px').match(/([0-9.]+)px/);
+            const px = m ? parseFloat(m[1]) : 12;
+            return {{ width: Math.max(1, String(txt || '').length * px * 0.52) }};
+          }},
+        }}),
+      }};
+    }}
+    return makeEl(tag);
+  }},
+  createDocumentFragment: () => ({{
+    nodeType: 11,
+    childNodes: [],
+    appendChild: function(ch) {{ this.childNodes.push(ch); return ch; }},
+  }}),
+  createTreeWalker: (root) => {{
+    const nodes = [];
+    const collect = (n) => {{
+      if (n.nodeType === 3) nodes.push(n);
+      for (const ch of (n.childNodes || [])) collect(ch);
+    }};
+    collect(root);
+    let idx = 0;
+    return {{ nextNode: () => (idx < nodes.length ? nodes[idx++] : null) }};
+  }},
+  createRange: () => ({{
+    setStart: function(n, o) {{ this.startContainer = n; this.startOffset = o; }},
+    setEnd: function(n, o) {{ this.endContainer = n; this.endOffset = o; }},
+    getBoundingClientRect: function() {{ return {{ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }}; }},
+    getClientRects: function() {{ return []; }},
+  }}),
+  elementFromPoint: () => null,
+}};
+let _ocrMeasureCtxFont = '12px';
+
+{ocr_slice}
+{rect_ctx_slice}
+{merge_slice}
+{word_slice}
+{trap_slice}
+
+// Patch _ocrMeasureCtx mock so font tracking matches Canvas 2D
+_ocrMeasureCtx = {{
+  _f: '12px',
+  set font(v) {{ this._f = v; }},
+  get font() {{ return this._f; }},
+  measureText: (txt) => {{
+    const m = String(_ocrMeasureCtx._f || '12px').match(/([0-9.]+)px/);
+    const px = m ? parseFloat(m[1]) : 12;
+    return {{ width: Math.max(1, String(txt || '').length * px * 0.52) }};
+  }},
+}};
+
+// 1. Test OCR overlay sorting (scrambled line/par near bottom of page) + scaling (both hidden & visible)
+const textLayer = makeEl('div', {{
+  className: 'textLayer',
+  clientWidth: 800,
+  clientHeight: 1000,
+  rect: {{ left: 100, top: 50, right: 900, bottom: 1050, width: 800, height: 1000 }},
+}});
+const slotEl = makeEl('div', {{
+  className: 'page pdf-page-slot',
+  clientWidth: 800,
+  clientHeight: 1000,
+  // Simulate outer slot vs exact content rect (textLayer)
+  rect: {{ left: 99, top: 49, right: 901, bottom: 1051, width: 802, height: 1002 }},
+}});
+slotEl.setAttribute('data-page-num', '1');
+slotEl.appendChild(textLayer);
+const slot = {{ pageNum: 1, slotEl, textLayerEl: textLayer, wrapperEl: textLayer, hlLayerEl: textLayer, viewport: {{ width: 800, height: 1000, scale: 1.0 }} }};
+pageSlotsMap.set(1, slot);
+
+const bottomWords = [
+  {{ i: 0, text: 'Der', x: 0.08, y: 0.892, w: 0.06, h: 0.016, block: 1, par: 2, line: 1 }},
+  {{ i: 1, text: 'weite', x: 0.16, y: 0.891, w: 0.08, h: 0.016, block: 1, par: 1, line: 2 }},
+  {{ i: 2, text: 'Blick', x: 0.27, y: 0.889, w: 0.09, h: 0.019, block: 1, par: 2, line: 1 }},
+  {{ i: 3, text: 'zur', x: 0.39, y: 0.893, w: 0.05, h: 0.015, block: 1, par: 1, line: 2 }},
+  {{ i: 4, text: 'Almhütte', x: 0.47, y: 0.888, w: 0.16, h: 0.020, block: 1, par: 2, line: 1 }},
+  {{ i: 5, text: 'hinauf.', x: 0.66, y: 0.890, w: 0.14, h: 0.018, block: 1, par: 1, line: 2 }},
+];
+renderOcrTextOverlay({{ words: bottomWords, paragraphs: [] }}, slot.viewport, slot);
+
+const renderedWordSpans = textLayer.querySelectorAll('.ocr-word-span');
+const renderedOrder = renderedWordSpans.map((s) => s.textContent);
+const almSpan = renderedWordSpans.find((s) => s.textContent === 'Almhütte');
+const blickSpan = renderedWordSpans.find((s) => s.textContent === 'Blick');
+
+// Verify zoom rescaling updates fontSize and scaleX accurately
+rescaleOcrTextOverlay(slot, 1600, 2000);
+const almZoomedFont = almSpan.style.fontSize;
+const almZoomedTransform = almSpan.style.transform;
+
+// Re-attach exact 100% scale & test single-word full-box highlight even if caret text range is narrow
+rescaleOcrTextOverlay(slot, 800, 1000);
+let orderSeq = 1;
+for (const ch of textLayer.childNodes) {{
+  ch._order = orderSeq++;
+  if (ch.firstChild) ch.firstChild._order = orderSeq++;
+}}
+// Give Almhütte span a narrow client rect on text node (simulating glyph mismatch) while box normW=0.16
+almSpan._rect = {{ left: 100 + 0.47 * 800, top: 50 + 0.888 * 1000, right: 100 + 0.47 * 800 + 128, bottom: 50 + 0.908 * 1000, width: 128, height: 20 }};
+const narrowWordRange = {{
+  startContainer: almSpan.firstChild,
+  startOffset: 0,
+  endContainer: almSpan.firstChild,
+  endOffset: 'Almhütte'.length,
+  getBoundingClientRect: () => ({{ left: 476, top: 938, right: 500, bottom: 958, width: 24, height: 20 }}),
+  getClientRects: () => [{{ left: 476, top: 938, right: 500, bottom: 958, width: 24, height: 20 }}],
+}};
+const singleWordRects = computeWordRectsObj(narrowWordRange, 'Almhütte', 1, null, [getOcrSpanNormalizedBox(almSpan)]);
+
+// Multi-word drag selection across the entire bottom-of-page sentence
+const fullLineRange = {{
+  startContainer: renderedWordSpans[0].firstChild,
+  startOffset: 0,
+  endContainer: renderedWordSpans[5].firstChild,
+  endOffset: 'hinauf.'.length,
+  intersectsNode: (n) => renderedWordSpans.includes(n),
+}};
+const fullLineRects = extractNormalizedPdfRectsFromRange(fullLineRange, slot);
+
+// Native PDF range test (no OCR spans, includes thin 1.1px glyph at 50% zoom, measured against content rect not outer border)
+const nativeLayer = makeEl('div', {{
+  className: 'textLayer',
+  rect: {{ left: 100, top: 50, right: 500, bottom: 550, width: 400, height: 500 }},
+}});
+const nativeSlotEl = makeEl('div', {{
+  className: 'page pdf-page-slot',
+  rect: {{ left: 99, top: 49, right: 501, bottom: 551, width: 402, height: 502 }},
+}});
+nativeSlotEl.setAttribute('data-page-num', '2');
+nativeSlotEl.appendChild(nativeLayer);
+const nativeSpan = makeEl('span');
+nativeSpan.textContent = 'Almhütte.';
+nativeLayer.appendChild(nativeSpan);
+const nativeSlot = {{ pageNum: 2, slotEl: nativeSlotEl, textLayerEl: nativeLayer, wrapperEl: nativeLayer, hlLayerEl: nativeLayer }};
+pageSlotsMap.set(2, nativeSlot);
+const nativeRange = {{
+  startContainer: nativeSpan.firstChild,
+  startOffset: 0,
+  endContainer: nativeSpan.firstChild,
+  endOffset: 9,
+  getClientRects: () => [
+    {{ left: 140, top: 450, right: 200, bottom: 465, width: 60, height: 15 }},
+    {{ left: 200, top: 450, right: 201.1, bottom: 465, width: 1.1, height: 15 }},
+  ],
+}};
+const nativeRects = extractNormalizedPdfRectsFromRange(nativeRange, nativeSlot);
+
+// Selection trap bottom-edge resolution test: pointer at bottom line resolves to end of hinauf. instead of truncating,
+// while pointer high up on the page refuses to jump to the bottom span.
+for (const sp of renderedWordSpans) {{
+  const nb = getOcrSpanNormalizedBox(sp);
+  sp._rect = {{ left: 100 + nb.x * 800, top: 50 + nb.y * 1000, right: 100 + (nb.x + nb.w) * 800, bottom: 50 + (nb.y + nb.h) * 1000, width: nb.w * 800, height: nb.h * 1000 }};
+}}
+lastPdfPointerPos = {{ x: 760, y: 950 }};
+const resolvedBottom = resolveValidPdfFocusAtLayer(
+  textLayer,
+  textLayer,
+  textLayer.childNodes.length - 1,
+  renderedWordSpans[0].firstChild,
+  0
+);
+lastPdfPointerPos = {{ x: 300, y: 200 }};
+const blockedJump = resolveValidPdfFocusAtLayer(
+  textLayer,
+  textLayer,
+  textLayer.childNodes.length - 1,
+  renderedWordSpans[0].firstChild,
+  0
+);
+
+console.log(JSON.stringify({{
+  renderedOrder,
+  almNormW: almSpan.dataset.normW,
+  almTransformOrigin: almSpan.style.transformOrigin,
+  almTransform: almSpan.style.transform,
+  almZoomedFont,
+  almZoomedTransform,
+  blickTransform: blickSpan.style.transform,
+  singleWordRects,
+  fullLineRects,
+  nativeRects,
+  resolvedBottomText: resolvedBottom && resolvedBottom.node.nodeValue,
+  resolvedBottomOffset: resolvedBottom && resolvedBottom.offset,
+  blockedJumpIsNull: blockedJump === null,
+}}));
+"""
+    run = subprocess.run(["node", "-"], input=node_test, text=True, capture_output=True)
+    assert run.returncode == 0, f"Alignment Node test error:\n{run.stderr}"
+    out = json.loads(run.stdout)
+
+    assert out["renderedOrder"] == ["Der", "weite", "Blick", "zur", "Almhütte", "hinauf."]
+    assert out["almTransformOrigin"] == "left top"
+    assert out["almTransform"].startswith("scaleX(")
+    assert out["blickTransform"].startswith("scaleX(")
+    assert float(out["almZoomedFont"].replace("px", "")) == pytest.approx(36.0, abs=0.2)
+
+    # Full word box covered 100% (never narrow 24px sliver)
+    assert len(out["singleWordRects"]) == 1
+    assert out["singleWordRects"][0]["x"] == pytest.approx(0.47, abs=1e-4)
+    assert out["singleWordRects"][0]["w"] == pytest.approx(0.16, abs=1e-4)
+    assert out["singleWordRects"][0]["y"] == pytest.approx(0.888, abs=1e-4)
+    assert out["singleWordRects"][0]["h"] == pytest.approx(0.020, abs=1e-4)
+
+    # Full bottom-of-page sentence merges left-to-right from 0.08 to 0.80 (w = 0.72) in one continuous line rect
+    assert len(out["fullLineRects"]) == 1
+    assert out["fullLineRects"][0]["x"] == pytest.approx(0.08, abs=1e-4)
+    assert out["fullLineRects"][0]["w"] == pytest.approx(0.72, abs=1e-4)
+
+    # Native PDF thin trailing punctuation (1.1px) preserved & normalized relative to content rect (left=100, width=400)
+    assert len(out["nativeRects"]) == 1
+    assert out["nativeRects"][0]["x"] == pytest.approx((140 - 100) / 400, abs=1e-4)
+    assert out["nativeRects"][0]["w"] == pytest.approx(61.1 / 400, abs=1e-4)
+
+    assert out["resolvedBottomText"] == "hinauf."
+    assert out["resolvedBottomOffset"] == 7
+    assert out["blockedJumpIsNull"] is True
+
+
+
