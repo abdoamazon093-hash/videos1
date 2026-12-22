@@ -191,7 +191,11 @@ async def proxy_clips(path: str, request: Request):
     url = f"{COACH_URL}/api/clips{path}"
     if request.url.query:
         url += f"?{request.url.query}"
-    return await forward_to_coach(request, url)
+    resp = await forward_to_coach(request, url)
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Expires"] = "0"
+    return resp
 
 
 @app.api_route("/api/ask{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])

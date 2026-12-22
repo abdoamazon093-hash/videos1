@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 logger = logging.getLogger(__name__)
 from typing import Any, Dict, List, Optional
-from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Path, Query, UploadFile, status
+from fastapi import BackgroundTasks, Body, FastAPI, File, Form, HTTPException, Path, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
@@ -40,6 +40,7 @@ from app.db import (
     get_turns,
     init_db,
     normalize_cache_key,
+    rename_or_merge_clip,
     save_ai_chat,
     save_clip,
     save_correction,
@@ -82,6 +83,14 @@ from app.preposition_service import (
 from app.synonym_service import (
     analyze_synonyms_batch,
     is_synonym_meta_valid,
+)
+from app.clip_lemma_service import (
+    ClipEnrichError,
+    call_groq_lemma_normalize,
+    enrich_clip_rich_with_groq,
+    looks_inflected_german,
+    normalize_german_lemma_local,
+    resolve_groq_api_key,
 )
 from app.telegram_backup import (
     TelegramBackupError,
@@ -186,6 +195,18 @@ class ClipCreateRequest(BaseModel):
     is_special: bool = False
     usage_meta: Optional[Dict[str, Any]] = None
     preposition_meta: Optional[Dict[str, Any]] = None
+    surface_form: Optional[str] = ""
+    resolved_word: Optional[str] = ""
+    lemma: Optional[str] = ""
+
+
+class ClipEnrichRichRequest(BaseModel):
+    force: bool = False
+
+
+class ClipNormalizeCheckRequest(BaseModel):
+    clip_ids: Optional[List[int]] = None
+    texts: Optional[List[str]] = None
 
 
 class ClipSpecialUpdateRequest(BaseModel):
@@ -821,23 +842,52 @@ async def get_clips_endpoint():
 
 @app.post("/api/clips", tags=["Clips"])
 async def create_clip_endpoint(payload: ClipCreateRequest, background_tasks: BackgroundTasks):
-    """Saves or updates a smart clip directly to SQLite (< 20ms when arabic_meaning is supplied), avoiding blocking AI calls."""
-    clean_text = payload.text.strip()
+    """Saves or updates a smart clip directly to SQLite (< 20ms when arabic_meaning is supplied), normalizing to German base lemma."""
+    raw_input = " ".join((payload.text or "").split()).strip()
     arabic_meaning = (payload.arabic_meaning or "").strip()
     grammar_explanation = (payload.grammar_explanation or "").strip()
     examples = payload.examples or []
     synonyms = payload.synonyms or []
+
+    lemma_res = normalize_german_lemma_local(
+        raw_input,
+        resolved_word=(payload.resolved_word or "").strip(),
+        lemma_hint=(payload.lemma or "").strip(),
+        arabic_meaning=arabic_meaning,
+    )
+    clean_text = lemma_res["base_word"] or raw_input
+    if lemma_res.get("base_arabic"):
+        arabic_meaning = str(lemma_res["base_arabic"]).strip()
+
+    surface_form = " ".join(str(payload.surface_form or lemma_res.get("surface_form") or "").split()).strip()
+    if surface_form:
+        bare_base = clean_text
+        for art in ("der ", "die ", "das "):
+            if bare_base.lower().startswith(art):
+                bare_base = bare_base[len(art):].strip()
+                break
+        if surface_form.lower() == clean_text.lower() or surface_form.lower() == bare_base.lower():
+            surface_form = ""
+
     usage_meta = normalize_usage_meta(payload.usage_meta, clean_text) if payload.usage_meta else None
     preposition_meta = normalize_preposition_meta(payload.preposition_meta, clean_text) if payload.preposition_meta else None
 
-    # If Arabic translation is missing, auto-fetch from SQLite cache first, then Gemini explain_clip if still empty
+    # If Arabic translation is missing, auto-fetch from SQLite cache first, then fast quick-translate / fallback
     if not arabic_meaning:
         if " " not in clean_text:
-            cached = get_cached_word(clean_text)
+            cached = get_cached_word(clean_text) or (get_cached_word(raw_input) if raw_input != clean_text else None)
             if cached and cached.get("arabic_meaning"):
                 arabic_meaning = cached["arabic_meaning"]
                 if not examples and cached.get("examples"):
                     examples = cached["examples"]
+
+        if not arabic_meaning:
+            try:
+                fast_tr = await quick_translate_de_to_ar(clean_text, source_lang="de", target_lang="ar")
+                if fast_tr and fast_tr.get("arabic_meaning"):
+                    arabic_meaning = str(fast_tr["arabic_meaning"]).strip()
+            except Exception as e:
+                logger.warning(f"Fast translate clip fallback skipped for '{clean_text}': {e}")
 
         if not arabic_meaning:
             try:
@@ -873,10 +923,43 @@ async def create_clip_endpoint(payload: ClipCreateRequest, background_tasks: Bac
         is_special=payload.is_special,
         usage_meta=usage_meta,
         preposition_meta=preposition_meta,
+        surface_form=surface_form,
     )
     if saved and saved.get("is_special"):
         background_tasks.add_task(_sync_vocab_special_sync, saved["text"], True)
+    if saved and lemma_res.get("looks_inflected") and resolve_groq_api_key():
+        background_tasks.add_task(_normalize_clip_with_groq_bg, int(saved["id"]))
     return saved
+
+
+def _normalize_clip_with_groq_bg(clip_id: int) -> None:
+    """Non-blocking background Groq llama-3.3-70b-versatile lemma normalizer for ambiguous inflected saves."""
+    try:
+        clip = get_clip_by_id(clip_id)
+        if not clip or not looks_inflected_german(clip["text"], clip.get("usage_meta")):
+            return
+        res = call_groq_lemma_normalize(clip["text"], clip.get("arabic_meaning", ""))
+        if not res:
+            return
+        base_word = (res.get("base_word") or "").strip()
+        if not base_word or base_word.lower() == clip["text"].lower():
+            return
+        surf = (clip.get("surface_form") or "").strip() or clip["text"]
+        bare_base = base_word
+        for art in ("der ", "die ", "das "):
+            if bare_base.lower().startswith(art):
+                bare_base = bare_base[len(art):].strip()
+                break
+        if surf.lower() == bare_base.lower():
+            surf = ""
+        rename_or_merge_clip(
+            clip_id,
+            base_word,
+            arabic_meaning=(res.get("base_arabic") or clip.get("arabic_meaning") or "").strip(),
+            surface_form=surf,
+        )
+    except Exception as exc:
+        logger.debug("Background clip normalization failed for id=%s: %s", clip_id, exc)
 
 
 def _sync_vocab_special_sync(text: str = "", is_special: bool = False, clear_all: bool = False) -> None:
@@ -1025,45 +1108,117 @@ async def toggle_clip_special_endpoint(
     return updated
 
 
-@app.post("/api/clips/{clip_id}/explain", tags=["Clips"])
-async def explain_clip_endpoint(clip_id: int = Path(..., ge=1)):
-    """Analyzes a saved clip with Gemini, adding grammar explanation, synonyms, and examples."""
+@app.post("/api/clips/normalize-check", tags=["Clips"])
+async def normalize_check_clips_endpoint(payload: Optional[ClipNormalizeCheckRequest] = Body(default=None)):
+    """Fast local inspector (ZERO AI calls) reporting clips that look inflected or lack synonyms."""
+    if payload and payload.texts:
+        checked = []
+        for raw_t in payload.texts:
+            norm = normalize_german_lemma_local(raw_t)
+            checked.append({
+                "text": raw_t,
+                "suggested_base": norm["base_word"],
+                "normalized": norm["normalized"],
+                "looks_inflected": norm["looks_inflected"] or norm["normalized"],
+            })
+        return {
+            "total": len(checked),
+            "needs_normalize_count": sum(1 for x in checked if x["looks_inflected"]),
+            "items": checked,
+        }
+
+    clips = get_clips()
+    if payload and payload.clip_ids:
+        id_set = set(payload.clip_ids)
+        clips = [c for c in clips if c["id"] in id_set]
+
+    items = []
+    for c in clips:
+        norm = normalize_german_lemma_local(c["text"], arabic_meaning=c.get("arabic_meaning", ""))
+        looks_inf = bool(c.get("looks_inflected")) or norm["normalized"]
+        has_syn = bool(c.get("has_synonyms"))
+        items.append({
+            "id": c["id"],
+            "text": c["text"],
+            "surface_form": c.get("surface_form", ""),
+            "suggested_base": norm["base_word"],
+            "can_normalize_locally": norm["normalized"],
+            "looks_inflected": looks_inf,
+            "has_synonyms": has_syn,
+            "needs_enrichment": bool(c.get("needs_enrichment")),
+        })
+    return {
+        "total": len(items),
+        "needs_normalize_count": sum(1 for x in items if x["looks_inflected"]),
+        "missing_synonyms_count": sum(1 for x in items if not x["has_synonyms"]),
+        "needs_enrichment_count": sum(1 for x in items if x["needs_enrichment"]),
+        "items": items,
+    }
+
+
+async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dict[str, Any]:
+    """Normalizes clip headword to base lemma and generates full Groq rich card + synonyms (ZERO Gemini)."""
     clip = get_clip_by_id(clip_id)
     if not clip:
         raise HTTPException(status_code=404, detail="Clip not found")
 
+    rc = clip.get("rich_card") if isinstance(clip.get("rich_card"), dict) else None
+    has_rich_extras = bool(rc and isinstance(rc.get("extra_examples"), list) and len(rc["extra_examples"]) > 0)
+    already_complete = (
+        not force
+        and bool(clip.get("has_synonyms"))
+        and not bool(clip.get("looks_inflected"))
+        and bool(isinstance(clip.get("usage_meta"), dict) and clip["usage_meta"].get("quick_example"))
+        and clip.get("synonym_meta") is not None
+        and has_rich_extras
+    )
+    if already_complete:
+        return {**clip, "cached": True}
+
     try:
-        analysis = await asyncio.to_thread(explain_clip, clip["text"])
-        new_synonyms = analysis.get("synonyms") or clip["synonyms"]
-        new_usage = analysis.get("usage_meta") or clip.get("usage_meta")
-        u_q = new_usage.get("quick_example", "") if isinstance(new_usage, dict) else ""
-        u_pos = new_usage.get("headword_pos", "") if isinstance(new_usage, dict) else ""
-        new_syn_meta = clip.get("synonym_meta")
-        if new_synonyms and (analysis.get("synonyms") or not is_synonym_meta_valid(new_syn_meta, new_synonyms, headword=clip["text"], headword_pos=u_pos, quick_example=u_q)):
-            try:
-                syn_map = await asyncio.to_thread(
-                    analyze_synonyms_batch,
-                    [{"id": clip_id, "text": clip["text"], "arabic_meaning": analysis.get("arabic_translation") or clip["arabic_meaning"], "headword_pos": u_pos, "quick_example": u_q, "synonyms": new_synonyms}],
-                )
-                if syn_map.get(clip_id):
-                    new_syn_meta = syn_map[clip_id]
-            except Exception:
-                pass
-        updated = update_clip(
-            clip_id=clip_id,
-            arabic_meaning=analysis.get("arabic_translation") or clip["arabic_meaning"],
-            grammar_explanation=analysis.get("grammar_explanation") or clip["grammar_explanation"],
-            synonyms=new_synonyms,
-            synonym_meta=new_syn_meta,
-            examples=analysis.get("examples") or clip["examples"],
-            usage_meta=new_usage,
-            preposition_meta=analysis.get("preposition_meta") or clip.get("preposition_meta"),
+        enriched = await asyncio.to_thread(
+            enrich_clip_rich_with_groq,
+            clip["text"],
+            current_arabic=clip.get("arabic_meaning", ""),
+            surface_form=clip.get("surface_form", ""),
         )
-        return updated
-    except GeminiKeyMissingError as kme:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(kme))
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Explain clip error: {str(e)}")
+    except ClipEnrichError as ce:
+        raise HTTPException(status_code=ce.status_code, detail=str(ce))
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Enrich clip error: {exc}")
+
+    updated = rename_or_merge_clip(
+        clip_id,
+        enriched["base_word"],
+        arabic_meaning=enriched["base_arabic"] or clip.get("arabic_meaning", ""),
+        surface_form=enriched["surface_form"],
+        grammar_explanation=enriched["grammar_explanation"] or clip.get("grammar_explanation", ""),
+        examples=enriched["examples"] or clip.get("examples", []),
+        synonyms=enriched["synonyms"],
+        synonym_meta=enriched["synonym_meta"],
+        usage_meta=enriched["usage_meta"] or clip.get("usage_meta"),
+        preposition_meta=enriched["preposition_meta"] or clip.get("preposition_meta"),
+        rich_card=enriched["rich_card"],
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Clip not found")
+    return {**updated, "cached": False}
+
+
+@app.post("/api/clips/{clip_id}/enrich-rich", tags=["Clips"])
+async def enrich_clip_rich_endpoint(
+    clip_id: int = Path(..., ge=1),
+    payload: Optional[ClipEnrichRichRequest] = Body(default=None),
+):
+    """Normalizes a clip to its German base lemma and enriches synonyms + examples via Groq (ZERO Gemini)."""
+    force = bool(payload.force) if payload else False
+    return await _run_enrich_rich_for_clip(clip_id, force=force)
+
+
+@app.post("/api/clips/{clip_id}/explain", tags=["Clips"])
+async def explain_clip_endpoint(clip_id: int = Path(..., ge=1)):
+    """Normalizes and enriches a saved clip with Groq (base lemma, synonyms, usage_meta, and graded examples)."""
+    return await _run_enrich_rich_for_clip(clip_id, force=True)
 
 
 @app.post("/api/clips/{clip_id}/explain-deeper", tags=["Clips"])

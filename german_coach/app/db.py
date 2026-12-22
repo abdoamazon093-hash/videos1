@@ -131,6 +131,8 @@ def init_db() -> None:
                     usage_meta_json TEXT DEFAULT '',
                     preposition_meta_json TEXT DEFAULT '',
                     deep_explain_json TEXT DEFAULT '',
+                    surface_form TEXT DEFAULT '',
+                    rich_card_json TEXT DEFAULT '',
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
@@ -175,6 +177,10 @@ def init_db() -> None:
                 conn.execute("ALTER TABLE clips ADD COLUMN deep_explain_json TEXT DEFAULT '';")
             if "synonym_meta_json" not in existing_clip_cols:
                 conn.execute("ALTER TABLE clips ADD COLUMN synonym_meta_json TEXT DEFAULT '';")
+            if "surface_form" not in existing_clip_cols:
+                conn.execute("ALTER TABLE clips ADD COLUMN surface_form TEXT DEFAULT '';")
+            if "rich_card_json" not in existing_clip_cols:
+                conn.execute("ALTER TABLE clips ADD COLUMN rich_card_json TEXT DEFAULT '';")
 
             # Indexes for maximum query performance
             conn.execute("CREATE INDEX IF NOT EXISTS idx_corrections_created ON corrections(created_at DESC);")
@@ -981,6 +987,7 @@ _CLIP_VALIDATORS_CACHE: Optional[tuple] = None
 def _get_clip_validators():
     global _CLIP_VALIDATORS_CACHE
     if _CLIP_VALIDATORS_CACHE is None:
+        from app.clip_lemma_service import looks_inflected_german
         from app.gemini_service import is_usage_meta_valid_v6
         from app.preposition_service import is_preposition_meta_valid_v3
         from app.synonym_service import is_synonym_meta_valid
@@ -988,13 +995,14 @@ def _get_clip_validators():
             is_usage_meta_valid_v6,
             is_preposition_meta_valid_v3,
             is_synonym_meta_valid,
+            looks_inflected_german,
         )
     return _CLIP_VALIDATORS_CACHE
 
 
 def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
     """Maps a SQLite clip row into its API dictionary representation."""
-    is_usage_meta_valid_v6, is_preposition_meta_valid_v3, is_synonym_meta_valid = _get_clip_validators()
+    is_usage_meta_valid_v6, is_preposition_meta_valid_v3, is_synonym_meta_valid, looks_inflected_german = _get_clip_validators()
     row_keys = r.keys()
     usage_meta = _parse_usage_meta_json(r["usage_meta_json"] if "usage_meta_json" in row_keys else "")
     if isinstance(usage_meta, dict) and not is_usage_meta_valid_v6(usage_meta, r["text"]):
@@ -1007,7 +1015,16 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
             prep_meta["pattern_tip_ar"] = _RE_PREP_TIP_SPRUCH.sub("Anspruch haben", tip)
     else:
         prep_meta = None
+    rich_card = _parse_usage_meta_json(r["rich_card_json"] if "rich_card_json" in row_keys else "")
+    surface_form = str(r["surface_form"] or "").strip() if "surface_form" in row_keys else ""
     synonyms_list = json.loads(r["synonyms_json"] or "[]")
+    if not synonyms_list and isinstance(rich_card, dict) and isinstance(rich_card.get("synonyms"), list):
+        derived = []
+        for entry in rich_card["synonyms"]:
+            w = str(entry.get("word") if isinstance(entry, dict) else entry).strip()
+            if w:
+                derived.append(w)
+        synonyms_list = derived
     synonym_meta = None
     raw_syn_str = r["synonym_meta_json"] if "synonym_meta_json" in row_keys else ""
     if raw_syn_str:
@@ -1020,6 +1037,10 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
                     synonym_meta = raw_syn_meta
         except Exception:
             synonym_meta = None
+    has_synonyms = len(synonyms_list) > 0
+    looks_inflected = bool(looks_inflected_german(r["text"], usage_meta))
+    has_quick_ex = bool(isinstance(usage_meta, dict) and str(usage_meta.get("quick_example") or "").strip())
+    needs_enrichment = (not has_synonyms) or looks_inflected or (not has_quick_ex) or (synonym_meta is None)
     return {
         "id": r["id"],
         "text": r["text"],
@@ -1034,6 +1055,11 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         "usage_meta": usage_meta,
         "preposition_meta": prep_meta,
         "deep_explain": _parse_usage_meta_json(r["deep_explain_json"] if "deep_explain_json" in row_keys else ""),
+        "surface_form": surface_form,
+        "rich_card": rich_card,
+        "has_synonyms": has_synonyms,
+        "looks_inflected": looks_inflected,
+        "needs_enrichment": needs_enrichment,
         "created_at": r["created_at"],
         "updated_at": r["updated_at"],
     }
@@ -1054,6 +1080,8 @@ def get_clips() -> List[Dict[str, Any]]:
                    COALESCE(usage_meta_json, '') AS usage_meta_json,
                    COALESCE(preposition_meta_json, '') AS preposition_meta_json,
                    COALESCE(deep_explain_json, '') AS deep_explain_json,
+                   COALESCE(surface_form, '') AS surface_form,
+                   COALESCE(rich_card_json, '') AS rich_card_json,
                    created_at, updated_at
             FROM clips
             ORDER BY id DESC
@@ -1079,6 +1107,8 @@ def get_clip_by_id(clip_id: int) -> Optional[Dict[str, Any]]:
                    COALESCE(usage_meta_json, '') AS usage_meta_json,
                    COALESCE(preposition_meta_json, '') AS preposition_meta_json,
                    COALESCE(deep_explain_json, '') AS deep_explain_json,
+                   COALESCE(surface_form, '') AS surface_form,
+                   COALESCE(rich_card_json, '') AS rich_card_json,
                    created_at, updated_at
             FROM clips
             WHERE id = ?
@@ -1103,6 +1133,8 @@ def save_clip(
     is_special: bool = False,
     usage_meta: Optional[Dict[str, Any]] = None,
     preposition_meta: Optional[Dict[str, Any]] = None,
+    surface_form: Optional[str] = None,
+    rich_card: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Saves or updates a clip by its unique German text. Never downgrades an existing special clip."""
     clean_text = text.strip()
@@ -1111,6 +1143,8 @@ def save_clip(
     syn_meta_json = json.dumps(synonym_meta, ensure_ascii=False) if isinstance(synonym_meta, list) and synonym_meta else ""
     usage_json = json.dumps(usage_meta, ensure_ascii=False) if isinstance(usage_meta, dict) and usage_meta else ""
     prep_json = json.dumps(preposition_meta, ensure_ascii=False) if isinstance(preposition_meta, dict) and preposition_meta else ""
+    clean_surface = str(surface_form or "").strip()
+    rich_json = json.dumps(rich_card, ensure_ascii=False) if isinstance(rich_card, dict) and rich_card else ""
     now_iso = datetime.now(timezone.utc).isoformat()
     req_special = 1 if is_special else 0
 
@@ -1142,8 +1176,10 @@ def save_clip(
                 """
                 INSERT INTO clips (
                     text, arabic_meaning, label, grammar_explanation,
-                    examples_json, synonyms_json, synonym_meta_json, is_open, is_special, usage_meta_json, preposition_meta_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    examples_json, synonyms_json, synonym_meta_json, is_open, is_special,
+                    usage_meta_json, preposition_meta_json, surface_form, rich_card_json,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(text COLLATE NOCASE) DO UPDATE SET
                     arabic_meaning = CASE WHEN excluded.arabic_meaning != '' THEN excluded.arabic_meaning ELSE clips.arabic_meaning END,
                     label = CASE WHEN excluded.label != '' THEN excluded.label ELSE clips.label END,
@@ -1155,6 +1191,8 @@ def save_clip(
                     is_special = CASE WHEN excluded.is_special = 1 THEN 1 ELSE COALESCE(clips.is_special, 0) END,
                     usage_meta_json = CASE WHEN excluded.usage_meta_json != '' THEN excluded.usage_meta_json ELSE COALESCE(clips.usage_meta_json, '') END,
                     preposition_meta_json = CASE WHEN excluded.preposition_meta_json != '' THEN excluded.preposition_meta_json ELSE COALESCE(clips.preposition_meta_json, '') END,
+                    surface_form = CASE WHEN COALESCE(clips.surface_form, '') = '' AND excluded.surface_form != '' THEN excluded.surface_form ELSE COALESCE(clips.surface_form, '') END,
+                    rich_card_json = CASE WHEN excluded.rich_card_json != '' THEN excluded.rich_card_json ELSE COALESCE(clips.rich_card_json, '') END,
                     updated_at = excluded.updated_at
                 """,
                 (
@@ -1169,6 +1207,8 @@ def save_clip(
                     req_special,
                     usage_json,
                     prep_json,
+                    clean_surface,
+                    rich_json,
                     now_iso,
                     now_iso,
                 ),
@@ -1184,6 +1224,8 @@ def save_clip(
                        COALESCE(usage_meta_json, '') AS usage_meta_json,
                        COALESCE(preposition_meta_json, '') AS preposition_meta_json,
                        COALESCE(deep_explain_json, '') AS deep_explain_json,
+                       COALESCE(surface_form, '') AS surface_form,
+                       COALESCE(rich_card_json, '') AS rich_card_json,
                        created_at, updated_at
                 FROM clips
                 WHERE text = ? COLLATE NOCASE
@@ -1206,6 +1248,11 @@ def save_clip(
             "is_special": bool(req_special or was_special),
             "usage_meta": usage_meta if isinstance(usage_meta, dict) else None,
             "preposition_meta": preposition_meta if isinstance(preposition_meta, dict) else None,
+            "surface_form": clean_surface,
+            "rich_card": rich_card if isinstance(rich_card, dict) else None,
+            "has_synonyms": len(synonyms) > 0,
+            "looks_inflected": False,
+            "needs_enrichment": len(synonyms) == 0,
             "created_at": now_iso,
             "updated_at": now_iso,
         }
@@ -1239,6 +1286,9 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
     prep_json = json.dumps(prep_meta, ensure_ascii=False) if isinstance(prep_meta, dict) and prep_meta else ""
     deep_exp = fields.get("deep_explain", existing.get("deep_explain"))
     deep_json = json.dumps(deep_exp, ensure_ascii=False) if isinstance(deep_exp, dict) and deep_exp else ""
+    surface_form = str(fields.get("surface_form", existing.get("surface_form", "")) or "").strip()
+    rich_card = fields.get("rich_card", existing.get("rich_card"))
+    rich_json = json.dumps(rich_card, ensure_ascii=False) if isinstance(rich_card, dict) and rich_card else ""
 
     conn = get_connection()
     try:
@@ -1257,6 +1307,8 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     usage_meta_json = ?,
                     preposition_meta_json = ?,
                     deep_explain_json = ?,
+                    surface_form = ?,
+                    rich_card_json = ?,
                     updated_at = ?
                 WHERE id = ?
                 """,
@@ -1272,11 +1324,118 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     usage_json,
                     prep_json,
                     deep_json,
+                    surface_form,
+                    rich_json,
                     now_iso,
                     clip_id,
                 ),
             )
         return get_clip_by_id(clip_id)
+    finally:
+        conn.close()
+
+
+def rename_or_merge_clip(clip_id: int, new_text: str, **fields) -> Optional[Dict[str, Any]]:
+    """
+    Safely updates a clip's headword to `new_text` (normalized base lemma) plus enriched fields.
+    If another clip already exists with `new_text` (case/slash-insensitive), merges cleanly into
+    the existing target without losing `is_special` or richer metadata, then deletes the duplicate.
+    """
+    existing = get_clip_by_id(clip_id)
+    if not existing:
+        return None
+
+    clean_new = " ".join((new_text or existing["text"]).split()).strip() or existing["text"]
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    conn = get_connection()
+    try:
+        with conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id FROM clips
+                WHERE id != ?
+                  AND (text = ? COLLATE NOCASE
+                       OR REPLACE(LOWER(text), '/', '') = REPLACE(LOWER(?), '/', ''))
+                LIMIT 1
+                """,
+                (clip_id, clean_new, clean_new),
+            )
+            colliding = cursor.fetchone()
+            target_id = int(colliding["id"]) if colliding else clip_id
+            target_existing = get_clip_by_id(target_id) if colliding else existing
+            if not target_existing:
+                target_id = clip_id
+                target_existing = existing
+
+            merged_special = 1 if (existing["is_special"] or target_existing["is_special"] or fields.get("is_special")) else 0
+            arabic_meaning = (fields.get("arabic_meaning") or "").strip() or target_existing["arabic_meaning"] or existing["arabic_meaning"]
+            label = fields.get("label") or target_existing["label"] or existing["label"]
+            grammar_explanation = (fields.get("grammar_explanation") or "").strip() or target_existing["grammar_explanation"] or existing["grammar_explanation"]
+            examples = fields.get("examples") if fields.get("examples") else (target_existing["examples"] or existing["examples"])
+            synonyms = fields.get("synonyms") if fields.get("synonyms") else (target_existing["synonyms"] or existing["synonyms"])
+            synonym_meta = fields.get("synonym_meta") if fields.get("synonym_meta") is not None else (target_existing.get("synonym_meta") or existing.get("synonym_meta"))
+            syn_meta_json = json.dumps(synonym_meta, ensure_ascii=False) if isinstance(synonym_meta, list) and synonym_meta else ""
+            usage_meta = fields.get("usage_meta") if fields.get("usage_meta") is not None else (target_existing.get("usage_meta") or existing.get("usage_meta"))
+            usage_json = json.dumps(usage_meta, ensure_ascii=False) if isinstance(usage_meta, dict) and usage_meta else ""
+            prep_meta = fields.get("preposition_meta") if fields.get("preposition_meta") is not None else (target_existing.get("preposition_meta") or existing.get("preposition_meta"))
+            prep_json = json.dumps(prep_meta, ensure_ascii=False) if isinstance(prep_meta, dict) and prep_meta else ""
+            deep_exp = fields.get("deep_explain") if fields.get("deep_explain") is not None else (target_existing.get("deep_explain") or existing.get("deep_explain"))
+            deep_json = json.dumps(deep_exp, ensure_ascii=False) if isinstance(deep_exp, dict) and deep_exp else ""
+            rich_card = fields.get("rich_card") if fields.get("rich_card") is not None else (target_existing.get("rich_card") or existing.get("rich_card"))
+            rich_json = json.dumps(rich_card, ensure_ascii=False) if isinstance(rich_card, dict) and rich_card else ""
+            surface_form = str(fields.get("surface_form") or target_existing.get("surface_form") or existing.get("surface_form") or "").strip()
+            if surface_form.lower() == clean_new.lower():
+                surface_form = ""
+
+            cursor.execute(
+                """
+                UPDATE clips SET
+                    text = ?,
+                    arabic_meaning = ?,
+                    label = ?,
+                    grammar_explanation = ?,
+                    examples_json = ?,
+                    synonyms_json = ?,
+                    synonym_meta_json = ?,
+                    is_special = ?,
+                    usage_meta_json = ?,
+                    preposition_meta_json = ?,
+                    deep_explain_json = ?,
+                    surface_form = ?,
+                    rich_card_json = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    clean_new,
+                    arabic_meaning,
+                    label,
+                    grammar_explanation,
+                    json.dumps(examples, ensure_ascii=False),
+                    json.dumps(synonyms, ensure_ascii=False),
+                    syn_meta_json,
+                    merged_special,
+                    usage_json,
+                    prep_json,
+                    deep_json,
+                    surface_form,
+                    rich_json,
+                    now_iso,
+                    target_id,
+                ),
+            )
+            deleted_dup_id = None
+            if target_id != clip_id:
+                cursor.execute("DELETE FROM clips WHERE id = ?", (clip_id,))
+                deleted_dup_id = clip_id
+
+        updated = get_clip_by_id(target_id)
+        if updated and deleted_dup_id is not None:
+            updated["merged_into_id"] = target_id
+            updated["deleted_duplicate_id"] = deleted_dup_id
+        return updated
     finally:
         conn.close()
 
@@ -1357,6 +1516,8 @@ def bulk_import_clips(clips_list: List[Dict[str, Any]]) -> int:
             is_special=bool(c.get("is_special", False)),
             usage_meta=c.get("usage_meta"),
             preposition_meta=c.get("preposition_meta"),
+            surface_form=c.get("surface_form"),
+            rich_card=c.get("rich_card"),
         )
         imported_count += 1
     return imported_count

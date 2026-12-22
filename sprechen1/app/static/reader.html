@@ -4331,17 +4331,30 @@
           const list = Array.isArray(data && data.items) ? data.items : [];
           savedClipsStatusMap.clear();
           list.forEach((c) => {
+            const entry = { saved: true, isSpecial: Boolean(c.is_special) };
             const k = String((c && c.text) || '').trim().toLowerCase();
-            if (k) savedClipsStatusMap.set(k, { saved: true, isSpecial: Boolean(c.is_special) });
+            if (k) {
+              savedClipsStatusMap.set(k, entry);
+              const bare = k.replace(/^(der|die|das)\s+/i, '').trim();
+              if (bare && bare !== k) savedClipsStatusMap.set(bare, entry);
+            }
+            const sf = String((c && c.surface_form) || '').trim().toLowerCase();
+            if (sf) savedClipsStatusMap.set(sf, entry);
           });
           if (popoverState) renderPopover();
         } catch (_) {}
       }
 
-      async function saveToCoachClips({ text, arabicMeaning = '', isSpecial = false }) {
+      async function saveToCoachClips({ text, resolvedWord = '', arabicMeaning = '', isSpecial = false }) {
         const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
         if (!cleanText) return null;
+        const _cleanLemma = (rawLemma) => {
+          const s = String(rawLemma || '').replace(/\s+/g, ' ').trim();
+          if (!s || s.includes('...') || s.includes('…')) return '';
+          return s.replace(/([A-Za-zÄÖÜäöüß])\|([A-Za-zÄÖÜäöüß])/g, '$1$2');
+        };
         let finalMeaning = String(arabicMeaning || '').trim();
+        let cleanResolved = _cleanLemma(resolvedWord);
         if (!finalMeaning) {
           const wordCount = cleanText.split(' ').filter(Boolean).length;
           if (wordCount <= 5) {
@@ -4359,6 +4372,9 @@
               if (r.ok) {
                 const d = await r.json();
                 finalMeaning = String(d.context_meaning_ar || d.meaning_ar || '').trim();
+                if (!cleanResolved) {
+                  cleanResolved = _cleanLemma(d.display_lemma || d.lemma || '');
+                }
               }
             } catch (_) {}
           } else {
@@ -4386,8 +4402,12 @@
         const label = currentDoc && currentDoc.title
           ? `القراءة: ${currentDoc.title}`.slice(0, 60)
           : 'القراءة والكتب';
+        const sendText = cleanResolved || cleanText;
+        const sendSurface = (cleanResolved && cleanResolved.toLowerCase() !== cleanText.toLowerCase()) ? cleanText : '';
         const payload = {
-          text: cleanText,
+          text: sendText,
+          surface_form: sendSurface,
+          resolved_word: cleanResolved,
           arabic_meaning: finalMeaning,
           label,
           is_special: Boolean(isSpecial),
@@ -4409,9 +4429,12 @@
           throw new Error(err.detail || `HTTP ${res.status}`);
         }
         const saved = await res.json();
-        const k = String((saved && saved.text) || cleanText).trim().toLowerCase();
         const finalSpecial = Boolean((saved && saved.is_special) || isSpecial);
-        savedClipsStatusMap.set(k, { saved: true, isSpecial: finalSpecial });
+        const statusEntry = { saved: true, isSpecial: finalSpecial };
+        const k = String((saved && saved.text) || sendText).trim().toLowerCase();
+        if (k) savedClipsStatusMap.set(k, statusEntry);
+        const sf = String((saved && saved.surface_form) || sendSurface || cleanText).trim().toLowerCase();
+        if (sf) savedClipsStatusMap.set(sf, statusEntry);
         try { localStorage.setItem('german_clips_updated', String(Date.now())); } catch (_) {}
         try {
           if (window.parent && window.parent !== window) {
@@ -14315,8 +14338,12 @@
             const arMeaning = snap.trData
               ? (snap.trData.context_meaning_ar || snap.trData.translation_ar || snap.trData.meaning_ar || '')
               : '';
+            const resolvedLemma = snap.trData
+              ? String(snap.trData.display_lemma || snap.trData.lemma || '').trim()
+              : '';
             return saveToCoachClips({
               text: textVal,
+              resolvedWord: resolvedLemma,
               arabicMeaning: arMeaning,
               isSpecial,
             });

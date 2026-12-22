@@ -3234,7 +3234,7 @@
     const byLow = new Map(metaList.map((m) => [String(m && m.word || '').trim().toLowerCase(), m]));
     return clip.synonyms.every((s) => {
       const m = byLow.get(String(s || '').trim().toLowerCase());
-      if (!m || m.schema_version !== 2) return false;
+      if (!m || (m.schema_version !== 2 && m.schema_version !== 3)) return false;
       if (!String(m.meaning_ar || '').trim()) return false;
       if (typeof m.match_pct !== 'number' || m.match_pct < 10 || m.match_pct > 100 || !m.register) return false;
       if (typeof m.same_pos !== 'boolean' || typeof m.fits_main_sentence !== 'boolean') return false;
@@ -3785,6 +3785,7 @@
           <div class="clip-texts">
             ${isSpecial ? `<span class="special-clip-badge" title="كلمة مميزة جداً للمراجعة اليومية">⭐ مميز جداً</span>` : ''}
             <span class="clip-de de-text">${renderTokenizedGermanWithGenders(clip.text)}</span>
+            ${clip.surface_form && clip.surface_form.toLowerCase() !== String(clip.text || '').toLowerCase() ? `<span class="rep-category-badge" style="background:#F1F5F9; color:#475569;" dir="ltr">من النص: ${escapeHtml(clip.surface_form)}</span>` : ''}
             ${clip.arabic_meaning ? `<span class="clip-ar">— ${escapeHtml(clip.arabic_meaning)}</span>` : ''}
             ${clip.label ? `<span class="rep-category-badge" style="background:#EDE9FE; color:#5B21B6;">${escapeHtml(clip.label)}</span>` : ''}
           </div>

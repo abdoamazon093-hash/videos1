@@ -3308,6 +3308,32 @@ function makeClickEvent(clipVal = '0') {{
   await new Promise((r) => setTimeout(r, 15));
   const lesenFinalIds = (lesenDrawingsMap.get(7) || []).map((x) => x.id);
 
+  // Case 5: Resolved lemma handoff sends clean base word + surface_form while highlight stays on clicked word
+  deferredQueue.length = 0;
+  fetchCalls.length = 0;
+  const snapLemma = {{
+    mode: 'word',
+    sourceType: 'document',
+    word: 'kuschelt',
+    pageNum: 2,
+    rectsObj: [{{ x: 0.20, y: 0.45, w: 0.12, h: 0.025 }}],
+    trStatus: 'done',
+    trData: {{ context_meaning_ar: 'يتحاضن', display_lemma: 'kuscheln', lemma: 'kuscheln' }},
+  }};
+  activeSelection = snapLemma;
+  popoverState = snapLemma;
+  readerPopover.listeners.click(makeClickEvent('0'));
+  const lemmaHlBody = deferredQueue.find((d) => d.rec.url.includes('/highlights')).rec.body;
+  const lemmaClipBody = deferredQueue.find((d) => d.rec.url === '/api/clips').rec.body;
+  for (const d of deferredQueue) {{
+    if (d.rec.url.includes('/highlights')) {{
+      d.resolveFn({{ ok: true, status: 200, json: async () => ({{ id: 889, doc_id: 1, page_num: 2, color: 'yellow', selected_text: 'kuschelt', rects: snapLemma.rectsObj }}) }});
+    }} else {{
+      d.resolveFn({{ ok: true, status: 200, json: async () => ({{ id: 504, text: 'kuscheln', surface_form: 'kuschelt', is_special: false }}) }});
+    }}
+  }}
+  await new Promise((r) => setTimeout(r, 15));
+
   console.log(JSON.stringify({{
     immediateHighlightsLen,
     immediateHlColor,
@@ -3326,6 +3352,9 @@ function makeClickEvent(clipVal = '0') {{
     lesenImmediateCount,
     lesenImmediateUrls,
     lesenFinalIds,
+    lemmaHlSelectedText: lemmaHlBody.selected_text,
+    lemmaClipText: lemmaClipBody.text,
+    lemmaClipSurface: lemmaClipBody.surface_form,
     toasts,
   }}));
 }})();
@@ -3357,6 +3386,9 @@ function makeClickEvent(clipVal = '0') {{
     assert out["lesenImmediateUrls"].count("/api/reader/lesen-analyses/7/drawings") == 2
     assert "/api/clips" in out["lesenImmediateUrls"]
     assert out["lesenFinalIds"] == [901, 902]
+    assert out["lemmaHlSelectedText"] == "kuschelt"
+    assert out["lemmaClipText"] == "kuscheln"
+    assert out["lemmaClipSurface"] == "kuschelt"
     assert any("تعذر التظليل" in t for t in out["toasts"])
 
 

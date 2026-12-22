@@ -4300,6 +4300,38 @@ for (let id = 125; id >= 1; id--) {
       preposition_meta: null,
       deep_explain: null,
     });
+  } else if (id === 123) {
+    // Card #21-style clip: HAS quick_example & usage_meta, but ZERO synonyms & inflected word
+    mockClips.push({
+      id: 123,
+      text: 'zarter',
+      arabic_meaning: 'أرقّ',
+      label: 'القراءة: projekt b2',
+      grammar_explanation: '',
+      examples: [],
+      synonyms: [],
+      synonym_meta: null,
+      is_open: false,
+      is_special: false,
+      looks_inflected: true,
+      has_synonyms: false,
+      needs_enrichment: true,
+      usage_meta: {
+        usage_schema_version: 7,
+        frequency: 'medium',
+        context: 'work',
+        headword_usage_pct: 75,
+        spoken_note: 'لوصف الطعام الطري',
+        headword_pos: 'adjective',
+        quick_example: 'Das Fleisch ist heute besonders zarter und saftig.',
+        quick_example_ar: 'اللحم اليوم طري جداً.',
+        street_mode: 'original_is_natural'
+      },
+      preposition_meta: null,
+      deep_explain: null,
+      surface_form: '',
+      rich_card: null,
+    });
   } else if (id === 124) {
     // Fast-saved clip from Reader without example or usage_meta
     mockClips.push({
@@ -4624,23 +4656,97 @@ const fakeFetch = async (url, opts = {}) => {
       if (clip) clip.is_special = Boolean(body.is_special);
       return { ok: true, status: 200, json: async () => clip };
     }
-    const mExp = String(url).match(/\/api\/clips\/(\d+)\/explain$/);
+    const mExp = String(url).match(/\/api\/clips\/(\d+)\/(?:explain|enrich-rich)$/);
     if (mExp) {
       const cid = Number(mExp[1]);
+      const body = JSON.parse(opts.body || '{}');
       const clip = mockClips.find(c => c.id === cid);
       if (clip) {
-        clip.examples = [{ de: 'Wir wandern durch das Tal.', ar: 'نحن نتنزه عبر الوادي.' }];
-        clip.usage_meta = {
-          usage_schema_version: 7,
-          frequency: 'daily',
-          context: 'street',
-          headword_usage_pct: 88,
-          spoken_note: 'كلمة طبيعية',
-          headword_pos: 'noun',
-          quick_example: 'Wir wandern durch das Tal.',
-          quick_example_ar: 'نحن نتنزه عبر الوادي.',
-          street_mode: 'original_is_natural'
-        };
+        if (cid === 123) {
+          clip.text = 'zart';
+          clip.arabic_meaning = 'رقيق / طري';
+          clip.surface_form = 'zarter';
+          clip.looks_inflected = false;
+          clip.has_synonyms = true;
+          clip.needs_enrichment = false;
+          clip.synonyms = ['weich', 'sanft'];
+          clip.synonym_meta = [
+            {
+              schema_version: 3,
+              word: 'weich',
+              meaning_ar: 'ناعم / طري',
+              when_short_ar: 'للملمس اللين',
+              pos: 'adjective',
+              same_pos: true,
+              match_pct: 85,
+              register: 'both',
+              register_label_ar: 'شارع وعمل',
+              fits_main_sentence: true,
+              swapped_example: 'Das Fleisch ist heute besonders weich und saftig.',
+              swapped_example_ar: 'اللحم اليوم ناعم جداً وشهي.',
+              own_example: null,
+              own_example_ar: null,
+              diff_ar: 'أشمل للملمس اللين',
+            },
+            {
+              schema_version: 3,
+              word: 'sanft',
+              meaning_ar: 'لطيف / رقيق',
+              when_short_ar: 'للمشاعر والصوت',
+              pos: 'adjective',
+              same_pos: true,
+              match_pct: 72,
+              register: 'both',
+              register_label_ar: 'شارع وعمل',
+              fits_main_sentence: false,
+              swapped_example: null,
+              swapped_example_ar: null,
+              own_example: 'Sie hat eine sanfte Stimme.',
+              own_example_ar: 'لديها صوت رقيق.',
+              diff_ar: 'للمشاعر أكثر من الطعام',
+            },
+          ];
+          clip.usage_meta = {
+            usage_schema_version: 7,
+            frequency: 'daily',
+            context: 'street',
+            headword_usage_pct: 84,
+            spoken_note: 'للطعام والملمس الرقيق',
+            headword_pos: 'adjective',
+            quick_example: 'Das Fleisch ist heute besonders zart und saftig.',
+            quick_example_ar: 'اللحم اليوم طري جداً وشهي.',
+            street_mode: 'original_is_natural'
+          };
+          clip.rich_card = {
+            base_word: 'zart',
+            base_arabic: 'رقيق / طري',
+            surface_form: 'zarter',
+            grammar_note: 'Komparativ: zarter',
+            synonyms: clip.synonym_meta,
+            extra_examples: [
+              { level: 'A1', de: 'Das Brot ist zart.', ar: 'الخبز طري.' },
+              { level: 'B1', de: 'Wir kochen es zart.', ar: 'نطبخه ليصبح طرياً.' },
+            ],
+          };
+          clip._forceSeen = Boolean(body.force);
+        } else {
+          clip.synonyms = ['die Schlucht', 'das Flusstal'];
+          clip.has_synonyms = true;
+          clip.needs_enrichment = false;
+          clip.examples = [{ de: 'Wir wandern durch das Tal.', ar: 'نحن نتنزه عبر الوادي.' }];
+          clip.usage_meta = {
+            usage_schema_version: 7,
+            frequency: 'daily',
+            context: 'street',
+            headword_usage_pct: 88,
+            spoken_note: 'كلمة طبيعية',
+            headword_pos: 'noun',
+            quick_example: 'Wir wandern durch das Tal.',
+            quick_example_ar: 'نحن نتنزه عبر الوادي.',
+            street_mode: 'original_is_natural'
+          };
+          clip._forceSeen = Boolean(body.force);
+        }
       }
       return { ok: true, status: 200, json: async () => clip };
     }
@@ -4725,14 +4831,32 @@ ctx.globalThis = ctx;
   // Ensure ZERO /explain calls happened automatically on render!
   assert.strictEqual(fetchCalls.filter(c => c.url.includes('/explain')).length, 0, 'Zero AI enrich calls allowed on render');
 
-  // Fast-saved clip #124 shows on-demand ✨ button
+  // Fast-saved clip #124 AND #21-style clip #123 (has example, ZERO synonyms) show on-demand ✨ button
   const card124 = renderedClipCards.find(c => c.getAttribute('data-clip-card') === '124');
   assert(card124 && card124.querySelector('[data-clip-enrich="124"]'), 'Fast-saved clip without example must show on-demand enrich button');
+  const card123 = renderedClipCards.find(c => c.getAttribute('data-clip-card') === '123');
+  const enrichBtn123 = card123 && card123.querySelector('[data-clip-enrich="123"]');
+  assert(enrichBtn123, 'Card with example but empty synonyms (zarter) MUST show enrich button');
+  assert(enrichBtn123.textContent.includes('تصحيح للمصدر وإكمال المرادفات'));
+  assert(!idMap.get('clip-batch-enrich-btn').classList.contains('hidden'), 'Header batch enrich button must be visible');
+  assert.strictEqual(idMap.get('clip-batch-enrich-count').textContent, '125');
 
-  // Clicking on-demand ✨ enriches clip #124 cleanly
+  // Clicking on-demand ✨ enriches clip #124 via /enrich-rich with force:true
   card124.querySelector('[data-clip-enrich="124"]').click();
   await flushMicrotasks();
-  assert.strictEqual(fetchCalls.filter(c => c.url === '/api/clips/124/explain').length, 1);
+  assert.strictEqual(fetchCalls.filter(c => c.url === '/api/clips/124/enrich-rich').length, 1);
+
+  // Clicking ✨ on #123 (zarter) normalizes headword to zart, renders surface_form badge & synonyms with percentages!
+  cardsEl.querySelector('[data-clip-enrich="123"]').click();
+  await flushMicrotasks();
+  assert.strictEqual(fetchCalls.filter(c => c.url === '/api/clips/123/enrich-rich').length, 1);
+  const updatedCard123 = cardsEl.querySelector('[data-clip-card="123"]');
+  assert(updatedCard123.textContent.includes('zart'), 'Headword must update to base lemma zart');
+  assert(updatedCard123.textContent.includes('من النص: zarter'), 'Must show subtle surface_form pill');
+  assert(updatedCard123.textContent.includes('weich') && updatedCard123.textContent.includes('85%'), 'Must render enriched synonyms and similarity %');
+  assert(updatedCard123.textContent.includes('تركب هنا') && updatedCard123.textContent.includes('لسياق تاني'));
+  assert(!updatedCard123.querySelector('[data-clip-enrich="123"]'), 'Completed card hides enrich button');
+  assert.strictEqual(idMap.get('clip-batch-enrich-count').textContent, '123');
 
   // 3. Test ★ مميز جداً filter pill (41 cards)
   idMap.get('clip-deck-filter-special').click();
@@ -4766,6 +4890,15 @@ ctx.globalThis = ctx;
   await flushMicrotasks();
   assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]').length, 1);
   assert.strictEqual(cardsEl.querySelectorAll('[data-clip-card]')[0].getAttribute('data-clip-card'), '42');
+  assert.strictEqual(idMap.get('clip-batch-enrich-count').textContent, '1', 'Header batch count must match filtered visible missing clips');
+
+  // Trigger header sequential batch enrich on visible filtered clip #42 (calls enrich-rich with force:false)
+  idMap.get('clip-batch-enrich-btn').click();
+  await flushMicrotasks();
+  const batchCall42 = fetchCalls.find(c => c.url === '/api/clips/42/enrich-rich');
+  assert(batchCall42, 'Header batch enrich must call /api/clips/42/enrich-rich');
+  assert.strictEqual(JSON.parse(batchCall42.opts.body).force, false);
+  assert(idMap.get('clip-batch-enrich-btn').classList.contains('hidden'), 'Batch button hides when visible targets reach 0');
 
   // Clear search and test grid vs vertical layout
   idMap.get('clear-search-btn').click();

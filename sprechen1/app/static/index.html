@@ -2479,6 +2479,23 @@
         </div>
         <div class="flex items-center gap-1.5 flex-wrap">
           <button
+            id="clip-batch-enrich-btn"
+            type="button"
+            class="hidden px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-200 transition cursor-pointer shadow-xs"
+            title="تصحيح الكلمات المصرفة للمصدر وإكمال المرادفات والأمثلة بالتسلسل"
+          >
+            ✨ إثراء وتصحيح الناقص (<span id="clip-batch-enrich-count">0</span>)
+          </button>
+          <button
+            id="clip-batch-stop-btn"
+            type="button"
+            class="hidden px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-rose-500 hover:bg-rose-400 text-white border border-rose-300 transition cursor-pointer"
+            title="إيقاف الإثراء التلقائي فوراً"
+          >
+            ⏹ إيقاف
+          </button>
+          <span id="clip-batch-progress-text" class="hidden text-[11px] font-extrabold text-amber-200 px-1.5"></span>
+          <button
             id="clip-deck-sort-btn"
             type="button"
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-600 transition cursor-pointer"
@@ -4155,6 +4172,7 @@
           return base.filter(item => {
             if (String(item.page_word_num) === qNum || String(item.id) === qNum) return true;
             if (item.word.toLowerCase().includes(q)) return true;
+            if (item.surface_form && item.surface_form.toLowerCase().includes(q)) return true;
             if (item.spokenWord.toLowerCase().includes(q)) return true;
             if (item.arabic && item.arabic.toLowerCase().includes(q)) return true;
             if (item.grammar_explanation && item.grammar_explanation.toLowerCase().includes(q)) return true;
@@ -5772,30 +5790,140 @@
           .trim();
       }
 
+      function extractClipUnifiedSynonyms(clip) {
+        const richCard = (clip && clip.rich_card && typeof clip.rich_card === 'object') ? clip.rich_card : null;
+        const rawList = Array.isArray(clip && clip.synonyms) ? clip.synonyms.filter(s => String(s || '').trim()) : [];
+        const richSyns = (richCard && Array.isArray(richCard.synonyms)) ? richCard.synonyms : [];
+        const existingMeta = Array.isArray(clip && clip.synonym_meta) ? clip.synonym_meta : [];
+
+        const regToCode = (val) => {
+          const s = String(val || '').trim().toLowerCase();
+          if (s.includes('شارع') && s.includes('عمل')) return 'both';
+          if (s.includes('شارع') || s === 'street') return 'street';
+          if (s.includes('عمل') || s === 'work') return 'work';
+          return 'both';
+        };
+        const regToLabel = (code) => (code === 'street' ? 'شارع' : (code === 'work' ? 'عمل' : 'شارع وعمل'));
+
+        const wordList = [];
+        const seen = new Set();
+        rawList.forEach(s => {
+          const w = String(s || '').trim();
+          const low = w.toLowerCase();
+          if (w && !seen.has(low)) {
+            seen.add(low);
+            wordList.push(w);
+          }
+        });
+        richSyns.forEach(entry => {
+          const w = String(typeof entry === 'string' ? entry : (entry && (entry.word || entry.synonym)) || '').trim();
+          const low = w.toLowerCase();
+          if (w && !seen.has(low)) {
+            seen.add(low);
+            wordList.push(w);
+          }
+        });
+
+        let finalMeta = existingMeta.length > 0 ? existingMeta.slice() : null;
+        if ((!finalMeta || finalMeta.length === 0) && richSyns.length > 0) {
+          const derivedMeta = [];
+          richSyns.forEach(entry => {
+            if (!entry || typeof entry !== 'object') return;
+            const w = String(entry.word || entry.synonym || '').trim();
+            if (!w) return;
+            const code = regToCode(entry.register_code || entry.register);
+            const pct = typeof entry.similarity_pct === 'number'
+              ? entry.similarity_pct
+              : (typeof entry.match_pct === 'number' ? entry.match_pct : 78);
+            const fitFlag = entry.fit === 'fits_here' || entry.fits_main_sentence === true;
+            derivedMeta.push({
+              schema_version: 3,
+              word: w,
+              meaning_ar: String(entry.arabic || entry.meaning_ar || '').trim(),
+              when_short_ar: String(entry.when_short_ar || '').trim(),
+              pos: String(entry.pos || '').trim(),
+              same_pos: true,
+              match_pct: pct,
+              register: code,
+              register_label_ar: regToLabel(code),
+              fits_main_sentence: fitFlag,
+              swapped_example: fitFlag ? (entry.swapped_example || null) : null,
+              swapped_example_ar: fitFlag ? (entry.swapped_example_ar || null) : null,
+              own_example: !fitFlag ? (entry.own_example || null) : null,
+              own_example_ar: !fitFlag ? (entry.own_example_ar || null) : null,
+              diff_ar: String(entry.nuance_ar || entry.diff_ar || '').trim(),
+            });
+          });
+          if (derivedMeta.length > 0) finalMeta = derivedMeta;
+        }
+        return { synonymList: wordList, synonym_meta: finalMeta };
+      }
+
+      const _CLIENT_BASE_ADJ_WHITELIST = new Set([
+        'zart', 'schnell', 'hoch', 'gut', 'viel', 'groß', 'alt', 'jung', 'kurz', 'lang',
+        'stark', 'schwach', 'warm', 'kalt', 'nah', 'teuer', 'dunkel', 'neu', 'klar', 'leise',
+        'müde', 'böse', 'immer', 'wieder', 'aber', 'oder', 'sehr', 'leider', 'sicher', 'sauber',
+        'lecker', 'bitter', 'tapfer', 'heiter', 'finster', 'schwer', 'leer', 'wahr', 'super', 'clever',
+      ]);
+
+      function clientLooksInflectedClip(item) {
+        if (!item) return false;
+        if (item.looks_inflected === true) return true;
+        if (item.looks_inflected === false) return false;
+        const txt = String(item.word || item.text || '').trim();
+        if (!txt || /[.!?]/.test(txt)) return false;
+        if (txt.includes('...') || txt.includes('…')) return true;
+        const um = item.usage_meta;
+        if (um && um.headword_pos === 'adjective' && !txt.includes(' ')) {
+          const low = txt.toLowerCase();
+          if (!_CLIENT_BASE_ADJ_WHITELIST.has(low) && /(?:er|e|es|en|em|ste|sten|ster)$/.test(low)) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function clipNeedsEnrichment(item) {
+        if (!item) return false;
+        if (item.needs_enrichment === true) return true;
+        const hasStarterEx = Boolean(getWordPrimaryExampleText(item));
+        const hasUsageMeta = Boolean(item.usage_meta && typeof item.usage_meta === 'object' && item.usage_meta.quick_example);
+        const hasSyns = Array.isArray(item.synonymList) && item.synonymList.length > 0;
+        const looksInflected = clientLooksInflectedClip(item);
+        return !hasSyns || !hasStarterEx || !hasUsageMeta || looksInflected;
+      }
+
       function mapClipToVirtualCard(clip, idx) {
         const text = String((clip && clip.text) || '').trim();
         const spoken = cleanClipForTts(text) || text;
         const yg = cleanClipForYouglish(text) || spoken;
+        const richCard = (clip && clip.rich_card && typeof clip.rich_card === 'object') ? clip.rich_card : null;
         const examples = Array.isArray(clip && clip.examples) ? clip.examples : [];
-        const synonyms = Array.isArray(clip && clip.synonyms) ? clip.synonyms : [];
+        const { synonymList, synonym_meta } = extractClipUnifiedSynonyms(clip);
+        const surfaceForm = String((clip && (clip.surface_form || clip.source_surface || (richCard && richCard.surface_form))) || '').trim();
+        const grammarExpl = String((clip && clip.grammar_explanation) || (richCard && richCard.grammar_note) || '').trim();
         return {
           id: Number(clip.id),
           clipId: Number(clip.id),
           isClipCard: true,
           word: text,
+          surface_form: (surfaceForm && surfaceForm.toLowerCase() !== text.toLowerCase()) ? surfaceForm : '',
           spokenWord: spoken,
           youglishQuery: yg,
-          arabic: String((clip && clip.arabic_meaning) || '').trim(),
+          arabic: String((clip && clip.arabic_meaning) || (richCard && richCard.base_arabic) || '').trim(),
           label: String((clip && clip.label) || '').trim(),
-          grammar_explanation: String((clip && clip.grammar_explanation) || '').trim(),
+          grammar_explanation: grammarExpl,
           examples: examples,
-          synonymList: synonyms,
-          synonym_meta: Array.isArray(clip && clip.synonym_meta) ? clip.synonym_meta : null,
-          synonym: synonyms.join(', '),
+          rich_card: richCard,
+          synonymList: synonymList,
+          synonym_meta: synonym_meta,
+          synonym: synonymList.join(', '),
           is_special: Boolean(clip && clip.is_special),
           usage_meta: (clip && clip.usage_meta && typeof clip.usage_meta === 'object') ? clip.usage_meta : null,
           preposition_meta: (clip && clip.preposition_meta && typeof clip.preposition_meta === 'object') ? clip.preposition_meta : null,
           deep_explain: (clip && clip.deep_explain && typeof clip.deep_explain === 'object') ? clip.deep_explain : null,
+          looks_inflected: typeof (clip && clip.looks_inflected) === 'boolean' ? clip.looks_inflected : undefined,
+          needs_enrichment: typeof (clip && clip.needs_enrichment) === 'boolean' ? clip.needs_enrichment : undefined,
           created_at: (clip && clip.created_at) || '',
           updated_at: (clip && clip.updated_at) || '',
           page: 1,
@@ -5839,6 +5967,28 @@
         if (deckSpecialCount) deckSpecialCount.textContent = String(specialCount);
       }
 
+      let clipBatchEnrichRunning = false;
+      let clipBatchStopRequested = false;
+
+      function updateClipboardBatchButtonUI() {
+        const btn = document.getElementById('clip-batch-enrich-btn');
+        const countEl = document.getElementById('clip-batch-enrich-count');
+        const stopBtn = document.getElementById('clip-batch-stop-btn');
+        const progEl = document.getElementById('clip-batch-progress-text');
+        if (!btn) return;
+        const targets = viewMode === 'clipboard' ? getFilteredItems().filter(clipNeedsEnrichment) : [];
+        if (countEl) countEl.textContent = String(targets.length);
+        if (clipBatchEnrichRunning) {
+          btn.classList.add('hidden');
+          if (stopBtn) stopBtn.classList.remove('hidden');
+          if (progEl) progEl.classList.remove('hidden');
+        } else {
+          if (stopBtn) stopBtn.classList.add('hidden');
+          if (progEl) progEl.classList.add('hidden');
+          btn.classList.toggle('hidden', targets.length === 0);
+        }
+      }
+
       function updateClipboardModeHeaderUI() {
         updateClipboardCountBadges();
         const btnAll = document.getElementById('clip-deck-filter-all');
@@ -5864,6 +6014,7 @@
           bar.classList.toggle('max-w-[780px]', cardLayout !== 'grid');
           bar.classList.toggle('mx-auto', cardLayout !== 'grid');
         }
+        updateClipboardBatchButtonUI();
       }
 
       function setClipboardModeActiveUI(active) {
@@ -5893,26 +6044,37 @@
 
       function buildClipboardExtraExamplesHTML(item) {
         const examples = Array.isArray(item.examples) ? item.examples : [];
+        const richExtras = (item.rich_card && Array.isArray(item.rich_card.extra_examples)) ? item.rich_card.extra_examples : [];
         const starterText = getWordPrimaryExampleText(item);
-        const extras = examples.filter(ex => {
+        const combined = [...examples, ...richExtras];
+        const seenDe = new Set();
+        const extras = [];
+        for (const ex of combined) {
           const de = typeof ex === 'string' ? ex.trim() : String((ex && (ex.de || ex.german)) || '').trim();
-          if (!de || _GENERIC_EXAMPLE_FRAGMENTS.some(frag => de.includes(frag))) return false;
-          if (starterText && cleanSpokenStreetAlt(de) === starterText) return false;
-          return true;
-        });
+          if (!de || _GENERIC_EXAMPLE_FRAGMENTS.some(frag => de.includes(frag))) continue;
+          if (starterText && cleanSpokenStreetAlt(de) === starterText) continue;
+          const low = de.toLowerCase();
+          if (seenDe.has(low)) continue;
+          seenDe.add(low);
+          const ar = (ex && typeof ex === 'object') ? String(ex.ar || ex.arabic || '').trim() : '';
+          const level = (ex && typeof ex === 'object') ? String(ex.level || ex.tag || '').trim() : '';
+          extras.push({ de, ar, level });
+        }
         const hasGrammar = Boolean(item.grammar_explanation);
         if (!hasGrammar && extras.length === 0) return '';
 
         const extrasHTML = extras.map(ex => {
-          const de = typeof ex === 'string' ? ex.trim() : String((ex && (ex.de || ex.german)) || '').trim();
-          const ar = (ex && typeof ex === 'object') ? String(ex.ar || ex.arabic || '').trim() : '';
+          const lvlBadge = ex.level && ex.level !== 'مثال أساسي'
+            ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-extrabold shrink-0">${escapeHTML(ex.level)}</span>`
+            : '';
           return `
             <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
               <div class="starter-ex-de-row">
-                <button type="button" class="starter-ex-speak" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(de))}" title="استمع للمثال">🔊</button>
-                <span class="text-xs sm:text-sm font-bold font-german text-slate-900" dir="ltr">${highlightStarterTargetHTML(de, item.word)}</span>
+                ${lvlBadge}
+                <button type="button" class="starter-ex-speak" data-speak-alt="${escapeHTML(cleanSpokenStreetAlt(ex.de))}" title="استمع للمثال">🔊</button>
+                <span class="text-xs sm:text-sm font-bold font-german text-slate-900" dir="ltr">${highlightStarterTargetHTML(ex.de, item.word)}</span>
               </div>
-              ${ar ? `<div class="starter-ex-ar">${formatMixedArabicHTML(ar)}</div>` : ''}
+              ${ex.ar ? `<div class="starter-ex-ar">${formatMixedArabicHTML(ex.ar)}</div>` : ''}
             </div>
           `;
         }).join('');
@@ -5920,7 +6082,7 @@
         return `
           <details class="mt-1 text-xs no-print">
             <summary class="cursor-pointer font-bold text-slate-500 hover:text-slate-800 select-none py-0.5">
-              ${hasGrammar ? '📖 الشرح النحوي' : '📖 أمثلة إضافية'}${extras.length > 0 ? ` (${extras.length})` : ''}
+              ${hasGrammar ? '📖 الشرح النحوي والأمثلة' : '📖 أمثلة إضافية (A1–C1)'}${extras.length > 0 ? ` (${extras.length})` : ''}
             </summary>
             <div class="mt-1.5 space-y-1.5">
               ${hasGrammar ? `<div class="p-2 rounded-lg bg-indigo-50/70 border border-indigo-200 text-indigo-950 font-semibold leading-relaxed">${formatMixedArabicHTML(item.grammar_explanation)}</div>` : ''}
@@ -5933,9 +6095,7 @@
       function buildClipboardCardHTML(item, itemNum) {
         const isSpecial = Boolean(item.is_special);
         const cardStyleClass = isSpecial ? 'card-special' : 'card-default';
-        const hasStarterEx = Boolean(getWordPrimaryExampleText(item));
-        const hasUsageMeta = Boolean(item.usage_meta && typeof item.usage_meta === 'object' && item.usage_meta.quick_example);
-        const needsEnrich = !hasStarterEx || !hasUsageMeta;
+        const needsEnrich = clipNeedsEnrichment(item);
         const isEnriching = enrichingClipIds.has(Number(item.id));
         const hasSyns = Array.isArray(item.synonymList) && item.synonymList.length > 0;
         const usageDetailsHtml = renderUsageMetaHTML(item.usage_meta);
@@ -5949,6 +6109,9 @@
         });
         const extraHtml = buildClipboardExtraExamplesHTML(item);
         const isMp3Sel = isItemMp3Selected(item);
+        const surfaceBadge = item.surface_form
+          ? `<span class="meta-chip text-[10px] bg-slate-100 text-slate-600 border-slate-200" dir="ltr" title="الصيغة الأصلية في النص">من النص: ${escapeHTML(item.surface_form)}</span>`
+          : '';
 
         return `
           <article data-word-card="${item.id}" data-clip-card="${item.id}" class="vocab-card ${cardStyleClass}${isMp3Sel ? ' card-mp3-selected' : ''}">
@@ -5995,6 +6158,7 @@
                   <span>${highlightGermanGendersHtml(cleanDisplayHeadword(item.word))}</span>
                   <span class="text-xs opacity-65">🔊</span>
                 </button>
+                ${surfaceBadge}
                 ${buildStartFromHereButtonHTML(item.id)}
               </div>
 
@@ -6020,8 +6184,8 @@
                   data-clip-enrich="${item.id}"
                   ${isEnriching ? 'disabled' : ''}
                   class="clip-enrich-inline-btn"
-                  title="توليد مثال وسياق ونوع الاستخدام عند الطلب فقط"
-                >${isEnriching ? '⏳ جاري الإضافة...' : '✨ إضافة مثال وسياق'}</button>
+                  title="تصحيح الكلمة للمصدر الأساسي وإكمال المرادفات والأمثلة"
+                >${isEnriching ? '⏳ جاري التصحيح والإكمال...' : '✨ تصحيح للمصدر وإكمال المرادفات'}</button>
               </div>
             ` : ''}
           </article>
@@ -6032,9 +6196,11 @@
         const isSpecial = Boolean(item.is_special);
         const isMp3Sel = isItemMp3Selected(item);
         const trClass = isSpecial ? 'bg-amber-50/70' : 'hover:bg-slate-50';
-        const hasStarterEx = Boolean(getWordPrimaryExampleText(item));
-        const hasUsageMeta = Boolean(item.usage_meta && typeof item.usage_meta === 'object' && item.usage_meta.quick_example);
-        const needsEnrich = !hasStarterEx || !hasUsageMeta;
+        const needsEnrich = clipNeedsEnrichment(item);
+        const isEnriching = enrichingClipIds.has(Number(item.id));
+        const surfaceBadge = item.surface_form
+          ? `<span class="meta-chip text-[10px] bg-slate-100 text-slate-600 border-slate-200" dir="ltr">من النص: ${escapeHTML(item.surface_form)}</span>`
+          : '';
         return `
           <tr data-word-card="${item.id}" data-clip-card="${item.id}" class="${trClass}${isMp3Sel ? ' card-mp3-selected' : ''} transition">
             <td class="py-3 px-3 text-center align-top">
@@ -6046,7 +6212,7 @@
               <div class="flex flex-col gap-1.5 items-center">
                 <button type="button" data-clip-toggle-special="${item.id}" class="w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer ${isSpecial ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'}">⭐ مميز</button>
                 <button type="button" data-clip-delete="${item.id}" class="w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-600 hover:text-white">🗑 حذف</button>
-                ${needsEnrich ? `<button type="button" data-clip-enrich="${item.id}" class="w-full text-[11px] font-extrabold px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-500 hover:text-white cursor-pointer">✨ مثال وسياق</button>` : ''}
+                ${needsEnrich ? `<button type="button" data-clip-enrich="${item.id}" ${isEnriching ? 'disabled' : ''} class="w-full text-[11px] font-extrabold px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-500 hover:text-white cursor-pointer">${isEnriching ? '⏳ جاري الإكمال...' : '✨ تصحيح ومرادفات'}</button>` : ''}
               </div>
             </td>
             <td class="py-3 px-4 align-top" dir="ltr">
@@ -6056,6 +6222,7 @@
                   <span>${highlightGermanGendersHtml(cleanDisplayHeadword(item.word))}</span>
                   <span class="text-xs text-sky-600">🔊</span>
                 </button>
+                ${surfaceBadge}
                 ${buildStartFromHereButtonHTML(item.id)}
               </div>
               <div class="mt-1 flex items-center gap-2 text-xs no-print">
@@ -6957,18 +7124,29 @@
                 preview.innerHTML = '';
               } else {
                 const isOwnMode = swapMode === 'own';
+                const isDarkScope = Boolean(scope.closest && scope.closest('#vocab-clips-drawer'));
+                const titleColor = isDarkScope
+                  ? (isOwnMode ? 'text-amber-300' : 'text-emerald-300')
+                  : (isOwnMode ? 'text-amber-900' : 'text-emerald-900');
+                const closeColor = isDarkScope
+                  ? (isOwnMode ? 'text-amber-200' : 'text-emerald-200')
+                  : (isOwnMode ? 'text-amber-800' : 'text-emerald-800');
+                const sentColor = isDarkScope
+                  ? (isOwnMode ? 'text-amber-200' : 'text-emerald-200')
+                  : 'text-slate-900';
+                const arColor = isDarkScope ? 'text-slate-200' : 'text-slate-700';
                 synSwapBtn.classList.add('active');
                 preview.setAttribute('data-active-syn', synWord);
                 preview.innerHTML = `
-                  <div class="flex items-center justify-between gap-2 mb-1 text-[10.5px] font-bold ${isOwnMode ? 'text-amber-300' : 'text-emerald-300'}" dir="rtl">
+                  <div class="flex items-center justify-between gap-2 mb-1 text-[10.5px] font-bold ${titleColor}" dir="rtl">
                     <span>${isOwnMode ? '⚠️ مثال لسياق مختلف:' : '🔁 بالمرادف:'} <bdi class="bidi-de font-german" dir="ltr">${escapeHTML(synWord)}</bdi></span>
-                    <button type="button" class="text-[10px] underline ${isOwnMode ? 'text-amber-200' : 'text-emerald-200'} cursor-pointer" data-close-clip-preview="${escapeHTML(slotKey)}">✕ إغلاق</button>
+                    <button type="button" class="text-[10px] underline ${closeColor} cursor-pointer" data-close-clip-preview="${escapeHTML(slotKey)}">✕ إغلاق</button>
                   </div>
                   <div class="flex items-start gap-2" dir="ltr">
                     <button type="button" class="starter-ex-speak" data-speak-clip-syn="${escapeHTML(cleanSpokenStreetAlt(swappedDe))}" title="استمع للمثال">🔊</button>
-                    <span class="font-german ${isOwnMode ? 'text-amber-200' : 'text-emerald-200'} font-bold leading-relaxed">${highlightStarterTargetHTML(swappedDe, synWord)}</span>
+                    <span class="font-german ${sentColor} font-bold leading-relaxed">${highlightStarterTargetHTML(swappedDe, synWord)}</span>
                   </div>
-                  ${swappedAr ? `<div class="text-slate-200 text-[11px] mt-1" dir="rtl">${formatMixedArabicHTML(swappedAr)}</div>` : ''}
+                  ${swappedAr ? `<div class="${arColor} text-[11px] mt-1" dir="rtl">${formatMixedArabicHTML(swappedAr)}</div>` : ''}
                 `;
                 preview.classList.add('open');
               }
@@ -7007,7 +7185,7 @@
             preview.removeAttribute('data-active-syn');
             preview.innerHTML = '';
           }
-          closeClipPreviewBtn.closest('.clip-details-drawer')?.querySelectorAll('[data-syn-swap-word]').forEach(b => b.classList.remove('active'));
+          closeClipPreviewBtn.closest('.vocab-card, .clip-details-drawer, tr')?.querySelectorAll('[data-syn-swap-word]').forEach(b => b.classList.remove('active'));
           return;
         }
 
@@ -7425,7 +7603,7 @@
           return;
         }
 
-        // Clipboard Card: On-demand 1-click enrich (NEVER called automatically on render)
+        // Clipboard Card: On-demand 1-click normalize + rich synonym enrich (NEVER called automatically on render)
         const clipEnrichBtn = e.target.closest('[data-clip-enrich]');
         if (clipEnrichBtn) {
           e.stopPropagation();
@@ -7433,22 +7611,23 @@
           if (!cid || enrichingClipIds.has(cid)) return;
           enrichingClipIds.add(cid);
           clipEnrichBtn.disabled = true;
-          clipEnrichBtn.textContent = '⏳ جاري الإضافة...';
+          clipEnrichBtn.textContent = '⏳ جاري التصحيح والإكمال...';
           try {
-            const expRes = await fetch(`/api/clips/${cid}/explain`, { method: 'POST' });
+            const expRes = await fetch(`/api/clips/${cid}/enrich-rich`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ force: true })
+            });
             if (expRes.ok) {
               const updated = await expRes.json();
-              const idx = (cachedVocabClips || []).findIndex(c => Number(c.id) === cid);
-              if (idx >= 0 && updated && updated.id) {
-                cachedVocabClips[idx] = updated;
-              }
+              applyEnrichedClipToCache(cid, updated);
               refreshClipboardDeckPreserveScroll();
               renderVocabClipsDrawer();
               broadcastClipsSync();
-              showToast('✅ تم إضافة المثال والسياق بنجاح!');
+              showToast('✅ تم تصحيح الكلمة للمصدر وإكمال المرادفات والأمثلة!');
             } else {
               const err = await expRes.json().catch(() => ({}));
-              showToast(`⚠️ ${err.detail || 'تعذر تجهيز المثال حالياً.'}`);
+              showToast(`⚠️ ${err.detail || 'تعذر تجهيز المرادفات والمصدر حالياً.'}`);
             }
           } catch (_) {
             showToast('⚠️ تعذر الاتصال بالخادم.');
@@ -7942,6 +8121,7 @@
               <div class="clip-texts">
                 ${isSpecial ? `<span class="special-clip-badge" title="كلمة مميزة جداً للمراجعة اليومية">⭐ مميز جداً</span>` : ''}
                 <span class="clip-de font-german">${highlightGermanGendersHtml(clip.text)}</span>
+                ${clip.surface_form && clip.surface_form.toLowerCase() !== String(clip.text || '').toLowerCase() ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700" dir="ltr">من النص: ${escapeHTML(clip.surface_form)}</span>` : ''}
                 ${clip.arabic_meaning ? `<span class="clip-ar">— ${escapeHTML(clip.arabic_meaning)}</span>` : ''}
               </div>
               <div class="clip-actions">
@@ -7959,12 +8139,15 @@
             ${renderPrepositionMetaHTML(clip.preposition_meta, { clipId: clip.id, deepExplain: clip.deep_explain, contextText: `${clip.text}${clip.arabic_meaning ? ' — ' + clip.arabic_meaning : ''}` })}
             <div class="clip-details-drawer">
               ${clip.grammar_explanation ? `<div class="mb-2 text-indigo-300 font-semibold leading-relaxed">📖 ${escapeHTML(clip.grammar_explanation)}</div>` : ''}
-              ${clip.synonyms && clip.synonyms.length > 0 ? `
-                <div class="mb-2 text-xs">
-                  <div class="text-slate-300 font-bold mb-1">المرادفات:</div>
-                  ${renderSynonymChipsListHTML(clip.synonyms, clip.synonym_meta, { isClip: true, clipId: clip.id, slotKey: `clip-${clip.id}` })}
-                </div>
-              ` : ''}
+              ${(() => {
+                const uni = extractClipUnifiedSynonyms(clip);
+                return uni.synonymList.length > 0 ? `
+                  <div class="mb-2 text-xs">
+                    <div class="text-slate-300 font-bold mb-1">المرادفات:</div>
+                    ${renderSynonymChipsListHTML(uni.synonymList, uni.synonym_meta, { isClip: true, clipId: clip.id, slotKey: `clip-${clip.id}` })}
+                  </div>
+                ` : '';
+              })()}
               <div class="space-y-1.5 mt-2">
                 ${(clip.examples || []).map(ex => `
                   <div class="p-2 bg-slate-950/70 rounded-lg border border-slate-800 text-xs">
@@ -8258,10 +8441,12 @@
           });
 
           let savedMeaning = meaning;
+          let savedWord = cleanText;
           let clipData = {};
           if (clipRes.ok) {
             clipData = await clipRes.json();
             if (clipData.arabic_meaning) savedMeaning = clipData.arabic_meaning;
+            if (clipData.text) savedWord = clipData.text;
           }
 
           // 2. Add as a permanent vocabulary card in Vocab Tutor dictionary
@@ -8269,7 +8454,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              text: cleanText,
+              text: savedWord,
               arabic: savedMeaning,
               document_id: currentDocInfo ? currentDocInfo.id : null,
               is_special: Boolean(isSpecial)
@@ -9478,12 +9663,126 @@
         });
       }
 
+      function applyEnrichedClipToCache(sourceClipId, updated) {
+        if (!updated || !updated.id) return;
+        if (updated.deleted_duplicate_id) {
+          cachedVocabClips = (cachedVocabClips || []).filter(c => Number(c.id) !== Number(updated.deleted_duplicate_id));
+        }
+        const targetIdx = (cachedVocabClips || []).findIndex(c => Number(c.id) === Number(updated.id));
+        if (targetIdx >= 0) {
+          cachedVocabClips[targetIdx] = updated;
+        } else {
+          const oldIdx = (cachedVocabClips || []).findIndex(c => Number(c.id) === Number(sourceClipId));
+          if (oldIdx >= 0) cachedVocabClips[oldIdx] = updated;
+          else cachedVocabClips.unshift(updated);
+        }
+      }
+
+      async function sleepAbortable(ms) {
+        const step = 100;
+        let waited = 0;
+        while (waited < ms && !clipBatchStopRequested) {
+          await new Promise(r => setTimeout(r, Math.min(step, ms - waited)));
+          waited += step;
+        }
+      }
+
+      async function startClipboardBatchEnrich() {
+        if (clipBatchEnrichRunning || viewMode !== 'clipboard') return;
+        const targets = getFilteredItems().filter(clipNeedsEnrichment);
+        if (targets.length === 0) {
+          showToast('✅ جميع الكروت المعروضة مكتملة المرادفات والمصدر!');
+          return;
+        }
+        clipBatchEnrichRunning = true;
+        clipBatchStopRequested = false;
+        const progEl = document.getElementById('clip-batch-progress-text');
+        let doneCount = 0;
+        const total = targets.length;
+        updateClipboardBatchButtonUI();
+        if (progEl) progEl.textContent = `0 / ${total}`;
+
+        try {
+          for (let i = 0; i < total; i++) {
+            if (clipBatchStopRequested || viewMode !== 'clipboard') break;
+            const item = targets[i];
+            const cid = Number(item.id);
+            if (!cid) continue;
+            enrichingClipIds.add(cid);
+            if (progEl) progEl.textContent = `${i + 1} / ${total}`;
+            refreshClipboardDeckPreserveScroll();
+
+            let attempts = 0;
+            let rateLimitedAbort = false;
+            while (attempts < 2) {
+              attempts += 1;
+              try {
+                const res = await fetch(`/api/clips/${cid}/enrich-rich`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ force: false })
+                });
+                if (res.status === 429) {
+                  if (attempts === 1 && !clipBatchStopRequested) {
+                    if (progEl) progEl.textContent = `⏸ هدنة 429 (${i + 1}/${total})`;
+                    await sleepAbortable(4000);
+                    if (clipBatchStopRequested) break;
+                    continue;
+                  }
+                  showToast('⏸ تم إيقاف الدفعة مؤقتاً بسبب ضغط الخادم (429). حاول بعد لحظات.', 4500);
+                  rateLimitedAbort = true;
+                  break;
+                }
+                if (res.ok) {
+                  const updated = await res.json();
+                  applyEnrichedClipToCache(cid, updated);
+                  doneCount += 1;
+                }
+                break;
+              } catch (_) {
+                break;
+              }
+            }
+            enrichingClipIds.delete(cid);
+            refreshClipboardDeckPreserveScroll();
+            renderVocabClipsDrawer();
+            if (rateLimitedAbort || clipBatchStopRequested) break;
+            if (i < total - 1) {
+              await sleepAbortable(1200);
+            }
+          }
+          if (doneCount > 0) broadcastClipsSync();
+          if (clipBatchStopRequested) {
+            showToast(`⏹ تم إيقاف الإثراء (تم تحديث ${doneCount} من ${total}).`);
+          } else if (doneCount > 0) {
+            showToast(`✅ تم تصحيح وإكمال ${doneCount} كارت في الحافظة!`);
+          }
+        } finally {
+          clipBatchEnrichRunning = false;
+          clipBatchStopRequested = false;
+          updateClipboardBatchButtonUI();
+        }
+      }
+
       function initClipboardDeckControls() {
         const rotBtn = document.getElementById('rotation-review-toggle-btn');
         const filterAllBtn = document.getElementById('clip-deck-filter-all');
         const filterSpecialBtn = document.getElementById('clip-deck-filter-special');
         const sortBtn = document.getElementById('clip-deck-sort-btn');
         const backBtn = document.getElementById('clip-deck-back-btn');
+        const batchEnrichBtn = document.getElementById('clip-batch-enrich-btn');
+        const batchStopBtn = document.getElementById('clip-batch-stop-btn');
+
+        if (batchEnrichBtn) {
+          batchEnrichBtn.addEventListener('click', () => {
+            startClipboardBatchEnrich();
+          });
+        }
+        if (batchStopBtn) {
+          batchStopBtn.addEventListener('click', () => {
+            clipBatchStopRequested = true;
+          });
+        }
 
         if (rotBtn) {
           rotBtn.addEventListener('click', (e) => {

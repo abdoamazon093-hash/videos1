@@ -1791,6 +1791,246 @@ class TestGermanCoachBackend(unittest.TestCase):
             self.assertEqual(r3.status_code, 200)
             self.assertEqual(r3.json()["arabic_meaning"], "الصبر")
 
+    def test_clip_lemma_normalization_and_rich_synonym_enrichment(self):
+        """
+        Verifies:
+        1) Local 0ms lemma normalization on POST /api/clips (kuschelt->kuscheln, zarter->zart,
+           Blätter->das Blatt, ging->gehen, schlägt ... aus->ausschlagen, Eltern->die Eltern,
+           while aus Versehen & in Verbindung bringen stay intact).
+        2) Non-blocking BackgroundTasks Groq lemma refinement for unknown inflected saves (ZERO Gemini).
+        3) POST /api/clips/{id}/enrich-rich normalizes inflected headword + fixes broken examples +
+           ALWAYS populates 2-3 synonyms + A1-C1 extra_examples + merges duplicate collisions safely.
+        4) POST /api/clips/normalize-check inspects locally with ZERO AI calls.
+        """
+        import time
+        from unittest.mock import patch
+
+        client = TestClient(app)
+        clear_clips()
+
+        gemini_guard = patch(
+            "app.gemini_service._call_gemini_json",
+            side_effect=AssertionError("Gemini must NEVER run during clip normalization or enrich-rich!"),
+        )
+        explain_guard = patch(
+            "app.main.explain_clip",
+            side_effect=AssertionError("explain_clip must NEVER run!"),
+        )
+
+        # 1. Fast 0ms deterministic local lemma normalization on POST /api/clips
+        with gemini_guard, explain_guard, patch(
+            "app.clip_lemma_service._post_groq_json",
+            side_effect=AssertionError("Local known forms must NOT call Groq!"),
+        ):
+            t0 = time.perf_counter()
+            r_verb = client.post("/api/clips", json={"text": "kuschelt", "arabic_meaning": "يتحاضن"})
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            self.assertEqual(r_verb.status_code, 200)
+            self.assertLess(elapsed_ms, 250.0)
+            self.assertEqual(r_verb.json()["text"], "kuscheln")
+            self.assertEqual(r_verb.json()["surface_form"], "kuschelt")
+
+            r_adj = client.post("/api/clips", json={"text": "zarter", "arabic_meaning": "أرقّ"})
+            self.assertEqual(r_adj.status_code, 200)
+            self.assertEqual(r_adj.json()["text"], "zart")
+            self.assertEqual(r_adj.json()["surface_form"], "zarter")
+            self.assertIn("رقيق", r_adj.json()["arabic_meaning"])
+
+            r_noun = client.post("/api/clips", json={"text": "Blätter", "arabic_meaning": "أوراق الأشجار"})
+            self.assertEqual(r_noun.status_code, 200)
+            self.assertEqual(r_noun.json()["text"], "das Blatt")
+            self.assertEqual(r_noun.json()["surface_form"], "Blätter")
+
+            r_sep = client.post("/api/clips", json={"text": "schlägt ... aus", "arabic_meaning": "يرفض / ينبت"})
+            self.assertEqual(r_sep.status_code, 200)
+            self.assertEqual(r_sep.json()["text"], "ausschlagen")
+
+            r_past = client.post("/api/clips", json={"text": "ging", "arabic_meaning": "ذهب"})
+            self.assertEqual(r_past.status_code, 200)
+            self.assertEqual(r_past.json()["text"], "gehen")
+
+            r_cmp = client.post("/api/clips", json={"text": "höher", "arabic_meaning": "أعلى"})
+            self.assertEqual(r_cmp.status_code, 200)
+            self.assertEqual(r_cmp.json()["text"], "hoch")
+
+            r_pl_only = client.post("/api/clips", json={"text": "Eltern", "arabic_meaning": "الوالدان"})
+            self.assertEqual(r_pl_only.status_code, 200)
+            self.assertEqual(r_pl_only.json()["text"], "die Eltern")
+
+            r_idiom1 = client.post("/api/clips", json={"text": "aus Versehen", "arabic_meaning": "عن طريق الخطأ"})
+            self.assertEqual(r_idiom1.status_code, 200)
+            self.assertEqual(r_idiom1.json()["text"], "aus Versehen")
+
+            r_idiom2 = client.post("/api/clips", json={"text": "in Verbindung bringen", "arabic_meaning": "يربط بـ"})
+            self.assertEqual(r_idiom2.status_code, 200)
+            self.assertEqual(r_idiom2.json()["text"], "in Verbindung bringen")
+
+            # Reader explicit resolved_word handoff
+            r_res = client.post("/api/clips", json={
+                "text": "klicken",
+                "resolved_word": "an|klicken",
+                "surface_form": "klicken",
+                "arabic_meaning": "ينقر على",
+            })
+            self.assertEqual(r_res.status_code, 200)
+            self.assertEqual(r_res.json()["text"], "anklicken")
+            self.assertEqual(r_res.json()["surface_form"], "klicken")
+
+        # 2. Unknown inflected save triggers non-blocking BackgroundTasks Groq lemma normalization
+        with gemini_guard, explain_guard, patch(
+            "app.main.resolve_groq_api_key",
+            return_value="gsk_test_mock",
+        ), patch(
+            "app.clip_lemma_service.resolve_groq_api_key",
+            return_value="gsk_test_mock",
+        ), patch(
+            "app.clip_lemma_service._post_groq_json",
+            return_value={"base_word": "verlangen", "base_arabic": "يطلب / يطالب بـ", "changed": True},
+        ):
+            r_bg = client.post("/api/clips", json={"text": "verlangte", "arabic_meaning": "طالب بـ"})
+            self.assertEqual(r_bg.status_code, 200)
+            updated_bg = get_clip_by_id(r_bg.json()["id"])
+            self.assertIsNotNone(updated_bg)
+            self.assertEqual(updated_bg["text"], "verlangen")
+            self.assertEqual(updated_bg["surface_form"], "verlangte")
+
+        # 3. Existing #21 zarter clip (has quick_example, ZERO synonyms) MUST NOT be skipped when force=False
+        clear_clips()
+        zarter_clip = save_clip(
+            text="zarter",
+            arabic_meaning="أرقّ",
+            label="القراءة: projekt b2 neu testbuch",
+            usage_meta={
+                "usage_schema_version": 7,
+                "frequency": "medium",
+                "context": "work",
+                "headword_usage_pct": 75,
+                "spoken_note": "تستخدم لوصف الطعام أو المشاعر.",
+                "quick_example": "Das Fleisch ist heute besonders zarter und saftig.",
+                "quick_example_ar": "اللحم اليوم طري جداً وشهي.",
+                "headword_pos": "adjective",
+                "street_mode": "original_is_natural",
+            },
+        )
+        self.assertFalse(zarter_clip["has_synonyms"])
+        self.assertTrue(zarter_clip["looks_inflected"])
+        self.assertTrue(zarter_clip["needs_enrichment"])
+
+        # Fast local inspector (ZERO AI calls)
+        with gemini_guard, patch(
+            "app.clip_lemma_service._post_groq_json",
+            side_effect=AssertionError("normalize-check must NOT call Groq!"),
+        ):
+            r_chk = client.post("/api/clips/normalize-check")
+            self.assertEqual(r_chk.status_code, 200)
+            chk_data = r_chk.json()
+            self.assertEqual(chk_data["missing_synonyms_count"], 1)
+            self.assertEqual(chk_data["needs_normalize_count"], 1)
+            self.assertEqual(chk_data["items"][0]["suggested_base"], "zart")
+
+        mock_rich_groq = {
+            "base_word": "zart",
+            "base_arabic": "رقيق / طري",
+            "pos": "adjective",
+            "grammar_note": "Komparativ: zarter, Superlativ: am zartesten",
+            "example_de": "Das Fleisch ist heute besonders zart und saftig.",
+            "example_ar": "اللحم اليوم طري جداً وشهي.",
+            "synonyms": [
+                {
+                    "word": "weich",
+                    "arabic": "ناعم / طري",
+                    "nuance_ar": "يصف الملمس اللين عموماً للطعام والأقمشة",
+                    "similarity_pct": 85,
+                    "fit": "fits_here",
+                    "register": "شارع وعمل",
+                    "swapped_example": "Das Fleisch ist heute besonders weich und saftig.",
+                    "swapped_example_ar": "اللحم اليوم ناعم جداً وشهي.",
+                    "own_example": "Das Kissen ist sehr weich.",
+                    "own_example_ar": "الوسادة ناعمة جداً.",
+                },
+                {
+                    "word": "sanft",
+                    "arabic": "لطيف / رقيق",
+                    "nuance_ar": "يُستخدم أكثر للمشاعر والصوت واللمس",
+                    "similarity_pct": 72,
+                    "fit": "other_context",
+                    "register": "شارع وعمل",
+                    "swapped_example": None,
+                    "swapped_example_ar": None,
+                    "own_example": "Sie hat eine sanfte Stimme.",
+                    "own_example_ar": "لديها صوت رقيق ولطيف.",
+                },
+            ],
+            "usage_meta": {
+                "frequency": "daily",
+                "context": "street",
+                "headword_usage_pct": 84,
+                "spoken_note": "تُستخدم لوصف اللحم الطري والملمس الرقيق",
+                "street_mode": "original_is_natural",
+            },
+            "preposition_meta": {
+                "has_preposition": False,
+                "is_reflexive": False,
+                "usage_mode": "direct_only",
+                "items": [],
+                "pattern_tip_ar": None,
+            },
+            "extra_examples": [
+                {"level": "A1", "de": "Das Brot ist zart.", "ar": "الخبز طري."},
+                {"level": "A2", "de": "Das Gemüse bleibt schön zart.", "ar": "تبقى الخضروات طرية وجميلة."},
+                {"level": "B1", "de": "Wir kochen das Fleisch, bis es zart wird.", "ar": "نطبخ اللحم حتى يصبح طرياً."},
+                {"level": "B2", "de": "Die zarte Pflanze braucht viel Licht.", "ar": "النبتة الرقيقة تحتاج للكثير من الضوء."},
+                {"level": "C1", "de": "Ein zarter Hinweis reichte völlig aus.", "ar": "إشارة لطيفة كانت كافية تماماً."},
+            ],
+        }
+
+        with gemini_guard, patch(
+            "app.clip_lemma_service.resolve_groq_api_key",
+            return_value="gsk_test_mock",
+        ), patch(
+            "app.clip_lemma_service._post_groq_json",
+            return_value=mock_rich_groq,
+        ) as mock_groq:
+            r_enrich = client.post(f"/api/clips/{zarter_clip['id']}/enrich-rich", json={"force": False})
+            self.assertEqual(r_enrich.status_code, 200)
+            self.assertEqual(mock_groq.call_count, 1)
+            ed = r_enrich.json()
+            self.assertEqual(ed["text"], "zart")
+            self.assertEqual(ed["arabic_meaning"], "رقيق / طري")
+            self.assertEqual(ed["surface_form"], "zarter")
+            self.assertEqual(ed["usage_meta"]["quick_example"], "Das Fleisch ist heute besonders zart und saftig.")
+            self.assertEqual(ed["synonyms"], ["weich", "sanft"])
+            self.assertTrue(ed["has_synonyms"])
+            self.assertFalse(ed["looks_inflected"])
+            self.assertFalse(ed["needs_enrichment"])
+            self.assertIsNotNone(ed["synonym_meta"])
+            self.assertEqual(len(ed["rich_card"]["extra_examples"]), 5)
+
+            # Second call with force=False hits cache in 0 Groq calls
+            r_cached = client.post(f"/api/clips/{ed['id']}/enrich-rich", json={"force": False})
+            self.assertEqual(r_cached.status_code, 200)
+            self.assertTrue(r_cached.json()["cached"])
+            self.assertEqual(mock_groq.call_count, 1)
+
+        # 4. Duplicate-lemma collision safety: merging "zarter" (special=False) into existing "zart" (special=True)
+        clear_clips()
+        existing_base = save_clip(text="zart", arabic_meaning="رقيق", is_special=True)
+        dup_inflected = save_clip(text="zarten", arabic_meaning="رقيق", is_special=False)
+        with gemini_guard, patch(
+            "app.clip_lemma_service.resolve_groq_api_key",
+            return_value="gsk_test_mock",
+        ), patch(
+            "app.clip_lemma_service._post_groq_json",
+            return_value=mock_rich_groq,
+        ):
+            r_merge = client.post(f"/api/clips/{dup_inflected['id']}/enrich-rich", json={"force": True})
+            self.assertEqual(r_merge.status_code, 200)
+            md = r_merge.json()
+            self.assertEqual(md["id"], existing_base["id"])
+            self.assertEqual(md["deleted_duplicate_id"], dup_inflected["id"])
+            self.assertTrue(md["is_special"])
+            self.assertEqual(len(get_clips()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
