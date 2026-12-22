@@ -516,6 +516,144 @@ def _clean_resolved_lemma(raw: str) -> str:
     return val
 
 
+_PREP_VERB_TRAIL_PREPS = frozenset({
+    "an", "auf", "aus", "bei", "durch", "für", "gegen", "in", "mit", "nach", "über", "um", "unter", "von", "vor", "zu",
+})
+_KNOWN_PREP_VERB_CASES: Dict[Tuple[str, str], str] = {
+    ("leiden", "an"): "+ D",
+    ("leiden", "unter"): "+ D",
+    ("sprechen", "über"): "+ A",
+    ("sprechen", "mit"): "+ D",
+    ("sprechen", "von"): "+ D",
+    ("denken", "an"): "+ A",
+    ("denken", "über"): "+ A",
+    ("interessieren", "für"): "+ A",
+    ("beschäftigen", "mit"): "+ D",
+    ("abhängen", "von"): "+ D",
+    ("achten", "auf"): "+ A",
+    ("warten", "auf"): "+ A",
+    ("teilnehmen", "an"): "+ D",
+    ("gehören", "zu"): "+ D",
+    ("freuen", "auf"): "+ A",
+    ("freuen", "über"): "+ A",
+    ("träumen", "von"): "+ D",
+    ("fragen", "nach"): "+ D",
+    ("bitten", "um"): "+ A",
+    ("handeln", "von"): "+ D",
+    ("handeln", "um"): "+ A",
+    ("erinnern", "an"): "+ A",
+    ("zweifeln", "an"): "+ D",
+    ("glauben", "an"): "+ A",
+    ("hoffen", "auf"): "+ A",
+    ("verlassen", "auf"): "+ A",
+    ("vorbereiten", "auf"): "+ A",
+    ("konzentrieren", "auf"): "+ A",
+    ("ärgern", "über"): "+ A",
+    ("wundern", "über"): "+ A",
+    ("beschweren", "über"): "+ A",
+    ("beschweren", "bei"): "+ D",
+    ("entschuldigen", "für"): "+ A",
+    ("entschuldigen", "bei"): "+ D",
+    ("bedanken", "für"): "+ A",
+    ("bedanken", "bei"): "+ D",
+    ("bewerben", "um"): "+ A",
+    ("bewerben", "bei"): "+ D",
+    ("kümmern", "um"): "+ A",
+    ("sorgen", "für"): "+ A",
+    ("sorgen", "um"): "+ A",
+    ("nachdenken", "über"): "+ A",
+    ("berichten", "über"): "+ A",
+    ("verfügen", "über"): "+ A",
+    ("warnen", "vor"): "+ D",
+    ("beitragen", "zu"): "+ D",
+    ("bestehen", "aus"): "+ D",
+    ("bestehen", "auf"): "+ D",
+    ("bestehen", "in"): "+ D",
+    ("richten", "auf"): "+ A",
+    ("richten", "nach"): "+ D",
+    ("richten", "an"): "+ A",
+    ("hinweisen", "auf"): "+ A",
+    ("reagieren", "auf"): "+ A",
+    ("verzichten", "auf"): "+ A",
+    ("beziehen", "auf"): "+ A",
+    ("danken", "für"): "+ A",
+    ("einladen", "zu"): "+ D",
+    ("gratulieren", "zu"): "+ D",
+    ("vergleichen", "mit"): "+ D",
+    ("suchen", "nach"): "+ D",
+    ("anfangen", "mit"): "+ D",
+    ("beginnen", "mit"): "+ D",
+    ("aufhören", "mit"): "+ D",
+    ("arbeiten", "an"): "+ D",
+    ("arbeiten", "mit"): "+ D",
+    ("führen", "zu"): "+ D",
+    ("rechnen", "mit"): "+ D",
+    ("ankommen", "auf"): "+ A",
+    ("ausgehen", "von"): "+ D",
+    ("schützen", "vor"): "+ D",
+    ("gewöhnen", "an"): "+ A",
+    ("entscheiden", "für"): "+ A",
+    ("entscheiden", "gegen"): "+ A",
+    ("bemühen", "um"): "+ A",
+    ("unterhalten", "über"): "+ A",
+    ("unterhalten", "mit"): "+ D",
+    ("erkundigen", "nach"): "+ D",
+    ("fürchten", "vor"): "+ D",
+    ("sehnen", "nach"): "+ D",
+    ("erkranken", "an"): "+ D",
+    ("sterben", "an"): "+ D",
+    ("passen", "zu"): "+ D",
+}
+
+
+def strip_case_suffix_and_infer_case(raw_text: str, explicit_case: str = "") -> Tuple[str, str]:
+    """Strips trailing '+ D' / '+ A' / '+ G' from a headword and infers case_tag if prepositional verb."""
+    clean = _clean_resolved_lemma(raw_text)
+    case_out = ""
+    exp = " ".join(str(explicit_case or "").upper().split()).strip()
+    if exp in ("+ D", "+D", "+ DAT", "DAT", "DATIV"):
+        case_out = "+ D"
+    elif exp in ("+ A", "+A", "+ AKK", "AKK", "AKKUSATIV"):
+        case_out = "+ A"
+    elif exp in ("+ G", "+G", "+ GEN", "GEN", "GENITIV"):
+        case_out = "+ G"
+
+    m = re.search(r"\s*\+\s*(AKK|DAT|GEN|A|D|G)\b\.?\s*$", clean, flags=re.IGNORECASE)
+    if m:
+        if not case_out:
+            case_out = f"+ {m.group(1).upper()[0]}"
+        clean = clean[:m.start()].strip()
+
+    if not case_out and clean:
+        toks = clean.lower().split()
+        if len(toks) in (2, 3) and toks[-1] in _PREP_VERB_TRAIL_PREPS:
+            verb_tok = toks[1] if (len(toks) == 3 and toks[0] == "sich") else toks[0]
+            prep_tok = toks[-1]
+            if (verb_tok, prep_tok) in _KNOWN_PREP_VERB_CASES:
+                case_out = _KNOWN_PREP_VERB_CASES[(verb_tok, prep_tok)]
+            else:
+                known = lookup_known_preposition(verb_tok)
+                if known and isinstance(known.get("items"), list):
+                    for it in known["items"]:
+                        if str(it.get("preposition") or "").strip().lower() == prep_tok:
+                            cs = str(it.get("case_short") or "").strip().upper()
+                            if cs.startswith("+") and len(cs) >= 2:
+                                case_out = f"+ {cs.lstrip('+ ').strip()[0]}"
+                            break
+    return clean, case_out
+
+
+def is_prepositional_verb_phrase(text: str) -> bool:
+    """True when `text` is a canonical German prepositional verb like 'leiden an' or 'sich interessieren für'."""
+    clean, _ = strip_case_suffix_and_infer_case(text)
+    toks = clean.lower().split()
+    if len(toks) == 2 and toks[0] != "sich" and toks[1] in _PREP_VERB_TRAIL_PREPS:
+        return toks[0].endswith(("en", "eln", "ern")) or (toks[0], toks[1]) in _KNOWN_PREP_VERB_CASES
+    if len(toks) == 3 and toks[0] == "sich" and toks[2] in _PREP_VERB_TRAIL_PREPS:
+        return toks[1].endswith(("en", "eln", "ern")) or (toks[1], toks[2]) in _KNOWN_PREP_VERB_CASES
+    return False
+
+
 def _lookup_coach_local_sqlite(word: str) -> Tuple[str, str]:
     """Fast 0-1ms lookup in German Coach's own SQLite word_meanings_cache & context_word_translations."""
     clean = " ".join((word or "").split()).strip()
@@ -679,7 +817,7 @@ def normalize_german_lemma_local(
     Never guesses blindly; flags `looks_inflected=True` when unsure so non-blocking
     Groq background refinement can resolve ambiguous cases after HTTP 200.
     """
-    clean = " ".join(str(raw_text or "").split()).strip()
+    clean, _ = strip_case_suffix_and_infer_case(raw_text)
     if not clean:
         return {
             "base_word": "",
@@ -691,7 +829,7 @@ def normalize_german_lemma_local(
         }
 
     # 1. Explicit lemma resolved by frontend (e.g., reader.html /api/translate/quick display_lemma)
-    explicit = _clean_resolved_lemma(resolved_word or lemma_hint)
+    explicit, _ = strip_case_suffix_and_infer_case(resolved_word or lemma_hint)
     if explicit and "..." not in explicit and "…" not in explicit:
         # Keep clean article if raw_text already had der/die/das + same singular noun
         if explicit.lower() != clean.lower():
@@ -1134,19 +1272,26 @@ def enrich_clip_rich_with_groq(
     *,
     current_arabic: str = "",
     surface_form: str = "",
+    context_sentence: str = "",
+    case_tag: str = "",
+    pronominal_note: str = "",
 ) -> Dict[str, Any]:
     """
     Normalizes a clip to its German dictionary base form and generates full rich-card data
     (base_word, base_arabic, grammar_note, natural example_de/ar, 2-3 synonyms with % + fit + register,
     usage_meta v7, preposition_meta v3, and 5 graded A1-C1 extra_examples) strictly via Groq llama-3.3-70b-versatile.
     """
-    clean_input = " ".join(str(clip_text or "").split()).strip()
+    clean_input, inferred_case = strip_case_suffix_and_infer_case(clip_text, explicit_case=case_tag)
     if not clean_input:
         raise ValueError("Clip text cannot be empty.")
 
+    clean_ctx = " ".join(str(context_sentence or "").split()).strip()[:800]
+    clean_pnote = " ".join(str(pronominal_note or "").split()).strip()
+    is_prep_verb = is_prepositional_verb_phrase(clean_input)
+
     # Pre-check local deterministic lemma to guide Groq cleanly
     local_info = normalize_german_lemma_local(clean_input, arabic_meaning=current_arabic)
-    hint_base = local_info["base_word"] or clean_input
+    hint_base = clean_input if is_prep_verb else (local_info["base_word"] or clean_input)
 
     system_prompt = (
         "Du bist ein hochpräziser DACH-Deutsch-Muttersprachler und arabisch-deutscher Lexikograf.\n"
@@ -1156,21 +1301,34 @@ def enrich_clip_rich_with_groq(
         "Antworte AUSSCHLIESSLICH mit validem JSON."
     )
 
+    prep_verb_rule = (
+        "   - PRÄPOSITIONALVERBEN (STRENG!): Wenn die Eingabe ein deutsches Präpositionalverb ist "
+        "(z.B. 'leiden an', 'sprechen über', 'denken an', 'sich interessieren für', 'abhängen von', 'teilnehmen an'), "
+        "BEHALTE base_word EXAKT als Verb + Präposition (z.B. 'leiden an' — NIEMALS die Präposition zu 'leiden' wegstreichen "
+        "und NIEMALS zu 'woran'/'daran' zurückändern!). "
+        "Schreibe Kasus + wo-/da-Form in grammar_note (z.B. '+ Dativ • السؤال: Woran? / الإشارة: daran • Perfekt: hat gelitten'), "
+        "bilde example_de mit genau diesem Präpositionalverb ('leiden an') passend zum Kontextsatz, "
+        "und liefere 2–3 deutsche Synonyme für GENAU DIESES Präpositionalverb (z.B. 'erkranken an', 'betroffen sein von', 'zu kämpfen haben mit') — NIEMALS Synonyme für 'woran'!\n"
+    )
+
     user_prompt = (
         f'Gespeicherter Clip: "{clean_input}"\n'
         f'Aktuelle arabische Bedeutung: "{current_arabic}"\n'
         f'Lokaler Grundform-Hinweis: "{hint_base}"\n'
-        f'Ursprüngliche Textform (falls vorhanden): "{surface_form}"\n\n'
+        f'Ursprüngliche Textform (falls vorhanden): "{surface_form}"\n'
+        f'Kontextsatz aus dem Buch/Gespräch (falls vorhanden): "{clean_ctx}"\n'
+        f'Kasus / wo-da-Hinweis (falls vorhanden): "{inferred_case} | {clean_pnote}"\n\n'
         "STRENGE REGELN:\n"
         "1) base_word (Grundform / Lemma):\n"
-        "   - Verben -> Infinitiv (z.B. kuschelt -> kuscheln, schlägt ... aus -> ausschlagen, ging -> gehen).\n"
+        + prep_verb_rule
+        + "   - Verben -> Infinitiv (z.B. kuschelt -> kuscheln, schlägt ... aus -> ausschlagen, ging -> gehen).\n"
         "   - Adjektive/Adverbien -> Unflektierte Grundform im Positiv (z.B. zarter -> zart, schnellen -> schnell, höher -> hoch).\n"
         "   - Nomen -> Singular mit bestimmtem Artikel der/die/das (z.B. Blätter -> das Blatt, Wolken -> die Wolke), "
         "AUSSER echte Pluralwörter wie die Eltern, die Ferien, die Leute, die Kosten.\n"
         "   - Mehrwort-Redewendungen / ganze Sätze -> sauber in Grundform bzw. unverändert lassen (z.B. aus Versehen, in Verbindung bringen).\n"
-        "2) base_arabic: Präzise arabische Übersetzung passend zu base_word (z.B. für zart -> 'رقيق / طري' statt 'أرقّ').\n"
+        "2) base_arabic: Präzise arabische Übersetzung passend zu base_word (und dem Kontextsatz, falls vorhanden; z.B. für zart -> 'رقيق / طري' statt 'أرقّ').\n"
         "3) grammar_note: Kurze hilfreiche Grammatiknotiz auf Deutsch/Arabisch "
-        "(z.B. 'Perfekt: hat gekuschelt', 'Plural: die Blätter', 'Komparativ: zarter, Superlativ: am zartesten').\n"
+        "(z.B. '+ Dativ • السؤال: Woran? / الإشارة: daran • Perfekt: hat gelitten', 'Perfekt: hat gekuschelt', 'Plural: die Blätter').\n"
         "4) example_de & example_ar: Ein 100% grammatikalisch natürlicher deutscher Satz (6-14 Wörter) mit base_word "
         "(NIEMALS gebrochene Formen wie 'besonders zarter und saftig'!). Trennbare Verben im Satz korrekt konjugieren & trennen.\n"
         "5) synonyms: IMMER 2 bis 3 echte deutsche Synonyme in Grundform (oder passende Paraphrasen bei Sätzen) — NIEMALS []!\n"
@@ -1219,9 +1377,27 @@ def enrich_clip_rich_with_groq(
         timeout_sec=22.0,
     )
 
-    base_word = _clean_resolved_lemma(str(parsed.get("base_word") or hint_base or clean_input))
-    if not base_word:
-        base_word = hint_base or clean_input
+    raw_base_word, parsed_case = strip_case_suffix_and_infer_case(
+        str(parsed.get("base_word") or hint_base or clean_input),
+        explicit_case=inferred_case,
+    )
+    base_word = raw_base_word or hint_base or clean_input
+    effective_case_tag = inferred_case or parsed_case
+
+    # Deterministic Guardrail: never strip preposition from a prepositional verb or revert to wo-/da- surface_form
+    if is_prep_verb:
+        clean_low = clean_input.lower()
+        base_low = base_word.lower()
+        surf_low = surface_form.strip().lower()
+        input_verb_part = clean_low.rsplit(" ", 1)[0]
+        if (
+            base_low == surf_low
+            or base_low == input_verb_part
+            or base_low.startswith(("wor", "dar", "wom", "dam", "wof", "daf", "wov", "dav", "woz", "daz", "won", "dan", "wob", "dab"))
+            or (len(base_word.split()) < len(clean_input.split()))
+        ):
+            base_word = clean_input
+            base_word, effective_case_tag = strip_case_suffix_and_infer_case(base_word, explicit_case=effective_case_tag)
 
     base_arabic = " ".join(str(parsed.get("base_arabic") or current_arabic or "").split()).strip()
     pos = str(parsed.get("pos") or "").strip().lower()
@@ -1231,6 +1407,21 @@ def enrich_clip_rich_with_groq(
         pos = infer_headword_pos(base_word)
 
     grammar_note = " ".join(str(parsed.get("grammar_note") or "").split()).strip()
+    if is_prep_verb and (effective_case_tag or clean_pnote):
+        parts_note: List[str] = []
+        if effective_case_tag and effective_case_tag.replace(" ", "") not in grammar_note.replace(" ", "") and (
+            ("Dativ" not in grammar_note and effective_case_tag == "+ D")
+            or ("Akkusativ" not in grammar_note and effective_case_tag == "+ A")
+            or ("Genitiv" not in grammar_note and effective_case_tag == "+ G")
+        ):
+            case_name = {"+ D": "+ Dativ", "+ A": "+ Akkusativ", "+ G": "+ Genitiv"}.get(effective_case_tag, effective_case_tag)
+            parts_note.append(case_name)
+        if clean_pnote and clean_pnote.lower() not in grammar_note.lower():
+            parts_note.append(clean_pnote)
+        if parts_note:
+            prefix_note = " • ".join(parts_note)
+            grammar_note = f"{prefix_note} • {grammar_note}" if grammar_note else prefix_note
+
     example_de = " ".join(str(parsed.get("example_de") or "").split()).strip()
     example_ar = " ".join(str(parsed.get("example_ar") or "").split()).strip()
     if not example_de or has_foreign_script(example_de):
@@ -1427,6 +1618,9 @@ def enrich_clip_rich_with_groq(
         "base_word": base_word,
         "base_arabic": base_arabic,
         "surface_form": next_surface,
+        "case_tag": effective_case_tag,
+        "pronominal_note": clean_pnote,
+        "context_sentence": clean_ctx,
         "pos": pos,
         "grammar_note": grammar_note,
         "example_de": example_de,
@@ -1439,6 +1633,9 @@ def enrich_clip_rich_with_groq(
         "base_word": base_word,
         "base_arabic": base_arabic,
         "surface_form": next_surface,
+        "case_tag": effective_case_tag,
+        "pronominal_note": clean_pnote,
+        "context_sentence": clean_ctx,
         "grammar_explanation": grammar_note,
         "examples": examples_payload,
         "synonyms": syn_words,

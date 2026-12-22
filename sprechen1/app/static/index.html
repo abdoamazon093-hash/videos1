@@ -5777,7 +5777,8 @@
         let w = String(raw || '').trim();
         if (!w) return '';
         w = w.replace(/\([^)]*\)/g, ' ');
-        w = w.replace(/\+\s*(AKK|DAT|GEN|NOM)\b\.?/gi, '');
+        w = w.replace(/\+\s*(?:AKK|DAT|GEN|NOM|A|D|G)\b\.?/gi, '');
+        w = w.replace(/([A-Za-zÄÖÜäöüß])\|([A-Za-zÄÖÜäöüß])/g, '$1$2');
         w = w.replace(/\s*\/\s*/g, '');
         return w.replace(/\s+/g, ' ').trim();
       }
@@ -5902,12 +5903,20 @@
         const { synonymList, synonym_meta } = extractClipUnifiedSynonyms(clip);
         const surfaceForm = String((clip && (clip.surface_form || clip.source_surface || (richCard && richCard.surface_form))) || '').trim();
         const grammarExpl = String((clip && clip.grammar_explanation) || (richCard && richCard.grammar_note) || '').trim();
+        const caseTag = String((clip && clip.case_tag) || (richCard && richCard.case_tag) || '').trim();
+        const pronominalNote = String((clip && clip.pronominal_note) || (richCard && richCard.pronominal_note) || '').trim();
+        const contextSentence = String((clip && clip.context_sentence) || (richCard && richCard.context_sentence) || '').trim();
+        const enrichStatus = String((clip && clip.enrich_status) || '').trim();
         return {
           id: Number(clip.id),
           clipId: Number(clip.id),
           isClipCard: true,
           word: text,
           surface_form: (surfaceForm && surfaceForm.toLowerCase() !== text.toLowerCase()) ? surfaceForm : '',
+          case_tag: caseTag,
+          pronominal_note: pronominalNote,
+          context_sentence: contextSentence,
+          enrich_status: enrichStatus,
           spokenWord: spoken,
           youglishQuery: yg,
           arabic: String((clip && clip.arabic_meaning) || (richCard && richCard.base_arabic) || '').trim(),
@@ -6017,11 +6026,22 @@
         updateClipboardBatchButtonUI();
       }
 
+      function buildClipCaseBadgeHTML(caseTag) {
+        const ct = String(caseTag || '').trim();
+        if (!ct) return '';
+        const upper = ct.toUpperCase();
+        const cls = upper.includes('D')
+          ? 'bg-purple-100 text-purple-900 border-purple-300'
+          : (upper.includes('G') ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-sky-100 text-sky-900 border-sky-300');
+        return `<span class="meta-chip text-[10px] font-black border ${cls}" dir="ltr" title="الحالة الإعرابية لحرف الجر">${escapeHTML(ct)}</span>`;
+      }
+
       function setClipboardModeActiveUI(active) {
         const isClip = Boolean(active);
         const bar = document.getElementById('clipboard-mode-bar');
         if (bar) bar.classList.toggle('hidden', !isClip);
         if (isClip) hideEnrichmentProgressStrip();
+        if (!isClip && typeof stopClipAutoEnrichPoll === 'function') stopClipAutoEnrichPoll();
         const rotBtn = document.getElementById('rotation-review-toggle-btn');
         if (rotBtn) {
           rotBtn.classList.toggle('ring-2', isClip);
@@ -6031,6 +6051,11 @@
         document.querySelectorAll('[data-doc-only-ctrl="1"]').forEach(el => {
           el.classList.toggle('hidden', isClip);
         });
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'de_coach_clipboard_mode_state', active: isClip }, '*');
+          }
+        } catch (_) {}
       }
 
       function getActiveSourceItems() {
@@ -6097,6 +6122,7 @@
         const cardStyleClass = isSpecial ? 'card-special' : 'card-default';
         const needsEnrich = clipNeedsEnrichment(item);
         const isEnriching = enrichingClipIds.has(Number(item.id));
+        const isAutoEnriching = item.enrich_status === 'queued' || item.enrich_status === 'enriching';
         const hasSyns = Array.isArray(item.synonymList) && item.synonymList.length > 0;
         const usageDetailsHtml = renderUsageMetaHTML(item.usage_meta);
         const synsHtml = hasSyns
@@ -6109,8 +6135,15 @@
         });
         const extraHtml = buildClipboardExtraExamplesHTML(item);
         const isMp3Sel = isItemMp3Selected(item);
+        const caseBadge = buildClipCaseBadgeHTML(item.case_tag);
         const surfaceBadge = item.surface_form
           ? `<span class="meta-chip text-[10px] bg-slate-100 text-slate-600 border-slate-200" dir="ltr" title="الصيغة الأصلية في النص">من النص: ${escapeHTML(item.surface_form)}</span>`
+          : '';
+        const pronomBadge = item.pronominal_note
+          ? `<span class="meta-chip text-[10px] bg-teal-50 text-teal-800 border-teal-200" dir="ltr" title="صيغة السؤال والإشارة">${escapeHTML(item.pronominal_note)}</span>`
+          : '';
+        const autoStatusPill = isAutoEnriching
+          ? `<span class="meta-chip text-[10px] bg-indigo-50 text-indigo-700 border-indigo-200 animate-pulse" data-clip-auto-pill="${item.id}">⏳ جاري التجهيز تلقائياً...</span>`
           : '';
 
         return `
@@ -6158,7 +6191,10 @@
                   <span>${highlightGermanGendersHtml(cleanDisplayHeadword(item.word))}</span>
                   <span class="text-xs opacity-65">🔊</span>
                 </button>
+                ${caseBadge}
                 ${surfaceBadge}
+                ${pronomBadge}
+                ${autoStatusPill}
                 ${buildStartFromHereButtonHTML(item.id)}
               </div>
 
@@ -6177,7 +6213,7 @@
               </div>
             ` : ''}
 
-            ${needsEnrich ? `
+            ${(needsEnrich && !isAutoEnriching) ? `
               <div class="pt-1 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap text-[11px] no-print">
                 <button
                   type="button"
@@ -6198,8 +6234,16 @@
         const trClass = isSpecial ? 'bg-amber-50/70' : 'hover:bg-slate-50';
         const needsEnrich = clipNeedsEnrichment(item);
         const isEnriching = enrichingClipIds.has(Number(item.id));
+        const isAutoEnriching = item.enrich_status === 'queued' || item.enrich_status === 'enriching';
+        const caseBadge = buildClipCaseBadgeHTML(item.case_tag);
         const surfaceBadge = item.surface_form
           ? `<span class="meta-chip text-[10px] bg-slate-100 text-slate-600 border-slate-200" dir="ltr">من النص: ${escapeHTML(item.surface_form)}</span>`
+          : '';
+        const pronomBadge = item.pronominal_note
+          ? `<span class="meta-chip text-[10px] bg-teal-50 text-teal-800 border-teal-200" dir="ltr">${escapeHTML(item.pronominal_note)}</span>`
+          : '';
+        const autoStatusPill = isAutoEnriching
+          ? `<span class="meta-chip text-[10px] bg-indigo-50 text-indigo-700 border-indigo-200 animate-pulse" data-clip-auto-pill="${item.id}">⏳ جاري التجهيز تلقائياً...</span>`
           : '';
         return `
           <tr data-word-card="${item.id}" data-clip-card="${item.id}" class="${trClass}${isMp3Sel ? ' card-mp3-selected' : ''} transition">
@@ -6212,7 +6256,7 @@
               <div class="flex flex-col gap-1.5 items-center">
                 <button type="button" data-clip-toggle-special="${item.id}" class="w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer ${isSpecial ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'}">⭐ مميز</button>
                 <button type="button" data-clip-delete="${item.id}" class="w-full text-xs font-bold px-2 py-1 rounded-lg border transition cursor-pointer bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-600 hover:text-white">🗑 حذف</button>
-                ${needsEnrich ? `<button type="button" data-clip-enrich="${item.id}" ${isEnriching ? 'disabled' : ''} class="w-full text-[11px] font-extrabold px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-500 hover:text-white cursor-pointer">${isEnriching ? '⏳ جاري الإكمال...' : '✨ تصحيح ومرادفات'}</button>` : ''}
+                ${(needsEnrich && !isAutoEnriching) ? `<button type="button" data-clip-enrich="${item.id}" ${isEnriching ? 'disabled' : ''} class="w-full text-[11px] font-extrabold px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-500 hover:text-white cursor-pointer">${isEnriching ? '⏳ جاري الإكمال...' : '✨ تصحيح ومرادفات'}</button>` : ''}
               </div>
             </td>
             <td class="py-3 px-4 align-top" dir="ltr">
@@ -6222,7 +6266,10 @@
                   <span>${highlightGermanGendersHtml(cleanDisplayHeadword(item.word))}</span>
                   <span class="text-xs text-sky-600">🔊</span>
                 </button>
+                ${caseBadge}
                 ${surfaceBadge}
+                ${pronomBadge}
+                ${autoStatusPill}
                 ${buildStartFromHereButtonHTML(item.id)}
               </div>
               <div class="mt-1 flex items-center gap-2 text-xs no-print">
@@ -8121,7 +8168,9 @@
               <div class="clip-texts">
                 ${isSpecial ? `<span class="special-clip-badge" title="كلمة مميزة جداً للمراجعة اليومية">⭐ مميز جداً</span>` : ''}
                 <span class="clip-de font-german">${highlightGermanGendersHtml(clip.text)}</span>
+                ${clip.case_tag ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-purple-900/70 text-purple-200 border border-purple-500/50" dir="ltr">${escapeHTML(clip.case_tag)}</span>` : ''}
                 ${clip.surface_form && clip.surface_form.toLowerCase() !== String(clip.text || '').toLowerCase() ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700" dir="ltr">من النص: ${escapeHTML(clip.surface_form)}</span>` : ''}
+                ${(clip.enrich_status === 'queued' || clip.enrich_status === 'enriching') ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-900/80 text-indigo-200 border border-indigo-500/50">⏳ جاري التجهيز تلقائياً...</span>` : ''}
                 ${clip.arabic_meaning ? `<span class="clip-ar">— ${escapeHTML(clip.arabic_meaning)}</span>` : ''}
               </div>
               <div class="clip-actions">
@@ -8176,7 +8225,7 @@
           };
           card.querySelector('.btn-speak-clip').onclick = (e) => {
             e.stopPropagation();
-            speakGermanText(null, clip.text);
+            speakGermanText(null, cleanClipForTts(clip.text) || clip.text);
           };
           card.querySelector('.btn-ask-clip').onclick = (e) => {
             e.stopPropagation();
@@ -8230,6 +8279,36 @@
       let clipsUsageEnrichPending = false;
       let clipsPrepEnrichPending = false;
       let clipsSynEnrichPending = false;
+      let clipAutoEnrichPollTimer = null;
+      let lastAutoEnrichActiveIds = new Set();
+
+      function stopClipAutoEnrichPoll() {
+        if (clipAutoEnrichPollTimer) {
+          clearTimeout(clipAutoEnrichPollTimer);
+          clipAutoEnrichPollTimer = null;
+        }
+      }
+
+      function syncClipAutoEnrichPolling() {
+        stopClipAutoEnrichPoll();
+        const drawerOpen = Boolean(clipsDrawer && !clipsDrawer.classList.contains('hidden'));
+        const activeList = (cachedVocabClips || []).filter(
+          c => c && (c.enrich_status === 'queued' || c.enrich_status === 'enriching')
+        );
+        const nowActiveIds = new Set(activeList.map(c => Number(c.id)));
+        const finishedAny = Array.from(lastAutoEnrichActiveIds).some(id => !nowActiveIds.has(id));
+        lastAutoEnrichActiveIds = nowActiveIds;
+        if (finishedAny) {
+          broadcastClipsSync();
+        }
+        if (activeList.length > 0 && (viewMode === 'clipboard' || drawerOpen)) {
+          clipAutoEnrichPollTimer = setTimeout(() => {
+            clipAutoEnrichPollTimer = null;
+            loadVocabClips();
+          }, 2500);
+        }
+      }
+
       async function loadVocabClips() {
         try {
           const res = await fetch('/api/clips', { cache: 'no-store' });
@@ -8245,6 +8324,7 @@
             updateProgressUI();
             renderList();
           }
+          syncClipAutoEnrichPolling();
         } catch (err) {
           console.error('Failed to load shared clips:', err);
         }
@@ -9650,12 +9730,18 @@
         window.addEventListener('message', (e) => {
           if (e.data && e.data.type === 'portal-tab-hidden') {
             if (arState.playing) pauseAutoReview('⏸️ متوقف (تم تغيير التبويب)');
+            stopClipAutoEnrichPoll();
           } else if (e.data && e.data.type === 'portal-tab-shown') {
             loadVocabClips();
           } else if (e.data && e.data.type === 'portal-zoom') {
             applyVocabZoom(e.data.zoomPct);
           } else if (e.data && e.data.type === 'de_coach_clips_updated') {
             loadVocabClips();
+          } else if (e.data && e.data.type === 'de_coach_open_clipboard_cards') {
+            try { sessionStorage.removeItem('de_coach_open_clipboard_on_load'); } catch (_) {}
+            openClipboardCardsMode();
+          } else if (e.data && e.data.type === 'de_coach_exit_clipboard_cards') {
+            if (viewMode === 'clipboard') returnFromClipboardMode();
           } else if (e.data && e.data.type === 'vocab_documents_updated') {
             documentsList = [];
             ensureDocumentsLoaded();
@@ -11026,7 +11112,32 @@
       initB2ExtractorModal();
       initWordJumpAndPositionTracker();
       initMp3ExporterModal();
-      loadVocabClips();
+      let _openClipOnLoad = false;
+      try {
+        _openClipOnLoad = sessionStorage.getItem('de_coach_open_clipboard_on_load') === '1';
+        if (_openClipOnLoad) sessionStorage.removeItem('de_coach_open_clipboard_on_load');
+      } catch (_) {}
+      if (_openClipOnLoad) {
+        clipboardDeckFilter = 'all';
+        try {
+          const lastDocId = localStorage.getItem(LAST_DOC_ID_V1_KEY) || localStorage.getItem('vocab_tutor_last_doc_id');
+          clipboardReturnTarget = (lastDocId && lastDocId !== 'null' && lastDocId !== '')
+            ? { type: 'doc', docId: parseInt(lastDocId, 10) }
+            : { type: 'library' };
+        } catch (_) {
+          clipboardReturnTarget = { type: 'library' };
+        }
+        try {
+          if (window.location.hash !== '#/clipboard') {
+            history.replaceState(null, '', '#/clipboard');
+          }
+        } catch (_) {
+          window.location.hash = '#/clipboard';
+        }
+      }
+      if (!_openClipOnLoad) {
+        loadVocabClips();
+      }
       handleRouting();
     })();
   </script>

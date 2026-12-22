@@ -19,6 +19,11 @@ from app.db import (
     save_cached_context_translation,
     save_cached_translation,
 )
+from app.services.german_clause_resolver import (
+    PRONOMINAL_ADVERB_PREPS,
+    parse_canonical_lemma_fields,
+    resolve_contextual_german_target,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -380,6 +385,15 @@ async def _call_groq_context_meaning(word: str, context_sentence: str) -> Option
     if not clean_word or not trimmed:
         return None
 
+    local_target = resolve_contextual_german_target(clean_word, trimmed)
+    local_hint_line = ""
+    if local_target.get("matched") and local_target.get("display_lemma"):
+        local_hint_line = (
+            f'\nDetected clause verb/frame hint: "{local_target["display_lemma"]}" '
+            f'(canonical save_word: "{local_target["save_word"]}"). '
+            f'Translate the meaning of "{local_target["save_word"]}" in this sentence context.\n'
+        )
+
     system_prompt = (
         "You are an expert German-Arabic lexicographer and German valency grammarian. "
         "Analyze the selected German word strictly within the provided full sentence. "
@@ -387,7 +401,8 @@ async def _call_groq_context_meaning(word: str, context_sentence: str) -> Option
     )
     user_prompt = (
         f'Selected German word: "{clean_word}"\n'
-        f'Full German sentence: "{trimmed}"\n\n'
+        f'Full German sentence: "{trimmed}"'
+        f'{local_hint_line}\n\n'
         "Analyze the selected word IN THIS EXACT SENTENCE and return ONLY valid JSON with these exact keys:\n"
         "{\n"
         '  "display_lemma": "base citation form following the rules below",\n'
@@ -395,12 +410,11 @@ async def _call_groq_context_meaning(word: str, context_sentence: str) -> Option
         '  "other_meanings": ["1-3 other common everyday Arabic meanings of the base word/verb (or with other common prepositions), or [] if only one main meaning"]\n'
         "}\n\n"
         "STRICT RULES for display_lemma:\n"
-        "1) Reflexive & Prepositional Verbs: If the selected word is a verb active with a reflexive pronoun (sich) and/or a governed preposition in THIS sentence, return the full frame with short case notation (+ A for Akkusativ, + D for Dativ, + G for Genitiv).\n"
-        "   - Detect pronominal adverbs (da-/wo- compounds like daran, darauf, darüber, damit, dafür, davon, dazu, woran, worauf, womit...) governed by the verb and resolve them to the preposition + case.\n"
-        "   - Examples: 'richtet' in 'Das Interesse richtet sich auf Krankheiten' -> 'sich richten auf + A'; 'zweifeln' in 'zweifeln daran, dass...' -> 'zweifeln an + D'; 'erinnert' in 'Er erinnert sich.' -> 'sich erinnern'.\n"
-        "2) Separable Verbs (trennbare Verben): Check the ENTIRE sentence for a detached separable prefix (ab, an, auf, aus, bei, ein, fern, fest, fort, her, hin, los, mit, nach, teil, vor, weg, weiter, wieder, zu, zurück, zusammen, etc.) belonging to the clicked verb stem, OR if the clicked word IS the detached prefix find its verb stem in the sentence, OR if it is a ge-/zu- form (angeklickt, anzuklicken). Combine them using '|' between prefix and stem.\n"
+        "1) Reflexive & Prepositional Verbs (SYMMETRIC): If the selected word is EITHER the governing verb OR its governed wo-/da- pronominal adverb (woran, daran, worüber, darüber, womit, damit, wofür, dafür, wovon, davon, worauf, darauf, wozu, dazu, wonach, danach, worum, darum, wobei, dabei, wovor, davor) OR its governed preposition in THIS clause, return the full verb + preposition frame with short case notation (+ A for Akkusativ, + D for Dativ, + G for Genitiv).\n"
+        "   - Examples: clicking 'woran' OR 'leiden' in '... Diabetes, woran so viele ... leiden' -> display_lemma: 'leiden an + D', meaning_in_context: 'يعاني من'; 'richtet' in 'Das Interesse richtet sich auf Krankheiten' -> 'sich richten auf + A'; 'zweifeln' in 'zweifeln daran, dass...' -> 'zweifeln an + D'; 'erinnert' in 'Er erinnert sich.' -> 'sich erinnern'.\n"
+        "2) Separable Verbs (trennbare Verben): Check the ENTIRE clause for a detached separable prefix (ab, an, auf, aus, bei, ein, fern, fest, fort, her, hin, los, mit, nach, teil, vor, weg, weiter, wieder, zu, zurück, zusammen, etc.) belonging to the clicked verb stem, OR if the clicked word IS the detached prefix find its verb stem in the sentence, OR if it is a ge-/zu- form (angeklickt, anzuklicken). Combine them using '|' between prefix and stem.\n"
         "   - Examples: clicking 'klicken' OR clicking 'an' in 'klicken Gesundheitsportale an' -> 'an|klicken'; if also prepositional (e.g. 'hängt davon ab') -> 'ab|hängen von + D'.\n"
-        "3) GUARDRAIL (NO HALLUCINATIONS): ONLY attach a preposition, reflexive 'sich', or separable prefix if it ACTUALLY appears in this sentence and is grammatically linked to the clicked word. Never attach prepositions from unrelated adjuncts (e.g. 'am Montag', 'auf dem Tisch', 'in Berlin' with a plain verb like 'lesen' or 'kaufen'), and never turn an ordinary preposition (e.g. 'an der Tür', 'zweifeln an') into a separable verb.\n"
+        "3) GUARDRAIL (NO HALLUCINATIONS): ONLY attach a preposition, reflexive 'sich', or separable prefix if it ACTUALLY appears in this clause and is grammatically linked to the clicked word. If 'woran'/'womit' has NO governing prepositional verb in the clause, keep it as 'woran'/'womit'. Never attach prepositions from unrelated adjuncts (e.g. 'am Montag', 'auf dem Tisch', 'in Berlin' with a plain verb like 'lesen' or 'kaufen'), and never turn an ordinary preposition (e.g. 'an der Tür', 'zweifeln an') into a separable verb.\n"
         "4) Regular verbs, nouns, adjectives, adverbs without a special frame in this sentence: return the normal German dictionary base form (infinitive verb, singular noun, or base adjective)."
     )
 
@@ -466,6 +480,10 @@ def _build_quick_translate_result(
     other_meanings: Optional[List[str]] = None,
     other_meanings_ar: str = "",
     display_lemma: str = "",
+    save_word: str = "",
+    case_tag: str = "",
+    pronominal_note: str = "",
+    surface_form: str = "",
     is_contextual: bool = False,
     cached: bool = False,
     provider: str = "fallback",
@@ -474,6 +492,17 @@ def _build_quick_translate_result(
 ) -> Dict[str, Any]:
     om_list = list(other_meanings or [])
     om_joined = other_meanings_ar or " • ".join(om_list)
+    parsed = parse_canonical_lemma_fields(display_lemma, text) if display_lemma else {
+        "save_word": text,
+        "case_tag": "",
+        "pronominal_note": "",
+        "surface_form": text,
+        "display_lemma": "",
+    }
+    final_save_word = save_word or parsed["save_word"] or text
+    final_case_tag = case_tag or parsed["case_tag"]
+    final_pronom_note = pronominal_note or parsed["pronominal_note"]
+    final_surface = surface_form or text
     return {
         "text": text,
         "source_lang": source_lang,
@@ -487,11 +516,57 @@ def _build_quick_translate_result(
         "other_meanings_ar": om_joined,
         "display_lemma": display_lemma,
         "lemma": display_lemma,
+        "save_word": final_save_word,
+        "case_tag": final_case_tag,
+        "pronominal_note": final_pronom_note,
+        "surface_form": final_surface,
         "is_contextual": is_contextual,
         "cached": cached,
         "provider": provider,
         "source": source,
         "elapsed_ms": elapsed_ms,
+    }
+
+
+def _merge_canonical_target(
+    raw_display_lemma: str,
+    clean_word: str,
+    trimmed_ctx: str,
+    local_target: Dict[str, Any],
+) -> Dict[str, str]:
+    """Merges Groq display_lemma with deterministic local clause resolution cleanly."""
+    parsed = parse_canonical_lemma_fields(raw_display_lemma, clean_word, trimmed_ctx)
+    if not local_target.get("matched"):
+        return parsed
+
+    local_dl = str(local_target.get("display_lemma") or "")
+    local_save = str(local_target.get("save_word") or "")
+    local_case = str(local_target.get("case_tag") or "")
+    local_pnote = str(local_target.get("pronominal_note") or "")
+
+    raw_low = parsed["save_word"].lower()
+    clicked_low = clean_word.lower()
+    # Upgrade when Groq missed the prepositional/separable frame (returned raw word, wo-/da- adverb, or bare verb without preposition)
+    needs_upgrade = (
+        not raw_display_lemma
+        or raw_low == clicked_low
+        or raw_low in PRONOMINAL_ADVERB_PREPS
+        or (local_case and not parsed["case_tag"] and " " not in raw_low)
+    )
+    if needs_upgrade:
+        return {
+            "display_lemma": local_dl or raw_display_lemma,
+            "save_word": local_save or parsed["save_word"],
+            "case_tag": local_case or parsed["case_tag"],
+            "pronominal_note": local_pnote or parsed["pronominal_note"],
+            "surface_form": clean_word,
+        }
+    return {
+        "display_lemma": parsed["display_lemma"],
+        "save_word": parsed["save_word"],
+        "case_tag": parsed["case_tag"] or local_case,
+        "pronominal_note": parsed["pronominal_note"] or local_pnote,
+        "surface_form": clean_word,
     }
 
 
@@ -504,9 +579,10 @@ async def quick_translate_de_to_ar(
     """
     Zero-Gemini contextual + free-fallback fast translator:
     When `context_sentence` is provided (DE->AR short word/phrase):
-      1) SQLite `context_word_translations` cache by (word + sha256(sentence)) (0ms)
-      2) Groq-first (context-aware verb frame + meaning, ZERO Gemini)
-      3) Fallback to free SQLite + Google Translate HTTP + MyMemory
+      1) Deterministic local prepositional / wo-/da- / separable verb resolution (0ms)
+      2) SQLite `context_word_translations` cache by (word + sha256(sentence)) (0ms)
+      3) Groq-first (context-aware verb frame + meaning, ZERO Gemini)
+      4) Fallback to free SQLite + Google Translate HTTP + MyMemory
     """
     t0 = time.perf_counter()
     clean = _clean_text(_dehyphenate_german_text(text))
@@ -517,12 +593,26 @@ async def quick_translate_de_to_ar(
 
     trimmed_ctx = _trim_context_around_word(clean, context_sentence, max_len=800)
     word_count = len([w for w in clean.split(" ") if w])
+    local_target = (
+        resolve_contextual_german_target(clean, trimmed_ctx)
+        if (trimmed_ctx and sl == "de" and tl == "ar" and word_count == 1)
+        else {"matched": False, "save_word": clean, "case_tag": "", "pronominal_note": "", "display_lemma": "", "surface_form": clean, "ar_hint": ""}
+    )
+
     if trimmed_ctx and sl == "de" and tl == "ar" and 1 <= word_count <= 5:
         ctx_hit = await asyncio.to_thread(get_cached_context_translation, clean, trimmed_ctx)
-        if ctx_hit:
+        # Skip stale cache only if a wo-/da- click previously failed to resolve to the local verb frame
+        stale_pronom_cache = bool(
+            ctx_hit
+            and clean.lower() in PRONOMINAL_ADVERB_PREPS
+            and local_target.get("matched")
+            and str(ctx_hit.get("lemma") or "").strip().lower() in ("", clean.lower())
+        )
+        if ctx_hit and not stale_pronom_cache:
             cm = ctx_hit["context_meaning_ar"]
             om_list, om_joined = _normalize_other_meanings(ctx_hit.get("other_meanings_ar", ""), cm)
-            dl = _normalize_display_lemma(ctx_hit.get("lemma", ""))
+            dl_raw = _normalize_display_lemma(ctx_hit.get("lemma", ""))
+            merged = _merge_canonical_target(dl_raw, clean, trimmed_ctx, local_target)
             return _build_quick_translate_result(
                 clean,
                 sl,
@@ -530,7 +620,11 @@ async def quick_translate_de_to_ar(
                 meaning_ar=cm,
                 other_meanings=om_list,
                 other_meanings_ar=om_joined,
-                display_lemma=dl,
+                display_lemma=merged["display_lemma"],
+                save_word=merged["save_word"],
+                case_tag=merged["case_tag"],
+                pronominal_note=merged["pronominal_note"],
+                surface_form=clean,
                 is_contextual=True,
                 cached=True,
                 provider=ctx_hit["provider"] or "groq",
@@ -546,14 +640,15 @@ async def quick_translate_de_to_ar(
                 if raw_om is None:
                     raw_om = groq_res.get("other_meanings_ar", "")
                 om_list, om_joined = _normalize_other_meanings(raw_om, cm)
-                dl = _normalize_display_lemma(str(groq_res.get("display_lemma") or groq_res.get("lemma") or ""))
+                dl_raw = _normalize_display_lemma(str(groq_res.get("display_lemma") or groq_res.get("lemma") or ""))
+                merged = _merge_canonical_target(dl_raw, clean, trimmed_ctx, local_target)
                 await asyncio.to_thread(
                     save_cached_context_translation,
                     clean,
                     trimmed_ctx,
                     cm,
                     om_joined,
-                    dl,
+                    merged["display_lemma"],
                     "groq",
                 )
                 return _build_quick_translate_result(
@@ -563,7 +658,11 @@ async def quick_translate_de_to_ar(
                     meaning_ar=cm,
                     other_meanings=om_list,
                     other_meanings_ar=om_joined,
-                    display_lemma=dl,
+                    display_lemma=merged["display_lemma"],
+                    save_word=merged["save_word"],
+                    case_tag=merged["case_tag"],
+                    pronominal_note=merged["pronominal_note"],
+                    surface_form=clean,
                     is_contextual=True,
                     cached=False,
                     provider="groq",
@@ -571,15 +670,26 @@ async def quick_translate_de_to_ar(
                     elapsed_ms=int((time.perf_counter() - t0) * 1000),
                 )
 
+    lookup_query = (
+        str(local_target["save_word"])
+        if local_target.get("matched") and local_target.get("save_word")
+        else clean
+    )
+
     # Layer 1: SQLite permanent cache
-    cached_val = await asyncio.to_thread(get_cached_translation, clean, sl, tl)
-    if cached_val and not _is_suspicious_short_translation(clean, cached_val):
+    cached_val = await asyncio.to_thread(get_cached_translation, lookup_query, sl, tl)
+    if cached_val and not _is_suspicious_short_translation(lookup_query, cached_val):
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
         return _build_quick_translate_result(
             clean,
             sl,
             tl,
             meaning_ar=cached_val,
+            display_lemma=str(local_target.get("display_lemma") or ""),
+            save_word=str(local_target.get("save_word") or clean),
+            case_tag=str(local_target.get("case_tag") or ""),
+            pronominal_note=str(local_target.get("pronominal_note") or ""),
+            surface_form=clean,
             cached=True,
             provider="fallback",
             source="sqlite_cache",
@@ -594,7 +704,7 @@ async def quick_translate_de_to_ar(
     try:
         resp = await client.get(
             "https://translate.googleapis.com/translate_a/single",
-            params={"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": clean},
+            params={"client": "gtx", "sl": sl, "tl": tl, "dt": "t", "q": lookup_query},
             timeout=3.5,
         )
         if resp.status_code == 200:
@@ -606,18 +716,18 @@ async def quick_translate_de_to_ar(
                     if isinstance(seg, list) and seg and isinstance(seg[0], str)
                 ]
                 cand = _clean_text(html.unescape("".join(segments)))
-                if cand and not _is_suspicious_short_translation(clean, cand):
+                if cand and not _is_suspicious_short_translation(lookup_query, cand):
                     translated = cand
                     source_used = "google_translate"
     except Exception as e:
-        logger.debug(f"Quick translate gtx failed for {clean[:40]!r}: {e}")
+        logger.debug(f"Quick translate gtx failed for {lookup_query[:40]!r}: {e}")
 
     # Layer 3 (Secondary): clients5 Google Translate HTTP
     if not translated:
         try:
             resp = await client.get(
                 "https://clients5.google.com/translate_a/t",
-                params={"client": "dict-chrome-ex", "sl": sl, "tl": tl, "q": clean},
+                params={"client": "dict-chrome-ex", "sl": sl, "tl": tl, "q": lookup_query},
                 timeout=3.0,
             )
             if resp.status_code == 200:
@@ -631,34 +741,43 @@ async def quick_translate_de_to_ar(
                             "".join(str(s.get("trans") or "") for s in data["sentences"] if isinstance(s, dict))
                         )
                     )
-                if cand and not _is_suspicious_short_translation(clean, cand):
+                if cand and not _is_suspicious_short_translation(lookup_query, cand):
                     translated = cand
                     source_used = "google_clients5"
         except Exception as e:
-            logger.debug(f"Quick translate clients5 failed for {clean[:40]!r}: {e}")
+            logger.debug(f"Quick translate clients5 failed for {lookup_query[:40]!r}: {e}")
 
     # Layer 4 (Fallback ONLY): MyMemory API guarded by short-word TM sanity validator
     if not translated:
         mymemory_email = (getattr(app_config, "MYMEMORY_EMAIL", "") or "").strip()
         try:
-            cand = await _translate_via_mymemory(client, clean, sl, tl, mymemory_email)
-            if cand and _is_suspicious_short_translation(clean, cand):
-                logger.warning(f"Rejected bloated MyMemory translation for {clean!r}: {cand[:80]!r}")
+            cand = await _translate_via_mymemory(client, lookup_query, sl, tl, mymemory_email)
+            if cand and _is_suspicious_short_translation(lookup_query, cand):
+                logger.warning(f"Rejected bloated MyMemory translation for {lookup_query!r}: {cand[:80]!r}")
                 cand = ""
             if cand:
                 translated = cand
                 source_used = "mymemory"
         except Exception as e:
-            logger.debug(f"MyMemory translate failed for {clean[:40]!r}: {e}")
+            logger.debug(f"MyMemory translate failed for {lookup_query[:40]!r}: {e}")
+
+    if not translated and local_target.get("matched") and local_target.get("ar_hint"):
+        translated = str(local_target["ar_hint"])
+        source_used = "local_valency"
 
     if translated:
-        await asyncio.to_thread(save_cached_translation, clean, translated, sl, tl)
+        await asyncio.to_thread(save_cached_translation, lookup_query, translated, sl, tl)
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
         return _build_quick_translate_result(
             clean,
             sl,
             tl,
             meaning_ar=translated,
+            display_lemma=str(local_target.get("display_lemma") or ""),
+            save_word=str(local_target.get("save_word") or clean),
+            case_tag=str(local_target.get("case_tag") or ""),
+            pronominal_note=str(local_target.get("pronominal_note") or ""),
+            surface_form=clean,
             cached=False,
             provider="fallback",
             source=source_used,
@@ -670,6 +789,11 @@ async def quick_translate_de_to_ar(
         clean,
         sl,
         tl,
+        display_lemma=str(local_target.get("display_lemma") or ""),
+        save_word=str(local_target.get("save_word") or clean),
+        case_tag=str(local_target.get("case_tag") or ""),
+        pronominal_note=str(local_target.get("pronominal_note") or ""),
+        surface_form=clean,
         source="unavailable",
         elapsed_ms=elapsed_ms,
     )

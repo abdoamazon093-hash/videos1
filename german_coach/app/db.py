@@ -133,6 +133,9 @@ def init_db() -> None:
                     deep_explain_json TEXT DEFAULT '',
                     surface_form TEXT DEFAULT '',
                     rich_card_json TEXT DEFAULT '',
+                    case_tag TEXT DEFAULT '',
+                    pronominal_note TEXT DEFAULT '',
+                    context_sentence TEXT DEFAULT '',
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
@@ -181,6 +184,12 @@ def init_db() -> None:
                 conn.execute("ALTER TABLE clips ADD COLUMN surface_form TEXT DEFAULT '';")
             if "rich_card_json" not in existing_clip_cols:
                 conn.execute("ALTER TABLE clips ADD COLUMN rich_card_json TEXT DEFAULT '';")
+            if "case_tag" not in existing_clip_cols:
+                conn.execute("ALTER TABLE clips ADD COLUMN case_tag TEXT DEFAULT '';")
+            if "pronominal_note" not in existing_clip_cols:
+                conn.execute("ALTER TABLE clips ADD COLUMN pronominal_note TEXT DEFAULT '';")
+            if "context_sentence" not in existing_clip_cols:
+                conn.execute("ALTER TABLE clips ADD COLUMN context_sentence TEXT DEFAULT '';")
 
             # Indexes for maximum query performance
             conn.execute("CREATE INDEX IF NOT EXISTS idx_corrections_created ON corrections(created_at DESC);")
@@ -1017,6 +1026,15 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         prep_meta = None
     rich_card = _parse_usage_meta_json(r["rich_card_json"] if "rich_card_json" in row_keys else "")
     surface_form = str(r["surface_form"] or "").strip() if "surface_form" in row_keys else ""
+    case_tag = str(r["case_tag"] or "").strip() if "case_tag" in row_keys else ""
+    pronominal_note = str(r["pronominal_note"] or "").strip() if "pronominal_note" in row_keys else ""
+    context_sentence = str(r["context_sentence"] or "").strip() if "context_sentence" in row_keys else ""
+    if not case_tag and isinstance(rich_card, dict):
+        case_tag = str(rich_card.get("case_tag") or "").strip()
+    if not pronominal_note and isinstance(rich_card, dict):
+        pronominal_note = str(rich_card.get("pronominal_note") or "").strip()
+    if not context_sentence and isinstance(rich_card, dict):
+        context_sentence = str(rich_card.get("context_sentence") or "").strip()
     synonyms_list = json.loads(r["synonyms_json"] or "[]")
     if not synonyms_list and isinstance(rich_card, dict) and isinstance(rich_card.get("synonyms"), list):
         derived = []
@@ -1056,6 +1074,9 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         "preposition_meta": prep_meta,
         "deep_explain": _parse_usage_meta_json(r["deep_explain_json"] if "deep_explain_json" in row_keys else ""),
         "surface_form": surface_form,
+        "case_tag": case_tag,
+        "pronominal_note": pronominal_note,
+        "context_sentence": context_sentence,
         "rich_card": rich_card,
         "has_synonyms": has_synonyms,
         "looks_inflected": looks_inflected,
@@ -1081,6 +1102,9 @@ def get_clips() -> List[Dict[str, Any]]:
                    COALESCE(preposition_meta_json, '') AS preposition_meta_json,
                    COALESCE(deep_explain_json, '') AS deep_explain_json,
                    COALESCE(surface_form, '') AS surface_form,
+                   COALESCE(case_tag, '') AS case_tag,
+                   COALESCE(pronominal_note, '') AS pronominal_note,
+                   COALESCE(context_sentence, '') AS context_sentence,
                    COALESCE(rich_card_json, '') AS rich_card_json,
                    created_at, updated_at
             FROM clips
@@ -1108,6 +1132,9 @@ def get_clip_by_id(clip_id: int) -> Optional[Dict[str, Any]]:
                    COALESCE(preposition_meta_json, '') AS preposition_meta_json,
                    COALESCE(deep_explain_json, '') AS deep_explain_json,
                    COALESCE(surface_form, '') AS surface_form,
+                   COALESCE(case_tag, '') AS case_tag,
+                   COALESCE(pronominal_note, '') AS pronominal_note,
+                   COALESCE(context_sentence, '') AS context_sentence,
                    COALESCE(rich_card_json, '') AS rich_card_json,
                    created_at, updated_at
             FROM clips
@@ -1135,6 +1162,9 @@ def save_clip(
     preposition_meta: Optional[Dict[str, Any]] = None,
     surface_form: Optional[str] = None,
     rich_card: Optional[Dict[str, Any]] = None,
+    case_tag: Optional[str] = None,
+    pronominal_note: Optional[str] = None,
+    context_sentence: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Saves or updates a clip by its unique German text. Never downgrades an existing special clip."""
     clean_text = text.strip()
@@ -1144,6 +1174,9 @@ def save_clip(
     usage_json = json.dumps(usage_meta, ensure_ascii=False) if isinstance(usage_meta, dict) and usage_meta else ""
     prep_json = json.dumps(preposition_meta, ensure_ascii=False) if isinstance(preposition_meta, dict) and preposition_meta else ""
     clean_surface = str(surface_form or "").strip()
+    clean_case_tag = str(case_tag or "").strip()
+    clean_pronominal_note = str(pronominal_note or "").strip()
+    clean_context_sentence = " ".join(str(context_sentence or "").split()).strip()[:1000]
     rich_json = json.dumps(rich_card, ensure_ascii=False) if isinstance(rich_card, dict) and rich_card else ""
     now_iso = datetime.now(timezone.utc).isoformat()
     req_special = 1 if is_special else 0
@@ -1177,9 +1210,9 @@ def save_clip(
                 INSERT INTO clips (
                     text, arabic_meaning, label, grammar_explanation,
                     examples_json, synonyms_json, synonym_meta_json, is_open, is_special,
-                    usage_meta_json, preposition_meta_json, surface_form, rich_card_json,
+                    usage_meta_json, preposition_meta_json, surface_form, case_tag, pronominal_note, context_sentence, rich_card_json,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(text COLLATE NOCASE) DO UPDATE SET
                     arabic_meaning = CASE WHEN excluded.arabic_meaning != '' THEN excluded.arabic_meaning ELSE clips.arabic_meaning END,
                     label = CASE WHEN excluded.label != '' THEN excluded.label ELSE clips.label END,
@@ -1192,6 +1225,9 @@ def save_clip(
                     usage_meta_json = CASE WHEN excluded.usage_meta_json != '' THEN excluded.usage_meta_json ELSE COALESCE(clips.usage_meta_json, '') END,
                     preposition_meta_json = CASE WHEN excluded.preposition_meta_json != '' THEN excluded.preposition_meta_json ELSE COALESCE(clips.preposition_meta_json, '') END,
                     surface_form = CASE WHEN COALESCE(clips.surface_form, '') = '' AND excluded.surface_form != '' THEN excluded.surface_form ELSE COALESCE(clips.surface_form, '') END,
+                    case_tag = CASE WHEN excluded.case_tag != '' THEN excluded.case_tag ELSE COALESCE(clips.case_tag, '') END,
+                    pronominal_note = CASE WHEN excluded.pronominal_note != '' THEN excluded.pronominal_note ELSE COALESCE(clips.pronominal_note, '') END,
+                    context_sentence = CASE WHEN COALESCE(clips.context_sentence, '') = '' AND excluded.context_sentence != '' THEN excluded.context_sentence ELSE COALESCE(clips.context_sentence, '') END,
                     rich_card_json = CASE WHEN excluded.rich_card_json != '' THEN excluded.rich_card_json ELSE COALESCE(clips.rich_card_json, '') END,
                     updated_at = excluded.updated_at
                 """,
@@ -1208,6 +1244,9 @@ def save_clip(
                     usage_json,
                     prep_json,
                     clean_surface,
+                    clean_case_tag,
+                    clean_pronominal_note,
+                    clean_context_sentence,
                     rich_json,
                     now_iso,
                     now_iso,
@@ -1225,6 +1264,9 @@ def save_clip(
                        COALESCE(preposition_meta_json, '') AS preposition_meta_json,
                        COALESCE(deep_explain_json, '') AS deep_explain_json,
                        COALESCE(surface_form, '') AS surface_form,
+                       COALESCE(case_tag, '') AS case_tag,
+                       COALESCE(pronominal_note, '') AS pronominal_note,
+                       COALESCE(context_sentence, '') AS context_sentence,
                        COALESCE(rich_card_json, '') AS rich_card_json,
                        created_at, updated_at
                 FROM clips
@@ -1249,6 +1291,9 @@ def save_clip(
             "usage_meta": usage_meta if isinstance(usage_meta, dict) else None,
             "preposition_meta": preposition_meta if isinstance(preposition_meta, dict) else None,
             "surface_form": clean_surface,
+            "case_tag": clean_case_tag,
+            "pronominal_note": clean_pronominal_note,
+            "context_sentence": clean_context_sentence,
             "rich_card": rich_card if isinstance(rich_card, dict) else None,
             "has_synonyms": len(synonyms) > 0,
             "looks_inflected": False,
@@ -1287,6 +1332,9 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
     deep_exp = fields.get("deep_explain", existing.get("deep_explain"))
     deep_json = json.dumps(deep_exp, ensure_ascii=False) if isinstance(deep_exp, dict) and deep_exp else ""
     surface_form = str(fields.get("surface_form", existing.get("surface_form", "")) or "").strip()
+    case_tag = str(fields.get("case_tag", existing.get("case_tag", "")) or "").strip()
+    pronominal_note = str(fields.get("pronominal_note", existing.get("pronominal_note", "")) or "").strip()
+    context_sentence = str(fields.get("context_sentence", existing.get("context_sentence", "")) or "").strip()
     rich_card = fields.get("rich_card", existing.get("rich_card"))
     rich_json = json.dumps(rich_card, ensure_ascii=False) if isinstance(rich_card, dict) and rich_card else ""
 
@@ -1308,6 +1356,9 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     preposition_meta_json = ?,
                     deep_explain_json = ?,
                     surface_form = ?,
+                    case_tag = ?,
+                    pronominal_note = ?,
+                    context_sentence = ?,
                     rich_card_json = ?,
                     updated_at = ?
                 WHERE id = ?
@@ -1325,6 +1376,9 @@ def update_clip(clip_id: int, **fields) -> Optional[Dict[str, Any]]:
                     prep_json,
                     deep_json,
                     surface_form,
+                    case_tag,
+                    pronominal_note,
+                    context_sentence,
                     rich_json,
                     now_iso,
                     clip_id,
@@ -1388,6 +1442,9 @@ def rename_or_merge_clip(clip_id: int, new_text: str, **fields) -> Optional[Dict
             surface_form = str(fields.get("surface_form") or target_existing.get("surface_form") or existing.get("surface_form") or "").strip()
             if surface_form.lower() == clean_new.lower():
                 surface_form = ""
+            case_tag = str(fields.get("case_tag") or target_existing.get("case_tag") or existing.get("case_tag") or "").strip()
+            pronominal_note = str(fields.get("pronominal_note") or target_existing.get("pronominal_note") or existing.get("pronominal_note") or "").strip()
+            context_sentence = str(fields.get("context_sentence") or target_existing.get("context_sentence") or existing.get("context_sentence") or "").strip()
 
             cursor.execute(
                 """
@@ -1404,6 +1461,9 @@ def rename_or_merge_clip(clip_id: int, new_text: str, **fields) -> Optional[Dict
                     preposition_meta_json = ?,
                     deep_explain_json = ?,
                     surface_form = ?,
+                    case_tag = ?,
+                    pronominal_note = ?,
+                    context_sentence = ?,
                     rich_card_json = ?,
                     updated_at = ?
                 WHERE id = ?
@@ -1421,6 +1481,9 @@ def rename_or_merge_clip(clip_id: int, new_text: str, **fields) -> Optional[Dict
                     prep_json,
                     deep_json,
                     surface_form,
+                    case_tag,
+                    pronominal_note,
+                    context_sentence,
                     rich_json,
                     now_iso,
                     target_id,

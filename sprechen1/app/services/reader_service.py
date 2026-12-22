@@ -23,6 +23,11 @@ from pypdf import PdfReader
 
 from app import config as app_config
 from app.db import _ensure_reader_tables, get_db
+from app.services.german_clause_resolver import (
+    PRONOMINAL_ADVERB_PREPS,
+    parse_canonical_lemma_fields,
+    resolve_contextual_german_target,
+)
 from app.services.fast_media import (
     GROQ_CHAT_URL,
     MYMEMORY_SAFE_MAX_BYTES,

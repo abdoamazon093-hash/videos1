@@ -2573,6 +2573,33 @@
       line-height: 1.3;
       flex-shrink: 1;
     }
+    .pop-save-preview {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+      padding-top: 3px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.25);
+      font-size: 10.5px;
+      color: #99f6e4;
+      font-weight: 700;
+    }
+    .pop-case-chip {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.25);
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      color: #e9d5ff;
+      white-space: nowrap;
+    }
+    .pop-pronom-note {
+      font-size: 9.5px;
+      color: #cbd5e1;
+      opacity: 0.85;
+    }
     .pop-snippet {
       font-size: 11.5px;
       font-weight: 600;
@@ -4345,16 +4372,39 @@
         } catch (_) {}
       }
 
-      async function saveToCoachClips({ text, resolvedWord = '', arabicMeaning = '', isSpecial = false }) {
+      async function saveToCoachClips({
+        text,
+        resolvedWord = '',
+        caseTag = '',
+        pronominalNote = '',
+        surfaceForm = '',
+        contextSentence = '',
+        arabicMeaning = '',
+        otherMeanings = '',
+        isSpecial = false,
+      }) {
         const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
         if (!cleanText) return null;
-        const _cleanLemma = (rawLemma) => {
-          const s = String(rawLemma || '').replace(/\s+/g, ' ').trim();
-          if (!s || s.includes('...') || s.includes('…')) return '';
-          return s.replace(/([A-Za-zÄÖÜäöüß])\|([A-Za-zÄÖÜäöüß])/g, '$1$2');
+        const _cleanLemmaWithCase = (rawLemma) => {
+          let s = String(rawLemma || '').replace(/\s+/g, ' ').trim();
+          if (!s || s.includes('...') || s.includes('…')) return { word: '', caseTag: '' };
+          let extractedCase = '';
+          const mCase = s.match(/\s*\+\s*(AKK|DAT|GEN|A|D|G)\b\.?\s*$/i);
+          if (mCase) {
+            extractedCase = `+ ${mCase[1].toUpperCase().charAt(0)}`;
+            s = s.slice(0, mCase.index).trim();
+          }
+          s = s.replace(/([A-Za-zÄÖÜäöüß])\|([A-Za-zÄÖÜäöüß])/g, '$1$2').replace(/\s+/g, ' ').trim();
+          return { word: s, caseTag: extractedCase };
         };
         let finalMeaning = String(arabicMeaning || '').trim();
-        let cleanResolved = _cleanLemma(resolvedWord);
+        let finalOtherMeanings = String(otherMeanings || '').trim();
+        const parsedResolved = _cleanLemmaWithCase(resolvedWord);
+        let cleanResolved = parsedResolved.word;
+        let finalCaseTag = String(caseTag || parsedResolved.caseTag || '').trim();
+        let finalPronomNote = String(pronominalNote || '').trim();
+        const effectiveContext = String(contextSentence || (popoverState && (popoverState.contextSentence || popoverState.context_de)) || '').trim();
+
         if (!finalMeaning) {
           const wordCount = cleanText.split(' ').filter(Boolean).length;
           if (wordCount <= 5) {
@@ -4366,14 +4416,26 @@
                   text: cleanText,
                   source: 'de',
                   target: 'ar',
-                  context_sentence: (popoverState && popoverState.contextSentence) || cleanText,
+                  context_sentence: effectiveContext || cleanText,
                 }),
               });
               if (r.ok) {
                 const d = await r.json();
                 finalMeaning = String(d.context_meaning_ar || d.meaning_ar || '').trim();
+                if (!finalOtherMeanings) {
+                  finalOtherMeanings = Array.isArray(d.other_meanings)
+                    ? d.other_meanings.filter(Boolean).join(' • ')
+                    : String(d.other_meanings_ar || '').trim();
+                }
                 if (!cleanResolved) {
-                  cleanResolved = _cleanLemma(d.display_lemma || d.lemma || '');
+                  const fallbackParsed = _cleanLemmaWithCase(d.save_word || d.display_lemma || d.lemma || '');
+                  cleanResolved = fallbackParsed.word;
+                  if (!finalCaseTag) finalCaseTag = String(d.case_tag || fallbackParsed.caseTag || '').trim();
+                } else if (!finalCaseTag && d.case_tag) {
+                  finalCaseTag = String(d.case_tag).trim();
+                }
+                if (!finalPronomNote && d.pronominal_note) {
+                  finalPronomNote = String(d.pronominal_note).trim();
                 }
               }
             } catch (_) {}
@@ -4384,7 +4446,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   text_de: cleanText.slice(0, 2000),
-                  context_de: (popoverState && popoverState.contextSentence) || '',
+                  context_de: effectiveContext,
                 }),
               });
               if (r.ok) {
@@ -4403,12 +4465,17 @@
           ? `القراءة: ${currentDoc.title}`.slice(0, 60)
           : 'القراءة والكتب';
         const sendText = cleanResolved || cleanText;
-        const sendSurface = (cleanResolved && cleanResolved.toLowerCase() !== cleanText.toLowerCase()) ? cleanText : '';
+        const rawSurface = String(surfaceForm || cleanText).replace(/\s+/g, ' ').trim();
+        const sendSurface = (sendText.toLowerCase() !== rawSurface.toLowerCase()) ? rawSurface : '';
         const payload = {
           text: sendText,
           surface_form: sendSurface,
           resolved_word: cleanResolved,
+          case_tag: finalCaseTag,
+          pronominal_note: finalPronomNote,
+          context_sentence: effectiveContext,
           arabic_meaning: finalMeaning,
+          other_meanings: finalOtherMeanings,
           label,
           is_special: Boolean(isSpecial),
         };
@@ -4435,6 +4502,7 @@
         if (k) savedClipsStatusMap.set(k, statusEntry);
         const sf = String((saved && saved.surface_form) || sendSurface || cleanText).trim().toLowerCase();
         if (sf) savedClipsStatusMap.set(sf, statusEntry);
+        if (cleanText.toLowerCase()) savedClipsStatusMap.set(cleanText.toLowerCase(), statusEntry);
         try { localStorage.setItem('german_clips_updated', String(Date.now())); } catch (_) {}
         try {
           if (window.parent && window.parent !== window) {
@@ -7823,6 +7891,43 @@
         return String(d.other_meanings_ar || '').trim();
       }
 
+      function extractCanonicalTargetFromTrData(d, fallbackWord) {
+        const rawDisp = String((d && (d.display_lemma || d.lemma)) || '').trim();
+        const rawSave = String((d && d.save_word) || '').trim();
+        const rawCase = String((d && d.case_tag) || '').trim();
+        const pronom = String((d && d.pronominal_note) || '').trim();
+        let saveWord = rawSave;
+        let caseTag = rawCase;
+        if (!saveWord && rawDisp) {
+          const m = rawDisp.match(/\s*\+\s*(AKK|DAT|GEN|A|D|G)\b\.?\s*$/i);
+          if (m) {
+            caseTag = caseTag || `+ ${m[1].toUpperCase().charAt(0)}`;
+            saveWord = rawDisp.slice(0, m.index).trim();
+          } else {
+            saveWord = rawDisp;
+          }
+        }
+        saveWord = saveWord
+          .replace(/([A-Za-zÄÖÜäöüß])\|([A-Za-zÄÖÜäöüß])/g, '$1$2')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!saveWord || saveWord.includes('...') || saveWord.includes('…')) {
+          saveWord = String(fallbackWord || '').trim();
+        }
+        const ttsWord = saveWord
+          .replace(/\+\s*(?:AKK|DAT|GEN|NOM|A|D|G)\b\.?/gi, '')
+          .replace(/\s+/g, ' ')
+          .trim() || String(fallbackWord || '').trim();
+        return {
+          saveWord,
+          caseTag,
+          pronominalNote: pronom,
+          ttsWord,
+          displayLemma: rawDisp,
+          surfaceForm: String((d && d.surface_form) || fallbackWord || '').trim(),
+        };
+      }
+
       function renderPopover() {
         const st = popoverState;
         if (!st) return;
@@ -7833,7 +7938,14 @@
             ? st.hl.selected_text
             : st.selectedText;
 
-        const clipInfo = savedClipsStatusMap.get(String(lookupText || '').trim().toLowerCase()) || { saved: false, isSpecial: false };
+        const canonWordTarget = (st.mode === 'word' && st.trStatus === 'done' && st.trData)
+          ? extractCanonicalTargetFromTrData(st.trData, st.word)
+          : null;
+        const clipInfo = savedClipsStatusMap.get(String(lookupText || '').trim().toLowerCase())
+          || (canonWordTarget && canonWordTarget.saveWord
+            ? savedClipsStatusMap.get(canonWordTarget.saveWord.toLowerCase())
+            : null)
+          || { saved: false, isSpecial: false };
         const clipBtnText = clipInfo.saved ? '✓ حافظة' : '📋 حافظة';
         const specBtnText = clipInfo.isSpecial ? '★ مميز ✓' : '★ مميز';
         const copySvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
@@ -7844,6 +7956,7 @@
         if (st.mode === 'word') {
           let trHtml = '<div style="color:#94a3b8; font-size:11.5px;">⏳ جاري الترجمة...</div>';
           let lemmaPill = '';
+          let clipSaveBtnTitle = 'حفظ في الحافظة (وتظليل أصفر تلقائي)';
           if (st.trStatus === 'done' && st.trData) {
             const d = st.trData;
             const mainAr = d.meaning_in_context || d.context_meaning_ar || d.meaning_ar || '—';
@@ -7853,7 +7966,18 @@
               : '';
             const dispLemma = String(d.display_lemma || d.lemma || '').trim();
             if (dispLemma && dispLemma.toLowerCase() !== st.word.toLowerCase()) {
-              lemmaPill = `<span class="pop-lemma-pill font-ltr" title="${escHtml(dispLemma)}">${escHtml(dispLemma)}</span>`;
+              const pillTitle = canonWordTarget && canonWordTarget.pronominalNote
+                ? `${dispLemma} (${canonWordTarget.pronominalNote})`
+                : dispLemma;
+              lemmaPill = `<span class="pop-lemma-pill font-ltr" title="${escHtml(pillTitle)}">${escHtml(dispLemma)}</span>`;
+            }
+            let savePreviewHtml = '';
+            if (canonWordTarget && canonWordTarget.saveWord && canonWordTarget.saveWord.toLowerCase() !== st.word.toLowerCase()) {
+              const targetDisplay = canonWordTarget.caseTag
+                ? `${canonWordTarget.saveWord} ${canonWordTarget.caseTag}`
+                : canonWordTarget.saveWord;
+              clipSaveBtnTitle = `حفظ: ${targetDisplay} (وتظليل أصفر تلقائي)`;
+              savePreviewHtml = `<div class="pop-save-preview" title="سيتم الحفظ باسم ${escHtml(targetDisplay)}"><span>📋 حفظ:</span><span class="font-ltr" dir="ltr">${escHtml(canonWordTarget.saveWord)}</span>${canonWordTarget.caseTag ? `<span class="pop-case-chip font-ltr" dir="ltr">${escHtml(canonWordTarget.caseTag)}</span>` : ''}${canonWordTarget.pronominalNote ? `<span class="pop-pronom-note font-ltr" dir="ltr">(${escHtml(canonWordTarget.pronominalNote)})</span>` : ''}</div>`;
             }
             const provLabel = d.cached ? 'SQLite' : (d.provider === 'groq' ? 'Groq' : 'محلي');
             trHtml = `
@@ -7862,6 +7986,7 @@
                 <span class="pop-source-caption">${escHtml(provLabel)}</span>
               </div>
               ${otherAr}
+              ${savePreviewHtml}
             `;
           } else if (st.trStatus === 'error') {
             trHtml = '<div style="color:#fda4af; font-size:11.5px;">تعذر جلب الترجمة الآن.</div>';
@@ -7894,8 +8019,8 @@
             ${canLesenHl ? _buildCompactQuickHlRowHtml(hlActiveColor, st.colorsExpanded, false) : ''}
             ${isLesenSrc ? '' : popWordNoteInputHtml}
             <div class="pop-actions">
-              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" title="حفظ في الحافظة (وتظليل أصفر تلقائي)" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
-              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="حفظ في مميز جداً" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
+              <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" title="${escHtml(clipSaveBtnTitle)}" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
+              <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="${escHtml(clipSaveBtnTitle)}" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
               ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="نطق">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
               ${copyBtnHtml}
@@ -14214,11 +14339,15 @@
           if (snap.ttsPlaying) {
             stopAllAudio();
           } else {
-            const textToSpeak = snap.mode === 'word'
+            let textToSpeak = snap.mode === 'word'
               ? snap.word
               : snap.mode === 'highlight'
                 ? snap.hl.selected_text
                 : snap.selectedText;
+            if (snap.mode === 'word' && snap.trStatus === 'done' && snap.trData) {
+              const canonTts = extractCanonicalTargetFromTrData(snap.trData, snap.word);
+              if (canonTts && canonTts.ttsWord) textToSpeak = canonTts.ttsWord;
+            }
             speakGermanText(textToSpeak, snap);
           }
           return;
@@ -14288,12 +14417,24 @@
             : snap.mode === 'highlight'
               ? snap.hl.selected_text
               : (snap.text_de || snap.selectedText);
+          const preCanon = (snap.mode === 'word' && snap.trStatus === 'done' && snap.trData)
+            ? extractCanonicalTargetFromTrData(snap.trData, textVal)
+            : null;
+          const preTargetWord = (preCanon && preCanon.saveWord) ? preCanon.saveWord : String(textVal || '').trim();
           const clipKey = String(textVal || '').trim().toLowerCase();
-          const prevClipStatus = clipKey ? savedClipsStatusMap.get(clipKey) : null;
+          const targetClipKey = String(preTargetWord || '').trim().toLowerCase();
+          const prevClipStatus = (clipKey ? savedClipsStatusMap.get(clipKey) : null)
+            || (targetClipKey ? savedClipsStatusMap.get(targetClipKey) : null);
           const targetDocId = currentDoc ? Number(currentDoc.id) : 0;
 
           if (clipKey) {
             savedClipsStatusMap.set(clipKey, {
+              saved: true,
+              isSpecial: Boolean(isSpecial || (prevClipStatus && prevClipStatus.isSpecial)),
+            });
+          }
+          if (targetClipKey && targetClipKey !== clipKey) {
+            savedClipsStatusMap.set(targetClipKey, {
               saved: true,
               isSpecial: Boolean(isSpecial || (prevClipStatus && prevClipStatus.isSpecial)),
             });
@@ -14314,14 +14455,17 @@
           try { window.getSelection().removeAllRanges(); } catch (_) {}
           activeSelection = snap;
           closePopover();
+          const toastTargetLabel = (preCanon && preCanon.saveWord && preCanon.saveWord.toLowerCase() !== String(textVal || '').trim().toLowerCase())
+            ? `${preCanon.saveWord}${preCanon.caseTag ? ' ' + preCanon.caseTag : ''}`
+            : '';
           if (isSpecial) {
-            showToast('★✓ تم الحفظ في «مميز جداً» والحافظة!');
+            showToast(toastTargetLabel ? `★✓ تم حفظ «${toastTargetLabel}» في «مميز جداً» والحافظة!` : '★✓ تم الحفظ في «مميز جداً» والحافظة!');
           } else if (shouldAutoYellow && snap.sourceType === 'lesen_drawer' && snap.justLesenHighlighted && !snap.autoLesenYellowMatched) {
-            showToast('📋✓ تم الحفظ في الحافظة والتظليل بالأصفر!');
+            showToast(toastTargetLabel ? `📋✓ تم حفظ «${toastTargetLabel}» والتظليل بالأصفر!` : '📋✓ تم الحفظ في الحافظة والتظليل بالأصفر!');
           } else if (shouldAutoYellow && snap.justHighlighted && !snap.autoYellowMatched) {
-            showToast('📋✓ تم الحفظ في الحافظة والتظليل بالأصفر!');
+            showToast(toastTargetLabel ? `📋✓ تم حفظ «${toastTargetLabel}» والتظليل بالأصفر!` : '📋✓ تم الحفظ في الحافظة والتظليل بالأصفر!');
           } else {
-            showToast('📋✓ تم الحفظ في الحافظة بنجاح!');
+            showToast(toastTargetLabel ? `📋✓ تم حفظ «${toastTargetLabel}» في الحافظة بنجاح!` : '📋✓ تم الحفظ في الحافظة بنجاح!');
           }
 
           // 3. Concurrent background persistence (clip-save + yellow highlight in parallel)
@@ -14338,13 +14482,19 @@
             const arMeaning = snap.trData
               ? (snap.trData.context_meaning_ar || snap.trData.translation_ar || snap.trData.meaning_ar || '')
               : '';
-            const resolvedLemma = snap.trData
-              ? String(snap.trData.display_lemma || snap.trData.lemma || '').trim()
-              : '';
+            const otherMeaningsStr = snap.trData ? formatOtherMeaningsText(snap.trData) : '';
+            const canon = snap.trData
+              ? extractCanonicalTargetFromTrData(snap.trData, textVal)
+              : { saveWord: '', caseTag: '', pronominalNote: '', surfaceForm: textVal };
             return saveToCoachClips({
               text: textVal,
-              resolvedWord: resolvedLemma,
+              resolvedWord: canon.saveWord || '',
+              caseTag: canon.caseTag || '',
+              pronominalNote: canon.pronominalNote || '',
+              surfaceForm: canon.surfaceForm || textVal,
+              contextSentence: snap.contextSentence || snap.context_de || '',
               arabicMeaning: arMeaning,
+              otherMeanings: otherMeaningsStr,
               isSpecial,
             });
           })();
@@ -14356,6 +14506,10 @@
               if (clipKey) {
                 if (prevClipStatus) savedClipsStatusMap.set(clipKey, prevClipStatus);
                 else savedClipsStatusMap.delete(clipKey);
+              }
+              if (targetClipKey && targetClipKey !== clipKey) {
+                if (prevClipStatus) savedClipsStatusMap.set(targetClipKey, prevClipStatus);
+                else savedClipsStatusMap.delete(targetClipKey);
               }
               if (hlRes.status === 'fulfilled' && hlRes.value) {
                 if (hlRes.value.created && hlRes.value.created.id && typeof rollbackPersistedHighlight === 'function') {

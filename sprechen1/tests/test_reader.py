@@ -4190,5 +4190,232 @@ def test_groq_context_verb_frames_and_safe_cache_api(client, monkeypatch):
             conn.execute("DELETE FROM context_word_translations")
 
 
+def test_prepositional_verb_and_wo_da_symmetric_resolution_and_save_handoff(client, monkeypatch):
+    from unittest.mock import AsyncMock
+    from app.db import get_db
+    from app.services import fast_media as fm
+    from app.services.reader_service import resolve_contextual_german_target
+
+    c, _ = client
+    with get_db() as conn:
+        conn.execute("DELETE FROM context_word_translations")
+
+    # 1. Symmetric wo-/da- + prepositional verb resolution (clicking woran OR leiden)
+    sent_diabetes = "Viele Menschen bekommen heute Diabetes, woran so viele junge Erwachsene leider leiden."
+    res_woran = resolve_contextual_german_target("woran", sent_diabetes)
+    res_leiden = resolve_contextual_german_target("leiden", sent_diabetes)
+    for res, expected_surf in ((res_woran, "woran"), (res_leiden, "leiden")):
+        assert res["matched"] is True
+        assert res["save_word"] == "leiden an"
+        assert res["case_tag"] == "+ D"
+        assert res["pronominal_note"] == "Woran? / daran"
+        assert res["display_lemma"] == "leiden an + D"
+        assert res["surface_form"] == expected_surf
+
+    # 2. Broad German prepositional & separable verbs symmetrically
+    cases = [
+        ("Worüber", "Worüber sprechen wir im Kurs?", "sprechen über", "+ A", "Worüber? / darüber"),
+        ("sprechen", "Worüber sprechen wir im Kurs?", "sprechen über", "+ A", "Worüber? / darüber"),
+        ("Wofür", "Wofür interessierst du dich besonders?", "sich interessieren für", "+ A", "Wofür? / dafür"),
+        ("interessierst", "Wofür interessierst du dich besonders?", "sich interessieren für", "+ A", "Wofür? / dafür"),
+        ("Womit", "Womit beschäftigst du dich am Abend?", "sich beschäftigen mit", "+ D", "Womit? / damit"),
+        ("beschäftigst", "Womit beschäftigst du dich am Abend?", "sich beschäftigen mit", "+ D", "Womit? / damit"),
+        ("davon", "Der Ausflug hängt davon ab, ob die Sonne scheint.", "abhängen von", "+ D", "Wovon? / davon"),
+        ("hängt", "Der Ausflug hängt davon ab, ob die Sonne scheint.", "abhängen von", "+ D", "Wovon? / davon"),
+        ("teil", "Ich nehme aktiv am Kurs teil.", "teilnehmen an", "+ D", ""),
+        ("nehme", "Ich nehme aktiv am Kurs teil.", "teilnehmen an", "+ D", ""),
+        ("klicken", "Viele Nutzer klicken Gesundheitsportale an.", "anklicken", "", ""),
+        ("an", "Viele Nutzer klicken Gesundheitsportale an.", "anklicken", "", ""),
+        ("Woran", "Woran denkst du gerade?", "denken an", "+ A", "Woran? / daran"),
+    ]
+    for clicked, sent, exp_word, exp_case, exp_pnote in cases:
+        got = resolve_contextual_german_target(clicked, sent)
+        assert got["matched"] is True, f"Expected match for {clicked!r} in {sent!r}"
+        assert got["save_word"] == exp_word, (clicked, got)
+        assert got["case_tag"] == exp_case, (clicked, got)
+        if exp_pnote:
+            assert got["pronominal_note"] == exp_pnote, (clicked, got)
+
+    # 3. Strict false-positive guards (standalone woran/womit without governing prep verb, spatial/temporal adjuncts)
+    for clicked, sent in (
+        ("Woran", "Woran?"),
+        ("Womit", "Womit schreibst du heute?"),
+        ("auf", "Das Buch liegt auf dem Tisch."),
+        ("liegt", "Das Buch liegt auf dem Tisch."),
+        ("am", "Sie arbeitet am Montag im Büro."),
+        ("arbeitet", "Sie arbeitet am Montag im Büro."),
+    ):
+        fp = resolve_contextual_german_target(clicked, sent)
+        assert fp["matched"] is False, f"Unexpected false positive for {clicked!r} in {sent!r}: {fp}"
+
+    # 4. End-to-end /api/translate/quick merges local wo-/da- resolution even if Groq returned bare 'woran'
+    async def fake_groq_woran(word: str, context_sentence: str):
+        return {
+            "display_lemma": word,
+            "lemma": word,
+            "meaning_in_context": "يعاني من",
+            "context_meaning_ar": "يعاني من",
+            "other_meanings": ["يتألم من"],
+            "other_meanings_ar": "يتألم من",
+        }
+
+    monkeypatch.setattr(fm, "_call_groq_context_meaning", AsyncMock(side_effect=fake_groq_woran))
+    try:
+        r_api = c.post("/api/translate/quick", json={"text": "woran", "context_sentence": sent_diabetes})
+        assert r_api.status_code == 200
+        d_api = r_api.json()
+        assert d_api["save_word"] == "leiden an"
+        assert d_api["case_tag"] == "+ D"
+        assert d_api["pronominal_note"] == "Woran? / daran"
+        assert d_api["surface_form"] == "woran"
+        assert d_api["display_lemma"] == "leiden an + D"
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM context_word_translations")
+
+    # 5. Reader.html popover preview, clean TTS ('leiden an'), and saveToCoachClips handoff (Node test)
+    html = c.get("/reader/").text
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    main_script = scripts[-1]
+    save_slice = main_script[
+        main_script.index("async function saveToCoachClips(")
+        : main_script.index("// PDF.js Lazy Loader")
+    ]
+    pop_slice = main_script[
+        main_script.index("function closePopover(")
+        : main_script.index("function hitTestPdfHighlight(")
+    ]
+    copy_slice = main_script[
+        main_script.index("async function copyTextToClipboardSafe(")
+        : main_script.index("async function jumpToExamHighlight(")
+    ]
+    click_slice = main_script[
+        main_script.index("readerPopover.addEventListener('click',")
+        : main_script.index("// Dismiss Popover on outside click")
+    ]
+
+    node_code = f"""
+const assert = require('assert');
+function dehyphenateGermanText(s) {{ return String(s || ''); }}
+function isSingleGermanWord(s) {{ const c = String(s || '').trim(); return c && !/\\s/.test(c) ? c : ''; }}
+const savedClipsStatusMap = new Map();
+const wordTranslationCache = new Map();
+const passageTranslationCache = new Map();
+const READER_COLORS = [{{ key: 'yellow', hex: '#fde047', label: 'أصفر' }}];
+function getColorEntry() {{ return READER_COLORS[0]; }}
+function escHtml(v) {{ return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }}
+function computeWordRectsObj() {{ return []; }}
+const spokenArgs = [];
+function speakGermanText(t) {{ spokenArgs.push(t); }}
+function stopAllAudio() {{}}
+function showToast() {{}}
+function isPdfCleanModeActive() {{ return false; }}
+let currentDoc = {{ id: 7, title: 'B2 Buch', file_type: 'pdf' }};
+let currentPage = 1;
+let portalZoomScale = 1.0;
+let autoTtsEnabled = false;
+let popoverState = null;
+let activeSelection = null;
+const window = {{ innerWidth: 1280, innerHeight: 800, parent: null, location: {{ origin: 'http://127.0.0.1:8095' }} }};
+const localStorage = {{ setItem: () => {{}} }};
+function positionPopover() {{}}
+const classSet = new Set(['hidden']);
+const listeners = {{}};
+const readerPopover = {{
+  innerHTML: '',
+  style: {{}},
+  classList: {{
+    add: (x) => classSet.add(x),
+    remove: (x) => classSet.delete(x),
+    toggle: (x, f) => (f ? classSet.add(x) : classSet.delete(x)),
+    contains: (x) => classSet.has(x),
+  }},
+  addEventListener: (ev, fn) => {{ listeners[ev] = fn; }},
+  querySelector: () => null,
+}};
+const postedClips = [];
+let hlCalls = 0;
+async function applyPopoverHighlight(snap, color) {{ hlCalls++; return {{ created: {{ id: 99, page_num: 1 }} }}; }}
+async function fetch(url, opts) {{
+  const body = opts && opts.body ? JSON.parse(opts.body) : null;
+  if (url === '/api/translate/quick') {{
+    return {{
+      ok: true,
+      status: 200,
+      json: async () => ({{
+        display_lemma: 'leiden an + D',
+        lemma: 'leiden an + D',
+        save_word: 'leiden an',
+        case_tag: '+ D',
+        pronominal_note: 'Woran? / daran',
+        surface_form: 'woran',
+        meaning_in_context: 'يعاني من',
+        context_meaning_ar: 'يعاني من',
+        other_meanings: ['يتحمل'],
+        other_meanings_ar: 'يتحمل',
+        provider: 'groq',
+        cached: false,
+      }}),
+    }};
+  }}
+  if (url === '/api/clips') {{
+    postedClips.push(body);
+    return {{ ok: true, status: 200, json: async () => ({{ id: 200, text: body.text, surface_form: body.surface_form, is_special: false }}) }};
+  }}
+  throw new Error('Unexpected url: ' + url);
+}}
+{save_slice}
+{pop_slice}
+{copy_slice}
+{click_slice}
+
+(async () => {{
+  openWordPopover({{
+    word: 'woran',
+    selectedText: 'woran',
+    pageNum: 1,
+    anchorRect: {{ left: 50, right: 100, top: 100, bottom: 120, width: 50, height: 20 }},
+    contextSentence: 'Viele Menschen bekommen heute Diabetes, woran so viele junge Erwachsene leider leiden.',
+    rectsObj: [],
+  }});
+  await popoverState.trPromise;
+
+  assert(readerPopover.innerHTML.includes('leiden an + D'));
+  assert(readerPopover.innerHTML.includes('pop-save-preview'));
+  assert(readerPopover.innerHTML.includes('Woran? / daran'));
+
+  // TTS button speaks clean 'leiden an' without '+ D'
+  await listeners.click({{
+    stopPropagation: () => {{}},
+    target: {{ closest: (sel) => (sel === '[data-pop-tts]' ? {{}} : null) }},
+  }});
+  assert.strictEqual(spokenArgs[0], 'leiden an');
+
+  // Clipboard save applies yellow highlight AND sends canonical 'leiden an' + '+ D' + 'woran' + context_sentence
+  await listeners.click({{
+    stopPropagation: () => {{}},
+    target: {{ closest: (sel) => (sel === '[data-pop-clip]' ? {{ getAttribute: () => '0' }} : null) }},
+  }});
+  await new Promise((r) => setTimeout(r, 30));
+  assert.strictEqual(hlCalls, 1);
+  assert.strictEqual(postedClips.length, 1);
+  assert.strictEqual(postedClips[0].text, 'leiden an');
+  assert.strictEqual(postedClips[0].resolved_word, 'leiden an');
+  assert.strictEqual(postedClips[0].case_tag, '+ D');
+  assert.strictEqual(postedClips[0].pronominal_note, 'Woran? / daran');
+  assert.strictEqual(postedClips[0].surface_form, 'woran');
+  assert(postedClips[0].context_sentence.includes('Diabetes, woran'));
+  console.log('READER_PREP_HANDOFF_OK');
+}})().catch((e) => {{
+  console.error(e);
+  process.exit(1);
+}});
+"""
+    run = subprocess.run(["node", "-"], input=node_code, text=True, capture_output=True)
+    assert run.returncode == 0, f"Reader prep handoff Node test error:\n{run.stderr}"
+    assert "READER_PREP_HANDOFF_OK" in run.stdout
+
+
+
 
 

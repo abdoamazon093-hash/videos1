@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v67)</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v93)</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -160,16 +160,18 @@
     .nav-tab-btn {
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 12px;
+      gap: 5px;
+      padding: 2px 9px;
       border-radius: 7px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--text-muted);
       cursor: pointer;
       font-family: inherit;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
@@ -197,6 +199,18 @@
     .nav-tab-btn.active.tab-vocab .tab-badge {
       background: #0369a1;
       color: #e0f2fe;
+    }
+
+    /* Active Tab: Clips Shortcut */
+    .nav-tab-btn.active.tab-clips {
+      background: #0d9488;
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(13, 148, 136, 0.35);
+      border-color: #2dd4bf;
+    }
+    .nav-tab-btn.active.tab-clips .tab-badge {
+      background: #115e59;
+      color: #ccfbf1;
     }
 
     /* Active Tab: Coach */
@@ -326,11 +340,17 @@
       background: #0f172a;
       border-bottom: 1px solid #1e293b;
       display: flex;
+      flex-wrap: nowrap;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       padding: 2px 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
       z-index: 1000;
+    }
+    #collapsed-mini-bar::-webkit-scrollbar {
+      display: none;
     }
 
     .mini-pill-btn {
@@ -339,7 +359,7 @@
       justify-content: center;
       gap: 4px;
       height: 22px;
-      padding: 1px 10px;
+      padding: 1px 8px;
       border-radius: 9999px;
       border: 1px solid #334155;
       background: #1e293b;
@@ -350,6 +370,7 @@
       font-weight: 800;
       line-height: 1.1;
       white-space: nowrap;
+      flex-shrink: 0;
       transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
 
@@ -362,6 +383,37 @@
       background: #0284c7;
       border-color: #38bdf8;
       color: #ffffff;
+    }
+
+    .mini-pill-btn.mini-clips {
+      padding: 2px 8px;
+      gap: 4px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .mini-pill-btn.active.mini-clips {
+      background: #0d9488;
+      border-color: #2dd4bf;
+      color: #ffffff;
+    }
+    .mini-clips-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 15px;
+      padding: 0 5px;
+      border-radius: 9999px;
+      background: rgba(99, 102, 241, 0.9);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .mini-pill-btn.active.mini-clips .mini-clips-badge {
+      background: rgba(15, 23, 42, 0.45);
+      color: #ccfbf1;
     }
 
     .mini-pill-btn.active.mini-coach {
@@ -493,7 +545,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v92</span>
+        <span class="tab-badge" id="portal-version-badge">v93</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -507,6 +559,11 @@
       <button id="tab-btn-vocab" class="nav-tab-btn tab-vocab active" title="بنك المفردات التفاعلي (Alt+1)">
         <span id="tab-label-vocab">📚 بنك المفردات التفاعلي</span>
         <span class="tab-badge" id="badge-vocab">v47</span>
+      </button>
+
+      <button id="tab-btn-clips" class="nav-tab-btn tab-clips" title="فتح كروت الحافظة الذكية مباشرة" style="padding: 2px 8px; white-space: nowrap; flex-shrink: 0;">
+        <span id="tab-label-clips">📌 الحافظة</span>
+        <span class="tab-badge" id="badge-clips">0</span>
       </button>
 
       <button id="tab-btn-coach" class="nav-tab-btn tab-coach" title="مدرب المحادثة والنطق الصوتي الذكي (Alt+2)">
@@ -563,6 +620,7 @@
   <!-- Ultra-Minimal 28px Collapsed Top Strip (Only Mini Tab Buttons + ☰ + Zoom/Fullscreen) -->
   <div id="collapsed-mini-bar" role="navigation" aria-label="التبديل السريع">
     <button id="mini-tab-vocab" type="button" class="mini-pill-btn mini-vocab active" title="بنك المفردات (Alt+1)">📚 بنك المفردات</button>
+    <button id="mini-tab-clips" type="button" class="mini-pill-btn mini-clips" title="فتح كروت الحافظة الذكية مباشرة"><span>📌 الحافظة</span><span id="mini-clips-badge" class="mini-clips-badge">0</span></button>
     <button id="mini-tab-coach" type="button" class="mini-pill-btn mini-coach" title="مدرب المحادثة (Alt+2)">🎙️ مدرب المحادثة</button>
     <button id="mini-tab-sentences" type="button" class="mini-pill-btn mini-sentences" title="حفظ الجمل (Alt+3)">📝 حفظ الجمل</button>
     <button id="mini-tab-audio-trimmer" type="button" class="mini-pill-btn mini-audio" title="صوتيات جوتة (Alt+4)">🎧 صوتيات جوتة</button>
@@ -588,7 +646,7 @@
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      data-src="/vocab/?v=v92"
+      data-src="/vocab/?v=v93"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Vocab Tutor Platform"
     ></iframe>
@@ -597,7 +655,7 @@
     <iframe
       id="frame-coach"
       class="app-frame"
-      data-src="/coach/?v=v92"
+      data-src="/coach/?v=v93"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Speaking Coach"
     ></iframe>
@@ -606,7 +664,7 @@
     <iframe
       id="frame-sentences"
       class="app-frame"
-      data-src="/sentences/?v=v92"
+      data-src="/sentences/?v=v93"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Sentence Memorizer"
     ></iframe>
@@ -615,7 +673,7 @@
     <iframe
       id="frame-audio-trimmer"
       class="app-frame"
-      data-src="/audio-trimmer/?v=v92"
+      data-src="/audio-trimmer/?v=v93"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="Goethe Audio Silence Trimmer"
     ></iframe>
@@ -624,7 +682,7 @@
     <iframe
       id="frame-reader"
       class="app-frame"
-      data-src="/reader/?v=v92"
+      data-src="/reader/?v=v93"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="Interactive PDF and Word Document Reader"
     ></iframe>
@@ -633,7 +691,7 @@
     <iframe
       id="frame-en-vocab"
       class="app-frame"
-      data-src="/en/vocab/?v=v92"
+      data-src="/en/vocab/?v=v93"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Vocab Tutor Platform"
     ></iframe>
@@ -642,7 +700,7 @@
     <iframe
       id="frame-en-coach"
       class="app-frame"
-      data-src="/en/coach/?v=v92"
+      data-src="/en/coach/?v=v93"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Speaking Coach"
     ></iframe>
@@ -662,6 +720,8 @@
       const brandFlagIcon = document.getElementById('brand-flag-icon');
       const brandTitleText = document.getElementById('brand-title-text');
       const tabBtnVocab = document.getElementById('tab-btn-vocab');
+      const tabBtnClips = document.getElementById('tab-btn-clips');
+      const badgeClips = document.getElementById('badge-clips');
       const tabBtnCoach = document.getElementById('tab-btn-coach');
       const tabBtnSentences = document.getElementById('tab-btn-sentences');
       const tabBtnAudioTrimmer = document.getElementById('tab-btn-audio-trimmer');
@@ -683,6 +743,8 @@
       const btnExternal = document.getElementById('btn-external');
       const btnFullscreen = document.getElementById('btn-fullscreen');
       const miniTabVocab = document.getElementById('mini-tab-vocab');
+      const miniTabClips = document.getElementById('mini-tab-clips');
+      const miniClipsBadge = document.getElementById('mini-clips-badge');
       const miniTabCoach = document.getElementById('mini-tab-coach');
       const miniTabSentences = document.getElementById('mini-tab-sentences');
       const miniTabAudioTrimmer = document.getElementById('mini-tab-audio-trimmer');
@@ -696,7 +758,7 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v92',
+        current_tag: 'v93',
         vocab_tutor_version: 'v48',
         german_coach_version: 'v57',
         english_vocab_version: 'v51',
@@ -708,6 +770,23 @@
       let currentTab = localStorage.getItem(`active_tab_${currentLang}`) || localStorage.getItem('active_deutsch_tab') || 'vocab';
       if (!['vocab', 'coach', 'sentences', 'audio_trimmer', 'reader'].includes(currentTab)) currentTab = 'vocab';
       if (currentLang === 'en' && (currentTab === 'sentences' || currentTab === 'audio_trimmer' || currentTab === 'reader')) currentTab = 'vocab';
+
+      let vocabFrameLoaded = false;
+      let vocabInClipboardMode = false;
+      let pendingOpenClipboardOnLoad = false;
+
+      async function refreshPortalClipsCount() {
+        try {
+          const res = await fetch('/api/clips', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const count = typeof (data && data.total) === 'number'
+            ? data.total
+            : (Array.isArray(data && data.items) ? data.items.length : 0);
+          if (miniClipsBadge) miniClipsBadge.textContent = String(count);
+          if (badgeClips) badgeClips.textContent = String(count);
+        } catch (_) {}
+      }
 
       function getActiveFrame() {
         if (currentLang === 'en') {
@@ -722,7 +801,7 @@
 
       function buildVersionedFrameUrl(baseUrl) {
         const clean = String(baseUrl || '').split('?')[0];
-        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v92');
+        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v93');
         return `${clean}?v=${tag}`;
       }
 
@@ -753,9 +832,12 @@
           badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v92';
+          portalVersionBadge.textContent = versionData.current_tag || 'v93';
         }
         const showDeExtras = currentLang === 'de';
+        const clipsModeActive = showDeExtras && currentTab === 'vocab' && vocabInClipboardMode;
+        if (tabBtnClips) tabBtnClips.classList.toggle('hidden', !showDeExtras);
+        if (miniTabClips) miniTabClips.classList.toggle('hidden', !showDeExtras);
         if (tabBtnSentences) tabBtnSentences.classList.toggle('hidden', !showDeExtras);
         if (miniTabSentences) miniTabSentences.classList.toggle('hidden', !showDeExtras);
         if (tabBtnAudioTrimmer) tabBtnAudioTrimmer.classList.toggle('hidden', !showDeExtras);
@@ -763,7 +845,8 @@
         if (tabBtnReader) tabBtnReader.classList.toggle('hidden', !showDeExtras);
         if (miniTabReader) miniTabReader.classList.toggle('hidden', !showDeExtras);
         if (miniTabVocab && miniTabCoach) {
-          miniTabVocab.classList.toggle('active', currentTab === 'vocab');
+          miniTabVocab.classList.toggle('active', currentTab === 'vocab' && !clipsModeActive);
+          if (miniTabClips) miniTabClips.classList.toggle('active', clipsModeActive);
           miniTabCoach.classList.toggle('active', currentTab === 'coach');
           if (miniTabSentences) miniTabSentences.classList.toggle('active', showDeExtras && currentTab === 'sentences');
           if (miniTabAudioTrimmer) miniTabAudioTrimmer.classList.toggle('active', showDeExtras && currentTab === 'audio_trimmer');
@@ -792,7 +875,9 @@
           }
         }
 
-        tabBtnVocab.classList.toggle('active', currentTab === 'vocab');
+        const clipsModeActive = currentLang === 'de' && currentTab === 'vocab' && vocabInClipboardMode;
+        tabBtnVocab.classList.toggle('active', currentTab === 'vocab' && !clipsModeActive);
+        if (tabBtnClips) tabBtnClips.classList.toggle('active', clipsModeActive);
         tabBtnCoach.classList.toggle('active', currentTab === 'coach');
         if (tabBtnSentences) tabBtnSentences.classList.toggle('active', currentLang === 'de' && currentTab === 'sentences');
         if (tabBtnAudioTrimmer) tabBtnAudioTrimmer.classList.toggle('active', currentLang === 'de' && currentTab === 'audio_trimmer');
@@ -847,14 +932,54 @@
         renderActiveView();
       }
 
+      function openPortalClipboardCards() {
+        if (currentLang !== 'de') {
+          currentLang = 'de';
+          localStorage.setItem('active_platform_lang', 'de');
+        }
+        vocabInClipboardMode = true;
+        currentTab = 'vocab';
+        localStorage.setItem('active_tab_de', 'vocab');
+        localStorage.setItem('active_deutsch_tab', 'vocab');
+
+        const isReady = vocabFrameLoaded && frameDeVocab && frameDeVocab.getAttribute('src') && frameDeVocab.contentWindow;
+        if (isReady) {
+          pendingOpenClipboardOnLoad = false;
+          try { sessionStorage.removeItem('de_coach_open_clipboard_on_load'); } catch (_) {}
+          renderActiveView();
+          try {
+            frameDeVocab.contentWindow.postMessage({ type: 'de_coach_open_clipboard_cards' }, '*');
+          } catch (_) {}
+        } else {
+          pendingOpenClipboardOnLoad = true;
+          try { sessionStorage.setItem('de_coach_open_clipboard_on_load', '1'); } catch (_) {}
+          renderActiveView();
+        }
+      }
+
+      function openPortalVocabDocs() {
+        const wasClip = vocabInClipboardMode;
+        vocabInClipboardMode = false;
+        pendingOpenClipboardOnLoad = false;
+        try { sessionStorage.removeItem('de_coach_open_clipboard_on_load'); } catch (_) {}
+        switchTab('vocab');
+        if (wasClip && vocabFrameLoaded && frameDeVocab && frameDeVocab.contentWindow) {
+          try {
+            frameDeVocab.contentWindow.postMessage({ type: 'de_coach_exit_clipboard_cards' }, '*');
+          } catch (_) {}
+        }
+      }
+
       langBtnDe.addEventListener('click', () => switchLang('de'));
       langBtnEn.addEventListener('click', () => switchLang('en'));
-      tabBtnVocab.addEventListener('click', () => switchTab('vocab'));
+      tabBtnVocab.addEventListener('click', openPortalVocabDocs);
+      if (tabBtnClips) tabBtnClips.addEventListener('click', openPortalClipboardCards);
       tabBtnCoach.addEventListener('click', () => switchTab('coach'));
       if (tabBtnSentences) tabBtnSentences.addEventListener('click', () => switchTab('sentences'));
       if (tabBtnAudioTrimmer) tabBtnAudioTrimmer.addEventListener('click', () => switchTab('audio_trimmer'));
       if (tabBtnReader) tabBtnReader.addEventListener('click', () => switchTab('reader'));
-      if (miniTabVocab) miniTabVocab.addEventListener('click', () => switchTab('vocab'));
+      if (miniTabVocab) miniTabVocab.addEventListener('click', openPortalVocabDocs);
+      if (miniTabClips) miniTabClips.addEventListener('click', openPortalClipboardCards);
       if (miniTabCoach) miniTabCoach.addEventListener('click', () => switchTab('coach'));
       if (miniTabSentences) miniTabSentences.addEventListener('click', () => switchTab('sentences'));
       if (miniTabAudioTrimmer) miniTabAudioTrimmer.addEventListener('click', () => switchTab('audio_trimmer'));
@@ -1161,7 +1286,16 @@
       }
 
       [frameDeVocab, frameDeCoach, frameDeSentences, frameDeAudioTrimmer, frameDeReader, frameEnVocab, frameEnCoach].forEach((f) => {
-        if (f) f.addEventListener('load', () => sendZoomToFrame(f));
+        if (f) f.addEventListener('load', () => {
+          sendZoomToFrame(f);
+          if (f === frameDeVocab) {
+            vocabFrameLoaded = true;
+            if (pendingOpenClipboardOnLoad && f.contentWindow) {
+              pendingOpenClipboardOnLoad = false;
+              try { f.contentWindow.postMessage({ type: 'de_coach_open_clipboard_cards' }, '*'); } catch (_) {}
+            }
+          }
+        });
       });
 
       if (miniZoomOut) miniZoomOut.addEventListener('click', () => applyPortalZoom(currentZoomPct - 10));
@@ -1197,6 +1331,12 @@
             if (!f || !f.contentWindow || f.contentWindow === e.source) return;
             try { f.contentWindow.postMessage({ type: e.data.type }, window.location.origin); } catch (_) {}
           });
+          if (e.data.type === 'de_coach_clips_updated') {
+            refreshPortalClipsCount();
+          }
+        } else if (e.data.type === 'de_coach_clipboard_mode_state') {
+          vocabInClipboardMode = Boolean(e.data.active);
+          updateBadgesAndHeader();
         }
       });
 
@@ -1206,6 +1346,7 @@
       applyFloatingSwitchVisibility();
       positionFabFromStorage();
       updateFloatingSwitchLabel();
+      refreshPortalClipsCount();
       loadDynamicVersions();
       updateHealth();
       setInterval(updateHealth, 15000);

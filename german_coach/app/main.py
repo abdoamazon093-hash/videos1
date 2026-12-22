@@ -1,9 +1,10 @@
 import asyncio
 import json
 import logging
+import os
 import threading
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 logger = logging.getLogger(__name__)
 from typing import Any, Dict, List, Optional
@@ -91,6 +92,7 @@ from app.clip_lemma_service import (
     looks_inflected_german,
     normalize_german_lemma_local,
     resolve_groq_api_key,
+    strip_case_suffix_and_infer_case,
 )
 from app.telegram_backup import (
     TelegramBackupError,
@@ -98,12 +100,147 @@ from app.telegram_backup import (
     send_backup_to_telegram,
 )
 
+# Silent sequential background auto-enrichment for NEWLY saved clips only
+AUTO_ENRICH_NEW_CLIPS = os.getenv("AUTO_ENRICH_NEW_CLIPS", "1").strip() != "0"
+AUTO_ENRICH_PACING_SEC = float(os.getenv("AUTO_ENRICH_PACING_SEC", "1.5"))
+AUTO_ENRICH_BACKOFF_SEC = float(os.getenv("AUTO_ENRICH_BACKOFF_SEC", "30.0"))
+
+_clip_enrich_queue: Optional[asyncio.Queue[int]] = None
+_clip_enrich_loop: Optional[asyncio.AbstractEventLoop] = None
+_clip_enrich_worker_task: Optional[asyncio.Task[None]] = None
+queued_clip_ids: set[int] = set()
+enriching_clip_ids: set[int] = set()
+
+
+def is_auto_enrich_enabled() -> bool:
+    env_flag = os.getenv("AUTO_ENRICH_NEW_CLIPS", "1").strip()
+    if env_flag == "0":
+        return False
+    return bool(AUTO_ENRICH_NEW_CLIPS)
+
+
+def _clip_has_complete_rich_card(clip: Optional[Dict[str, Any]]) -> bool:
+    if not clip:
+        return False
+    rc = clip.get("rich_card") if isinstance(clip.get("rich_card"), dict) else None
+    has_extra = bool(rc and isinstance(rc.get("extra_examples"), list) and len(rc["extra_examples"]) > 0)
+    has_syns = bool(clip.get("has_synonyms") or (rc and isinstance(rc.get("synonyms"), list) and len(rc["synonyms"]) > 0))
+    return bool(has_extra and has_syns and not clip.get("looks_inflected"))
+
+
+def _compute_clip_enrich_status(clip: Dict[str, Any]) -> str:
+    cid = int(clip.get("id") or 0)
+    if cid in enriching_clip_ids:
+        return "enriching"
+    if cid in queued_clip_ids:
+        return "queued"
+    if _clip_has_complete_rich_card(clip) or not clip.get("needs_enrichment"):
+        return "ready"
+    return "pending"
+
+
+def _with_enrich_status(clip: Dict[str, Any]) -> Dict[str, Any]:
+    out = dict(clip)
+    out["enrich_status"] = _compute_clip_enrich_status(out)
+    return out
+
+
+async def _clip_auto_enrich_worker() -> None:
+    """Single-worker sequential queue draining newly saved clips one-by-one via Groq (ZERO Gemini)."""
+    q = _clip_enrich_queue
+    if q is None:
+        return
+    retries_done: Dict[int, int] = {}
+    try:
+        while True:
+            clip_id = await q.get()
+            requeued = False
+            try:
+                if not is_auto_enrich_enabled():
+                    continue
+                if AUTO_ENRICH_PACING_SEC > 0:
+                    await asyncio.sleep(AUTO_ENRICH_PACING_SEC)
+                clip = await asyncio.to_thread(get_clip_by_id, clip_id)
+                if not clip or _clip_has_complete_rich_card(clip):
+                    continue
+                queued_clip_ids.discard(clip_id)
+                enriching_clip_ids.add(clip_id)
+                try:
+                    await _run_enrich_rich_for_clip(clip_id, force=False)
+                except ClipEnrichError as ce:
+                    if (ce.status_code == 429 or ce.status_code >= 500) and retries_done.get(clip_id, 0) < 1:
+                        retries_done[clip_id] = retries_done.get(clip_id, 0) + 1
+                        enriching_clip_ids.discard(clip_id)
+                        logger.warning("Auto-enrich clip id=%s hit HTTP %s; backing off cleanly.", clip_id, ce.status_code)
+                        if AUTO_ENRICH_BACKOFF_SEC > 0:
+                            await asyncio.sleep(AUTO_ENRICH_BACKOFF_SEC)
+                        if is_auto_enrich_enabled() and clip_id not in queued_clip_ids:
+                            queued_clip_ids.add(clip_id)
+                            q.put_nowait(clip_id)
+                            requeued = True
+                    else:
+                        logger.warning("Auto-enrich clip id=%s skipped (HTTP %s): %s", clip_id, ce.status_code, ce)
+                except Exception as exc:
+                    logger.warning("Auto-enrich clip id=%s failed cleanly: %s", clip_id, exc)
+            finally:
+                enriching_clip_ids.discard(clip_id)
+                if not requeued:
+                    queued_clip_ids.discard(clip_id)
+                q.task_done()
+    except asyncio.CancelledError:
+        return
+
+
+def ensure_clip_enrich_worker() -> Optional[asyncio.Queue[int]]:
+    """Starts or refreshes the sequential background queue worker on the active asyncio loop."""
+    global _clip_enrich_queue, _clip_enrich_loop, _clip_enrich_worker_task
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+    if _clip_enrich_loop is not loop or _clip_enrich_queue is None:
+        _clip_enrich_queue = asyncio.Queue()
+        _clip_enrich_loop = loop
+        _clip_enrich_worker_task = None
+        queued_clip_ids.clear()
+        enriching_clip_ids.clear()
+    if _clip_enrich_worker_task is None or _clip_enrich_worker_task.done():
+        _clip_enrich_worker_task = loop.create_task(_clip_auto_enrich_worker())
+    return _clip_enrich_queue
+
+
+def enqueue_clip_auto_enrich(clip_id: int) -> bool:
+    """Non-blocking enqueue for a newly saved clip (deduplicated via queued_clip_ids)."""
+    cid = int(clip_id or 0)
+    if cid <= 0 or not is_auto_enrich_enabled() or not resolve_groq_api_key():
+        return False
+    if cid in queued_clip_ids or cid in enriching_clip_ids:
+        return False
+    q = ensure_clip_enrich_worker()
+    if q is None:
+        return False
+    queued_clip_ids.add(cid)
+    q.put_nowait(cid)
+    return True
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global _clip_enrich_worker_task, _clip_enrich_queue, _clip_enrich_loop
     # Startup: Ensure SQLite database and all tables exist
     init_db()
+    if is_auto_enrich_enabled():
+        ensure_clip_enrich_worker()
     yield
+    if _clip_enrich_worker_task is not None and not _clip_enrich_worker_task.done():
+        _clip_enrich_worker_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await _clip_enrich_worker_task
+    _clip_enrich_worker_task = None
+    _clip_enrich_queue = None
+    _clip_enrich_loop = None
+    queued_clip_ids.clear()
+    enriching_clip_ids.clear()
 
 
 app = FastAPI(
@@ -198,6 +335,10 @@ class ClipCreateRequest(BaseModel):
     surface_form: Optional[str] = ""
     resolved_word: Optional[str] = ""
     lemma: Optional[str] = ""
+    case_tag: Optional[str] = ""
+    pronominal_note: Optional[str] = ""
+    context_sentence: Optional[str] = ""
+    other_meanings: Optional[str] = ""
 
 
 class ClipEnrichRichRequest(BaseModel):
@@ -835,7 +976,7 @@ async def bulk_turns_endpoint(payload: TurnBulkRequest):
 @app.get("/api/clips", tags=["Clips"])
 async def get_clips_endpoint():
     """Retrieves all saved smart clips."""
-    clips = get_clips()
+    clips = [_with_enrich_status(c) for c in get_clips()]
     special_total = sum(1 for c in clips if c.get("is_special"))
     return {"total": len(clips), "special_total": special_total, "items": clips}
 
@@ -855,9 +996,15 @@ async def create_clip_endpoint(payload: ClipCreateRequest, background_tasks: Bac
         lemma_hint=(payload.lemma or "").strip(),
         arabic_meaning=arabic_meaning,
     )
-    clean_text = lemma_res["base_word"] or raw_input
+    clean_text, resolved_case_tag = strip_case_suffix_and_infer_case(
+        lemma_res["base_word"] or raw_input,
+        explicit_case=(payload.case_tag or "").strip(),
+    )
     if lemma_res.get("base_arabic"):
         arabic_meaning = str(lemma_res["base_arabic"]).strip()
+
+    pronominal_note = " ".join(str(payload.pronominal_note or "").split()).strip()
+    context_sentence = " ".join(str(payload.context_sentence or "").split()).strip()[:1000]
 
     surface_form = " ".join(str(payload.surface_form or lemma_res.get("surface_form") or "").split()).strip()
     if surface_form:
@@ -924,12 +1071,18 @@ async def create_clip_endpoint(payload: ClipCreateRequest, background_tasks: Bac
         usage_meta=usage_meta,
         preposition_meta=preposition_meta,
         surface_form=surface_form,
+        case_tag=resolved_case_tag,
+        pronominal_note=pronominal_note,
+        context_sentence=context_sentence,
     )
     if saved and saved.get("is_special"):
         background_tasks.add_task(_sync_vocab_special_sync, saved["text"], True)
     if saved and lemma_res.get("looks_inflected") and resolve_groq_api_key():
         background_tasks.add_task(_normalize_clip_with_groq_bg, int(saved["id"]))
-    return saved
+    # Enqueue ONLY newly saved clips that do not already have a complete rich card
+    if saved and not saved.get("already_existed") and not _clip_has_complete_rich_card(saved):
+        enqueue_clip_auto_enrich(int(saved["id"]))
+    return _with_enrich_status(saved) if saved else saved
 
 
 def _normalize_clip_with_groq_bg(clip_id: int) -> None:
@@ -1173,7 +1326,7 @@ async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dic
         and has_rich_extras
     )
     if already_complete:
-        return {**clip, "cached": True}
+        return {**clip, "enrich_status": "ready", "cached": True}
 
     try:
         enriched = await asyncio.to_thread(
@@ -1181,6 +1334,9 @@ async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dic
             clip["text"],
             current_arabic=clip.get("arabic_meaning", ""),
             surface_form=clip.get("surface_form", ""),
+            context_sentence=clip.get("context_sentence", ""),
+            case_tag=clip.get("case_tag", ""),
+            pronominal_note=clip.get("pronominal_note", ""),
         )
     except ClipEnrichError as ce:
         raise HTTPException(status_code=ce.status_code, detail=str(ce))
@@ -1192,6 +1348,9 @@ async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dic
         enriched["base_word"],
         arabic_meaning=enriched["base_arabic"] or clip.get("arabic_meaning", ""),
         surface_form=enriched["surface_form"],
+        case_tag=enriched.get("case_tag") or clip.get("case_tag", ""),
+        pronominal_note=enriched.get("pronominal_note") or clip.get("pronominal_note", ""),
+        context_sentence=enriched.get("context_sentence") or clip.get("context_sentence", ""),
         grammar_explanation=enriched["grammar_explanation"] or clip.get("grammar_explanation", ""),
         examples=enriched["examples"] or clip.get("examples", []),
         synonyms=enriched["synonyms"],
@@ -1202,7 +1361,7 @@ async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dic
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Clip not found")
-    return {**updated, "cached": False}
+    return {**updated, "enrich_status": "ready", "cached": False}
 
 
 @app.post("/api/clips/{clip_id}/enrich-rich", tags=["Clips"])

@@ -2031,6 +2031,217 @@ class TestGermanCoachBackend(unittest.TestCase):
             self.assertTrue(md["is_special"])
             self.assertEqual(len(get_clips()), 1)
 
+    def test_auto_enrich_queue_for_new_clips_and_prepositional_verb_preservation(self):
+        """
+        Verifies:
+        1) Pre-existing old clips in SQLite are NEVER auto-enriched on server startup.
+        2) POST /api/clips responds fast (< 200ms) with ZERO blocking AI calls, enqueues ONLY the new clip,
+           passes context_sentence, and the sequential worker upgrades it to enrich_status='ready'.
+        3) Graceful 429 handling backs off cleanly and leaves clip marked needs_enrichment=True ('pending').
+        4) Prepositional verbs ('leiden an' + '+ D' from 'woran') are preserved intact (never stripped to
+           'leiden' and never reverted to 'woran'), and deduplicated safely.
+        """
+        import time
+        from unittest.mock import patch
+        import app.main as coach_main
+        from app.db import save_clip
+
+        clear_clips()
+        # 1. Seed pre-existing incomplete old clip BEFORE server lifespan startup
+        old_clip = save_clip(text="Bestandteil", arabic_meaning="مكوّن / جزء")
+        self.assertTrue(old_clip["needs_enrichment"])
+
+        groq_calls = []
+        mock_prep_groq = {
+            "base_word": "leiden",  # Deliberately try stripping prep to test Python guardrail!
+            "base_arabic": "يعاني من (مرض/مشكلة)",
+            "pos": "verb",
+            "grammar_note": "Perfekt: hat gelitten",
+            "example_de": "Viele Menschen leiden an dieser Krankheit.",
+            "example_ar": "كثير من الناس يعانون من هذا المرض.",
+            "synonyms": [
+                {
+                    "word": "erkranken an",
+                    "arabic": "يُصاب بـ",
+                    "nuance_ar": "تُستخدم لبداية الإصابة بالمرض",
+                    "similarity_pct": 85,
+                    "fit": "other_context",
+                    "register": "شارع وعمل",
+                    "swapped_example": None,
+                    "swapped_example_ar": None,
+                    "own_example": "Er ist an Grippe erkrankt.",
+                    "own_example_ar": "أُصيب بالإنفلونزا.",
+                },
+                {
+                    "word": "betroffen sein von",
+                    "arabic": "يتأثر بـ",
+                    "nuance_ar": "أعم في السياق الرسمي والطبي",
+                    "similarity_pct": 78,
+                    "fit": "other_context",
+                    "register": "عمل",
+                    "swapped_example": None,
+                    "swapped_example_ar": None,
+                    "own_example": "Viele sind von dieser Allergie betroffen.",
+                    "own_example_ar": "كثيرون متأثرون بهذه الحساسية.",
+                },
+            ],
+            "usage_meta": {
+                "frequency": "daily",
+                "context": "street",
+                "headword_usage_pct": 88,
+                "spoken_note": "يُستخدم للأمراض المزمنة والأعراض الصحية.",
+                "street_mode": "original_is_natural",
+            },
+            "preposition_meta": {
+                "has_preposition": True,
+                "is_reflexive": False,
+                "usage_mode": "required_prep",
+                "items": [
+                    {
+                        "preposition": "an",
+                        "case": "Dativ",
+                        "case_short": "+D",
+                        "strength": "required",
+                        "formula": "leiden an (+D)",
+                        "when_ar": "المعاناة من مرض",
+                        "mini_example": "Er leidet an Diabetes.",
+                        "mini_example_ar": "يعاني من السكري.",
+                        "pattern_key": "participation_an",
+                    }
+                ],
+                "pattern_tip_ar": "💡 للأمراض يأخذ (an + D).",
+            },
+            "extra_examples": [
+                {"level": "A1", "de": "Er leidet an Schmerzen.", "ar": "يعاني من آلام."},
+                {"level": "A2", "de": "Meine Oma leidet an Rheuma.", "ar": "جدتي تعاني من الروماتيزم."},
+                {"level": "B1", "de": "Viele leiden an Allergien.", "ar": "كثيرون يعانون من الحساسية."},
+                {"level": "B2", "de": "Immer mehr junge Menschen leiden an Diabetes.", "ar": "يزداد عدد الشباب المصابين بالسكري."},
+                {"level": "C1", "de": "Die Bevölkerung leidet an den Folgen.", "ar": "يعاني السكان من العواقب."},
+            ],
+        }
+
+        def fake_post_groq(messages, *, temperature=0.2, timeout_sec=18.0):
+            groq_calls.append({"messages": messages, "temperature": temperature})
+            return mock_prep_groq
+
+        gemini_guard = patch(
+            "app.gemini_service._call_gemini_json",
+            side_effect=AssertionError("Gemini must NEVER run in auto-enrich!"),
+        )
+        with gemini_guard, patch.object(coach_main, "AUTO_ENRICH_NEW_CLIPS", True), patch.object(
+            coach_main, "AUTO_ENRICH_PACING_SEC", 0.01
+        ), patch.object(coach_main, "AUTO_ENRICH_BACKOFF_SEC", 0.01), patch(
+            "app.main.resolve_groq_api_key", return_value="gsk_test_mock"
+        ), patch(
+            "app.clip_lemma_service.resolve_groq_api_key", return_value="gsk_test_mock"
+        ), patch(
+            "app.clip_lemma_service._post_groq_json", side_effect=fake_post_groq
+        ):
+            with TestClient(app) as client:
+                # Boot alone must NEVER auto-enrich existing old clips
+                time.sleep(0.05)
+                self.assertEqual(len(groq_calls), 0)
+
+                # 2. Save prepositional verb 'leiden an' resolved from 'woran' with context_sentence
+                ctx_sent = "Viele Menschen bekommen heute Diabetes, woran so viele junge Erwachsene leider leiden."
+                t0 = time.perf_counter()
+                r_post = client.post(
+                    "/api/clips",
+                    json={
+                        "text": "leiden an",
+                        "resolved_word": "leiden an",
+                        "case_tag": "+ D",
+                        "pronominal_note": "Woran? / daran",
+                        "surface_form": "woran",
+                        "context_sentence": ctx_sent,
+                        "arabic_meaning": "يعاني من",
+                        "label": "القراءة: Test",
+                        "is_special": False,
+                    },
+                )
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertEqual(r_post.status_code, 200)
+                self.assertLess(elapsed_ms, 250.0)
+                created = r_post.json()
+                self.assertEqual(created["text"], "leiden an")
+                self.assertEqual(created["case_tag"], "+ D")
+                self.assertEqual(created["pronominal_note"], "Woran? / daran")
+                self.assertEqual(created["surface_form"], "woran")
+                self.assertEqual(created["context_sentence"], ctx_sent)
+                self.assertIn(created["enrich_status"], ("queued", "enriching", "ready"))
+
+                # Duplicate save does NOT create a second card
+                r_dup = client.post(
+                    "/api/clips",
+                    json={
+                        "text": "leiden an",
+                        "case_tag": "+ D",
+                        "arabic_meaning": "يعاني من",
+                    },
+                )
+                self.assertEqual(r_dup.status_code, 200)
+                self.assertEqual(r_dup.json()["id"], created["id"])
+
+                # Wait briefly for sequential background worker to complete
+                final_item = None
+                for _ in range(40):
+                    time.sleep(0.03)
+                    items = client.get("/api/clips").json()["items"]
+                    hit = next(x for x in items if x["id"] == created["id"])
+                    if hit["enrich_status"] == "ready":
+                        final_item = hit
+                        break
+                self.assertIsNotNone(final_item)
+                # Only the 1 new clip triggered Groq (never the pre-existing old_clip!)
+                self.assertEqual(len(groq_calls), 1)
+                self.assertEqual(groq_calls[0]["temperature"], 0.2)
+                self.assertIn(ctx_sent, groq_calls[0]["messages"][1]["content"])
+                # Guardrail preserved 'leiden an' (never stripped to 'leiden' and never reverted to 'woran')
+                self.assertEqual(final_item["text"], "leiden an")
+                self.assertEqual(final_item["case_tag"], "+ D")
+                self.assertEqual(final_item["surface_form"], "woran")
+                self.assertEqual(final_item["synonyms"], ["erkranken an", "betroffen sein von"])
+                self.assertEqual(len(final_item["rich_card"]["extra_examples"]), 5)
+                self.assertIn("Dativ", final_item["grammar_explanation"])
+                self.assertIn("Woran? / daran", final_item["grammar_explanation"])
+
+                # Old pre-existing clip remained untouched & pending
+                old_after = next(x for x in client.get("/api/clips").json()["items"] if x["id"] == old_clip["id"])
+                self.assertEqual(old_after["enrich_status"], "pending")
+                self.assertTrue(old_after["needs_enrichment"])
+
+        # 3. Graceful 429 handling leaves clip cleanly marked needs_enrichment=True ('pending')
+        from app.clip_lemma_service import ClipEnrichError
+
+        clear_clips()
+        with gemini_guard, patch.object(coach_main, "AUTO_ENRICH_NEW_CLIPS", True), patch.object(
+            coach_main, "AUTO_ENRICH_PACING_SEC", 0.01
+        ), patch.object(coach_main, "AUTO_ENRICH_BACKOFF_SEC", 0.01), patch(
+            "app.main.resolve_groq_api_key", return_value="gsk_test_mock"
+        ), patch(
+            "app.clip_lemma_service.resolve_groq_api_key", return_value="gsk_test_mock"
+        ), patch(
+            "app.clip_lemma_service._post_groq_json",
+            side_effect=ClipEnrichError("Rate limited", status_code=429),
+        ):
+            with TestClient(app) as client:
+                r_429 = client.post(
+                    "/api/clips",
+                    json={"text": "geduldig", "arabic_meaning": "صبور"},
+                )
+                self.assertEqual(r_429.status_code, 200)
+                cid_429 = r_429.json()["id"]
+                pending_after = None
+                for _ in range(40):
+                    time.sleep(0.03)
+                    items = client.get("/api/clips").json()["items"]
+                    hit = next(x for x in items if x["id"] == cid_429)
+                    if hit["enrich_status"] == "pending":
+                        pending_after = hit
+                        break
+                self.assertIsNotNone(pending_after)
+                self.assertTrue(pending_after["needs_enrichment"])
+
 
 if __name__ == "__main__":
     unittest.main()

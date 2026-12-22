@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v92" in html
+    assert "v93" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v92"
+    assert client.get("/api/version").json()["current_tag"] == "v93"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v92"',
-        'data-src="/coach/?v=v92"',
-        'data-src="/sentences/?v=v92"',
-        'data-src="/audio-trimmer/?v=v92"',
-        'data-src="/reader/?v=v92"',
-        'data-src="/en/vocab/?v=v92"',
-        'data-src="/en/coach/?v=v92"',
+        'data-src="/vocab/?v=v93"',
+        'data-src="/coach/?v=v93"',
+        'data-src="/sentences/?v=v93"',
+        'data-src="/audio-trimmer/?v=v93"',
+        'data-src="/reader/?v=v93"',
+        'data-src="/en/vocab/?v=v93"',
+        'data-src="/en/coach/?v=v93"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v92"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v92"
+    assert launch_app.get_current_version() == "v93"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v93"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -900,5 +900,62 @@ def test_proxy_clips_enrich_rich_and_normalize_check_no_store(client):
         assert r2.status_code == 200
         assert "no-store" in r2.headers.get("cache-control", "")
         assert mock_fwd.await_args_list[1].kwargs["custom_path"] == "/api/clips/normalize-check"
+
+
+def test_portal_slim_clipboard_shortcut_and_vocab_live_sync(client):
+    import re
+    import subprocess
+
+    html = client.get("/").text
+    mini_start = html.index('<div id="collapsed-mini-bar"')
+    mini_end = html.index('</div>', mini_start)
+    mini_block = html[mini_start:mini_end]
+
+    # Single slim 28px bar containing compact 📌 الحافظة right beside 📚 بنك المفردات
+    assert "height: 28px;" in html
+    assert "flex-wrap: nowrap;" in html
+    assert 'id="mini-tab-clips"' in mini_block
+    assert 'id="mini-clips-badge"' in mini_block
+    assert "📌 الحافظة" in mini_block
+    assert mini_block.index('id="mini-tab-vocab"') < mini_block.index('id="mini-tab-clips"') < mini_block.index('id="mini-tab-coach"')
+    assert 'id="tab-btn-clips"' in html
+    assert 'id="badge-clips"' in html
+    assert "de_coach_open_clipboard_cards" in html
+    assert "de_coach_open_clipboard_on_load" in html
+    assert "de_coach_clipboard_mode_state" in html
+    assert "refreshPortalClipsCount" in html
+
+    vocab_html = client.get("/vocab/").text
+    for tok in (
+        "de_coach_open_clipboard_cards",
+        "de_coach_exit_clipboard_cards",
+        "de_coach_open_clipboard_on_load",
+        "de_coach_clipboard_mode_state",
+        "⏳ جاري التجهيز تلقائياً...",
+        "syncClipAutoEnrichPolling",
+        "buildClipCaseBadgeHTML",
+        "pronominal_note",
+    ):
+        assert tok in vocab_html
+
+    # Verify cleanClipForTts strips '+ D' / '+ A' / '|' cleanly so TTS & MP3 never read '+ D' aloud
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", vocab_html, re.DOTALL)
+    main_js = scripts[-1]
+    fn_start = main_js.index("function cleanClipForTts(")
+    fn_end = main_js.index("function extractClipUnifiedSynonyms(")
+    fn_slice = main_js[fn_start:fn_end]
+    node_code = f"""
+const assert = require('assert');
+{fn_slice}
+assert.strictEqual(cleanClipForTts('leiden an + D'), 'leiden an');
+assert.strictEqual(cleanClipForTts('sich interessieren für + A'), 'sich interessieren für');
+assert.strictEqual(cleanClipForTts('an|klicken'), 'anklicken');
+assert.strictEqual(cleanClipForYouglish('leiden an + D'), 'leiden an');
+console.log('VOCAB_TTS_CLEAN_OK');
+"""
+    run = subprocess.run(["node", "-"], input=node_code, text=True, capture_output=True)
+    assert run.returncode == 0, run.stderr
+    assert "VOCAB_TTS_CLEAN_OK" in run.stdout
+
 
 
