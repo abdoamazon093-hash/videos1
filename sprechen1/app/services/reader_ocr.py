@@ -42,7 +42,9 @@ GROQ_OCR_CLEANUP_MODELS = [
     for m in dict.fromkeys(
         [
             os.getenv("GROQ_OCR_CLEANUP_MODEL", "").strip(),
-            "llama-3.3-70b-versatile",
+            "openai/gpt-oss-120b",
+            "qwen/qwen3.8-27b",
+            "openai/gpt-oss-20b",
         ]
     )
     if m

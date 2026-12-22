@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v94" in html
+    assert "v95" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v94"
+    assert client.get("/api/version").json()["current_tag"] == "v95"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v94"',
-        'data-src="/coach/?v=v94"',
-        'data-src="/sentences/?v=v94"',
-        'data-src="/audio-trimmer/?v=v94"',
-        'data-src="/reader/?v=v94"',
-        'data-src="/en/vocab/?v=v94"',
-        'data-src="/en/coach/?v=v94"',
+        'data-src="/vocab/?v=v95"',
+        'data-src="/coach/?v=v95"',
+        'data-src="/sentences/?v=v95"',
+        'data-src="/audio-trimmer/?v=v95"',
+        'data-src="/reader/?v=v95"',
+        'data-src="/en/vocab/?v=v95"',
+        'data-src="/en/coach/?v=v95"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v94"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v94"
+    assert launch_app.get_current_version() == "v95"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v95"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -900,6 +900,23 @@ def test_proxy_clips_enrich_rich_and_normalize_check_no_store(client):
         assert r2.status_code == 200
         assert "no-store" in r2.headers.get("cache-control", "")
         assert mock_fwd.await_args_list[1].kwargs["custom_path"] == "/api/clips/normalize-check"
+
+
+def test_proxy_clips_enrich_rich_batch_no_store(client):
+    """Verify portal forwards POST /api/clips/enrich-rich-batch to Coach with no-store."""
+    from unittest.mock import AsyncMock, patch
+    from fastapi.responses import JSONResponse
+
+    mock_batch_resp = JSONResponse(
+        content={"items": [{"id": 235, "text": "vor sich hinarbeiten"}], "processed_count": 1, "remaining_ids": [], "rate_limited": False},
+        status_code=200,
+    )
+    with patch("app.main.forward_request", new=AsyncMock(return_value=mock_batch_resp)) as mock_fwd:
+        res = client.post("/api/clips/enrich-rich-batch", json={"clip_ids": [235, 217], "force": True})
+        assert res.status_code == 200
+        assert "no-store" in res.headers.get("cache-control", "")
+        assert res.json()["processed_count"] == 1
+        assert mock_fwd.await_count == 1
 
 
 def test_portal_slim_clipboard_shortcut_and_vocab_live_sync(client):

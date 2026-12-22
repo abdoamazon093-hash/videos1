@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import logging
 import os
 import re
 import sqlite3
+import sys
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -29,12 +31,48 @@ from app.synonym_service import is_synonym_meta_valid, normalize_synonym_meta_li
 
 logger = logging.getLogger("clip_lemma_service")
 
+
+def _load_shared_app_module(module_name: str):
+    alias = f"_shared_coach_{module_name}"
+    existing = sys.modules.get(alias)
+    if existing is not None:
+        return existing
+    mod_path = Path(__file__).resolve().parents[2] / "app" / f"{module_name}.py"
+    spec = importlib.util.spec_from_file_location(alias, str(mod_path))
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load shared module {mod_path}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[alias] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_IDIOMS_MOD = _load_shared_app_module("german_idioms")
+_GROQ_MOD = _load_shared_app_module("groq_client")
+
+lookup_german_idiom = _IDIOMS_MOD.lookup_german_idiom
+is_idiomatic_german_expression = _IDIOMS_MOD.is_idiomatic_german_expression
+is_vor_sich_hin_expression = _IDIOMS_MOD.is_vor_sich_hin_expression
+is_poisoned_literal_translation = _IDIOMS_MOD.is_poisoned_literal_translation
+
+DEFAULT_GROQ_RICH_MODELS = _GROQ_MOD.DEFAULT_GROQ_RICH_MODELS
+GroqCallError = _GROQ_MOD.GroqCallError
+post_groq_chat_json = _GROQ_MOD.post_groq_chat_json
+
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_LEMMA_MODEL = "llama-3.3-70b-versatile"
-GROQ_FALLBACK_MODELS = [
-    "llama-3.3-70b-versatile",
-    "openai/gpt-oss-120b",
-]
+
+
+def _resolve_clip_models() -> List[str]:
+    env_models = [
+        m.strip()
+        for m in str(os.getenv("GROQ_CLIP_MODELS", "") or "").split(",")
+        if m.strip() and m.strip().lower() != "llama-3.3-70b-versatile"
+    ]
+    return env_models or list(DEFAULT_GROQ_RICH_MODELS)
+
+
+GROQ_FALLBACK_MODELS = _resolve_clip_models()
+GROQ_LEMMA_MODEL = GROQ_FALLBACK_MODELS[0]
 VALID_CEFR_LEVELS = ("A1", "A2", "B1", "B2", "C1")
 
 _LEXICON_LOCK = threading.Lock()
@@ -44,9 +82,17 @@ _LEXICON_CACHE: Optional[Dict[str, Any]] = None
 class ClipEnrichError(RuntimeError):
     """Structured error raised by Groq rich-card enrichment with HTTP status code."""
 
-    def __init__(self, message: str, status_code: int = 502) -> None:
+    def __init__(
+        self,
+        message: str,
+        status_code: int = 502,
+        retry_after_sec: float = 0.0,
+        limit_type: str = "error",
+    ) -> None:
         super().__init__(message)
         self.status_code = int(status_code)
+        self.retry_after_sec = max(0.0, float(retry_after_sec or 0.0))
+        self.limit_type = str(limit_type or "error")
 
 
 def resolve_groq_api_key() -> str:
@@ -739,6 +785,11 @@ def looks_inflected_german(text: str, usage_meta: Optional[Dict[str, Any]] = Non
             return False
         return True
 
+    # Curated idioms / vor-sich-hin patterns: inflected only when conjugated/surface form differs
+    idiom_hit = lookup_german_idiom(clean)
+    if idiom_hit:
+        return bool(idiom_hit.get("surface_form"))
+
     # Multi-word idioms/expressions stay intact ("aus Versehen", "im Vorhinein", "in Verbindung bringen")
     if len(tokens) >= 2:
         return False
@@ -832,7 +883,7 @@ def normalize_german_lemma_local(
 
     # 1. Explicit lemma resolved by frontend (e.g., reader.html /api/translate/quick display_lemma)
     explicit, _ = strip_case_suffix_and_infer_case(resolved_word or lemma_hint)
-    if explicit and "..." not in explicit and "…" not in explicit:
+    if explicit and "..." not in explicit and "…" not in explicit and not explicit.lower().startswith("vor|"):
         # Keep clean article if raw_text already had der/die/das + same singular noun
         if explicit.lower() != clean.lower():
             # If raw_text was "der/die/das X" and explicit stripped the article (just "X"), keep article
@@ -840,11 +891,25 @@ def normalize_german_lemma_local(
                 explicit = clean
             else:
                 surf = "" if _strip_article(explicit).lower() == clean.lower() else clean
+                canon_explicit = explicit
+                # Protect vor-sich-hin phrase if surface clean already had it and explicit lost 'vor sich'
+                if is_vor_sich_hin_expression(clean) and "vor sich" not in explicit.lower():
+                    canon_explicit = clean
+                    surf = ""
+                next_ar_explicit = arabic_meaning
+                idiom_ex_hit = lookup_german_idiom(canon_explicit)
+                if idiom_ex_hit and (
+                    not next_ar_explicit
+                    or is_poisoned_literal_translation(canon_explicit, next_ar_explicit)
+                    or is_poisoned_literal_translation(clean, next_ar_explicit)
+                ):
+                    if idiom_ex_hit.get("arabic"):
+                        next_ar_explicit = str(idiom_ex_hit["arabic"])
                 return {
-                    "base_word": explicit,
+                    "base_word": canon_explicit,
                     "surface_form": surf,
-                    "base_arabic": arabic_meaning,
-                    "normalized": True,
+                    "base_arabic": next_ar_explicit,
+                    "normalized": canon_explicit.lower() != clean.lower() or next_ar_explicit != arabic_meaning,
                     "looks_inflected": False,
                     "reason": "explicit_lemma",
                 }
@@ -883,6 +948,28 @@ def normalize_german_lemma_local(
             "normalized": True,
             "looks_inflected": False,
             "reason": "split_separable",
+        }
+
+    # 2b. Curated German idioms, Funktionsverbgefüge & vor-sich-hin phrases (0ms, heals poisoned literals)
+    idiom_hit = lookup_german_idiom(clean)
+    if idiom_hit:
+        canon_form = str(idiom_hit.get("display_form") or clean).strip()
+        surf_form = str(idiom_hit.get("surface_form") or "")
+        curated_ar = str(idiom_hit.get("arabic") or "").strip()
+        poisoned_ar = is_poisoned_literal_translation(clean, arabic_meaning) or is_poisoned_literal_translation(canon_form, arabic_meaning)
+        if curated_ar and (not arabic_meaning or poisoned_ar):
+            next_ar = curated_ar
+        elif poisoned_ar:
+            next_ar = ""
+        else:
+            next_ar = arabic_meaning
+        return {
+            "base_word": canon_form,
+            "surface_form": surf_form,
+            "base_arabic": next_ar,
+            "normalized": (canon_form.lower() != clean.lower() or next_ar != arabic_meaning),
+            "looks_inflected": False,
+            "reason": "idiom_dict",
         }
 
     # 3. "die <PluralNoun>" -> singular with article (except plural-only)
@@ -1120,63 +1207,50 @@ def _strip_json_fences(raw: str) -> str:
 
 
 def _post_groq_json(messages: List[Dict[str, str]], *, temperature: float = 0.2, timeout_sec: float = 18.0) -> Dict[str, Any]:
-    """Calls Groq OpenAI-compatible JSON endpoint (llama-3.3-70b-versatile first, ZERO Gemini)."""
+    """Calls Groq OpenAI-compatible JSON endpoint with rate-limit header awareness & active model rotation (ZERO Gemini)."""
     api_key = resolve_groq_api_key()
     if not api_key:
         raise ClipEnrichError("مفتاح Groq غير مضبوط في ملف البيئة (.env).", status_code=503)
 
-    last_status = 502
-    last_err = "Groq request failed"
-    with httpx.Client(timeout=httpx.Timeout(timeout_sec, connect=4.0)) as client:
-        for model in GROQ_FALLBACK_MODELS:
-            try:
-                resp = client.post(
-                    GROQ_CHAT_URL,
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": model,
-                        "messages": messages,
-                        "temperature": temperature,
-                        "response_format": {"type": "json_object"},
-                    },
-                )
-                if resp.status_code == 429:
-                    last_status = 429
-                    last_err = "تم بلوغ الحد المؤقت لطلبات Groq، جاري التهدئة تلقائياً."
-                    continue
-                if resp.status_code != 200:
-                    last_status = 502 if resp.status_code >= 500 else resp.status_code
-                    last_err = f"Groq HTTP {resp.status_code}"
-                    continue
-                body = resp.json()
-                raw_content = (
-                    (body.get("choices") or [{}])[0]
-                    .get("message", {})
-                    .get("content", "")
-                )
-                parsed = json.loads(_strip_json_fences(raw_content))
-                if isinstance(parsed, dict) and parsed:
-                    return parsed
-                last_err = "Empty JSON from Groq"
-            except ClipEnrichError:
-                raise
-            except Exception as exc:
-                last_err = f"{type(exc).__name__}: {exc}"
-                continue
+    models_order = _resolve_clip_models()
+    # Keep module constant in sync for diagnostics
+    if models_order != GROQ_FALLBACK_MODELS:
+        GROQ_FALLBACK_MODELS[:] = models_order
 
-    if last_status == 429:
-        raise ClipEnrichError(last_err, status_code=429)
-    raise ClipEnrichError(last_err, status_code=last_status)
+    try:
+        return post_groq_chat_json(
+            api_key,
+            messages,
+            models=models_order,
+            temperature=temperature,
+            timeout_sec=timeout_sec,
+            max_tokens=2800,
+            min_tokens_headroom=1400,
+            max_inline_wait_sec=16.0,
+        )
+    except GroqCallError as ge:
+        raise ClipEnrichError(
+            str(ge),
+            status_code=ge.status_code,
+            retry_after_sec=ge.retry_after_sec,
+            limit_type=ge.limit_type,
+        )
 
 
 def call_groq_lemma_normalize(raw_text: str, current_arabic: str = "") -> Optional[Dict[str, str]]:
-    """Lightweight Groq llama-3.3-70b-versatile call to normalize an unknown inflected clip in background."""
+    """Lightweight Groq call to normalize an unknown inflected clip in background."""
     clean = " ".join(str(raw_text or "").split()).strip()
     if not clean:
         return None
+    idiom_hit = lookup_german_idiom(clean)
+    if idiom_hit:
+        base_w = str(idiom_hit.get("display_form") or clean).strip()
+        curated_ar = str(idiom_hit.get("arabic") or "").strip()
+        poisoned = is_poisoned_literal_translation(clean, current_arabic)
+        return {
+            "base_word": base_w,
+            "base_arabic": curated_ar or ("" if poisoned else current_arabic),
+        }
     sys_prompt = (
         "You are a precise German-Arabic lexicographer. "
         "Convert a German word or expression to its standard German dictionary citation form (lemma) "
@@ -1189,7 +1263,7 @@ def call_groq_lemma_normalize(raw_text: str, current_arabic: str = "") -> Option
         "- Verbs -> Infinitive (e.g. kuschelt -> kuscheln, schlägt ... aus -> ausschlagen, ging -> gehen).\n"
         "- Adjectives/Adverbs -> Base uninflected positive form (e.g. zarter -> zart, schnellen -> schnell, höher -> hoch).\n"
         "- Nouns -> Singular with definite article der/die/das (e.g. Blätter -> das Blatt), EXCEPT true plural-only nouns (die Eltern, die Ferien, die Leute, die Kosten).\n"
-        "- Multi-word idioms/sentences -> keep intact cleanly.\n"
+        "- Multi-word idioms & 'vor sich hin + Verb' -> translate IDIOMATICALLY (NOT literally!) and keep the full phrase intact (never split with '|').\n"
         'Return JSON: {"base_word": "...", "base_arabic": "concise Arabic matching base_word", "changed": true|false}'
     )
     try:
@@ -1202,12 +1276,16 @@ def call_groq_lemma_normalize(raw_text: str, current_arabic: str = "") -> Option
             timeout_sec=8.0,
         )
         base_w = _clean_resolved_lemma(str(parsed.get("base_word") or ""))
+        if is_vor_sich_hin_expression(clean) and ("vor|" in base_w.lower() or "vor sich" not in base_w.lower()):
+            base_w = clean
         base_ar = " ".join(str(parsed.get("base_arabic") or "").split()).strip()
         if not base_w or len(base_w) > 120:
             return None
+        if base_ar and is_poisoned_literal_translation(clean, base_ar):
+            base_ar = ""
         return {
             "base_word": base_w,
-            "base_arabic": base_ar or current_arabic,
+            "base_arabic": base_ar or ("" if is_poisoned_literal_translation(clean, current_arabic) else current_arabic),
         }
     except Exception as exc:
         logger.debug("Background Groq lemma normalize skipped for %r: %s", clean, exc)
@@ -1332,134 +1410,23 @@ def _normalize_synonym_multi_arabic(raw_val: Any, fallback_ar: str) -> str:
     return joined or fallback_ar
 
 
-def enrich_clip_rich_with_groq(
-    clip_text: str,
+def _finalize_rich_clip_payload(
+    parsed: Dict[str, Any],
     *,
+    clean_input: str,
+    inferred_case: str = "",
     current_arabic: str = "",
     surface_form: str = "",
     context_sentence: str = "",
-    case_tag: str = "",
     pronominal_note: str = "",
 ) -> Dict[str, Any]:
-    """
-    Normalizes a clip to its German dictionary base form and generates full rich-card data
-    (base_word, base_arabic, extra_meanings_ar, grammar_note, natural example_de/ar,
-    2-3 multi-meaning synonyms with % + fit + register, usage_meta v7, preposition_meta v3,
-    and 5 graded A1-C1 extra_examples) strictly via Groq llama-3.3-70b-versatile.
-    Anti-poisoning: NEVER sends current_arabic to Groq as ground truth.
-    """
-    clean_input, inferred_case = strip_case_suffix_and_infer_case(clip_text, explicit_case=case_tag)
-    if not clean_input:
-        raise ValueError("Clip text cannot be empty.")
-
+    """Normalizes and validates a parsed Groq rich-card dict with deterministic idiom & anti-poisoning guardrails."""
     clean_ctx = " ".join(str(context_sentence or "").split()).strip()[:800]
     clean_pnote = " ".join(str(pronominal_note or "").split()).strip()
     is_prep_verb = is_prepositional_verb_phrase(clean_input)
-
-    # Pre-check local deterministic lemma WITHOUT passing current_arabic (anti-poisoning)
+    idiom_hit = lookup_german_idiom(clean_input)
     local_info = normalize_german_lemma_local(clean_input)
     hint_base = clean_input if is_prep_verb else (local_info["base_word"] or clean_input)
-
-    system_prompt = (
-        "Du bist ein hochpräziser DACH-Deutsch-Muttersprachler und arabisch-deutscher Lexikograf.\n"
-        "Deine Aufgabe: Analysiere das deutsche Wort/den Ausdruck unabhängig und streng lexikografisch, "
-        "normalisiere es auf seine exakte deutsche Grundform (Lemma), liefere die präzise arabische Hauptbedeutung "
-        "PLUS genuine weitere arabische Bedeutungen (extra_meanings_ar), ein 100% natürliches Beispiel samt exakter "
-        "arabischer Übersetzung, 2 bis 3 echte deutsche Synonyme jeweils mit mehrfachen arabischen Bedeutungen (' / '), "
-        "Grammatiknotiz, Häufigkeits-Metadaten und 5 gestufte Beispiele (A1-C1).\n"
-        "WICHTIG (Anti-Verfälschung): Rate niemals ungenau (z.B. 'verdanken' bedeutet 'يدين بالفضل لـ', NIEMALS 'يعتمد على'!).\n"
-        "Antworte AUSSCHLIESSLICH mit validem JSON."
-    )
-
-    prep_verb_rule = (
-        "   - PRÄPOSITIONALVERBEN (STRENG!): Wenn die Eingabe ein deutsches Präpositionalverb ist "
-        "(z.B. 'leiden an', 'sprechen über', 'denken an', 'sich interessieren für', 'abhängen von', 'teilnehmen an'), "
-        "BEHALTE base_word EXAKT als Verb + Präposition (z.B. 'leiden an' — NIEMALS die Präposition zu 'leiden' wegstreichen "
-        "und NIEMALS zu 'woran'/'daran' zurückändern!). "
-        "Schreibe Kasus + wo-/da-Form in grammar_note (z.B. '+ Dativ • السؤال: Woran? / الإشارة: daran • Perfekt: hat gelitten'), "
-        "bilde example_de mit genau diesem Präpositionalverb ('leiden an') passend zum Kontextsatz, "
-        "und liefere 2–3 deutsche Synonyme für GENAU DIESES Präpositionalverb (z.B. 'erkranken an', 'betroffen sein von', 'zu kämpfen haben mit') — NIEMALS Synonyme für 'woran'!\n"
-    )
-
-    user_prompt = (
-        f'Gespeicherter deutscher Clip: "{clean_input}"\n'
-        f'Lokaler Grundform-Hinweis: "{hint_base}"\n'
-        f'Ursprüngliche Textform (falls vorhanden): "{surface_form}"\n'
-        f'Kontextsatz aus dem Buch/Gespräch (falls vorhanden): "{clean_ctx}"\n'
-        f'Kasus / wo-da-Hinweis (falls vorhanden): "{inferred_case} | {clean_pnote}"\n\n'
-        "STRENGE REGELN:\n"
-        "1) base_word (Grundform / Lemma):\n"
-        + prep_verb_rule
-        + "   - Verben -> Infinitiv (z.B. kuschelt -> kuscheln, schlägt ... aus -> ausschlagen, ging -> gehen).\n"
-        "   - Adjektive/Adverbien -> Unflektierte Grundform im Positiv (z.B. zarter -> zart, schnellen -> schnell, höher -> hoch).\n"
-        "   - Nomen -> Singular mit bestimmtem Artikel der/die/das (z.B. Blätter -> das Blatt, Wolken -> die Wolke), "
-        "AUSSER echte Pluralwörter wie die Eltern, die Ferien, die Leute, die Kosten.\n"
-        "   - Tippfehler / abgeschnittene Formen sauber korrigieren (z.B. gefürchte -> gefürchtet / fürchten).\n"
-        "   - Mehrwort-Redewendungen / ganze Sätze -> sauber in Grundform bzw. unverändert lassen (z.B. aus Versehen, in Verbindung bringen).\n"
-        "2) base_arabic & extra_meanings_ar (MEHRFACH-BEDEUTUNGEN):\n"
-        "   - base_arabic: Präzise, knappe arabische Hauptbedeutung (1–4 Wörter) streng aus korrekter deutsch-arabischer Lexikografie "
-        "(z.B. verdanken -> 'يدين بالفضل لـ' NIEMALS 'يعتمد على'!; dennoch -> 'مع ذلك'; zart -> 'رقيق / طري').\n"
-        "   - extra_meanings_ar: Array mit 1 bis 3 wirklich geläufigen weiteren arabischen Bedeutungen/Entsprechungen für B2-Deutsch "
-        "(z.B. dennoch -> [\"بالرغم من ذلك\", \"ومع هذا\"]; verdanken -> [\"يرجع الفضل إلى\", \"يعود الفضل لـ\"]; "
-        "bedenken -> [\"يفكّر جيداً في\", \"يضع في الحسبان\"]). "
-        "Lasse extra_meanings_ar NUR bei konkreten Einzelbedeutungs-Nomen (wie 'das Tal', 'die Wolke') leer []. "
-        "NIEMALS base_arabic wiederholen und KEIN Füllmaterial!\n"
-        "3) grammar_note: Kurze hilfreiche Grammatiknotiz auf Deutsch/Arabisch "
-        "(z.B. '+ Dativ • السؤال: Woran? / الإشارة: daran • Perfekt: hat gelitten', 'Perfekt: hat verdankt', 'Plural: die Blätter').\n"
-        "4) example_de & example_ar: Ein 100% grammatikalisch natürlicher deutscher Satz (6-14 Wörter) mit base_word "
-        "(NIEMALS gebrochene Formen wie 'besonders zarter und saftig'!). Trennbare Verben korrekt konjugieren & trennen. "
-        "WICHTIG: example_ar MUSS die EXAKTE, wahre arabische Bedeutung von base_word wiedergeben (z.B. bei verdanken 'ندين بالفضل لـ...', NIEMALS eine falsche Bedeutung!).\n"
-        "5) synonyms: IMMER 2 bis 3 echte deutsche Synonyme in Grundform (oder passende Paraphrasen bei Sätzen) — NIEMALS []!\n"
-        "   Jedes Synonym-Objekt hat:\n"
-        "   - word: Synonym in Grundform\n"
-        "   - arabic: Bis zu 2–3 präzise, gebräuchliche arabische Bedeutungen getrennt durch ' / ' wenn mehrere Bedeutungen üblich sind "
-        "(z.B. trotzdem -> 'بالرغم من ذلك / مع ذلك', jedoch -> 'لكن / غير أن / ومع ذلك', schulden -> 'يدين بـ / مستحق لـ') — NICHT nur ein einzelnes Wort, wenn mehrere Entsprechungen geläufig sind!\n"
-        "   - nuance_ar: 3-8 arabische Wörter (Unterschied / wann benutzt)\n"
-        "   - similarity_pct: Ganzzahl 60..95\n"
-        "   - fit: 'fits_here' (wenn 1:1 in example_de austauschbar) oder 'other_context'\n"
-        "   - register: 'شارع' | 'عمل' | 'شارع وعمل'\n"
-        "   - swapped_example & swapped_example_ar: EXAKT derselbe Satz wie example_de nur Zielwort getauscht (bei fits_here), sonst null\n"
-        "   - own_example & own_example_ar: natürlicher Satz mit diesem Synonym (PFLICHT bei other_context, empfehlenswert immer)\n"
-        "6) extra_examples: Genau 5 Sätze für A1, A2, B1, B2, C1 mit {level, de, ar}.\n"
-        "7) frequency_label ('🟢 يومي'|'🔵 متداول'|'🟣 نادر'), frequency_pct (10..98), register ('شارع'|'عمل'|'شارع وعمل'), "
-        "und usage_meta: {frequency: 'daily'|'medium'|'rare', context: 'street'|'work'|'news_politics'|'literary'|'technical', "
-        "headword_usage_pct: 10..98, spoken_note: '4-8 arabische Wörter', street_mode: 'original_is_natural'|'both_fine'|'street_preferred', ...}.\n"
-        "8) preposition_meta: {has_preposition: bool, is_reflexive: bool, usage_mode: 'direct_only'|'direct_plus_common_prep'|'required_prep', items: [], pattern_tip_ar: null}.\n\n"
-        "Antworte mit genau diesem JSON-Schema:\n"
-        "{\n"
-        '  "base_word": "...",\n'
-        '  "base_arabic": "...",\n'
-        '  "extra_meanings_ar": ["...", "..."],\n'
-        '  "pos": "noun|verb|adjective|phrase",\n'
-        '  "grammar_note": "...",\n'
-        '  "frequency_label": "🟢 يومي",\n'
-        '  "frequency_pct": 85,\n'
-        '  "register": "شارع وعمل",\n'
-        '  "example_de": "...",\n'
-        '  "example_ar": "...",\n'
-        '  "synonyms": [\n'
-        '    {"word": "...", "arabic": "المعنى الأول / المعنى الثاني", "nuance_ar": "...", "similarity_pct": 85, "fit": "fits_here", "register": "شارع وعمل", "swapped_example": "...", "swapped_example_ar": "...", "own_example": "...", "own_example_ar": "..."}\n'
-        "  ],\n"
-        '  "usage_meta": {"frequency": "daily", "context": "street", "headword_usage_pct": 85, "spoken_note": "...", "street_mode": "original_is_natural"},\n'
-        '  "preposition_meta": {"has_preposition": false, "is_reflexive": false, "usage_mode": "direct_only", "items": [], "pattern_tip_ar": null},\n'
-        '  "extra_examples": [\n'
-        '    {"level": "A1", "de": "...", "ar": "..."},\n'
-        '    {"level": "A2", "de": "...", "ar": "..."},\n'
-        '    {"level": "B1", "de": "...", "ar": "..."},\n'
-        '    {"level": "B2", "de": "...", "ar": "..."},\n'
-        '    {"level": "C1", "de": "...", "ar": "..."}\n'
-        "  ]\n"
-        "}"
-    )
-
-    parsed = _post_groq_json(
-        [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-        temperature=0.15,
-        timeout_sec=22.0,
-    )
 
     raw_base_word, parsed_case = strip_case_suffix_and_infer_case(
         str(parsed.get("base_word") or hint_base or clean_input),
@@ -1468,7 +1435,7 @@ def enrich_clip_rich_with_groq(
     base_word = raw_base_word or hint_base or clean_input
     effective_case_tag = inferred_case or parsed_case
 
-    # Deterministic Guardrail: never strip preposition from a prepositional verb or revert to wo-/da- surface_form
+    # Deterministic Guardrail 1: never strip preposition from a prepositional verb or revert to wo-/da- surface_form
     if is_prep_verb:
         clean_low = clean_input.lower()
         base_low = base_word.lower()
@@ -1483,12 +1450,41 @@ def enrich_clip_rich_with_groq(
             base_word = clean_input
             base_word, effective_case_tag = strip_case_suffix_and_infer_case(base_word, explicit_case=effective_case_tag)
 
+    # Deterministic Guardrail 2: keep German idioms / 'vor sich hin + Verb' intact (never split into 'vor|...')
+    if idiom_hit or is_idiomatic_german_expression(clean_input):
+        if "vor|" in base_word.lower() or (
+            is_vor_sich_hin_expression(clean_input) and "vor sich" not in base_word.lower()
+        ):
+            base_word = str((idiom_hit or {}).get("display_form") or clean_input).strip()
+
     parsed_base_ar = _localize_arabic_terms(" ".join(str(parsed.get("base_arabic") or "").split()).strip())
+    if parsed_base_ar and (
+        is_poisoned_literal_translation(base_word, parsed_base_ar)
+        or is_poisoned_literal_translation(clean_input, parsed_base_ar)
+    ):
+        parsed_base_ar = ""
+
+    cur_ar_clean = " ".join(str(current_arabic or "").split()).strip()
+    if cur_ar_clean and (
+        is_poisoned_literal_translation(base_word, cur_ar_clean)
+        or is_poisoned_literal_translation(clean_input, cur_ar_clean)
+    ):
+        cur_ar_clean = ""
+
     if parsed_base_ar and has_arabic_chars(parsed_base_ar):
         base_arabic = parsed_base_ar
+    elif idiom_hit and idiom_hit.get("arabic"):
+        base_arabic = str(idiom_hit["arabic"])
+    elif cur_ar_clean:
+        base_arabic = cur_ar_clean
     else:
-        base_arabic = " ".join(str(current_arabic or "").split()).strip()
-    extra_meanings_ar = _normalize_extra_meanings_ar(parsed.get("extra_meanings_ar"), base_arabic)
+        raise ClipEnrichError("النموذج أرجع ترجمة حرفية غير دقيقة، جاري إعادة التدقيق.", status_code=502)
+
+    raw_extra_ar = parsed.get("extra_meanings_ar")
+    extra_meanings_ar = _normalize_extra_meanings_ar(raw_extra_ar, base_arabic)
+    if not extra_meanings_ar and idiom_hit and idiom_hit.get("extra_meanings_ar"):
+        extra_meanings_ar = _normalize_extra_meanings_ar(idiom_hit["extra_meanings_ar"], base_arabic)
+
     pos = str(parsed.get("pos") or "").strip().lower()
     if pos == "adverb":
         pos = "adjective"
@@ -1496,6 +1492,12 @@ def enrich_clip_rich_with_groq(
         pos = infer_headword_pos(base_word)
 
     grammar_note = " ".join(str(parsed.get("grammar_note") or "").split()).strip()
+    if idiom_hit and (
+        not grammar_note
+        or is_poisoned_literal_translation(base_word, grammar_note)
+        or is_poisoned_literal_translation(clean_input, grammar_note)
+    ):
+        grammar_note = str(idiom_hit.get("grammar_note") or grammar_note)
     if is_prep_verb and (effective_case_tag or clean_pnote):
         parts_note: List[str] = []
         if effective_case_tag and effective_case_tag.replace(" ", "") not in grammar_note.replace(" ", "") and (
@@ -1513,10 +1515,18 @@ def enrich_clip_rich_with_groq(
 
     example_de = " ".join(str(parsed.get("example_de") or "").split()).strip()
     example_ar = " ".join(str(parsed.get("example_ar") or "").split()).strip()
+    if idiom_hit and idiom_hit.get("example_de") and idiom_hit.get("example_ar") and (
+        not example_de
+        or not example_ar
+        or is_poisoned_literal_translation(base_word, example_ar)
+        or is_poisoned_literal_translation(clean_input, example_ar)
+    ):
+        example_de = str(idiom_hit["example_de"])
+        example_ar = str(idiom_hit["example_ar"])
     if not example_de or has_foreign_script(example_de):
-        example_de = f"Wir verwenden das Wort {base_word} heute im Gespräch."
+        example_de = f"Wir verwenden {base_word} heute im Gespräch."
     if not example_ar or not has_arabic_chars(example_ar):
-        example_ar = f"نستخدم كلمة {base_word} اليوم في المحادثة."
+        example_ar = f"نستخدم التعبير {base_word} اليوم في المحادثة."
 
     # Normalize synonyms into both string list + Schema v3 synonym_meta + rich_card synonyms
     raw_syns = parsed.get("synonyms") if isinstance(parsed.get("synonyms"), list) else []
@@ -1610,6 +1620,44 @@ def enrich_clip_rich_with_groq(
             "own_example_ar": own_ar,
         })
 
+    if not syn_words and idiom_hit and idiom_hit.get("synonyms"):
+        for w_fb in idiom_hit["synonyms"][:3]:
+            w_clean = _clean_resolved_lemma(str(w_fb))
+            if not w_clean or w_clean.lower() in seen_syns or w_clean.lower() == base_word.lower():
+                continue
+            seen_syns.add(w_clean.lower())
+            syn_words.append(w_clean)
+            own_de = f"Man kann auch sagen: {w_clean}."
+            own_ar = f"يمكن أيضاً قول: {base_arabic}."
+            raw_meta_candidates.append({
+                "word": w_clean,
+                "meaning_ar": base_arabic,
+                "when_short_ar": "مرادف اصطلاحي قريب",
+                "pos": pos,
+                "same_pos": True,
+                "match_pct": 82,
+                "register": "both",
+                "fits_main_sentence": False,
+                "swapped_example": None,
+                "swapped_example_ar": None,
+                "own_example": own_de,
+                "own_example_ar": own_ar,
+                "diff_ar": "مرادف اصطلاحي قريب في المعنى",
+            })
+            rich_synonyms.append({
+                "word": w_clean,
+                "arabic": base_arabic,
+                "nuance_ar": "مرادف اصطلاحي قريب في المعنى",
+                "similarity_pct": 82,
+                "fit": "other_context",
+                "register": "شارع وعمل",
+                "register_code": "both",
+                "swapped_example": None,
+                "swapped_example_ar": None,
+                "own_example": own_de,
+                "own_example_ar": own_ar,
+            })
+
     if not syn_words:
         raise ClipEnrichError("لم يتم إرجاع مرادفات صالحة من النموذج، حاول مجدداً.", status_code=502)
 
@@ -1624,7 +1672,6 @@ def enrich_clip_rich_with_groq(
         headword_pos=pos,
         quick_example=example_de,
     )
-    # If strict swap validator rejected one entry, retry normalizing with fits_main_sentence=False so synonyms are preserved
     if not normed_syn_meta:
         relaxed_candidates = []
         for c in raw_meta_candidates:
@@ -1648,7 +1695,6 @@ def enrich_clip_rich_with_groq(
         headword_pos=pos,
         quick_example=example_de,
     ):
-        # Sync final fit flag & normalized meaning_ar back to rich_synonyms
         by_w = {m["word"].lower(): m for m in normed_syn_meta}
         for rs in rich_synonyms:
             m = by_w.get(rs["word"].lower())
@@ -1768,3 +1814,252 @@ def enrich_clip_rich_with_groq(
         "preposition_meta": prep_meta,
         "rich_card": rich_card,
     }
+
+
+def enrich_clip_rich_with_groq(
+    clip_text: str,
+    *,
+    current_arabic: str = "",
+    surface_form: str = "",
+    context_sentence: str = "",
+    case_tag: str = "",
+    pronominal_note: str = "",
+) -> Dict[str, Any]:
+    """
+    Normalizes a clip to its German dictionary base form and generates full rich-card data
+    strictly via active Groq models (ZERO Gemini). Anti-poisoning: NEVER sends current_arabic.
+    """
+    clean_input, inferred_case = strip_case_suffix_and_infer_case(clip_text, explicit_case=case_tag)
+    if not clean_input:
+        raise ValueError("Clip text cannot be empty.")
+
+    clean_ctx = " ".join(str(context_sentence or "").split()).strip()[:800]
+    clean_pnote = " ".join(str(pronominal_note or "").split()).strip()
+    is_prep_verb = is_prepositional_verb_phrase(clean_input)
+    local_info = normalize_german_lemma_local(clean_input)
+    hint_base = clean_input if is_prep_verb else (local_info["base_word"] or clean_input)
+
+    system_prompt = (
+        "Du bist ein hochpräziser DACH-Deutsch-Muttersprachler und arabisch-deutscher Lexikograf.\n"
+        "Deine Aufgabe: Analysiere das deutsche Wort/den Ausdruck unabhängig und streng lexikografisch, "
+        "normalisiere es auf seine exakte deutsche Grundform (Lemma), liefere die präzise arabische Hauptbedeutung "
+        "PLUS genuine weitere arabische Bedeutungen (extra_meanings_ar), ein 100% natürliches Beispiel samt exakter "
+        "arabischer Übersetzung, 2 bis 3 echte deutsche Synonyme jeweils mit mehrfachen arabischen Bedeutungen (' / '), "
+        "Grammatiknotiz, Häufigkeits-Metadaten und 5 gestufte Beispiele (A1-C1).\n"
+        "WICHTIG (Anti-Verfälschung): Rate niemals wörtlich oder ungenau ('verdanken' -> 'يدين بالفضل لـ', NIEMALS 'يعتمد على'!; "
+        "'vor sich hinarbeiten' / 'vor sich hin arbeiten' -> 'يعمل في صمت بمفرده', NIEMALS 'العمل تجاه نفسك' oder 'يعمل مقدمًا'!).\n"
+        "Antworte AUSSCHLIESSLICH mit validem JSON."
+    )
+
+    prep_verb_rule = (
+        "   - PRÄPOSITIONALVERBEN (STRENG!): Wenn die Eingabe ein deutsches Präpositionalverb ist "
+        "(z.B. 'leiden an', 'sprechen über', 'denken an', 'sich interessieren für', 'abhängen von', 'teilnehmen an'), "
+        "BEHALTE base_word EXAKT als Verb + Präposition (z.B. 'leiden an' — NIEMALS die Präposition zu 'leiden' wegstreichen "
+        "und NIEMALS zu 'woran'/'daran' zurückändern!). "
+        "Schreibe Kasus + wo-/da-Form in grammar_note (z.B. '+ Dativ • السؤال: Woran? / الإشارة: daran • Perfekt: hat gelitten'), "
+        "bilde example_de mit genau diesem Präpositionalverb ('leiden an') passend zum Kontextsatz, "
+        "und liefere 2–3 deutsche Synonyme für GENAU DIESES Präpositionalverb (z.B. 'erkranken an', 'betroffen sein von', 'zu kämpfen haben mit') — NIEMALS Synonyme für 'woran'!\n"
+    )
+    idiom_rule = (
+        "   - REDEWENDUNGEN & FUNKTIONSVERBGEFÜGE (STRENG!): Wenn die Eingabe eine Redewendung, ein 'vor sich hin + Verb'-Ausdruck "
+        "(z.B. 'vor sich hinarbeiten', 'vor sich hin arbeiten', 'arbeitet vor sich hin', 'vor sich hinmurmeln') "
+        "oder ein Funktionsverbgefüge (z.B. 'in Kauf nehmen', 'auf der Hand liegen', 'in Frage stellen', 'zur Verfügung stehen') ist: "
+        "Übersetze IMMER idiomatisch (z.B. 'vor sich hinarbeiten' = 'يعمل في صمت بمفرده', 'auf der Hand liegen' = 'بديهي / واضح تماماً', "
+        "'in Kauf nehmen' = 'يتقبّل أمراً سلبياً مضطراً'). Behalte die ganze Phrase als base_word (konjugiertes 'arbeitet vor sich hin' -> 'vor sich hin arbeiten'; "
+        "NIEMALS in 'vor|hinarbeiten' zerlegen!) und liefere idiomatische Synonyme.\n"
+    )
+
+    user_prompt = (
+        f'Gespeicherter deutscher Clip: "{clean_input}"\n'
+        f'Lokaler Grundform-Hinweis: "{hint_base}"\n'
+        f'Ursprüngliche Textform (falls vorhanden): "{surface_form}"\n'
+        f'Kontextsatz aus dem Buch/Gespräch (falls vorhanden): "{clean_ctx}"\n'
+        f'Kasus / wo-da-Hinweis (falls vorhanden): "{inferred_case} | {clean_pnote}"\n\n'
+        "STRENGE REGELN:\n"
+        "1) base_word (Grundform / Lemma):\n"
+        + prep_verb_rule
+        + idiom_rule
+        + "   - Verben -> Infinitiv (z.B. kuschelt -> kuscheln, schlägt ... aus -> ausschlagen, ging -> gehen).\n"
+        "   - Adjektive/Adverbien -> Unflektierte Grundform im Positiv (z.B. zarter -> zart, schnellen -> schnell, höher -> hoch).\n"
+        "   - Nomen -> Singular mit bestimmtem Artikel der/die/das (z.B. Blätter -> das Blatt, Wolken -> die Wolke), "
+        "AUSSER echte Pluralwörter wie die Eltern, die Ferien, die Leute, die Kosten.\n"
+        "   - Tippfehler / abgeschnittene Formen sauber korrigieren (z.B. gefürchte -> gefürchtet / fürchten).\n"
+        "2) base_arabic & extra_meanings_ar (MEHRFACH-BEDEUTUNGEN):\n"
+        "   - base_arabic: Präzise, knappe arabische Hauptbedeutung (1–4 Wörter) streng aus korrekter deutsch-arabischer Lexikografie "
+        "(z.B. verdanken -> 'يدين بالفضل لـ' NIEMALS 'يعتمد على'!; vor sich hinarbeiten -> 'يعمل في صمت بمفرده' NIEMALS 'العمل تجاه نفسك'!).\n"
+        "   - extra_meanings_ar: Array mit 1 bis 3 wirklich geläufigen weiteren arabischen Bedeutungen/Entsprechungen für B2-Deutsch.\n"
+        "3) grammar_note: Kurze hilfreiche Grammatiknotiz auf Deutsch/Arabisch.\n"
+        "4) example_de & example_ar: Ein 100% grammatikalisch natürlicher deutscher Satz (6-14 Wörter) mit base_word + exakte arabische Übersetzung.\n"
+        "5) synonyms: IMMER 2 bis 3 echte deutsche Synonyme in Grundform (oder passende Paraphrasen) — NIEMALS []!\n"
+        "   Jedes Objekt: {word, arabic ('a / b'), nuance_ar, similarity_pct (60..95), fit ('fits_here'|'other_context'), "
+        "register ('شارع'|'عمل'|'شارع وعمل'), swapped_example, swapped_example_ar, own_example, own_example_ar}.\n"
+        "6) extra_examples: Genau 5 Sätze für A1, A2, B1, B2, C1 mit {level, de, ar}.\n"
+        "7) frequency_label ('🟢 يومي'|'🔵 متداول'|'🟣 نادر'), frequency_pct (10..98), register, usage_meta, preposition_meta.\n\n"
+        "Antworte mit genau diesem JSON-Schema:\n"
+        "{\n"
+        '  "base_word": "...",\n'
+        '  "base_arabic": "...",\n'
+        '  "extra_meanings_ar": ["...", "..."],\n'
+        '  "pos": "noun|verb|adjective|phrase",\n'
+        '  "grammar_note": "...",\n'
+        '  "frequency_label": "🟢 يومي",\n'
+        '  "frequency_pct": 85,\n'
+        '  "register": "شارع وعمل",\n'
+        '  "example_de": "...",\n'
+        '  "example_ar": "...",\n'
+        '  "synonyms": [\n'
+        '    {"word": "...", "arabic": "المعنى الأول / المعنى الثاني", "nuance_ar": "...", "similarity_pct": 85, "fit": "fits_here", "register": "شارع وعمل", "swapped_example": "...", "swapped_example_ar": "...", "own_example": "...", "own_example_ar": "..."}\n'
+        "  ],\n"
+        '  "usage_meta": {"frequency": "daily", "context": "street", "headword_usage_pct": 85, "spoken_note": "...", "street_mode": "original_is_natural"},\n'
+        '  "preposition_meta": {"has_preposition": false, "is_reflexive": false, "usage_mode": "direct_only", "items": [], "pattern_tip_ar": null},\n'
+        '  "extra_examples": [\n'
+        '    {"level": "A1", "de": "...", "ar": "..."},\n'
+        '    {"level": "A2", "de": "...", "ar": "..."},\n'
+        '    {"level": "B1", "de": "...", "ar": "..."},\n'
+        '    {"level": "B2", "de": "...", "ar": "..."},\n'
+        '    {"level": "C1", "de": "...", "ar": "..."}\n'
+        "  ]\n"
+        "}"
+    )
+
+    parsed = _post_groq_json(
+        [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        temperature=0.15,
+        timeout_sec=22.0,
+    )
+
+    return _finalize_rich_clip_payload(
+        parsed,
+        clean_input=clean_input,
+        inferred_case=inferred_case,
+        current_arabic=current_arabic,
+        surface_form=surface_form,
+        context_sentence=clean_ctx,
+        pronominal_note=clean_pnote,
+    )
+
+
+def enrich_clips_batch_with_groq(clips_batch: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Token-efficient bulk enrichment: audits and enriches up to ~4-5 clips in ONE Groq JSON call,
+    cutting RPM/TPM usage ~4-5x while preserving per-card idiomatic & anti-poisoning guardrails.
+    Anti-poisoning: NEVER sends stored Arabic meanings to Groq.
+    """
+    results_by_id: Dict[int, Dict[str, Any]] = {}
+    errors_by_id: Dict[int, str] = {}
+    prepared: List[Dict[str, Any]] = []
+    seen_ids = set()
+
+    for raw_clip in clips_batch or []:
+        if not isinstance(raw_clip, dict):
+            continue
+        try:
+            cid = int(raw_clip.get("id") or 0)
+        except Exception:
+            cid = 0
+        if cid <= 0 or cid in seen_ids:
+            continue
+        seen_ids.add(cid)
+        clean_input, inferred_case = strip_case_suffix_and_infer_case(
+            str(raw_clip.get("text") or ""),
+            explicit_case=str(raw_clip.get("case_tag") or "").strip(),
+        )
+        if not clean_input:
+            errors_by_id[cid] = "Empty clip text"
+            continue
+        is_prep_verb = is_prepositional_verb_phrase(clean_input)
+        local_info = normalize_german_lemma_local(clean_input)
+        hint_base = clean_input if is_prep_verb else (local_info["base_word"] or clean_input)
+        prepared.append({
+            "id": cid,
+            "clean_input": clean_input,
+            "hint_base": hint_base,
+            "inferred_case": inferred_case,
+            "current_arabic": str(raw_clip.get("arabic_meaning") or "").strip(),
+            "surface_form": " ".join(str(raw_clip.get("surface_form") or "").split()).strip(),
+            "context_sentence": " ".join(str(raw_clip.get("context_sentence") or "").split()).strip()[:220],
+            "pronominal_note": " ".join(str(raw_clip.get("pronominal_note") or "").split()).strip(),
+        })
+
+    if not prepared:
+        return {"results": results_by_id, "errors": errors_by_id}
+
+    prompt_items = []
+    for p in prepared:
+        item_obj: Dict[str, Any] = {
+            "id": p["id"],
+            "clip": p["clean_input"],
+            "hint": p["hint_base"],
+        }
+        if p["surface_form"]:
+            item_obj["surf"] = p["surface_form"]
+        if p["context_sentence"]:
+            item_obj["ctx"] = p["context_sentence"]
+        if p["inferred_case"] or p["pronominal_note"]:
+            item_obj["case"] = f"{p['inferred_case']} | {p['pronominal_note']}".strip(" |")
+        prompt_items.append(item_obj)
+
+    sys_prompt = (
+        "Du bist ein hochpräziser DACH-Deutsch-Arabisch-Lexikograf.\n"
+        "Auditiere ALLE gegebenen deutschen Einträge unabhängig als JSON {\"items\": [...]}.\n"
+        "STRENGE REGELN:\n"
+        "- Präpositionalverben ('leiden an') komplett mit Präposition als base_word behalten.\n"
+        "- Redewendungen, 'vor sich hin + Verb' ('vor sich hinarbeiten' = 'يعمل في صمت بمفرده'), Funktionsverbgefüge ('in Kauf nehmen', 'auf der Hand liegen') NIEMALS wörtlich übersetzen oder mit '|' zerlegen!\n"
+        "- Niemals falsch raten ('verdanken' = 'يدين بالفضل لـ', NIEMALS 'يعتمد على'!).\n"
+        "- Nomen -> Singular mit der/die/das (ausser echte Pluralwörter); Verben -> Infinitiv; Adj -> Positiv.\n"
+        "- Pro Item genau: id, base_word, base_arabic (1-4 Wörter), extra_meanings_ar (1-3 echte Bedeutungen), pos (noun|verb|adjective|phrase), grammar_note, frequency_pct (10..98), register ('شارع'|'عمل'|'شارع وعمل'), example_de, example_ar, synonyms (2-3 Objekte: {word, arabic ('a / b'), nuance_ar, similarity_pct, fit, register, swapped_example, swapped_example_ar, own_example, own_example_ar}), usage_meta, preposition_meta, extra_examples (A1,A2,B1,B2,C1 kurz mit {level,de,ar})."
+    )
+    user_prompt = "Auditiere diese Einträge als JSON {\"items\": [...]}:\n" + json.dumps(prompt_items, ensure_ascii=False)
+
+    parsed = _post_groq_json(
+        [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        temperature=0.15,
+        timeout_sec=22.0,
+    )
+
+    raw_items = parsed.get("items") if isinstance(parsed.get("items"), list) else []
+    by_id: Dict[int, Dict[str, Any]] = {}
+    for entry in raw_items:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            eid = int(entry.get("id") or 0)
+        except Exception:
+            eid = 0
+        if eid > 0 and eid in seen_ids and eid not in by_id:
+            by_id[eid] = entry
+
+    # Positional fallback if model omitted ids cleanly while preserving item count
+    if not by_id and len(raw_items) == len(prepared):
+        for p, entry in zip(prepared, raw_items):
+            if isinstance(entry, dict):
+                by_id[p["id"]] = entry
+
+    for p in prepared:
+        cid = p["id"]
+        entry = by_id.get(cid)
+        if not entry:
+            errors_by_id[cid] = "Missing item from batch response"
+            continue
+        try:
+            results_by_id[cid] = _finalize_rich_clip_payload(
+                entry,
+                clean_input=p["clean_input"],
+                inferred_case=p["inferred_case"],
+                current_arabic=p["current_arabic"],
+                surface_form=p["surface_form"],
+                context_sentence=p["context_sentence"],
+                pronominal_note=p["pronominal_note"],
+            )
+        except ClipEnrichError as ce:
+            errors_by_id[cid] = str(ce)
+        except Exception as exc:
+            errors_by_id[cid] = str(exc)
+
+    return {"results": results_by_id, "errors": errors_by_id}

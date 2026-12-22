@@ -5967,8 +5967,24 @@
         return false;
       }
 
+      function isPoisonedLiteralAr(germanText, arabicText) {
+        const g = String(germanText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const a = String(arabicText || '').replace(/\s+/g, ' ').trim();
+        if (!g || !a) return false;
+        if (g.includes('vor sich hin')) {
+          if (a.includes('تجاه نفسك') || a.includes('أمام نفسك') || a.includes('يعمل مقدم') || a.includes('مقدمًا') || a.includes('مقدماً') || a.includes('نحو نفسه')) {
+            return true;
+          }
+        }
+        if (g === 'verdanken' && (a.includes('يعتمد على') || a.includes('يُعْتَمَدُ على') || a.includes('اعتمد على'))) {
+          return true;
+        }
+        return false;
+      }
+
       function clipNeedsEnrichment(item) {
         if (!item) return false;
+        if (isPoisonedLiteralAr(item.word || item.text || '', item.arabic || item.arabic_meaning || '')) return true;
         if (item.needs_enrichment === true) return true;
         const hasStarterEx = Boolean(getWordPrimaryExampleText(item));
         const hasUsageMeta = Boolean(item.usage_meta && typeof item.usage_meta === 'object' && item.usage_meta.quick_example);
@@ -6109,6 +6125,7 @@
 
       function clipNeedsMultiMeaningAudit(item) {
         if (!item) return false;
+        if (isPoisonedLiteralAr(item.word || item.text || '', item.arabic || item.arabic_meaning || '')) return true;
         return !(item.multi_meaning_audited === true || (item.rich_card && item.rich_card.multi_meaning_audited === true));
       }
 
@@ -9066,23 +9083,27 @@
           const hasMultiWordCtx = contextSentence.split(' ').filter(Boolean).length >= 2 && contextSentence.toLowerCase() !== cleanLower;
           const cacheKey = makeLookupCacheKey(text, hasMultiWordCtx ? contextSentence : '');
 
-          // 1. Check local session/memory cache (keyed by word + sentence hash)
+          // 1. Check local session/memory cache (keyed by word + sentence hash), ignoring poisoned literal entries
           if (memoryCache[cacheKey]) {
             const cached = memoryCache[cacheKey];
-            if (reqId !== lookupSeq) return;
-            currentLookupMeaning = cached.context_meaning_ar || cached.arabic || '';
-            renderPopupMeaning(cached.german || text, cached, text);
-            return;
+            const cachedAr = cached.context_meaning_ar || cached.arabic || '';
+            if (!isPoisonedLiteralAr(text, cachedAr)) {
+              if (reqId !== lookupSeq) return;
+              currentLookupMeaning = cachedAr;
+              renderPopupMeaning(cached.german || text, cached, text);
+              return;
+            }
+            try { delete memoryCache[cacheKey]; } catch (_) {}
           }
 
-          // 2. Instant 0ms headword lookup ONLY when clicking isolated headword without a full sentence
+          // 2. Instant 0ms headword lookup ONLY when clicking isolated headword without a full sentence or poisoned literal
           if (!hasMultiWordCtx && Array.isArray(vocabItems) && vocabItems.length > 0) {
             const found = vocabItems.find(item => {
               const w = (item.word || '').trim().toLowerCase();
               const sw = (item.spokenWord || '').trim().toLowerCase();
               return w === cleanLower || sw === cleanLower;
             });
-            if (found && found.arabic) {
+            if (found && found.arabic && !isPoisonedLiteralAr(found.word || found.spokenWord || text, found.arabic)) {
               const germanTerm = found.word || found.spokenWord || text;
               const arabicMeaning = found.arabic;
               const obj = { german: germanTerm, arabic: arabicMeaning, context_meaning_ar: arabicMeaning, other_meanings_ar: '', lemma: '', is_contextual: false };
@@ -10022,69 +10043,187 @@
         const progEl = document.getElementById('clip-batch-progress-text');
         let doneCount = 0;
         let changedCount = 0;
-        const total = targets.length;
+        const queueIds = targets.map(t => Number(t && t.id)).filter(cid => cid > 0);
+        const total = queueIds.length;
         updateClipboardBatchButtonUI();
-        if (progEl) progEl.textContent = auditAll ? `جاري التدقيق 0 / ${total}...` : `0 / ${total}`;
+        if (progEl) progEl.textContent = auditAll ? `جاري التدقيق 1 / ${total}...` : `1 / ${total}`;
 
-        try {
-          for (let i = 0; i < total; i++) {
-            if (clipBatchStopRequested || viewMode !== 'clipboard') break;
-            const item = targets[i];
-            const cid = Number(item.id);
-            if (!cid) continue;
-            enrichingClipIds.add(cid);
-            if (progEl) {
-              progEl.textContent = auditAll ? `جاري التدقيق ${i + 1} / ${total}...` : `${i + 1} / ${total}`;
-            }
-            refreshClipboardDeckPreserveScroll();
+        const applyBatchItem = (cid, updated) => {
+          if (!updated || !updated.id) return;
+          applyEnrichedClipToCache(cid, updated);
+          doneCount += 1;
+          if (updated.audit_diff && updated.audit_diff.changed) {
+            changedCount += 1;
+            recordClipboardAuditDiff(updated.audit_diff);
+          }
+        };
 
-            let attempts = 0;
-            let rateLimitedAbort = false;
-            while (attempts < 2) {
-              attempts += 1;
-              try {
-                const res = await fetch(`/api/clips/${cid}/enrich-rich`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ force: Boolean(auditAll) })
-                });
-                if (res.status === 429) {
-                  if (attempts === 1 && !clipBatchStopRequested) {
-                    if (progEl) progEl.textContent = `⏸ هدنة 429 (${i + 1}/${total})`;
-                    await sleepAbortable(4000);
-                    if (clipBatchStopRequested) break;
-                    continue;
-                  }
-                  showToast('⏸ تم إيقاف الدفعة مؤقتاً بسبب ضغط الخادم (429). حاول بعد لحظات.', 4500);
-                  rateLimitedAbort = true;
-                  break;
-                }
-                if (res.ok) {
-                  const updated = await res.json();
-                  applyEnrichedClipToCache(cid, updated);
-                  doneCount += 1;
-                  if (updated && updated.audit_diff && updated.audit_diff.changed) {
-                    changedCount += 1;
-                    recordClipboardAuditDiff(updated.audit_diff);
-                  }
-                }
-                break;
-              } catch (_) {
-                break;
+        let transientWaitsDone = 0;
+        let rateLimitedAbort = false;
+        let dailyLimitedAbort = false;
+        let batchEndpointUnsupported = false;
+
+        const handleRateLimitWait = async (retryAfterSec, limitType) => {
+          if (String(limitType || '') === 'daily') {
+            dailyLimitedAbort = true;
+            rateLimitedAbort = true;
+            showToast(`⏳ تم بلوغ الحد اليومي المؤقت لطلبات Groq (تم حفظ ${doneCount} من ${total} كارت).`, 5500);
+            return false;
+          }
+          if (transientWaitsDone >= 8 || clipBatchStopRequested) {
+            rateLimitedAbort = true;
+            showToast(`⏸ تم إيقاف الدفعة مؤقتاً بسبب ضغط Groq (تم حفظ ${doneCount} من ${total}). حاول بعد دقيقة.`, 5000);
+            return false;
+          }
+          transientWaitsDone += 1;
+          const waitSec = Math.max(4, Math.min(45, Math.ceil(Number(retryAfterSec) || 15)));
+          for (let s = waitSec; s > 0 && !clipBatchStopRequested && viewMode === 'clipboard'; s -= 1) {
+            if (progEl) progEl.textContent = `⏳ تهدئة Groq (${s}ث) — تم ${doneCount}/${total}`;
+            await sleepAbortable(1000);
+          }
+          return !clipBatchStopRequested && viewMode === 'clipboard';
+        };
+
+        const runSingleCardEnrich = async (cid, stepNum) => {
+          enrichingClipIds.add(cid);
+          if (progEl) {
+            progEl.textContent = auditAll ? `جاري التدقيق ${stepNum} / ${total}...` : `${stepNum} / ${total}`;
+          }
+          refreshClipboardDeckPreserveScroll();
+          try {
+            while (!clipBatchStopRequested && viewMode === 'clipboard') {
+              const res = await fetch(`/api/clips/${cid}/enrich-rich`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ force: Boolean(auditAll) })
+              });
+              if (res.status === 429) {
+                let errBody = null;
+                try { errBody = await res.json(); } catch (_) {}
+                const hdrWait = res.headers && typeof res.headers.get === 'function' ? Number(res.headers.get('Retry-After')) : 0;
+                const ltype = res.headers && typeof res.headers.get === 'function' ? (res.headers.get('X-RateLimit-Type') || '') : '';
+                const canContinue = await handleRateLimitWait(hdrWait || (errBody && errBody.retry_after_sec) || 15, ltype);
+                if (!canContinue) return false;
+                if (progEl) progEl.textContent = auditAll ? `جاري التدقيق ${stepNum} / ${total}...` : `${stepNum} / ${total}`;
+                continue;
               }
+              if (res.ok) {
+                const updated = await res.json();
+                applyBatchItem(cid, updated);
+              }
+              return true;
             }
+            return false;
+          } catch (_) {
+            return true;
+          } finally {
             enrichingClipIds.delete(cid);
             refreshClipboardDeckPreserveScroll();
             renderVocabClipsDrawer();
-            if (rateLimitedAbort || clipBatchStopRequested) break;
-            if (i < total - 1) {
-              await sleepAbortable(1500);
+          }
+        };
+
+        try {
+          let idx = 0;
+          const BATCH_CHUNK = 4;
+          while (idx < queueIds.length && !clipBatchStopRequested && viewMode === 'clipboard') {
+            const remaining = queueIds.length - idx;
+            const useSingle = batchEndpointUnsupported || remaining === 1;
+            if (useSingle) {
+              const cid = queueIds[idx];
+              const stepNum = Math.min(total, doneCount + 1);
+              const ok = await runSingleCardEnrich(cid, stepNum);
+              if (!ok || rateLimitedAbort || clipBatchStopRequested) break;
+              idx += 1;
+              if (idx < queueIds.length) {
+                await sleepAbortable(1500);
+              }
+              continue;
+            }
+
+            const chunkIds = queueIds.slice(idx, idx + BATCH_CHUNK);
+            chunkIds.forEach(cid => enrichingClipIds.add(cid));
+            const rangeStart = Math.min(total, doneCount + 1);
+            const rangeEnd = Math.min(total, doneCount + chunkIds.length);
+            if (progEl) {
+              progEl.textContent = auditAll
+                ? `جاري التدقيق ${rangeStart}-${rangeEnd} / ${total}...`
+                : `${rangeStart}-${rangeEnd} / ${total}`;
+            }
+            refreshClipboardDeckPreserveScroll();
+
+            let fallbackSingleChunk = false;
+            try {
+              const res = await fetch('/api/clips/enrich-rich-batch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clip_ids: chunkIds, force: Boolean(auditAll) })
+              });
+              if (res.status === 404 || res.status === 405) {
+                batchEndpointUnsupported = true;
+                fallbackSingleChunk = true;
+              } else if (res.status === 429) {
+                let errBody = null;
+                try { errBody = await res.json(); } catch (_) {}
+                const hdrWait = res.headers && typeof res.headers.get === 'function' ? Number(res.headers.get('Retry-After')) : 0;
+                const ltype = res.headers && typeof res.headers.get === 'function' ? (res.headers.get('X-RateLimit-Type') || '') : '';
+                chunkIds.forEach(cid => enrichingClipIds.delete(cid));
+                refreshClipboardDeckPreserveScroll();
+                const canContinue = await handleRateLimitWait(hdrWait || (errBody && errBody.retry_after_sec) || 15, ltype);
+                if (!canContinue) break;
+                continue;
+              } else if (res.ok) {
+                const data = await res.json();
+                if (!data || !Array.isArray(data.items)) {
+                  batchEndpointUnsupported = true;
+                  fallbackSingleChunk = true;
+                } else {
+                  data.items.forEach(updated => applyBatchItem(Number(updated && updated.id), updated));
+                  const remList = Array.isArray(data.remaining_ids) ? data.remaining_ids.map(Number).filter(n => n > 0) : [];
+                  if (remList.length > 0) {
+                    queueIds.splice(idx, chunkIds.length, ...remList);
+                  } else {
+                    idx += chunkIds.length;
+                  }
+                  chunkIds.forEach(cid => enrichingClipIds.delete(cid));
+                  refreshClipboardDeckPreserveScroll();
+                  renderVocabClipsDrawer();
+                  if (data.rate_limited) {
+                    const canContinue = await handleRateLimitWait(data.retry_after_sec, data.limit_type);
+                    if (!canContinue) break;
+                    continue;
+                  }
+                  if (idx < queueIds.length && !clipBatchStopRequested) {
+                    await sleepAbortable(600);
+                  }
+                  continue;
+                }
+              } else {
+                fallbackSingleChunk = true;
+              }
+            } catch (_) {
+              fallbackSingleChunk = true;
+            } finally {
+              chunkIds.forEach(cid => enrichingClipIds.delete(cid));
+              refreshClipboardDeckPreserveScroll();
+              renderVocabClipsDrawer();
+            }
+
+            if (fallbackSingleChunk) {
+              for (let j = 0; j < chunkIds.length && !clipBatchStopRequested && viewMode === 'clipboard'; j += 1) {
+                const ok = await runSingleCardEnrich(chunkIds[j], Math.min(total, doneCount + 1));
+                if (!ok || rateLimitedAbort || clipBatchStopRequested) break;
+                idx += 1;
+                if (idx < queueIds.length) {
+                  await sleepAbortable(1500);
+                }
+              }
             }
           }
           if (doneCount > 0) broadcastClipsSync();
           if (clipBatchStopRequested) {
             showToast(`⏹ تم إيقاف ${auditAll ? 'التدقيق' : 'الإثراء'} (تمت معالجة ${doneCount} من ${total}).`);
-          } else if (doneCount > 0) {
+          } else if (doneCount > 0 && !rateLimitedAbort && !dailyLimitedAbort) {
             if (auditAll) {
               showToast(
                 changedCount > 0

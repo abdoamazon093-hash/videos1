@@ -912,11 +912,17 @@ async def add_from_clipboard_endpoint(payload: AddFromClipboardRequest):
     """
     from app.services.usage_analyzer import normalize_usage_meta, enrich_usage_batch_ai
     from app.services.preposition_analyzer import normalize_preposition_meta, enrich_preposition_batch_ai, is_preposition_meta_valid_v3
+    from app.services.fast_media import is_poisoned_literal_translation, lookup_german_idiom
     clean_text = payload.text.strip()
     if not clean_text:
         raise HTTPException(status_code=400, detail="Text cannot be empty")
 
     clean_arabic = (payload.arabic or "").strip()
+    idiom_hit = lookup_german_idiom(clean_text)
+    if idiom_hit and idiom_hit.get("arabic") and (not clean_arabic or is_poisoned_literal_translation(clean_text, clean_arabic)):
+        clean_arabic = str(idiom_hit["arabic"])
+    elif clean_arabic and is_poisoned_literal_translation(clean_text, clean_arabic):
+        clean_arabic = ""
     clean_lower = clean_text.lower()
     req_special = bool(payload.is_special)
     usage_meta = normalize_usage_meta(payload.usage_meta, clean_text, clean_arabic) if payload.usage_meta else None

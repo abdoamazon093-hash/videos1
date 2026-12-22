@@ -5386,6 +5386,330 @@ ctx.globalThis = ctx;
     assert "CLIPBOARD_MULTI_AUDIT_E2E_OK" in res.stdout
 
 
+def test_idiom_lookup_cache_healing_and_add_from_clipboard(client, monkeypatch):
+    """Verifies 0ms German idiom lookup, poisoned cache bypass/healing, multi-word Groq routing, and add-from-clipboard self-healing."""
+    from unittest.mock import AsyncMock, patch
+    from app.db import _translation_cache_key, context_translation_cache_key, get_db
+    from app.services import fast_media as fm
+
+    sent = "Kaum jemand möchte den ganzen Tag allein vor sich hinarbeiten."
+    ck, norm_w, norm_s = context_translation_cache_key("vor sich hinarbeiten.", sent)
+    with get_db() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO translation_cache (text_lower, source_text, arabic_translation) VALUES (?, ?, ?)",
+            (_translation_cache_key("vor sich hinarbeiten", "de", "ar"), "vor sich hinarbeiten", "العمل تجاه نفسك"),
+        )
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO context_word_translations
+            (cache_key, word, sentence_hash, context_meaning_ar, other_meanings_ar, lemma, provider)
+            VALUES (?, ?, ?, ?, '', ?, 'groq')
+            """,
+            (ck, norm_w, norm_s, "يعمل مقدمًا", "vor|hinarbeiten"),
+        )
+
+    try:
+        # 1. Poisoned translation_cache + context_word_translations MUST be bypassed/healed immediately
+        r1 = client.post("/api/translate/quick", json={"text": "vor sich hinarbeiten"})
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["arabic_meaning"] == "يعمل في صمت بمفرده"
+        assert d1["save_word"] == "vor sich hinarbeiten"
+
+        r2 = client.post("/api/translate/quick", json={"text": "vor sich hinarbeiten.", "context_sentence": sent})
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["arabic_meaning"] == "يعمل في صمت بمفرده"
+        assert "vor|" not in (d2.get("display_lemma") or "").lower()
+
+        # 2. Uncurated German multi-word idiom without external context prefers Groq idiom translation before literal gtx
+        async def fake_groq_idiom(word: str, ctx_sent: str):
+            return {
+                "display_lemma": "über den Tellerrand schauen",
+                "lemma": "über den Tellerrand schauen",
+                "meaning_in_context": "يفكر خارج الصندوق / ينظر بآفاق أوسع",
+                "context_meaning_ar": "يفكر خارج الصندوق / ينظر بآفاق أوسع",
+                "other_meanings": ["يتجاوز الحدود الضيقة"],
+            }
+
+        monkeypatch.setattr(fm, "_call_groq_context_meaning", AsyncMock(side_effect=fake_groq_idiom))
+        r3 = client.post("/api/translate/quick", json={"text": "über den Tellerrand schauen"})
+        assert r3.status_code == 200
+        d3 = r3.json()
+        assert d3["arabic_meaning"] == "يفكر خارج الصندوق / ينظر بآفاق أوسع"
+        assert d3["provider"] == "groq"
+        assert d3["source"] == "groq_idiom"
+
+        # 3. /api/vocab/add-from-clipboard heals poisoned literal Arabic before saving into vocabulary_words (0 Gemini calls)
+        with patch(
+            "app.services.usage_analyzer.enrich_usage_batch_ai",
+            side_effect=AssertionError("Gemini usage enrichment must not run!"),
+        ), patch(
+            "app.services.preposition_analyzer.enrich_preposition_batch_ai",
+            side_effect=AssertionError("Gemini prep enrichment must not run!"),
+        ):
+            r4 = client.post(
+                "/api/vocab/add-from-clipboard",
+                json={
+                    "text": "vor sich hinarbeiten",
+                    "arabic": "العمل تجاه نفسك",
+                    "is_special": True,
+                    "usage_meta": {
+                        "frequency": "medium",
+                        "context": "work",
+                        "headword_usage_pct": 70,
+                        "spoken_note": "تعبير شائع في العمل",
+                        "street_mode": "original_is_natural",
+                        "quick_example": "Er arbeitet vor sich hin.",
+                        "quick_example_ar": "يعمل بمفرده في صمت.",
+                    },
+                    "preposition_meta": {
+                        "has_preposition": False,
+                        "is_reflexive": False,
+                        "usage_mode": "direct_only",
+                        "items": [],
+                        "pattern_tip_ar": None,
+                    },
+                },
+            )
+        assert r4.status_code == 200
+        d4 = r4.json()
+        assert d4["word"]["word"] == "vor sich hinarbeiten"
+        assert d4["word"]["arabic"] == "يعمل في صمت بمفرده"
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM context_word_translations")
+            conn.execute("DELETE FROM translation_cache")
+
+
+def test_clipboard_batch_chunk_audit_and_tpm_429_resume_e2e(tmp_path):
+    """Verifies in Node.js that popup lookup skips poisoned cache and bulk audit uses /api/clips/enrich-rich-batch with TPM 429 countdown auto-resume."""
+    import subprocess
+    from pathlib import Path
+
+    index_path = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
+    harness_path = tmp_path / "verify_batch_resume.js"
+    harness_js = r"""
+const assert = require('assert');
+const vm = require('vm');
+const fs = require('fs');
+
+const htmlText = fs.readFileSync(process.argv[2], 'utf8');
+const scripts = [...htmlText.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+const rawScript = scripts[scripts.length - 1][1];
+const appScript = rawScript
+  .replace(
+    'async function fetchMeaningForPopup(',
+    'window.__fetchPopupMeaning = async function fetchMeaningForPopup('
+  )
+  .replace(
+    /\}\)\(\);\s*$/,
+    'window.__testHooks = { isPoisonedLiteralAr, clipNeedsMultiMeaningAudit, fetchMeaningForPopup: (...a) => window.__fetchPopupMeaning(...a) }; })();'
+  );
+
+let mockClips = [
+  { id: 1, text: 'vor sich hinarbeiten', arabic_meaning: 'العمل تجاه نفسك', multi_meaning_audited: true, has_synonyms: true, looks_inflected: false, needs_enrichment: false, synonyms: ['allein'], examples: [{ de: 'x', ar: 'y' }], usage_meta: { quick_example: 'x' }, rich_card: { schema_v: 2, multi_meaning_audited: true, extra_examples: [{ level: 'B2', de: 'x', ar: 'y' }] } },
+  { id: 2, text: 'verdanken', arabic_meaning: 'يُعْتَمَدُ على', multi_meaning_audited: false, has_synonyms: true, looks_inflected: false, needs_enrichment: false, synonyms: ['schulden'], examples: [{ de: 'x', ar: 'y' }], usage_meta: { quick_example: 'x' }, rich_card: { schema_v: 2, extra_examples: [{ level: 'A1', de: 'x', ar: 'y' }] } },
+  { id: 3, text: 'dennoch', arabic_meaning: 'مع ذلك', multi_meaning_audited: false, has_synonyms: false, looks_inflected: false, needs_enrichment: true, synonyms: [], examples: [] },
+  { id: 4, text: 'auf der Hand liegen', arabic_meaning: 'على اليد يقع', multi_meaning_audited: false, has_synonyms: false, looks_inflected: false, needs_enrichment: true, synonyms: [], examples: [] }
+];
+
+class ClassList {
+  constructor(el) { this.el = el; this._set = new Set(); }
+  add(...cls) { cls.forEach(c => { if (c) this._set.add(c); }); this.el._syncClass(); }
+  remove(...cls) { cls.forEach(c => this._set.delete(c)); this.el._syncClass(); }
+  toggle(c, force) {
+    if (force === undefined) { if (this._set.has(c)) this._set.delete(c); else this._set.add(c); }
+    else if (force) this._set.add(c); else this._set.delete(c);
+    this.el._syncClass();
+    return this._set.has(c);
+  }
+  contains(c) { return this._set.has(c); }
+}
+
+class FakeElement {
+  constructor(tagName = 'div', id = '') {
+    this.tagName = tagName.toUpperCase(); this.nodeType = 1; this.id = id;
+    this.attrs = {}; this.style = {}; this.children = []; this.parentElement = null;
+    this.listeners = {}; this._className = ''; this.classList = new ClassList(this);
+    this._innerHTML = ''; this._textContent = ''; this.value = ''; this.options = [];
+    this.disabled = false; this.offsetHeight = 40; this.offsetWidth = 300;
+  }
+  _syncClass() { this._className = Array.from(this.classList._set).join(' '); }
+  set className(v) { this._className = String(v || ''); this.classList._set = new Set(this._className.split(/\s+/).filter(Boolean)); }
+  get className() { return this._className; }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); if (k === 'class') this.className = String(v); }
+  getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
+  hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); }
+  removeAttribute(k) { delete this.attrs[k]; }
+  appendChild(ch) { if (ch && ch.tagName === 'FRAGMENT') { for (const c of [...ch.children]) this.appendChild(c); return ch; } ch.parentElement = this; this.children.push(ch); return ch; }
+  remove() { if (this.parentElement) { this.parentElement.children = this.parentElement.children.filter(c => c !== this); this.parentElement = null; } }
+  addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
+  dispatchEvent(ev) { ev.target = ev.target || this; ev.currentTarget = this; if (!ev.preventDefault) ev.preventDefault = () => {}; if (!ev.stopPropagation) ev.stopPropagation = () => {}; let cur = this; while (cur) { for (const fn of (cur.listeners[ev.type] || [])) fn.call(cur, ev); cur = cur.parentElement; } }
+  click() { if (typeof this.onclick === 'function') this.onclick({ target: this, preventDefault(){}, stopPropagation(){} }); this.dispatchEvent({ type: 'click', target: this, preventDefault(){}, stopPropagation(){} }); }
+  focus() {}
+  scrollIntoView() {}
+  getBoundingClientRect() { return { top: 100, bottom: 200, left: 0, right: 300, width: 300, height: 100 }; }
+  closest(sel) { const parts = sel.split(',').map(s => s.trim()).filter(Boolean); let cur = this; while (cur) { for (const p of parts) { if (matchesSingle(cur, p)) return cur; } cur = cur.parentElement; } return null; }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  querySelectorAll(sel) { const parts = sel.split(',').map(s => s.trim()).filter(Boolean); const out = []; const walk = (n) => { for (const c of n.children) { if (parts.some(p => matchesDesc(c, p))) out.push(c); walk(c); } }; walk(this); return out; }
+  set innerHTML(val) { this._innerHTML = String(val || ''); this.children = []; parseSimpleHTMLInto(this, this._innerHTML); }
+  get innerHTML() { return this._innerHTML; }
+  set textContent(val) { this._textContent = String(val ?? ''); this._innerHTML = this._textContent; this.children = []; }
+  get textContent() { return (this._textContent || '') + this.children.map(c => c.textContent).join(''); }
+}
+
+function matchesSingle(el, sel) {
+  if (!el || el.nodeType !== 1) return false;
+  let s = sel.trim();
+  const attrMatches = [];
+  s = s.replace(/\[([^\]=]+)(?:="([^"]*)")?\]/g, (_, k, v) => { attrMatches.push([k.trim(), v]); return ''; });
+  let id = ''; const classes = [];
+  s = s.replace(/#([a-zA-Z0-9_-]+)/g, (_, i) => { id = i; return ''; });
+  s = s.replace(/\.([a-zA-Z0-9_-]+)/g, (_, c) => { classes.push(c); return ''; });
+  const tag = s.trim().toUpperCase();
+  if (tag && el.tagName !== tag) return false;
+  if (id && el.id !== id) return false;
+  for (const c of classes) if (!el.classList.contains(c)) return false;
+  for (const [k, v] of attrMatches) { const actual = el.getAttribute(k); if (actual === null) return false; if (v !== undefined && actual !== v) return false; }
+  return true;
+}
+function matchesDesc(el, sel) { return matchesSingle(el, sel); }
+function parseSimpleHTMLInto(parent, html) {
+  const stack = [parent]; const tokenRe = /<(\/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)/g;
+  const voidTags = new Set(['INPUT', 'BR', 'HR', 'IMG']); let m;
+  while ((m = tokenRe.exec(html)) !== null) {
+    if (m[4]) { const top = stack[stack.length - 1]; top._textContent = (top._textContent || '') + m[4]; continue; }
+    const isClose = m[1] === '/'; const tag = m[2].toUpperCase(); const attrStr = m[3] || '';
+    if (isClose) { for (let i = stack.length - 1; i > 0; i--) { if (stack[i].tagName === tag) { stack.length = i; break; } } continue; }
+    const el = new FakeElement(tag); const attrRe = /([a-zA-Z0-9_-]+)(?:="([^"]*)")?/g; let am;
+    while ((am = attrRe.exec(attrStr)) !== null) { if (am[1]) el.setAttribute(am[1], am[2] !== undefined ? am[2] : ''); }
+    stack[stack.length - 1].appendChild(el); if (el.id) idMap.set(el.id, el);
+    if (!voidTags.has(tag) && !attrStr.trim().endsWith('/')) stack.push(el);
+  }
+}
+
+const idMap = new Map();
+const docBody = new FakeElement('body');
+const docRoot = new FakeElement('html');
+docRoot.appendChild(docBody);
+for (const m of htmlText.matchAll(/<([a-zA-Z0-9]+)\b([^>]*\bid="([^"]+)"[^>]*)>/gi)) {
+  const el = new FakeElement(m[1], m[3]);
+  const clsM = m[2].match(/\bclass="([^"]*)"/i);
+  if (clsM) el.className = clsM[1];
+  docBody.appendChild(el); idMap.set(m[3], el);
+}
+
+const storageMap = new Map();
+storageMap.set('quickTransCache_v1', JSON.stringify({
+  'vor sich hinarbeiten|': { german: 'vor sich hinarbeiten', arabic: 'العمل تجاه نفسك', context_meaning_ar: 'العمل تجاه نفسك' }
+}));
+const localStorage = { getItem: k => storageMap.has(k) ? storageMap.get(k) : null, setItem: (k, v) => storageMap.set(k, String(v)), removeItem: k => storageMap.delete(k) };
+const fakeWindow = {
+  location: { hash: '#/clipboard', origin: 'http://127.0.0.1:8095', protocol: 'http:', hostname: '127.0.0.1' },
+  parent: null, screen: { availWidth: 1280, availHeight: 800 }, scrollY: 0, scrollTo: () => {},
+  addEventListener: () => {}, open: () => null,
+};
+fakeWindow.parent = fakeWindow;
+const fakeDocument = {
+  body: docBody, documentElement: docRoot, visibilityState: 'visible',
+  getElementById: id => idMap.get(id) || null,
+  querySelector: sel => docBody.querySelector(sel), querySelectorAll: sel => docBody.querySelectorAll(sel),
+  createElement: tag => new FakeElement(tag === 'template' ? 'div' : tag),
+  createDocumentFragment: () => new FakeElement('fragment'), addEventListener: () => {},
+};
+Object.defineProperty(FakeElement.prototype, 'content', {
+  get() { const f = new FakeElement('fragment'); f.children = this.children; return f; }
+});
+
+const batchCalls = [];
+const translateCalls = [];
+const makeDone = (id, word, ar) => ({
+  id, text: word, arabic_meaning: ar, extra_meanings_ar: [], multi_meaning_audited: true, has_synonyms: true,
+  looks_inflected: false, needs_enrichment: false, synonyms: ['syn'],
+  examples: [{ de: word, ar }], usage_meta: { quick_example: word, quick_example_ar: ar },
+  rich_card: { schema_v: 2, multi_meaning_audited: true, base_word: word, base_arabic: ar, extra_examples: [{ level: 'B2', de: word, ar }] },
+  audit_diff: { changed: true, old_word: word, new_word: word, old_arabic: mockClips.find(x => x.id === id).arabic_meaning, new_arabic: ar },
+});
+
+const fakeFetch = async (url, opts = {}) => {
+  if (String(url) === '/api/clips/enrich-rich-batch') {
+    const body = JSON.parse(opts.body || '{}');
+    batchCalls.push(body);
+    if (batchCalls.length === 1) {
+      assert.deepStrictEqual(body.clip_ids, [4, 3, 2, 1], 'First batch call must send all 4 visible cards (newest-first, including poisoned #1)');
+      const u4 = makeDone(4, 'auf der Hand liegen', 'بديهي / واضح تماماً');
+      const u3 = makeDone(3, 'dennoch', 'مع ذلك');
+      mockClips = mockClips.map(c => (c.id === 4 ? u4 : (c.id === 3 ? u3 : c)));
+      return {
+        ok: true, status: 200,
+        json: async () => ({ items: [u4, u3], processed_count: 2, remaining_ids: [2, 1], rate_limited: true, retry_after_sec: 4, limit_type: 'tpm' })
+      };
+    }
+    assert.deepStrictEqual(body.clip_ids, [2, 1], 'Resume batch call must send exact remaining_ids [2, 1]');
+    const u2 = makeDone(2, 'verdanken', 'يدين بالفضل لـ');
+    const u1 = makeDone(1, 'vor sich hinarbeiten', 'يعمل في صمت بمفرده');
+    mockClips = mockClips.map(c => (c.id === 2 ? u2 : (c.id === 1 ? u1 : c)));
+    return {
+      ok: true, status: 200,
+      json: async () => ({ items: [u2, u1], processed_count: 2, remaining_ids: [], rate_limited: false, retry_after_sec: 0, limit_type: '' })
+    };
+  }
+  if (String(url) === '/api/translate/quick') {
+    translateCalls.push(JSON.parse(opts.body || '{}'));
+    return { ok: true, status: 200, json: async () => ({ text: 'vor sich hinarbeiten', arabic_meaning: 'يعمل في صمت بمفرده', context_meaning_ar: 'يعمل في صمت بمفرده' }) };
+  }
+  if (String(url) === '/api/clips') return { ok: true, status: 200, json: async () => ({ total: mockClips.length, special_total: 0, items: mockClips }) };
+  if (String(url) === '/api/documents') return { ok: true, status: 200, json: async () => [] };
+  if (String(url) === '/api/version') return { ok: true, status: 200, json: async () => ({ version: 'v48' }) };
+  return { ok: true, status: 200, json: async () => ({}) };
+};
+
+const fastSetTimeout = (fn, ms) => setTimeout(fn, Math.min(Number(ms) || 0, 2));
+const ctx = {
+  window: fakeWindow, document: fakeDocument, localStorage, fetch: fakeFetch,
+  Audio: class { play() { return Promise.resolve(); } pause() {} },
+  CSS: { escape: s => String(s) }, Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 },
+  AbortController, setTimeout: fastSetTimeout, clearTimeout, setInterval, clearInterval,
+  requestAnimationFrame: fn => setTimeout(fn, 0),
+  console, Math, Date, JSON, Array, Object, String, Number, Boolean, RegExp, Set, Map, Promise, Error, encodeURIComponent, parseInt, parseFloat, isNaN,
+};
+ctx.globalThis = ctx;
+
+(async () => {
+  vm.runInNewContext(appScript, ctx);
+  await new Promise(r => setTimeout(r, 40));
+
+  const hooks = fakeWindow.__testHooks;
+  assert(hooks && typeof hooks.isPoisonedLiteralAr === 'function', 'Test hooks must attach');
+  // 1. Poisoned literal detector flags card #1 & popup lookup bypasses poisoned localStorage cache!
+  assert.strictEqual(hooks.isPoisonedLiteralAr('vor sich hinarbeiten', 'العمل تجاه نفسك'), true);
+  assert.strictEqual(hooks.clipNeedsMultiMeaningAudit(mockClips[0]), true);
+  assert.strictEqual(idMap.get('clip-batch-audit-count').textContent, '4', 'Poisoned #1 must be included in audit count');
+  await hooks.fetchMeaningForPopup('vor sich hinarbeiten', 'vor sich hinarbeiten');
+  assert.strictEqual(translateCalls.length, 1, 'Popup lookup must call /api/translate/quick when cache is poisoned');
+  assert(idMap.get('sel-word-ar').textContent.includes('يعمل في صمت بمفرده'));
+
+  // 2. Bulk audit sends chunked /api/clips/enrich-rich-batch, pauses on TPM 429, auto-resumes [3, 4] & completes all 4!
+  idMap.get('clip-batch-audit-btn').click();
+  for (let w = 0; w < 120; w++) {
+    await new Promise(r => setTimeout(r, 25));
+    if (batchCalls.length >= 2 && idMap.get('clip-batch-stop-btn').classList.contains('hidden')) break;
+  }
+  assert.strictEqual(batchCalls.length, 2, 'Must make exactly 2 batch calls (initial 4 -> TPM 429 cooldown -> resume [3, 4])');
+  assert(idMap.get('app-toast-message').textContent.includes('4'), 'Completion toast must reflect all 4 audited cards');
+  assert(!idMap.get('clip-audit-report-strip').classList.contains('hidden'), 'Audit report strip must list healed changes');
+
+  console.log('BATCH_RESUME_IDIOM_E2E_OK');
+})().catch((err) => { console.error(err); process.exit(1); });
+"""
+    harness_path.write_text(harness_js, encoding="utf-8")
+    res = subprocess.run(["node", str(harness_path), str(index_path)], capture_output=True, text=True)
+    assert res.returncode == 0, f"Batch resume Node verification failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+    assert "BATCH_RESUME_IDIOM_E2E_OK" in res.stdout
+
+
+
 
 
 

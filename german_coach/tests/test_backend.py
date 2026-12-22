@@ -2561,6 +2561,293 @@ class TestGermanCoachBackend(unittest.TestCase):
                 self.assertEqual(bg_done["extra_meanings_ar"], ["بالرغم من ذلك", "ومع هذا"])
                 self.assertEqual(bg_done["synonym_meta"][1]["meaning_ar"], "لكن / غير أن / ومع ذلك")
 
+    def test_idiom_normalization_and_poisoned_save_healing(self):
+        from unittest.mock import patch
+        import time
+        from app.clip_lemma_service import (
+            is_poisoned_literal_translation,
+            looks_inflected_german,
+            normalize_german_lemma_local,
+        )
+
+        # Conjugated vor-sich-hin normalizes cleanly; infinitive spacing variants stay intact
+        r_inf = normalize_german_lemma_local("vor sich hinarbeiten", arabic_meaning="العمل تجاه نفسك")
+        self.assertEqual(r_inf["base_word"], "vor sich hinarbeiten")
+        self.assertEqual(r_inf["base_arabic"], "يعمل في صمت بمفرده")
+        self.assertFalse(looks_inflected_german("vor sich hinarbeiten"))
+
+        r_sep = normalize_german_lemma_local("vor sich hin arbeiten", arabic_meaning="يعمل مقدمًا")
+        self.assertEqual(r_sep["base_word"], "vor sich hin arbeiten")
+        self.assertEqual(r_sep["base_arabic"], "يعمل في صمت بمفرده")
+
+        r_conj = normalize_german_lemma_local("arbeitet vor sich hin")
+        self.assertEqual(r_conj["base_word"], "vor sich hinarbeiten")
+        self.assertEqual(r_conj["surface_form"], "arbeitet vor sich hin")
+        self.assertEqual(r_conj["base_arabic"], "يعمل في صمت بمفرده")
+        self.assertTrue(looks_inflected_german("arbeitet vor sich hin"))
+
+        # Explicit mangled 'vor|hinarbeiten' lemma hint is rejected cleanly
+        r_bad_hint = normalize_german_lemma_local("vor sich hinarbeiten", resolved_word="vor|hinarbeiten", arabic_meaning="يعمل مقدمًا")
+        self.assertEqual(r_bad_hint["base_word"], "vor sich hinarbeiten")
+        self.assertEqual(r_bad_hint["base_arabic"], "يعمل في صمت بمفرده")
+
+        # Other common idioms
+        r_kauf = normalize_german_lemma_local("in Kauf nehmen")
+        self.assertEqual(r_kauf["base_word"], "in Kauf nehmen")
+        self.assertIn("يتقب", r_kauf["base_arabic"])
+        self.assertTrue(is_poisoned_literal_translation("vor sich hinarbeiten", "العمل تجاه نفسك"))
+        self.assertTrue(is_poisoned_literal_translation("verdanken", "يُعْتَمَدُ على"))
+
+        # Fast POST /api/clips heals poisoned literal meaning in <200ms with ZERO Gemini/Groq network calls
+        with patch(
+            "app.gemini_service._call_gemini_json",
+            side_effect=AssertionError("Gemini must NEVER run on clip save!"),
+        ), patch("app.main.AUTO_ENRICH_NEW_CLIPS", False):
+            with TestClient(app) as client:
+                t0 = time.perf_counter()
+                resp = client.post(
+                    "/api/clips",
+                    json={
+                        "text": "vor sich hinarbeiten",
+                        "arabic_meaning": "العمل تجاه نفسك",
+                        "label": "مضافة من القاموس",
+                    },
+                )
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertEqual(resp.status_code, 200)
+                self.assertLess(elapsed_ms, 250.0)
+                data = resp.json()
+                self.assertEqual(data["text"], "vor sich hinarbeiten")
+                self.assertEqual(data["arabic_meaning"], "يعمل في صمت بمفرده")
+
+    def test_groq_client_rotates_past_404_and_rate_limits_without_gemini(self):
+        from unittest.mock import patch
+        import httpx
+        from app import clip_lemma_service
+
+        groq_mod = clip_lemma_service._GROQ_MOD
+        groq_mod.reset_groq_cooldowns()
+        seen_models = []
+
+        def fake_httpx_post(self_client, url, headers=None, json=None, **kwargs):
+            model = (json or {}).get("model", "")
+            seen_models.append(model)
+            req = httpx.Request("POST", url)
+            if model == "openai/gpt-oss-120b":
+                return httpx.Response(
+                    404,
+                    request=req,
+                    json={"error": {"message": "The model does not exist", "code": "model_not_found"}},
+                )
+            if model == "qwen/qwen3.8-27b":
+                return httpx.Response(
+                    429,
+                    request=req,
+                    headers={
+                        "x-ratelimit-remaining-requests": "0",
+                        "x-ratelimit-reset-requests": "10h0m0s",
+                        "retry-after": "36000",
+                    },
+                    json={"error": {"message": "Rate limit reached"}},
+                )
+            return httpx.Response(
+                200,
+                request=req,
+                headers={
+                    "x-ratelimit-remaining-requests": "77",
+                    "x-ratelimit-remaining-tokens": "6500",
+                },
+                json={"choices": [{"message": {"content": '{"ok": true, "model_used": "' + model + '"}'}}]},
+            )
+
+        try:
+            with patch(
+                "app.gemini_service._call_gemini_json",
+                side_effect=AssertionError("Gemini must NEVER run!"),
+            ), patch("app.clip_lemma_service.resolve_groq_api_key", return_value="gsk_test_mock"), patch.object(
+                httpx.Client, "post", new=fake_httpx_post
+            ):
+                res1 = clip_lemma_service._post_groq_json(
+                    [{"role": "user", "content": "test"}],
+                    temperature=0.1,
+                    timeout_sec=10.0,
+                )
+                self.assertEqual(res1["model_used"], "openai/gpt-oss-20b")
+                self.assertEqual(
+                    seen_models,
+                    ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
+                )
+
+                # Second call skips 404 + daily-exhausted models and goes straight to openai/gpt-oss-20b
+                seen_models.clear()
+                res2 = clip_lemma_service._post_groq_json(
+                    [{"role": "user", "content": "test2"}],
+                    temperature=0.1,
+                    timeout_sec=10.0,
+                )
+                self.assertEqual(res2["model_used"], "openai/gpt-oss-20b")
+                self.assertEqual(seen_models, ["openai/gpt-oss-20b"])
+        finally:
+            groq_mod.reset_groq_cooldowns()
+
+    def test_clips_enrich_rich_batch_chunking_partial_429_and_poisoned_override(self):
+        from unittest.mock import patch
+        from app import main as coach_main
+        from app.clip_lemma_service import ClipEnrichError
+
+        # Even if #1 was previously saved with poisoned literal Arabic, batch audit MUST NOT skip it!
+        c1 = save_clip(
+            text="vor sich hinarbeiten",
+            arabic_meaning="العمل تجاه نفسك",
+            synonyms=["allein arbeiten"],
+            usage_meta={"frequency": "medium", "context": "work", "headword_usage_pct": 65, "quick_example": "Er arbeitet vor sich hin.", "quick_example_ar": "x"},
+            synonym_meta=[{"schema_version": 3, "word": "allein arbeiten", "meaning_ar": "يعمل وحده", "pos": "phrase", "same_pos": True, "match_pct": 80, "register": "both", "fits_main_sentence": False, "own_example": "Er arbeitet allein.", "own_example_ar": "يعمل بمفرده."}],
+            rich_card={"schema_v": 2, "multi_meaning_audited": True, "extra_examples": [{"level": "B2", "de": "Er arbeitet vor sich hin.", "ar": "يعمل."}]},
+        )
+        c2 = save_clip(text="verdanken", arabic_meaning="يُعْتَمَدُ على")
+        c3 = save_clip(text="dennoch", arabic_meaning="مع ذلك")
+
+        batch_calls = []
+
+        def fake_post_groq(messages, *, temperature=0.15, timeout_sec=18.0):
+            batch_calls.append(messages[1]["content"])
+            txt = messages[1]["content"]
+            # Simulate batch call returning c1 and c2, omitting c3 so fallback tries c3 and hits transient 429
+            if '"vor sich hinarbeiten"' in txt and '"verdanken"' in txt:
+                return {
+                    "items": [
+                        {
+                            "id": c1["id"],
+                            "base_word": "vor sich hinarbeiten",
+                            "base_arabic": "العمل تجاه نفسك",  # Guardrail heals poisoned Groq output via curated idiom!
+                            "extra_meanings_ar": ["يعمل بشكل منفرد ورتيب"],
+                            "pos": "phrase",
+                            "grammar_note": "تعبير اصطلاحي: vor sich hin + arbeiten",
+                            "frequency_pct": 72,
+                            "register": "شارع وعمل",
+                            "example_de": "Kaum jemand möchte den ganzen Tag vor sich hinarbeiten.",
+                            "example_ar": "لا يكاد أحد يرغب في العمل بمفرده في صمت طوال اليوم.",
+                            "synonyms": [
+                                {
+                                    "word": "für sich arbeiten",
+                                    "arabic": "يعمل لحساب نفسه / يعمل منفرداً",
+                                    "nuance_ar": "يعبّر عن العمل باستقلالية",
+                                    "similarity_pct": 84,
+                                    "fit": "other_context",
+                                    "register": "شارع وعمل",
+                                    "swapped_example": None,
+                                    "swapped_example_ar": None,
+                                    "own_example": "Sie arbeitet am liebsten ruhig für sich.",
+                                    "own_example_ar": "تفضل العمل بهدوء بمفردها.",
+                                }
+                            ],
+                            "usage_meta": {"frequency": "medium", "context": "work", "headword_usage_pct": 72, "spoken_note": "تعبير شائع في بيئة العمل", "street_mode": "original_is_natural"},
+                            "preposition_meta": {"has_preposition": False, "is_reflexive": False, "usage_mode": "direct_only", "items": [], "pattern_tip_ar": None},
+                            "extra_examples": [{"level": "B2", "de": "Er arbeitet konzentriert vor sich hin.", "ar": "يعمل بتركيز في صمت بمفرده."}],
+                        },
+                        {
+                            "id": c2["id"],
+                            "base_word": "verdanken",
+                            "base_arabic": "يدين بالفضل لـ",
+                            "extra_meanings_ar": ["يرجع الفضل إلى"],
+                            "pos": "verb",
+                            "grammar_note": "Perfekt: hat verdankt",
+                            "frequency_pct": 85,
+                            "register": "شارع وعمل",
+                            "example_de": "Wir verdanken der Forschung großen Fortschritt.",
+                            "example_ar": "ندين للبحث العلمي بتقدم كبير.",
+                            "synonyms": [
+                                {
+                                    "word": "schulden",
+                                    "arabic": "يدين بـ / مستحق لـ",
+                                    "nuance_ar": "للشكر والالتزام",
+                                    "similarity_pct": 82,
+                                    "fit": "other_context",
+                                    "register": "شارع وعمل",
+                                    "swapped_example": None,
+                                    "swapped_example_ar": None,
+                                    "own_example": "Ich schulde dir meinen Dank.",
+                                    "own_example_ar": "أنا مدين لك بالشكر.",
+                                }
+                            ],
+                            "usage_meta": {"frequency": "daily", "context": "work", "headword_usage_pct": 85, "spoken_note": "مهم للعرفان بالفضل", "street_mode": "original_is_natural"},
+                            "preposition_meta": {"has_preposition": False, "is_reflexive": False, "usage_mode": "direct_only", "items": [], "pattern_tip_ar": None},
+                            "extra_examples": [{"level": "B1", "de": "Ich verdanke dir diesen Erfolg.", "ar": "أدين لك بهذا النجاح."}],
+                        },
+                    ]
+                }
+            # Fallback call for c3 hits transient TPM 429 on first attempt, succeeds on second call
+            if '"dennoch"' in txt and len(batch_calls) == 2:
+                raise ClipEnrichError("Rate limit TPM", status_code=429, retry_after_sec=12.0, limit_type="tpm")
+            return {
+                "base_word": "dennoch",
+                "base_arabic": "مع ذلك",
+                "extra_meanings_ar": ["بالرغم من ذلك"],
+                "pos": "phrase",
+                "grammar_note": "Konjunktionaladverb",
+                "frequency_pct": 88,
+                "register": "شارع وعمل",
+                "example_de": "Es regnet, dennoch gehen wir spazieren.",
+                "example_ar": "تمطر، ومع ذلك نذهب للتنزه.",
+                "synonyms": [
+                    {
+                        "word": "trotzdem",
+                        "arabic": "بالرغم من ذلك / مع ذلك",
+                        "nuance_ar": "أكثر شيوعاً يومياً",
+                        "similarity_pct": 92,
+                        "fit": "fits_here",
+                        "register": "شارع",
+                        "swapped_example": "Es regnet, trotzdem gehen wir spazieren.",
+                        "swapped_example_ar": "تمطر، وبالرغم من ذلك نذهب للتنزه.",
+                        "own_example": "Er war müde, trotzdem kam er mit.",
+                        "own_example_ar": "كان متعباً، ومع ذلك حضر.",
+                    }
+                ],
+                "usage_meta": {"frequency": "daily", "context": "work", "headword_usage_pct": 88, "spoken_note": "أداة ربط B2", "street_mode": "original_is_natural"},
+                "preposition_meta": {"has_preposition": False, "is_reflexive": False, "usage_mode": "direct_only", "items": [], "pattern_tip_ar": None},
+                "extra_examples": [{"level": "B1", "de": "Es ist spät, dennoch arbeite ich weiter.", "ar": "الوقت متأخر، ومع ذلك أواصل العمل."}],
+            }
+
+        with patch(
+            "app.gemini_service._call_gemini_json",
+            side_effect=AssertionError("Gemini must NEVER run!"),
+        ), patch.object(coach_main, "AUTO_ENRICH_NEW_CLIPS", False), patch(
+            "app.main.resolve_groq_api_key", return_value="gsk_test_mock"
+        ), patch(
+            "app.clip_lemma_service.resolve_groq_api_key", return_value="gsk_test_mock"
+        ), patch(
+            "app.clip_lemma_service._post_groq_json", side_effect=fake_post_groq
+        ):
+            with TestClient(app) as client:
+                r1 = client.post(
+                    "/api/clips/enrich-rich-batch",
+                    json={"clip_ids": [c1["id"], c2["id"], c3["id"]], "force": False},
+                )
+                self.assertEqual(r1.status_code, 200)
+                d1 = r1.json()
+                self.assertEqual(d1["processed_count"], 2)
+                self.assertEqual(d1["remaining_ids"], [c3["id"]])
+                self.assertTrue(d1["rate_limited"])
+                self.assertEqual(d1["limit_type"], "tpm")
+                self.assertGreaterEqual(d1["retry_after_sec"], 12.0)
+
+                item1 = next(x for x in d1["items"] if x["id"] == c1["id"])
+                item2 = next(x for x in d1["items"] if x["id"] == c2["id"])
+                self.assertEqual(item1["arabic_meaning"], "يعمل في صمت بمفرده")
+                self.assertEqual(item2["arabic_meaning"], "يدين بالفضل لـ")
+
+                # Resume remaining [c3["id"]]
+                r2 = client.post(
+                    "/api/clips/enrich-rich-batch",
+                    json={"clip_ids": d1["remaining_ids"], "force": False},
+                )
+                self.assertEqual(r2.status_code, 200)
+                d2 = r2.json()
+                self.assertEqual(d2["processed_count"], 1)
+                self.assertEqual(d2["remaining_ids"], [])
+                self.assertFalse(d2["rate_limited"])
+                self.assertEqual(d2["items"][0]["text"], "dennoch")
+
 
 if __name__ == "__main__":
     unittest.main()

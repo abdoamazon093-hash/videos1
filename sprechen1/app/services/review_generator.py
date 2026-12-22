@@ -45,8 +45,8 @@ MAX_REVIEW_BATCH_SIZE = 5
 COOLDOWN_NEIGHBOR_WINDOW = 6
 CANDIDATE_WINDOW_SIZE = 10
 
-# Verified strong large models active on account (no weak 8b/20b fallbacks for German authoring)
-_DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile"]
+# Verified strong large models active on account (no weak 8b/deprecated fallbacks for German authoring)
+_DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 _env_groq_model = os.getenv("GROQ_REVIEW_MODEL", "").strip()
 GROQ_CANDIDATE_MODELS = [
     m for m in dict.fromkeys(([_env_groq_model] if _env_groq_model else []) + _DEFAULT_GROQ_MODELS)

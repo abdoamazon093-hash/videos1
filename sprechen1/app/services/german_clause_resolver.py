@@ -765,6 +765,13 @@ def parse_canonical_lemma_fields(
     if not save_word:
         save_word = clean_clicked
 
+    # Guardrail: never mangle 'vor sich hin + Verb' idioms into 'vor|<verb>'
+    low_clicked = clean_clicked.lower()
+    low_raw_dl = raw_dl.lower()
+    if "vor sich hin" in low_clicked and (low_raw_dl.startswith("vor|") or not save_word.lower().startswith("vor sich")):
+        save_word = clean_clicked
+        raw_dl = clean_clicked
+
     pronominal_note = ""
     clicked_low = clean_clicked.lower()
     if clicked_low in PRONOMINAL_ADVERB_PREPS:

@@ -93,7 +93,6 @@ GROQ_LESEN_MODELS = [
             GROQ_LESEN_QA_MODEL,
             "qwen/qwen3.8-27b",
             "openai/gpt-oss-120b",
-            "llama-3.3-70b-versatile",
             "openai/gpt-oss-20b",
         ]
     )

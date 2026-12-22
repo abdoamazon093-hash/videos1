@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import html
+import importlib.util
 import json
 import logging
 import math
 import os
 import re
 import shutil
+import sys
 import uuid
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -31,11 +33,14 @@ from app.services.german_clause_resolver import (
 from app.services.fast_media import (
     GROQ_CHAT_URL,
     MYMEMORY_SAFE_MAX_BYTES,
+    _GROQ_MOD,
     _decode_and_validate_mymemory,
     _dehyphenate_german_text,
     _resolve_groq_api_key,
     _strip_json_response,
     _translate_via_mymemory,
+    is_poisoned_literal_translation,
+    lookup_german_idiom,
     split_text_utf8_chunks,
 )
 
@@ -75,9 +80,9 @@ GROQ_PASSAGE_MODELS = [
     for m in dict.fromkeys(
         [
             os.getenv("GROQ_PASSAGE_TRANSLATE_MODEL", "").strip(),
-            "llama-3.3-70b-versatile",
             "qwen/qwen3.8-27b",
             "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
         ]
     )
     if m
@@ -1330,8 +1335,9 @@ async def _call_groq_passage_translate(text_de: str, context_de: str = "") -> Op
         ctx_block = f'\nSurrounding context for disambiguation:\n"{clean_ctx[:600]}"\n'
 
     system_prompt = (
-        "You are a precise German-to-Arabic translator for German textbooks and literature. "
-        "Translate accurately into clear, natural Arabic preserving the exact meaning and tone. "
+        "You are a precise DACH German-to-Arabic translator for German textbooks and literature. "
+        "Translate idioms, 'vor sich hin + Verb' (e.g. 'vor sich hinarbeiten' = 'يعمل في صمت بمفرده', NEVER 'العمل تجاه نفسك'!), "
+        "reflexive idioms, and Funktionsverbgefüge ('in Kauf nehmen', 'auf der Hand liegen') IDIOMATICALLY into natural Arabic — NEVER word-by-word literal! "
         "Respond ONLY with valid JSON: {\"translation_ar\": \"...\"}."
     )
     user_prompt = (
@@ -1341,46 +1347,22 @@ async def _call_groq_passage_translate(text_de: str, context_de: str = "") -> Op
     )
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=3.0)) as client:
-        for model in GROQ_PASSAGE_MODELS:
-            try:
-                resp = await client.post(
-                    GROQ_CHAT_URL,
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": model,
-                        "messages": [
-                            {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_prompt},
-                        ],
-                        "temperature": 0.15,
-                        "response_format": {"type": "json_object"},
-                    },
-                )
-                if resp.status_code != 200:
-                    logger.debug("Groq passage model %s returned HTTP %s", model, resp.status_code)
-                    continue
-                body = resp.json()
-                raw_content = (
-                    body.get("choices", [{}])[0]
-                    .get("message", {})
-                    .get("content", "")
-                )
-                cleaned = _strip_json_response(raw_content)
-                try:
-                    parsed = json.loads(cleaned)
-                    if isinstance(parsed, dict):
-                        val = " ".join(str(parsed.get("translation_ar") or "").split()).strip()
-                        if val:
-                            return val
-                except Exception:
-                    if cleaned and not cleaned.startswith("{"):
-                        return " ".join(cleaned.split()).strip()
-            except Exception as exc:
-                logger.debug("Groq passage translate model %s failed: %s", model, exc)
-                continue
+        parsed = await _GROQ_MOD.async_post_groq_chat_json(
+            client,
+            api_key,
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            models=GROQ_PASSAGE_MODELS,
+            temperature=0.15,
+            timeout_sec=12.0,
+            min_tokens_headroom=900,
+        )
+        if isinstance(parsed, dict):
+            val = " ".join(str(parsed.get("translation_ar") or "").split()).strip()
+            if val and not is_poisoned_literal_translation(text_de, val):
+                return val
     return None
 
 
@@ -1474,10 +1456,23 @@ async def translate_reader_passage(text_de: str, context_de: str = "") -> Dict[s
         clean_text = clean_text[:MAX_PASSAGE_CHARS].rsplit(" ", 1)[0].strip() or clean_text[:MAX_PASSAGE_CHARS]
 
     clean_ctx = " ".join(_dehyphenate_german_text(context_de or "").split()).strip()[:800]
+
+    # Fast 0ms idiom check for short idiomatic selections
+    if len(clean_text.split()) <= 6:
+        idiom_hit = lookup_german_idiom(clean_text)
+        if idiom_hit and idiom_hit.get("arabic"):
+            extra = [x for x in (idiom_hit.get("extra_meanings_ar") or []) if x][:1]
+            tr = f"{idiom_hit['arabic']} / {extra[0]}" if extra else str(idiom_hit["arabic"])
+            return {
+                "translation_ar": tr,
+                "provider": "idiom_lexicon",
+                "cached": False,
+            }
+
     cache_material = f"{clean_text}::{clean_ctx.lower()}" if (clean_ctx and clean_ctx.lower() != clean_text.lower()) else clean_text
     passage_hash = hashlib.sha256(cache_material.encode("utf-8")).hexdigest()
     cached = await asyncio.to_thread(_get_cached_passage_translation, passage_hash)
-    if cached:
+    if cached and not is_poisoned_literal_translation(clean_text, cached["translation_ar"]):
         return {
             "translation_ar": cached["translation_ar"],
             "provider": cached["provider"],

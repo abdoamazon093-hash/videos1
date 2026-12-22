@@ -1,10 +1,12 @@
 import asyncio
 import hashlib
 import html
+import importlib.util
 import json
 import logging
 import os
 import re
+import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -20,6 +22,27 @@ from app.db import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _load_shared_app_module(filename: str, mod_name: str):
+    if mod_name in sys.modules:
+        return sys.modules[mod_name]
+    target = Path(__file__).resolve().parents[2] / "app" / filename
+    spec = importlib.util.spec_from_file_location(mod_name, str(target))
+    if spec and spec.loader:
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[mod_name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+    raise ImportError(f"Shared monorepo module not found: {target}")
+
+
+_IDIOMS_MOD = _load_shared_app_module("german_idioms.py", "_videos1_german_idioms")
+_GROQ_MOD = _load_shared_app_module("groq_client.py", "_videos1_groq_client")
+is_idiomatic_german_expression = _IDIOMS_MOD.is_idiomatic_german_expression
+is_poisoned_literal_translation = _IDIOMS_MOD.is_poisoned_literal_translation
+is_vor_sich_hin_expression = _IDIOMS_MOD.is_vor_sich_hin_expression
+lookup_german_idiom = _IDIOMS_MOD.lookup_german_idiom
 
 TTS_CACHE_DIR = BASE_DIR / "tts_cache"
 TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -244,6 +267,7 @@ GROQ_CONTEXT_MODELS = [
         os.getenv("GROQ_CONTEXT_TRANSLATE_MODEL", "").strip(),
         "qwen/qwen3.8-27b",
         "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
     ])
     if m
 ]
@@ -278,83 +302,89 @@ def _strip_json_response(raw_text: str) -> str:
     return txt.strip()
 
 
-async def _call_groq_context_meaning(word: str, context_sentence: str) -> Optional[Dict[str, str]]:
-    """Fast Groq-only contextual German->Arabic word lookup (4.5s timeout, ZERO Gemini)."""
+async def _call_groq_context_meaning(word: str, context_sentence: str = "") -> Optional[Dict[str, str]]:
+    """Fast Groq-only contextual & idiomatic German->Arabic lookup (ZERO Gemini)."""
     api_key = (getattr(app_config, "GROQ_API_KEY", "") or os.getenv("GROQ_API_KEY", "")).strip()
     if not api_key:
         return None
 
-    trimmed = _trim_context_around_word(word, context_sentence, max_len=300)
-    if not trimmed:
+    clean_word = _clean_text(word)
+    if not clean_word:
+        return None
+    trimmed = _trim_context_around_word(clean_word, context_sentence, max_len=300) if context_sentence else ""
+    word_count = len([w for w in clean_word.split(" ") if w])
+    if not trimmed and word_count < 2:
         return None
 
     system_prompt = (
-        "You are a precise German-Arabic lexicographer. "
+        "You are a precise DACH German-Arabic lexicographer. "
+        "Translate German words AND multi-word German idioms/Funktionsverbgefüge idiomatically (NEVER word-for-word literal). "
         "Respond ONLY with valid JSON. Never include extra commentary."
     )
-    user_prompt = (
-        f'Selected German word: "{word}"\n'
-        f'Surrounding German sentence: "{trimmed}"\n\n'
-        "Task: Determine the exact Arabic meaning of the selected word STRICTLY as used in this sentence.\n"
-        "Return ONLY this JSON object:\n"
-        "{\n"
-        '  "context_meaning_ar": "1-4 concise Arabic words strictly for this sentence context",\n'
-        '  "other_meanings_ar": "1-3 other common everyday Arabic meanings separated by \' • \', or empty string if there is only one main meaning",\n'
-        '  "lemma": "base German dictionary form (e.g. bloß, infinitive verb, or noun)"\n'
-        "}"
+    idiom_rules = (
+        "IDIOM & PHRASE RULES:\n"
+        "- Recognize German idioms, 'vor sich hin + Verb' (e.g. 'vor sich hinarbeiten' / 'vor sich hin arbeiten' = 'يعمل في صمت بمفرده' / 'يعمل بشكل منفرد ورتيب', NEVER 'العمل تجاه نفسك' or 'يعمل مقدمًا'!), reflexive idioms, and Funktionsverbgefüge ('in Kauf nehmen', 'auf der Hand liegen', 'zur Verfügung stehen').\n"
+        "- NEVER split 'vor sich hin' as 'vor|hinarbeiten' and NEVER drop 'vor sich hin'.\n"
     )
+    if trimmed:
+        user_prompt = (
+            f'Selected German expression: "{clean_word}"\n'
+            f'Surrounding German sentence: "{trimmed}"\n\n'
+            "Task: Determine the exact idiomatic Arabic meaning of the selected word/expression STRICTLY as used in this sentence.\n"
+            + idiom_rules
+            + "Return ONLY this JSON object:\n"
+            "{\n"
+            '  "context_meaning_ar": "1-5 concise idiomatic Arabic words for this sentence context",\n'
+            '  "other_meanings_ar": "1-3 other common everyday Arabic meanings separated by \' • \', or empty string if only one main meaning",\n'
+            '  "lemma": "base German dictionary citation form (keep idioms whole, e.g. vor sich hin arbeiten)"\n'
+            "}"
+        )
+    else:
+        user_prompt = (
+            f'German multi-word expression: "{clean_word}"\n\n'
+            "Task: Provide its true idiomatic Arabic meaning (NEVER word-by-word literal translation).\n"
+            + idiom_rules
+            + "Return ONLY this JSON object:\n"
+            "{\n"
+            '  "context_meaning_ar": "1-5 concise idiomatic Arabic words",\n'
+            '  "other_meanings_ar": "1-3 other genuine Arabic meanings separated by \' • \', or empty string",\n'
+            '  "lemma": "clean German dictionary form of the expression"\n'
+            "}"
+        )
 
     client = _get_http_client()
-    for model in GROQ_CONTEXT_MODELS:
-        try:
-            resp = await client.post(
-                GROQ_CHAT_URL,
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": model,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    "temperature": 0.1,
-                    "response_format": {"type": "json_object"},
-                },
-                timeout=httpx.Timeout(4.5, connect=2.0),
-            )
-            if resp.status_code != 200:
-                logger.debug("Groq context translate model %s returned HTTP %s", model, resp.status_code)
-                continue
-            body = resp.json()
-            raw_content = (
-                body.get("choices", [{}])[0]
-                .get("message", {})
-                .get("content", "")
-            )
-            parsed = json.loads(_strip_json_response(raw_content))
-            if not isinstance(parsed, dict):
-                continue
-            cm = _clean_text(str(parsed.get("context_meaning_ar") or ""))
-            if not cm:
-                continue
-            om = _clean_text(str(parsed.get("other_meanings_ar") or ""))
-            # Normalize bullet spacing
-            if om:
-                parts = [p.strip() for p in re.split(r"\s*[•|,/؛،]+\s*", om) if p.strip()]
-                parts = [p for p in parts if p != cm][:3]
-                om = " • ".join(parts)
-            lm = _clean_text(str(parsed.get("lemma") or ""))
-            return {
-                "context_meaning_ar": cm,
-                "other_meanings_ar": om,
-                "lemma": lm,
-            }
-        except Exception as exc:
-            logger.debug("Groq context translate model %s failed: %s", model, exc)
-            continue
-    return None
+    parsed = await _GROQ_MOD.async_post_groq_chat_json(
+        client,
+        api_key,
+        [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        models=GROQ_CONTEXT_MODELS,
+        temperature=0.1,
+        timeout_sec=5.5,
+        min_tokens_headroom=800,
+    )
+    if not isinstance(parsed, dict):
+        return None
+    cm = _clean_text(str(parsed.get("context_meaning_ar") or ""))
+    if not cm:
+        return None
+    om = _clean_text(str(parsed.get("other_meanings_ar") or ""))
+    if om:
+        parts = [p.strip() for p in re.split(r"\s*[•|,/؛،]+\s*", om) if p.strip()]
+        parts = [p for p in parts if p != cm][:3]
+        om = " • ".join(parts)
+    lm = _clean_text(str(parsed.get("lemma") or ""))
+    if is_vor_sich_hin_expression(clean_word) and (lm.lower().startswith("vor|") or "vor sich" not in lm.lower()):
+        lm = clean_word.rstrip(".,!?;:")
+    if is_poisoned_literal_translation(clean_word, cm, lm):
+        return None
+    return {
+        "context_meaning_ar": cm,
+        "other_meanings_ar": om,
+        "lemma": lm,
+    }
 
 
 async def quick_translate_de_to_ar(
@@ -392,14 +422,41 @@ async def quick_translate_de_to_ar(
             "elapsed_ms": 0,
         }
 
-    trimmed_ctx = _trim_context_around_word(clean, context_sentence, max_len=300)
-    word_count = len([w for w in clean.split(" ") if w])
-    if trimmed_ctx and sl == "de" and tl == "ar" and 1 <= word_count <= 5:
-        ctx_hit = await asyncio.to_thread(get_cached_context_translation, clean, trimmed_ctx)
-        if ctx_hit:
+    clean_lookup = clean.rstrip(".,!?;:…").strip() if (sl == "de" and len(clean.split()) <= 6) else clean
+    word_count = len([w for w in clean_lookup.split(" ") if w])
+
+    # Layer 0 (0ms): Curated German idioms / vor sich hin + Verb / Funktionsverbgefüge
+    if sl == "de" and tl == "ar" and 2 <= word_count <= 6:
+        idiom_hit = lookup_german_idiom(clean_lookup)
+        if idiom_hit and idiom_hit.get("arabic"):
+            cm = str(idiom_hit["arabic"])
+            om_joined = " • ".join(idiom_hit.get("extra_meanings_ar") or [])
+            lm = str(idiom_hit.get("display_form") or clean_lookup)
+            return {
+                "text": clean_lookup,
+                "source_lang": sl,
+                "target_lang": tl,
+                "translated_text": cm,
+                "arabic_meaning": cm,
+                "meaning_ar": cm,
+                "context_meaning_ar": cm,
+                "other_meanings_ar": om_joined,
+                "lemma": lm,
+                "is_contextual": True,
+                "cached": False,
+                "provider": "idiom_lexicon",
+                "source": "idiom_lexicon",
+                "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+            }
+
+    trimmed_ctx = _trim_context_around_word(clean_lookup, context_sentence, max_len=300)
+    use_ctx_key = trimmed_ctx if (trimmed_ctx and 1 <= word_count <= 5) else (clean_lookup if (sl == "de" and tl == "ar" and 2 <= word_count <= 6) else "")
+    if use_ctx_key and sl == "de" and tl == "ar":
+        ctx_hit = await asyncio.to_thread(get_cached_context_translation, clean_lookup, use_ctx_key)
+        if ctx_hit and not is_poisoned_literal_translation(clean_lookup, ctx_hit["context_meaning_ar"], ctx_hit.get("lemma", "")):
             cm = ctx_hit["context_meaning_ar"]
             return {
-                "text": clean,
+                "text": clean_lookup,
                 "source_lang": sl,
                 "target_lang": tl,
                 "translated_text": cm,
@@ -415,22 +472,22 @@ async def quick_translate_de_to_ar(
                 "elapsed_ms": int((time.perf_counter() - t0) * 1000),
             }
 
-        groq_res = await _call_groq_context_meaning(clean, trimmed_ctx)
+        groq_res = await _call_groq_context_meaning(clean_lookup, trimmed_ctx if (trimmed_ctx and trimmed_ctx.lower() != clean_lookup.lower()) else "")
         if groq_res and groq_res.get("context_meaning_ar"):
             cm = groq_res["context_meaning_ar"]
             om = groq_res.get("other_meanings_ar", "")
             lm = groq_res.get("lemma", "")
             await asyncio.to_thread(
                 save_cached_context_translation,
-                clean,
-                trimmed_ctx,
+                clean_lookup,
+                use_ctx_key,
                 cm,
                 om,
                 lm,
                 "groq",
             )
             return {
-                "text": clean,
+                "text": clean_lookup,
                 "source_lang": sl,
                 "target_lang": tl,
                 "translated_text": cm,
@@ -446,9 +503,9 @@ async def quick_translate_de_to_ar(
                 "elapsed_ms": int((time.perf_counter() - t0) * 1000),
             }
 
-    # Layer 1: SQLite permanent cache (non-contextual fallback)
-    cached_val = await asyncio.to_thread(get_cached_translation, clean, sl, tl)
-    if cached_val and not _is_suspicious_short_translation(clean, cached_val):
+    # Layer 1: SQLite permanent cache (non-contextual fallback, guarded against poisoned literal idioms)
+    cached_val = await asyncio.to_thread(get_cached_translation, clean_lookup, sl, tl)
+    if cached_val and not _is_suspicious_short_translation(clean_lookup, cached_val) and not is_poisoned_literal_translation(clean_lookup, cached_val):
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
         return {
             "text": clean,
@@ -533,7 +590,8 @@ async def quick_translate_de_to_ar(
             logger.debug(f"MyMemory translate failed for {clean[:40]!r}: {e}")
 
     if translated:
-        await asyncio.to_thread(save_cached_translation, clean, translated, sl, tl)
+        if not is_poisoned_literal_translation(clean_lookup, translated):
+            await asyncio.to_thread(save_cached_translation, clean_lookup, translated, sl, tl)
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
         return {
             "text": clean,

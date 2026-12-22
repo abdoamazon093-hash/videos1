@@ -89,6 +89,8 @@ from app.clip_lemma_service import (
     ClipEnrichError,
     call_groq_lemma_normalize,
     enrich_clip_rich_with_groq,
+    enrich_clips_batch_with_groq,
+    is_poisoned_literal_translation,
     looks_inflected_german,
     normalize_german_lemma_local,
     resolve_groq_api_key,
@@ -110,6 +112,7 @@ _clip_enrich_loop: Optional[asyncio.AbstractEventLoop] = None
 _clip_enrich_worker_task: Optional[asyncio.Task[None]] = None
 queued_clip_ids: set[int] = set()
 enriching_clip_ids: set[int] = set()
+_manual_batch_active_count: int = 0
 
 
 def is_auto_enrich_enabled() -> bool:
@@ -121,6 +124,8 @@ def is_auto_enrich_enabled() -> bool:
 
 def _clip_has_complete_rich_card(clip: Optional[Dict[str, Any]]) -> bool:
     if not clip:
+        return False
+    if is_poisoned_literal_translation(str(clip.get("text") or ""), str(clip.get("arabic_meaning") or "")):
         return False
     rc = clip.get("rich_card") if isinstance(clip.get("rich_card"), dict) else None
     has_extra = bool(rc and isinstance(rc.get("extra_examples"), list) and len(rc["extra_examples"]) > 0)
@@ -160,6 +165,11 @@ async def _clip_auto_enrich_worker() -> None:
                     continue
                 if AUTO_ENRICH_PACING_SEC > 0:
                     await asyncio.sleep(AUTO_ENRICH_PACING_SEC)
+                # Yield politely whenever user triggers manual batch audit/enrich so quotas don't collide
+                if _manual_batch_active_count > 0:
+                    while _manual_batch_active_count > 0:
+                        await asyncio.sleep(0.5)
+                    await asyncio.sleep(0.25)
                 clip = await asyncio.to_thread(get_clip_by_id, clip_id)
                 if not clip or _clip_has_complete_rich_card(clip):
                     continue
@@ -168,13 +178,21 @@ async def _clip_auto_enrich_worker() -> None:
                 try:
                     await _run_enrich_rich_for_clip(clip_id, force=False)
                 except ClipEnrichError as ce:
-                    if (ce.status_code == 429 or ce.status_code >= 500) and retries_done.get(clip_id, 0) < 1:
+                    limit_type = str(getattr(ce, "limit_type", "") or "")
+                    max_retries = 1 if limit_type == "daily" else 3
+                    if (ce.status_code == 429 or ce.status_code >= 500) and retries_done.get(clip_id, 0) < max_retries:
                         retries_done[clip_id] = retries_done.get(clip_id, 0) + 1
                         enriching_clip_ids.discard(clip_id)
-                        logger.warning("Auto-enrich clip id=%s hit HTTP %s; backing off cleanly.", clip_id, ce.status_code)
-                        if AUTO_ENRICH_BACKOFF_SEC > 0:
-                            await asyncio.sleep(AUTO_ENRICH_BACKOFF_SEC)
-                        if is_auto_enrich_enabled() and clip_id not in queued_clip_ids:
+                        logger.warning("Auto-enrich clip id=%s hit HTTP %s (%s); backing off cleanly.", clip_id, ce.status_code, limit_type or "retry")
+                        if limit_type == "daily":
+                            wait_sec = 0.0
+                        elif AUTO_ENRICH_BACKOFF_SEC <= 0.25:
+                            wait_sec = AUTO_ENRICH_BACKOFF_SEC
+                        else:
+                            wait_sec = min(90.0, max(AUTO_ENRICH_BACKOFF_SEC, float(getattr(ce, "retry_after_sec", 0.0) or 0.0)))
+                        if wait_sec > 0:
+                            await asyncio.sleep(wait_sec)
+                        if limit_type != "daily" and is_auto_enrich_enabled() and clip_id not in queued_clip_ids:
                             queued_clip_ids.add(clip_id)
                             q.put_nowait(clip_id)
                             requeued = True
@@ -342,6 +360,11 @@ class ClipCreateRequest(BaseModel):
 
 
 class ClipEnrichRichRequest(BaseModel):
+    force: bool = False
+
+
+class ClipBatchEnrichRequest(BaseModel):
+    clip_ids: List[int] = Field(..., min_length=1, max_length=25)
     force: bool = False
 
 
@@ -1023,7 +1046,11 @@ async def create_clip_endpoint(payload: ClipCreateRequest, background_tasks: Bac
     if not arabic_meaning:
         if " " not in clean_text:
             cached = get_cached_word(clean_text) or (get_cached_word(raw_input) if raw_input != clean_text else None)
-            if cached and cached.get("arabic_meaning"):
+            if (
+                cached
+                and cached.get("arabic_meaning")
+                and not is_poisoned_literal_translation(clean_text, str(cached.get("arabic_meaning") or ""))
+            ):
                 arabic_meaning = cached["arabic_meaning"]
                 if not examples and cached.get("examples"):
                     examples = cached["examples"]
@@ -1309,59 +1336,52 @@ async def normalize_check_clips_endpoint(payload: Optional[ClipNormalizeCheckReq
     }
 
 
-async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dict[str, Any]:
-    """Normalizes clip headword to base lemma and generates full Groq rich card + synonyms (ZERO Gemini)."""
-    clip = get_clip_by_id(clip_id)
-    if not clip:
-        raise HTTPException(status_code=404, detail="Clip not found")
+def _build_ready_clip_response(clip: Dict[str, Any]) -> Dict[str, Any]:
+    prev_word = str(clip.get("text") or "").strip()
+    prev_ar = str(clip.get("arabic_meaning") or "").strip()
+    return {
+        **clip,
+        "enrich_status": "ready",
+        "cached": True,
+        "audit_diff": {
+            "changed": False,
+            "old_word": prev_word,
+            "new_word": prev_word,
+            "old_arabic": prev_ar,
+            "new_arabic": prev_ar,
+        },
+    }
 
+
+def _is_clip_ready_for_skip(clip: Dict[str, Any], *, force: bool = False) -> bool:
+    if force:
+        return False
+    prev_word = str(clip.get("text") or "").strip()
+    prev_ar = str(clip.get("arabic_meaning") or "").strip()
+    if is_poisoned_literal_translation(prev_word, prev_ar):
+        return False
     rc = clip.get("rich_card") if isinstance(clip.get("rich_card"), dict) else None
     has_rich_extras = bool(rc and isinstance(rc.get("extra_examples"), list) and len(rc["extra_examples"]) > 0)
     has_multi_audit = bool(rc and rc.get("multi_meaning_audited") is True)
-    previous_word = str(clip.get("text") or "").strip()
-    previous_arabic = str(clip.get("arabic_meaning") or "").strip()
-    already_complete = (
-        not force
-        and has_multi_audit
-        and bool(clip.get("has_synonyms"))
-        and not bool(clip.get("looks_inflected"))
-        and bool(isinstance(clip.get("usage_meta"), dict) and clip["usage_meta"].get("quick_example"))
+    return bool(
+        has_multi_audit
+        and clip.get("has_synonyms")
+        and not clip.get("looks_inflected")
+        and isinstance(clip.get("usage_meta"), dict)
+        and clip["usage_meta"].get("quick_example")
         and clip.get("synonym_meta") is not None
         and has_rich_extras
     )
-    if already_complete:
-        return {
-            **clip,
-            "enrich_status": "ready",
-            "cached": True,
-            "audit_diff": {
-                "changed": False,
-                "old_word": previous_word,
-                "new_word": previous_word,
-                "old_arabic": previous_arabic,
-                "new_arabic": previous_arabic,
-            },
-        }
 
-    try:
-        enriched = await asyncio.to_thread(
-            enrich_clip_rich_with_groq,
-            clip["text"],
-            current_arabic=clip.get("arabic_meaning", ""),
-            surface_form=clip.get("surface_form", ""),
-            context_sentence=clip.get("context_sentence", ""),
-            case_tag=clip.get("case_tag", ""),
-            pronominal_note=clip.get("pronominal_note", ""),
-        )
-    except ClipEnrichError as ce:
-        raise HTTPException(status_code=ce.status_code, detail=str(ce))
-    except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Enrich clip error: {exc}")
 
+def _apply_enriched_payload_to_clip(clip: Dict[str, Any], enriched: Dict[str, Any]) -> Dict[str, Any]:
+    clip_id = int(clip["id"])
+    previous_word = str(clip.get("text") or "").strip()
+    previous_arabic = str(clip.get("arabic_meaning") or "").strip()
     updated = rename_or_merge_clip(
         clip_id,
         enriched["base_word"],
-        arabic_meaning=enriched["base_arabic"] or clip.get("arabic_meaning", ""),
+        arabic_meaning=enriched["base_arabic"] or previous_arabic,
         surface_form=enriched["surface_form"],
         case_tag=enriched.get("case_tag") or clip.get("case_tag", ""),
         pronominal_note=enriched.get("pronominal_note") or clip.get("pronominal_note", ""),
@@ -1388,14 +1408,184 @@ async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dic
     return {**updated, "enrich_status": "ready", "cached": False, "audit_diff": audit_diff}
 
 
+def _raise_clip_http_error(ce: ClipEnrichError) -> None:
+    headers: Dict[str, str] = {}
+    if ce.status_code == 429 and getattr(ce, "retry_after_sec", 0.0) > 0:
+        headers["Retry-After"] = str(int(max(1.0, float(ce.retry_after_sec) + 0.999)))
+    if getattr(ce, "limit_type", ""):
+        headers["X-RateLimit-Type"] = str(ce.limit_type)
+    raise HTTPException(status_code=ce.status_code, detail=str(ce), headers=headers or None)
+
+
+async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dict[str, Any]:
+    """Normalizes clip headword to base lemma and generates full Groq rich card + synonyms (ZERO Gemini)."""
+    clip = get_clip_by_id(clip_id)
+    if not clip:
+        raise HTTPException(status_code=404, detail="Clip not found")
+
+    if _is_clip_ready_for_skip(clip, force=force):
+        return _build_ready_clip_response(clip)
+
+    try:
+        enriched = await asyncio.to_thread(
+            enrich_clip_rich_with_groq,
+            clip["text"],
+            current_arabic=clip.get("arabic_meaning", ""),
+            surface_form=clip.get("surface_form", ""),
+            context_sentence=clip.get("context_sentence", ""),
+            case_tag=clip.get("case_tag", ""),
+            pronominal_note=clip.get("pronominal_note", ""),
+        )
+    except ClipEnrichError as ce:
+        _raise_clip_http_error(ce)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Enrich clip error: {exc}")
+
+    return _apply_enriched_payload_to_clip(clip, enriched)
+
+
+@app.post("/api/clips/enrich-rich-batch", tags=["Clips"])
+async def enrich_clips_rich_batch_endpoint(payload: ClipBatchEnrichRequest):
+    """Enriches up to 5 clips per Groq JSON call with rate-limit preservation and partial progress."""
+    global _manual_batch_active_count
+    _manual_batch_active_count += 1
+    try:
+        ordered_ids: List[int] = []
+        seen = set()
+        for raw_id in payload.clip_ids or []:
+            try:
+                cid = int(raw_id)
+            except Exception:
+                continue
+            if cid > 0 and cid not in seen:
+                seen.add(cid)
+                ordered_ids.append(cid)
+        if not ordered_ids:
+            return {"items": [], "processed_count": 0, "remaining_ids": [], "rate_limited": False, "retry_after_sec": 0.0, "limit_type": ""}
+
+        max_per_call = 5
+        chunk_ids = ordered_ids[:max_per_call]
+        overflow_ids = ordered_ids[max_per_call:]
+
+        items_out: List[Dict[str, Any]] = []
+        pending_clips: List[Dict[str, Any]] = []
+        clip_by_id: Dict[int, Dict[str, Any]] = {}
+
+        for cid in chunk_ids:
+            clip = await asyncio.to_thread(get_clip_by_id, cid)
+            if not clip:
+                continue
+            if _is_clip_ready_for_skip(clip, force=bool(payload.force)):
+                items_out.append(_build_ready_clip_response(clip))
+            else:
+                clip_by_id[cid] = clip
+                pending_clips.append(clip)
+
+        remaining_ids: List[int] = []
+        rate_limited = False
+        retry_after_sec = 0.0
+        limit_type = ""
+        rate_detail = ""
+
+        if pending_clips:
+            if len(pending_clips) == 1:
+                only_clip = pending_clips[0]
+                try:
+                    enriched = await asyncio.to_thread(
+                        enrich_clip_rich_with_groq,
+                        only_clip["text"],
+                        current_arabic=only_clip.get("arabic_meaning", ""),
+                        surface_form=only_clip.get("surface_form", ""),
+                        context_sentence=only_clip.get("context_sentence", ""),
+                        case_tag=only_clip.get("case_tag", ""),
+                        pronominal_note=only_clip.get("pronominal_note", ""),
+                    )
+                    items_out.append(_apply_enriched_payload_to_clip(only_clip, enriched))
+                except ClipEnrichError as ce:
+                    if not items_out:
+                        _raise_clip_http_error(ce)
+                    rate_limited = (ce.status_code == 429)
+                    retry_after_sec = float(getattr(ce, "retry_after_sec", 0.0) or 0.0)
+                    limit_type = str(getattr(ce, "limit_type", "") or "")
+                    rate_detail = str(ce)
+                    remaining_ids.append(int(only_clip["id"]))
+            else:
+                batch_res: Optional[Dict[str, Any]] = None
+                try:
+                    batch_res = await asyncio.to_thread(enrich_clips_batch_with_groq, pending_clips)
+                except ClipEnrichError as ce:
+                    if ce.status_code == 429:
+                        if not items_out:
+                            _raise_clip_http_error(ce)
+                        rate_limited = True
+                        retry_after_sec = float(getattr(ce, "retry_after_sec", 0.0) or 0.0)
+                        limit_type = str(getattr(ce, "limit_type", "") or "")
+                        rate_detail = str(ce)
+                        remaining_ids.extend(int(c["id"]) for c in pending_clips)
+                    else:
+                        batch_res = {"results": {}, "errors": {int(c["id"]): str(ce) for c in pending_clips}}
+
+                if batch_res is not None:
+                    res_map = batch_res.get("results") or {}
+                    missing_clips: List[Dict[str, Any]] = []
+                    for c in pending_clips:
+                        cid = int(c["id"])
+                        enriched = res_map.get(cid)
+                        if enriched:
+                            items_out.append(_apply_enriched_payload_to_clip(c, enriched))
+                        else:
+                            missing_clips.append(c)
+
+                    # Clean per-item recovery for any item dropped/rejected in batch JSON
+                    for idx_m, mc in enumerate(missing_clips):
+                        try:
+                            enriched_m = await asyncio.to_thread(
+                                enrich_clip_rich_with_groq,
+                                mc["text"],
+                                current_arabic=mc.get("arabic_meaning", ""),
+                                surface_form=mc.get("surface_form", ""),
+                                context_sentence=mc.get("context_sentence", ""),
+                                case_tag=mc.get("case_tag", ""),
+                                pronominal_note=mc.get("pronominal_note", ""),
+                            )
+                            items_out.append(_apply_enriched_payload_to_clip(mc, enriched_m))
+                        except ClipEnrichError as ce_m:
+                            if ce_m.status_code == 429:
+                                rate_limited = True
+                                retry_after_sec = float(getattr(ce_m, "retry_after_sec", 0.0) or 0.0)
+                                limit_type = str(getattr(ce_m, "limit_type", "") or "")
+                                rate_detail = str(ce_m)
+                                remaining_ids.extend(int(x["id"]) for x in missing_clips[idx_m:])
+                                break
+                            remaining_ids.append(int(mc["id"]))
+
+        remaining_ids.extend(overflow_ids)
+        return {
+            "items": items_out,
+            "processed_count": len(items_out),
+            "remaining_ids": remaining_ids,
+            "rate_limited": rate_limited,
+            "retry_after_sec": retry_after_sec,
+            "limit_type": limit_type,
+            "detail": rate_detail,
+        }
+    finally:
+        _manual_batch_active_count = max(0, _manual_batch_active_count - 1)
+
+
 @app.post("/api/clips/{clip_id}/enrich-rich", tags=["Clips"])
 async def enrich_clip_rich_endpoint(
     clip_id: int = Path(..., ge=1),
     payload: Optional[ClipEnrichRichRequest] = Body(default=None),
 ):
     """Normalizes a clip to its German base lemma and enriches synonyms + examples via Groq (ZERO Gemini)."""
-    force = bool(payload.force) if payload else False
-    return await _run_enrich_rich_for_clip(clip_id, force=force)
+    global _manual_batch_active_count
+    _manual_batch_active_count += 1
+    try:
+        force = bool(payload.force) if payload else False
+        return await _run_enrich_rich_for_clip(clip_id, force=force)
+    finally:
+        _manual_batch_active_count = max(0, _manual_batch_active_count - 1)
 
 
 @app.post("/api/clips/{clip_id}/explain", tags=["Clips"])
