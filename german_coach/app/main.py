@@ -1317,8 +1317,12 @@ async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dic
 
     rc = clip.get("rich_card") if isinstance(clip.get("rich_card"), dict) else None
     has_rich_extras = bool(rc and isinstance(rc.get("extra_examples"), list) and len(rc["extra_examples"]) > 0)
+    has_multi_audit = bool(rc and rc.get("multi_meaning_audited") is True)
+    previous_word = str(clip.get("text") or "").strip()
+    previous_arabic = str(clip.get("arabic_meaning") or "").strip()
     already_complete = (
         not force
+        and has_multi_audit
         and bool(clip.get("has_synonyms"))
         and not bool(clip.get("looks_inflected"))
         and bool(isinstance(clip.get("usage_meta"), dict) and clip["usage_meta"].get("quick_example"))
@@ -1326,7 +1330,18 @@ async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dic
         and has_rich_extras
     )
     if already_complete:
-        return {**clip, "enrich_status": "ready", "cached": True}
+        return {
+            **clip,
+            "enrich_status": "ready",
+            "cached": True,
+            "audit_diff": {
+                "changed": False,
+                "old_word": previous_word,
+                "new_word": previous_word,
+                "old_arabic": previous_arabic,
+                "new_arabic": previous_arabic,
+            },
+        }
 
     try:
         enriched = await asyncio.to_thread(
@@ -1361,7 +1376,16 @@ async def _run_enrich_rich_for_clip(clip_id: int, *, force: bool = False) -> Dic
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Clip not found")
-    return {**updated, "enrich_status": "ready", "cached": False}
+    new_word = str(updated.get("text") or "").strip()
+    new_arabic = str(updated.get("arabic_meaning") or "").strip()
+    audit_diff = {
+        "changed": (previous_word != new_word) or (previous_arabic != new_arabic),
+        "old_word": previous_word,
+        "new_word": new_word,
+        "old_arabic": previous_arabic,
+        "new_arabic": new_arabic,
+    }
+    return {**updated, "enrich_status": "ready", "cached": False, "audit_diff": audit_diff}
 
 
 @app.post("/api/clips/{clip_id}/enrich-rich", tags=["Clips"])

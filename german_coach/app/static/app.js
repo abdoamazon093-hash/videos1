@@ -3798,6 +3798,7 @@
             <button type="button" class="btn-icon-sm btn-del-clip" title="حذف" style="color:#DC2626;">🗑️</button>
           </div>
         </div>
+        ${(Array.isArray(clip.extra_meanings_ar) && clip.extra_meanings_ar.length > 0) ? `<div style="font-size:11.5px; color:#0F766E; font-weight:700; margin:2px 0 4px;" dir="rtl">معانٍ أخرى: ${clip.extra_meanings_ar.map(m => escapeHtml(m)).join(' • ')}</div>` : ''}
         ${(clip.text && clip.text.trim().split(/\s+/).length <= 4 && clip.usage_meta && clip.usage_meta.quick_example) ? `<div data-clip-starter-slot="${clip.id}">${renderStarterExampleHTML(clip)}</div>` : ''}
         ${renderUsageMetaHTML(clip.usage_meta)}
         ${renderPrepositionMetaHTML(clip.preposition_meta, { clipId: clip.id, deepExplain: clip.deep_explain, contextText: `${clip.text}${clip.arabic_meaning ? ' — ' + clip.arabic_meaning : ''}` })}

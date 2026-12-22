@@ -17,6 +17,8 @@ from dotenv import dotenv_values
 from app import config as app_config
 from app.gemini_service import (
     VALID_POS,
+    _ENGLISH_LEAK_RE,
+    _localize_arabic_terms,
     has_arabic_chars,
     has_foreign_script,
     infer_headword_pos,
@@ -1267,6 +1269,69 @@ def _build_safe_usage_meta(
     return normalize_usage_meta(fallback_dict, base_word)
 
 
+def _normalize_extra_meanings_ar(raw_extra: Any, base_arabic: str) -> List[str]:
+    """Sanitizes 1-3 distinct extra Arabic meanings without duplicating base_arabic."""
+    if isinstance(raw_extra, str):
+        candidates = [p.strip() for p in re.split(r"[•،؛\n]+", raw_extra) if p.strip()]
+    elif isinstance(raw_extra, list):
+        candidates = [str(x or "").strip() for x in raw_extra]
+    else:
+        return []
+
+    base_clean = " ".join(str(base_arabic or "").split()).strip()
+    seen_norm = set()
+    if base_clean:
+        seen_norm.add(base_clean.lower())
+        for seg in re.split(r"\s*/\s*", base_clean):
+            seg_c = seg.strip().lower()
+            if seg_c:
+                seen_norm.add(seg_c)
+
+    out: List[str] = []
+    for raw_item in candidates:
+        cleaned = _localize_arabic_terms(" ".join(raw_item.split()).strip())
+        if not cleaned or cleaned.lower() in {"null", "none", "n/a", "-"}:
+            continue
+        if not has_arabic_chars(cleaned) or has_foreign_script(cleaned) or _ENGLISH_LEAK_RE.search(cleaned):
+            continue
+        words = cleaned.split()
+        if len(words) > 8:
+            cleaned = " ".join(words[:8])
+        low = cleaned.lower()
+        if low in seen_norm:
+            continue
+        seen_norm.add(low)
+        out.append(cleaned)
+        if len(out) >= 3:
+            break
+    return out
+
+
+def _normalize_synonym_multi_arabic(raw_val: Any, fallback_ar: str) -> str:
+    """Preserves up to 3 common Arabic meanings separated by ' / ' for a synonym."""
+    s = _localize_arabic_terms(" ".join(str(raw_val or "").split()).strip())
+    if not s or not has_arabic_chars(s) or has_foreign_script(s) or _ENGLISH_LEAK_RE.search(s):
+        return fallback_ar
+    parts = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\s*/\s*", s)]
+    uniq: List[str] = []
+    seen = set()
+    for p in parts:
+        if not p or not has_arabic_chars(p) or has_foreign_script(p):
+            continue
+        low = p.lower()
+        if low in seen:
+            continue
+        seen.add(low)
+        uniq.append(p)
+        if len(uniq) >= 3:
+            break
+    joined = " / ".join(uniq) if uniq else s
+    words = joined.split()
+    if len(words) > 16:
+        joined = " ".join(words[:16])
+    return joined or fallback_ar
+
+
 def enrich_clip_rich_with_groq(
     clip_text: str,
     *,
@@ -1278,8 +1343,10 @@ def enrich_clip_rich_with_groq(
 ) -> Dict[str, Any]:
     """
     Normalizes a clip to its German dictionary base form and generates full rich-card data
-    (base_word, base_arabic, grammar_note, natural example_de/ar, 2-3 synonyms with % + fit + register,
-    usage_meta v7, preposition_meta v3, and 5 graded A1-C1 extra_examples) strictly via Groq llama-3.3-70b-versatile.
+    (base_word, base_arabic, extra_meanings_ar, grammar_note, natural example_de/ar,
+    2-3 multi-meaning synonyms with % + fit + register, usage_meta v7, preposition_meta v3,
+    and 5 graded A1-C1 extra_examples) strictly via Groq llama-3.3-70b-versatile.
+    Anti-poisoning: NEVER sends current_arabic to Groq as ground truth.
     """
     clean_input, inferred_case = strip_case_suffix_and_infer_case(clip_text, explicit_case=case_tag)
     if not clean_input:
@@ -1289,15 +1356,18 @@ def enrich_clip_rich_with_groq(
     clean_pnote = " ".join(str(pronominal_note or "").split()).strip()
     is_prep_verb = is_prepositional_verb_phrase(clean_input)
 
-    # Pre-check local deterministic lemma to guide Groq cleanly
-    local_info = normalize_german_lemma_local(clean_input, arabic_meaning=current_arabic)
+    # Pre-check local deterministic lemma WITHOUT passing current_arabic (anti-poisoning)
+    local_info = normalize_german_lemma_local(clean_input)
     hint_base = clean_input if is_prep_verb else (local_info["base_word"] or clean_input)
 
     system_prompt = (
         "Du bist ein hochpräziser DACH-Deutsch-Muttersprachler und arabisch-deutscher Lexikograf.\n"
-        "Deine Aufgabe: Normalisiere den gespeicherten deutschen Clip auf seine saubere deutsche Grundform (Lemma), "
-        "korrigiere ggf. die arabische Bedeutung für diese Grundform, liefere ein 100% grammatikalisch korrektes Beispiel, "
-        "2 bis 3 echte deutsche Synonyme (NIEMALS leere Synonyme!), Grammatiknotiz und 5 gestufte Beispiele (A1-C1).\n"
+        "Deine Aufgabe: Analysiere das deutsche Wort/den Ausdruck unabhängig und streng lexikografisch, "
+        "normalisiere es auf seine exakte deutsche Grundform (Lemma), liefere die präzise arabische Hauptbedeutung "
+        "PLUS genuine weitere arabische Bedeutungen (extra_meanings_ar), ein 100% natürliches Beispiel samt exakter "
+        "arabischer Übersetzung, 2 bis 3 echte deutsche Synonyme jeweils mit mehrfachen arabischen Bedeutungen (' / '), "
+        "Grammatiknotiz, Häufigkeits-Metadaten und 5 gestufte Beispiele (A1-C1).\n"
+        "WICHTIG (Anti-Verfälschung): Rate niemals ungenau (z.B. 'verdanken' bedeutet 'يدين بالفضل لـ', NIEMALS 'يعتمد على'!).\n"
         "Antworte AUSSCHLIESSLICH mit validem JSON."
     )
 
@@ -1312,8 +1382,7 @@ def enrich_clip_rich_with_groq(
     )
 
     user_prompt = (
-        f'Gespeicherter Clip: "{clean_input}"\n'
-        f'Aktuelle arabische Bedeutung: "{current_arabic}"\n'
+        f'Gespeicherter deutscher Clip: "{clean_input}"\n'
         f'Lokaler Grundform-Hinweis: "{hint_base}"\n'
         f'Ursprüngliche Textform (falls vorhanden): "{surface_form}"\n'
         f'Kontextsatz aus dem Buch/Gespräch (falls vorhanden): "{clean_ctx}"\n'
@@ -1325,16 +1394,26 @@ def enrich_clip_rich_with_groq(
         "   - Adjektive/Adverbien -> Unflektierte Grundform im Positiv (z.B. zarter -> zart, schnellen -> schnell, höher -> hoch).\n"
         "   - Nomen -> Singular mit bestimmtem Artikel der/die/das (z.B. Blätter -> das Blatt, Wolken -> die Wolke), "
         "AUSSER echte Pluralwörter wie die Eltern, die Ferien, die Leute, die Kosten.\n"
+        "   - Tippfehler / abgeschnittene Formen sauber korrigieren (z.B. gefürchte -> gefürchtet / fürchten).\n"
         "   - Mehrwort-Redewendungen / ganze Sätze -> sauber in Grundform bzw. unverändert lassen (z.B. aus Versehen, in Verbindung bringen).\n"
-        "2) base_arabic: Präzise arabische Übersetzung passend zu base_word (und dem Kontextsatz, falls vorhanden; z.B. für zart -> 'رقيق / طري' statt 'أرقّ').\n"
+        "2) base_arabic & extra_meanings_ar (MEHRFACH-BEDEUTUNGEN):\n"
+        "   - base_arabic: Präzise, knappe arabische Hauptbedeutung (1–4 Wörter) streng aus korrekter deutsch-arabischer Lexikografie "
+        "(z.B. verdanken -> 'يدين بالفضل لـ' NIEMALS 'يعتمد على'!; dennoch -> 'مع ذلك'; zart -> 'رقيق / طري').\n"
+        "   - extra_meanings_ar: Array mit 1 bis 3 wirklich geläufigen weiteren arabischen Bedeutungen/Entsprechungen für B2-Deutsch "
+        "(z.B. dennoch -> [\"بالرغم من ذلك\", \"ومع هذا\"]; verdanken -> [\"يرجع الفضل إلى\", \"يعود الفضل لـ\"]; "
+        "bedenken -> [\"يفكّر جيداً في\", \"يضع في الحسبان\"]). "
+        "Lasse extra_meanings_ar NUR bei konkreten Einzelbedeutungs-Nomen (wie 'das Tal', 'die Wolke') leer []. "
+        "NIEMALS base_arabic wiederholen und KEIN Füllmaterial!\n"
         "3) grammar_note: Kurze hilfreiche Grammatiknotiz auf Deutsch/Arabisch "
-        "(z.B. '+ Dativ • السؤال: Woran? / الإشارة: daran • Perfekt: hat gelitten', 'Perfekt: hat gekuschelt', 'Plural: die Blätter').\n"
+        "(z.B. '+ Dativ • السؤال: Woran? / الإشارة: daran • Perfekt: hat gelitten', 'Perfekt: hat verdankt', 'Plural: die Blätter').\n"
         "4) example_de & example_ar: Ein 100% grammatikalisch natürlicher deutscher Satz (6-14 Wörter) mit base_word "
-        "(NIEMALS gebrochene Formen wie 'besonders zarter und saftig'!). Trennbare Verben im Satz korrekt konjugieren & trennen.\n"
+        "(NIEMALS gebrochene Formen wie 'besonders zarter und saftig'!). Trennbare Verben korrekt konjugieren & trennen. "
+        "WICHTIG: example_ar MUSS die EXAKTE, wahre arabische Bedeutung von base_word wiedergeben (z.B. bei verdanken 'ندين بالفضل لـ...', NIEMALS eine falsche Bedeutung!).\n"
         "5) synonyms: IMMER 2 bis 3 echte deutsche Synonyme in Grundform (oder passende Paraphrasen bei Sätzen) — NIEMALS []!\n"
         "   Jedes Synonym-Objekt hat:\n"
         "   - word: Synonym in Grundform\n"
-        "   - arabic: 1-4 arabische Wörter\n"
+        "   - arabic: Bis zu 2–3 präzise, gebräuchliche arabische Bedeutungen getrennt durch ' / ' wenn mehrere Bedeutungen üblich sind "
+        "(z.B. trotzdem -> 'بالرغم من ذلك / مع ذلك', jedoch -> 'لكن / غير أن / ومع ذلك', schulden -> 'يدين بـ / مستحق لـ') — NICHT nur ein einzelnes Wort, wenn mehrere Entsprechungen geläufig sind!\n"
         "   - nuance_ar: 3-8 arabische Wörter (Unterschied / wann benutzt)\n"
         "   - similarity_pct: Ganzzahl 60..95\n"
         "   - fit: 'fits_here' (wenn 1:1 in example_de austauschbar) oder 'other_context'\n"
@@ -1342,19 +1421,24 @@ def enrich_clip_rich_with_groq(
         "   - swapped_example & swapped_example_ar: EXAKT derselbe Satz wie example_de nur Zielwort getauscht (bei fits_here), sonst null\n"
         "   - own_example & own_example_ar: natürlicher Satz mit diesem Synonym (PFLICHT bei other_context, empfehlenswert immer)\n"
         "6) extra_examples: Genau 5 Sätze für A1, A2, B1, B2, C1 mit {level, de, ar}.\n"
-        "7) usage_meta: {frequency: 'daily'|'medium'|'rare', context: 'street'|'work'|'news_politics'|'literary'|'technical', "
+        "7) frequency_label ('🟢 يومي'|'🔵 متداول'|'🟣 نادر'), frequency_pct (10..98), register ('شارع'|'عمل'|'شارع وعمل'), "
+        "und usage_meta: {frequency: 'daily'|'medium'|'rare', context: 'street'|'work'|'news_politics'|'literary'|'technical', "
         "headword_usage_pct: 10..98, spoken_note: '4-8 arabische Wörter', street_mode: 'original_is_natural'|'both_fine'|'street_preferred', ...}.\n"
         "8) preposition_meta: {has_preposition: bool, is_reflexive: bool, usage_mode: 'direct_only'|'direct_plus_common_prep'|'required_prep', items: [], pattern_tip_ar: null}.\n\n"
         "Antworte mit genau diesem JSON-Schema:\n"
         "{\n"
         '  "base_word": "...",\n'
         '  "base_arabic": "...",\n'
+        '  "extra_meanings_ar": ["...", "..."],\n'
         '  "pos": "noun|verb|adjective|phrase",\n'
         '  "grammar_note": "...",\n'
+        '  "frequency_label": "🟢 يومي",\n'
+        '  "frequency_pct": 85,\n'
+        '  "register": "شارع وعمل",\n'
         '  "example_de": "...",\n'
         '  "example_ar": "...",\n'
         '  "synonyms": [\n'
-        '    {"word": "...", "arabic": "...", "nuance_ar": "...", "similarity_pct": 85, "fit": "fits_here", "register": "شارع وعمل", "swapped_example": "...", "swapped_example_ar": "...", "own_example": "...", "own_example_ar": "..."}\n'
+        '    {"word": "...", "arabic": "المعنى الأول / المعنى الثاني", "nuance_ar": "...", "similarity_pct": 85, "fit": "fits_here", "register": "شارع وعمل", "swapped_example": "...", "swapped_example_ar": "...", "own_example": "...", "own_example_ar": "..."}\n'
         "  ],\n"
         '  "usage_meta": {"frequency": "daily", "context": "street", "headword_usage_pct": 85, "spoken_note": "...", "street_mode": "original_is_natural"},\n'
         '  "preposition_meta": {"has_preposition": false, "is_reflexive": false, "usage_mode": "direct_only", "items": [], "pattern_tip_ar": null},\n'
@@ -1373,7 +1457,7 @@ def enrich_clip_rich_with_groq(
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
-        temperature=0.2,
+        temperature=0.15,
         timeout_sec=22.0,
     )
 
@@ -1399,7 +1483,12 @@ def enrich_clip_rich_with_groq(
             base_word = clean_input
             base_word, effective_case_tag = strip_case_suffix_and_infer_case(base_word, explicit_case=effective_case_tag)
 
-    base_arabic = " ".join(str(parsed.get("base_arabic") or current_arabic or "").split()).strip()
+    parsed_base_ar = _localize_arabic_terms(" ".join(str(parsed.get("base_arabic") or "").split()).strip())
+    if parsed_base_ar and has_arabic_chars(parsed_base_ar):
+        base_arabic = parsed_base_ar
+    else:
+        base_arabic = " ".join(str(current_arabic or "").split()).strip()
+    extra_meanings_ar = _normalize_extra_meanings_ar(parsed.get("extra_meanings_ar"), base_arabic)
     pos = str(parsed.get("pos") or "").strip().lower()
     if pos == "adverb":
         pos = "adjective"
@@ -1459,9 +1548,10 @@ def enrich_clip_rich_with_groq(
             continue
         seen_syns.add(w.lower())
 
-        ar_s = " ".join(str(entry.get("arabic") or entry.get("meaning_ar") or "").split()).strip()
-        if not ar_s or not has_arabic_chars(ar_s):
-            ar_s = base_arabic or "مرادف"
+        ar_s = _normalize_synonym_multi_arabic(
+            entry.get("arabic") or entry.get("meaning_ar"),
+            base_arabic or "مرادف",
+        )
         nuance_s = " ".join(str(entry.get("nuance_ar") or entry.get("diff_ar") or "").split()).strip()
         if not nuance_s or not has_arabic_chars(nuance_s):
             nuance_s = "يُستخدم بمعنى مقارب حسب السياق"
@@ -1558,11 +1648,13 @@ def enrich_clip_rich_with_groq(
         headword_pos=pos,
         quick_example=example_de,
     ):
-        # Sync final fit flag back to rich_synonyms
+        # Sync final fit flag & normalized meaning_ar back to rich_synonyms
         by_w = {m["word"].lower(): m for m in normed_syn_meta}
         for rs in rich_synonyms:
             m = by_w.get(rs["word"].lower())
             if m:
+                if m.get("meaning_ar"):
+                    rs["arabic"] = m["meaning_ar"]
                 rs["fit"] = "fits_here" if m.get("fits_main_sentence") else "other_context"
                 rs["swapped_example"] = m.get("swapped_example")
                 rs["swapped_example_ar"] = m.get("swapped_example_ar")
@@ -1571,12 +1663,37 @@ def enrich_clip_rich_with_groq(
     else:
         normed_syn_meta = None
 
+    raw_usage = dict(parsed.get("usage_meta")) if isinstance(parsed.get("usage_meta"), dict) else {}
+    if parsed.get("frequency_pct") is not None and "headword_usage_pct" not in raw_usage:
+        try:
+            raw_usage["headword_usage_pct"] = max(10, min(98, int(round(float(parsed.get("frequency_pct"))))))
+        except Exception:
+            pass
+    if parsed.get("register") and "context" not in raw_usage:
+        reg_c = _normalize_register_to_code(parsed.get("register"))
+        raw_usage["context"] = "work" if reg_c == "work" else "street"
+
     usage_meta = _build_safe_usage_meta(
-        parsed.get("usage_meta"),
+        raw_usage,
         base_word=base_word,
         pos=pos,
         example_de=example_de,
         example_ar=example_ar,
+    )
+
+    freq_label_default = {
+        "daily": "🟢 يومي",
+        "medium": "🔵 متداول",
+        "rare": "🟣 نادر",
+    }.get(str((usage_meta or {}).get("frequency") or "medium"), "🔵 متداول")
+    frequency_label = " ".join(str(parsed.get("frequency_label") or freq_label_default).split()).strip()
+    try:
+        frequency_pct = int(round(float(parsed.get("frequency_pct") or (usage_meta or {}).get("headword_usage_pct") or 80)))
+    except Exception:
+        frequency_pct = 80
+    frequency_pct = max(10, min(98, frequency_pct))
+    register_label = _register_ar_label(
+        _normalize_register_to_code(parsed.get("register") or (usage_meta or {}).get("context") or "both")
     )
 
     prep_meta = normalize_preposition_meta(parsed.get("preposition_meta"), base_word)
@@ -1615,14 +1732,20 @@ def enrich_clip_rich_with_groq(
 
     rich_card = {
         "schema_version": 2,
+        "schema_v": 2,
+        "multi_meaning_audited": True,
         "base_word": base_word,
         "base_arabic": base_arabic,
+        "extra_meanings_ar": extra_meanings_ar,
         "surface_form": next_surface,
         "case_tag": effective_case_tag,
         "pronominal_note": clean_pnote,
         "context_sentence": clean_ctx,
         "pos": pos,
         "grammar_note": grammar_note,
+        "frequency_label": frequency_label,
+        "frequency_pct": frequency_pct,
+        "register": register_label,
         "example_de": example_de,
         "example_ar": example_ar,
         "synonyms": rich_synonyms,
@@ -1632,6 +1755,7 @@ def enrich_clip_rich_with_groq(
     return {
         "base_word": base_word,
         "base_arabic": base_arabic,
+        "extra_meanings_ar": extra_meanings_ar,
         "surface_form": next_surface,
         "case_tag": effective_case_tag,
         "pronominal_note": clean_pnote,

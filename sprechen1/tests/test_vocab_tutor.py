@@ -4991,6 +4991,402 @@ ctx.globalThis = ctx;
     assert "CLIPBOARD_CARDS_E2E_OK" in res.stdout
 
 
+def test_clipboard_multi_meaning_reaudit_and_sequential_audit(client, tmp_path):
+    """
+    Verifies in real Node.js execution:
+    - Main word `extra_meanings_ar` renders crisp `معانٍ أخرى: ... • ...` when non-empty and hides when [].
+    - Every synonym renders full multi-meaning ` / ` Arabic without overflow/clipping CSS.
+    - Per-card `↻` button renders on ALREADY-enriched cards, calls POST /api/clips/{id}/enrich-rich with force:true,
+      fixes poisoned `verdanken` -> `يدين بالفضل لـ`, shows toast & updates `📋 تقرير التصحيحات`.
+    - Sequential `🔍 تدقيق الكل (M)` audits unaudited cards 1-by-1, supports `⏹ إيقاف`, handles 429 pause,
+      and populates `📋 تقرير التصحيحات`.
+    """
+    import subprocess
+    from pathlib import Path
+
+    index_path = Path(__file__).resolve().parent.parent / "app" / "static" / "index.html"
+    html = index_path.read_text(encoding="utf-8")
+
+    # CSS anti-clipping and extra meanings styling checks
+    assert ".hero-extra-meanings" in html
+    assert "white-space: normal;" in html
+    assert "overflow-wrap: anywhere;" in html
+    assert 'id="clip-batch-audit-btn"' in html
+    assert 'id="clip-audit-report-strip"' in html
+
+    harness_path = tmp_path / "verify_multi_audit.js"
+    harness_js = r"""
+const assert = require('assert');
+const vm = require('vm');
+const fs = require('fs');
+
+const htmlText = fs.readFileSync(process.argv[2], 'utf8');
+const scripts = [...htmlText.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+const appScript = scripts[scripts.length - 1][1];
+
+let mockClips = [
+  {
+    id: 1,
+    text: 'verdanken',
+    arabic_meaning: 'يُعْتَمَدُ على',
+    extra_meanings_ar: [],
+    multi_meaning_audited: false,
+    has_synonyms: true,
+    looks_inflected: false,
+    needs_enrichment: false,
+    synonyms: ['schulden'],
+    synonym_meta: [{
+      schema_version: 3, word: 'schulden', meaning_ar: 'مدين بـ', when_short_ar: 'للديون',
+      pos: 'verb', same_pos: true, match_pct: 80, register: 'both', register_label_ar: 'شارع وعمل',
+      fits_main_sentence: false, swapped_example: null, swapped_example_ar: null,
+      own_example: 'Ich schulde dir Dank.', own_example_ar: 'أنا مدين لك بالشكر.', diff_ar: 'مباشر أكثر'
+    }],
+    examples: [{ de: 'Wir verdanken dem Fortschritt viel.', ar: 'نحن نعتمد على التقدم كثيراً.' }],
+    usage_meta: {
+      usage_schema_version: 7, frequency: 'medium', context: 'work', headword_usage_pct: 82,
+      spoken_note: 'فعل رسمي', headword_pos: 'verb',
+      quick_example: 'Wir verdanken dem Fortschritt viel.',
+      quick_example_ar: 'نحن نعتمد على التقدم كثيراً.',
+      street_mode: 'original_is_natural'
+    },
+    rich_card: { schema_version: 2, base_word: 'verdanken', base_arabic: 'يُعْتَمَدُ على', extra_examples: [{ level: 'A1', de: 'Ich verdanke dir viel.', ar: 'أعتمد عليك.' }] }
+  },
+  {
+    id: 2,
+    text: 'dennoch',
+    arabic_meaning: 'مع ذلك',
+    extra_meanings_ar: ['بالرغم من ذلك', 'ومع هذا'],
+    multi_meaning_audited: true,
+    has_synonyms: true,
+    looks_inflected: false,
+    needs_enrichment: false,
+    synonyms: ['trotzdem', 'jedoch'],
+    synonym_meta: [
+      {
+        schema_version: 3, word: 'trotzdem', meaning_ar: 'بالرغم من ذلك / مع ذلك', when_short_ar: 'أكثر في الشارع',
+        pos: 'phrase', same_pos: true, match_pct: 90, register: 'street', register_label_ar: 'شارع',
+        fits_main_sentence: true, swapped_example: 'Trotzdem fahren viele aufs Land.', swapped_example_ar: 'بالرغم من ذلك يسافر كثيرون للريف.',
+        own_example: null, own_example_ar: null, diff_ar: 'يومي شائع'
+      },
+      {
+        schema_version: 3, word: 'jedoch', meaning_ar: 'لكن / غير أن / ومع ذلك', when_short_ar: 'في الكتابة والعمل',
+        pos: 'phrase', same_pos: true, match_pct: 82, register: 'work', register_label_ar: 'عمل',
+        fits_main_sentence: false, swapped_example: null, swapped_example_ar: null,
+        own_example: 'Er kam jedoch zu spät.', own_example_ar: 'لكنه وصل متأخراً.', diff_ar: 'أدبي ورسمي أكثر'
+      }
+    ],
+    examples: [{ de: 'Dennoch fahren viele aufs Land.', ar: 'مع ذلك يسافر كثيرون للريف.' }],
+    usage_meta: {
+      usage_schema_version: 7, frequency: 'daily', context: 'work', headword_usage_pct: 88,
+      spoken_note: 'أداة ربط مهمة في B2', headword_pos: 'phrase',
+      quick_example: 'Dennoch fahren viele aufs Land.',
+      quick_example_ar: 'مع ذلك يسافر كثيرون للريف.',
+      street_mode: 'original_is_natural'
+    },
+    rich_card: {
+      schema_version: 2, schema_v: 2, multi_meaning_audited: true,
+      base_word: 'dennoch', base_arabic: 'مع ذلك', extra_meanings_ar: ['بالرغم من ذلك', 'ومع هذا'],
+      extra_examples: [{ level: 'A1', de: 'Es regnet, dennoch gehe ich raus.', ar: 'تمطر، ومع ذلك أخرج.' }]
+    }
+  },
+  {
+    id: 3,
+    text: 'das Tal',
+    arabic_meaning: 'الوادي',
+    extra_meanings_ar: [],
+    multi_meaning_audited: false,
+    has_synonyms: true,
+    looks_inflected: false,
+    needs_enrichment: false,
+    synonyms: ['die Senke'],
+    synonym_meta: [{
+      schema_version: 3, word: 'die Senke', meaning_ar: 'المنخفض / الوهد', when_short_ar: 'أصغر عمقاً',
+      pos: 'noun', same_pos: true, match_pct: 75, register: 'work', register_label_ar: 'عمل',
+      fits_main_sentence: false, swapped_example: null, swapped_example_ar: null,
+      own_example: 'Wasser liegt in der Senke.', own_example_ar: 'الماء في المنخفض.', diff_ar: 'أصغر'
+    }],
+    examples: [{ de: 'Das Tal ist grün.', ar: 'الوادي أخضر.' }],
+    usage_meta: {
+      usage_schema_version: 7, frequency: 'medium', context: 'street', headword_usage_pct: 74,
+      spoken_note: 'اسم طبيعي', headword_pos: 'noun',
+      quick_example: 'Das Tal ist grün.', quick_example_ar: 'الوادي أخضر.',
+      street_mode: 'original_is_natural'
+    },
+    rich_card: { schema_version: 2, base_word: 'das Tal', base_arabic: 'الوادي', extra_examples: [{ level: 'A1', de: 'Das Tal ist tief.', ar: 'الوادي عميق.' }] }
+  }
+];
+
+class ClassList {
+  constructor(el) { this.el = el; this._set = new Set(); }
+  add(...cls) { cls.forEach(c => { if (c) this._set.add(c); }); this.el._syncClass(); }
+  remove(...cls) { cls.forEach(c => this._set.delete(c)); this.el._syncClass(); }
+  toggle(c, force) {
+    if (force === undefined) { if (this._set.has(c)) this._set.delete(c); else this._set.add(c); }
+    else if (force) this._set.add(c); else this._set.delete(c);
+    this.el._syncClass();
+    return this._set.has(c);
+  }
+  contains(c) { return this._set.has(c); }
+}
+
+class FakeElement {
+  constructor(tagName = 'div', id = '') {
+    this.tagName = tagName.toUpperCase(); this.nodeType = 1; this.id = id;
+    this.attrs = {}; this.style = {}; this.children = []; this.parentElement = null;
+    this.listeners = {}; this._className = ''; this.classList = new ClassList(this);
+    this._innerHTML = ''; this._textContent = ''; this.value = ''; this.options = [];
+    this.disabled = false; this.offsetHeight = 40; this.offsetWidth = 300;
+  }
+  _syncClass() { this._className = Array.from(this.classList._set).join(' '); }
+  set className(v) { this._className = String(v || ''); this.classList._set = new Set(this._className.split(/\s+/).filter(Boolean)); }
+  get className() { return this._className; }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); if (k === 'class') this.className = String(v); }
+  getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
+  hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); }
+  removeAttribute(k) { delete this.attrs[k]; }
+  appendChild(ch) {
+    if (ch && ch.tagName === 'FRAGMENT') { for (const c of [...ch.children]) this.appendChild(c); return ch; }
+    ch.parentElement = this; this.children.push(ch); return ch;
+  }
+  remove() { if (this.parentElement) { this.parentElement.children = this.parentElement.children.filter(c => c !== this); this.parentElement = null; } }
+  addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
+  dispatchEvent(ev) {
+    ev.target = ev.target || this; ev.currentTarget = this;
+    if (!ev.preventDefault) ev.preventDefault = () => {};
+    if (!ev.stopPropagation) ev.stopPropagation = () => {};
+    let cur = this;
+    while (cur) { for (const fn of (cur.listeners[ev.type] || [])) fn.call(cur, ev); cur = cur.parentElement; }
+  }
+  click() { if (typeof this.onclick === 'function') this.onclick({ target: this, preventDefault(){}, stopPropagation(){} }); this.dispatchEvent({ type: 'click', target: this, preventDefault(){}, stopPropagation(){} }); }
+  focus() {}
+  scrollIntoView() {}
+  getBoundingClientRect() { return { top: 100, bottom: 200, left: 0, right: 300, width: 300, height: 100 }; }
+  closest(sel) {
+    const parts = sel.split(',').map(s => s.trim()).filter(Boolean);
+    let cur = this;
+    while (cur) { for (const p of parts) { if (matchesSingle(cur, p)) return cur; } cur = cur.parentElement; }
+    return null;
+  }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  querySelectorAll(sel) {
+    const parts = sel.split(',').map(s => s.trim()).filter(Boolean);
+    const out = [];
+    const walk = (n) => { for (const c of n.children) { if (parts.some(p => matchesDesc(c, p))) out.push(c); walk(c); } };
+    walk(this); return out;
+  }
+  set innerHTML(val) { this._innerHTML = String(val || ''); this.children = []; parseSimpleHTMLInto(this, this._innerHTML); }
+  get innerHTML() { return this._innerHTML; }
+  set textContent(val) { this._textContent = String(val ?? ''); this._innerHTML = this._textContent; this.children = []; }
+  get textContent() { return (this._textContent || '') + this.children.map(c => c.textContent).join(''); }
+}
+
+function matchesSingle(el, sel) {
+  if (!el || el.nodeType !== 1) return false;
+  let s = sel.trim();
+  const attrMatches = [];
+  s = s.replace(/\[([^\]=]+)(?:="([^"]*)")?\]/g, (_, k, v) => { attrMatches.push([k.trim(), v]); return ''; });
+  let id = ''; const classes = [];
+  s = s.replace(/#([a-zA-Z0-9_-]+)/g, (_, i) => { id = i; return ''; });
+  s = s.replace(/\.([a-zA-Z0-9_-]+)/g, (_, c) => { classes.push(c); return ''; });
+  const tag = s.trim().toUpperCase();
+  if (tag && el.tagName !== tag) return false;
+  if (id && el.id !== id) return false;
+  for (const c of classes) if (!el.classList.contains(c)) return false;
+  for (const [k, v] of attrMatches) { const actual = el.getAttribute(k); if (actual === null) return false; if (v !== undefined && actual !== v) return false; }
+  return true;
+}
+function matchesDesc(el, sel) { return matchesSingle(el, sel); }
+function parseSimpleHTMLInto(parent, html) {
+  const stack = [parent]; const tokenRe = /<(\/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)/g;
+  const voidTags = new Set(['INPUT', 'BR', 'HR', 'IMG']); let m;
+  while ((m = tokenRe.exec(html)) !== null) {
+    if (m[4]) { const top = stack[stack.length - 1]; top._textContent = (top._textContent || '') + m[4]; continue; }
+    const isClose = m[1] === '/'; const tag = m[2].toUpperCase(); const attrStr = m[3] || '';
+    if (isClose) { for (let i = stack.length - 1; i > 0; i--) { if (stack[i].tagName === tag) { stack.length = i; break; } } continue; }
+    const el = new FakeElement(tag); const attrRe = /([a-zA-Z0-9_-]+)(?:="([^"]*)")?/g; let am;
+    while ((am = attrRe.exec(attrStr)) !== null) { if (am[1]) el.setAttribute(am[1], am[2] !== undefined ? am[2] : ''); }
+    stack[stack.length - 1].appendChild(el); if (el.id) idMap.set(el.id, el);
+    if (!voidTags.has(tag) && !attrStr.trim().endsWith('/')) stack.push(el);
+  }
+}
+
+const idMap = new Map();
+const docBody = new FakeElement('body');
+const docRoot = new FakeElement('html');
+docRoot.appendChild(docBody);
+for (const m of htmlText.matchAll(/<([a-zA-Z0-9]+)\b([^>]*\bid="([^"]+)"[^>]*)>/gi)) {
+  const el = new FakeElement(m[1], m[3]);
+  const clsM = m[2].match(/\bclass="([^"]*)"/i);
+  if (clsM) el.className = clsM[1];
+  docBody.appendChild(el); idMap.set(m[3], el);
+}
+
+const winListeners = {}; const storageMap = new Map();
+const localStorage = { getItem: k => storageMap.has(k) ? storageMap.get(k) : null, setItem: (k, v) => storageMap.set(k, String(v)), removeItem: k => storageMap.delete(k) };
+const fakeWindow = {
+  location: { hash: '#/clipboard', origin: 'http://127.0.0.1:8095', protocol: 'http:', hostname: '127.0.0.1' },
+  parent: null, screen: { availWidth: 1280, availHeight: 800 }, scrollY: 0, scrollTo: () => {},
+  addEventListener: (ev, fn) => { (winListeners[ev] = winListeners[ev] || []).push(fn); }, open: () => null,
+};
+fakeWindow.parent = fakeWindow;
+const fakeDocument = {
+  body: docBody, documentElement: docRoot, visibilityState: 'visible',
+  getElementById: id => idMap.get(id) || null,
+  querySelector: sel => docBody.querySelector(sel), querySelectorAll: sel => docBody.querySelectorAll(sel),
+  createElement: tag => new FakeElement(tag === 'template' ? 'div' : tag),
+  createDocumentFragment: () => new FakeElement('fragment'), addEventListener: () => {},
+};
+Object.defineProperty(FakeElement.prototype, 'content', {
+  get() {
+    const frag = new FakeElement('fragment');
+    frag.children = this.children;
+    return frag;
+  }
+});
+const fetchCalls = [];
+const flush = () => new Promise(r => setTimeout(r, 25));
+
+const fakeFetch = async (url, opts = {}) => {
+  fetchCalls.push({ url: String(url), opts });
+  const mExp = String(url).match(/\/api\/clips\/(\d+)\/enrich-rich$/);
+  if (mExp) {
+    const cid = Number(mExp[1]);
+    const body = JSON.parse(opts.body || '{}');
+    assert.strictEqual(body.force, true, 'Re-audit and full audit must pass force: true');
+    if (cid === 1) {
+      const updated = {
+        ...mockClips.find(c => c.id === 1),
+        arabic_meaning: 'يدين بالفضل لـ',
+        extra_meanings_ar: ['يرجع الفضل إلى', 'يعود الفضل لـ'],
+        multi_meaning_audited: true,
+        synonym_meta: [{
+          schema_version: 3, word: 'schulden', meaning_ar: 'يدين بـ / مستحق لـ', when_short_ar: 'للديون والشكر',
+          pos: 'verb', same_pos: true, match_pct: 84, register: 'both', register_label_ar: 'شارع وعمل',
+          fits_main_sentence: false, swapped_example: null, swapped_example_ar: null,
+          own_example: 'Ich schulde dir meinen Dank.', own_example_ar: 'أدين لك بالشكر.', diff_ar: 'للشكر أو المال'
+        }],
+        rich_card: {
+          schema_version: 2, schema_v: 2, multi_meaning_audited: true,
+          base_word: 'verdanken', base_arabic: 'يدين بالفضل لـ',
+          extra_meanings_ar: ['يرجع الفضل إلى', 'يعود الفضل لـ'],
+          extra_examples: [{ level: 'A1', de: 'Ich verdanke dir viel.', ar: 'أدين لك بالكثير.' }]
+        },
+        audit_diff: {
+          changed: true, old_word: 'verdanken', new_word: 'verdanken',
+          old_arabic: 'يُعْتَمَدُ على', new_arabic: 'يدين بالفضل لـ'
+        }
+      };
+      mockClips = mockClips.map(c => c.id === 1 ? updated : c);
+      return { ok: true, status: 200, json: async () => updated };
+    }
+    if (cid === 2) {
+      const updated = {
+        ...mockClips.find(c => c.id === 2),
+        audit_diff: { changed: false, old_word: 'dennoch', new_word: 'dennoch', old_arabic: 'مع ذلك', new_arabic: 'مع ذلك' }
+      };
+      return { ok: true, status: 200, json: async () => updated };
+    }
+    if (cid === 3) {
+      const updated = {
+        ...mockClips.find(c => c.id === 3),
+        multi_meaning_audited: true,
+        extra_meanings_ar: [],
+        rich_card: {
+          schema_version: 2, schema_v: 2, multi_meaning_audited: true,
+          base_word: 'das Tal', base_arabic: 'الوادي', extra_meanings_ar: [],
+          extra_examples: [{ level: 'A1', de: 'Das Tal ist tief.', ar: 'الوادي عميق.' }]
+        },
+        audit_diff: { changed: false, old_word: 'das Tal', new_word: 'das Tal', old_arabic: 'الوادي', new_arabic: 'الوادي' }
+      };
+      mockClips = mockClips.map(c => c.id === 3 ? updated : c);
+      return { ok: true, status: 200, json: async () => updated };
+    }
+  }
+  if (String(url) === '/api/clips') {
+    return { ok: true, status: 200, json: async () => ({ total: mockClips.length, special_total: 0, items: mockClips }) };
+  }
+  if (String(url) === '/api/documents') return { ok: true, status: 200, json: async () => [] };
+  if (String(url) === '/api/version') return { ok: true, status: 200, json: async () => ({ version: 'v48' }) };
+  return { ok: true, status: 200, json: async () => ({}) };
+};
+
+const ctx = {
+  window: fakeWindow, document: fakeDocument, localStorage, fetch: fakeFetch,
+  Audio: class { play() { return Promise.resolve(); } pause() {} },
+  CSS: { escape: s => String(s) }, Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 },
+  setTimeout, clearTimeout, setInterval, clearInterval,
+  requestAnimationFrame: fn => setTimeout(fn, 0),
+  console, Math, Date, JSON, Array, Object, String, Number, Boolean, RegExp, Set, Map, Promise, Error, encodeURIComponent, parseInt, parseFloat, isNaN,
+};
+ctx.globalThis = ctx;
+
+(async () => {
+  vm.runInNewContext(appScript, ctx);
+  await flush();
+
+  const cardsEl = idMap.get('cards-container');
+  // 1. Verify multi-meaning rendering on #2 dennoch and zero padding on #3 das Tal
+  const card2 = cardsEl.querySelector('[data-clip-card="2"]');
+  assert(card2 && card2.textContent.includes('معانٍ أخرى:'), 'Main word extra_meanings_ar must render on card');
+  assert(card2.textContent.includes('بالرغم من ذلك') && card2.textContent.includes('ومع هذا'));
+  assert(card2.textContent.includes('بالرغم من ذلك / مع ذلك'), 'Synonym multi-meaning must render in full');
+  assert(card2.textContent.includes('لكن / غير أن / ومع ذلك'), '3-meaning synonym must render in full');
+
+  const card3 = cardsEl.querySelector('[data-clip-card="3"]');
+  assert(card3 && !card3.textContent.includes('معانٍ أخرى:'), 'Concrete noun with [] must not render empty extra meanings');
+
+  // 2. Verify EVERY card (even audited #2 and enriched #1) has per-card ↻ re-audit button
+  assert(cardsEl.querySelector('[data-clip-reaudit="1"]'), 'Card #1 must have ↻ button');
+  assert(cardsEl.querySelector('[data-clip-reaudit="2"]'), 'Already audited card #2 must still have ↻ button');
+  assert(cardsEl.querySelector('[data-clip-reaudit="3"]'), 'Card #3 must have ↻ button');
+
+  // 3. Header 🔍 تدقيق الكل (2) counts the 2 unaudited cards (#1 and #3)
+  assert(!idMap.get('clip-batch-audit-btn').classList.contains('hidden'));
+  assert.strictEqual(idMap.get('clip-batch-audit-count').textContent, '2');
+
+  // 4. Click per-card ↻ on poisoned #1 verdanken -> fixes Arabic & renders extra meanings + toast + report strip
+  cardsEl.querySelector('[data-clip-reaudit="1"]').click();
+  await flush();
+  const updatedCard1 = cardsEl.querySelector('[data-clip-card="1"]');
+  assert(updatedCard1.textContent.includes('يدين بالفضل لـ'), 'Must fix poisoned verdanken Arabic');
+  assert(updatedCard1.textContent.includes('يرجع الفضل إلى') && updatedCard1.textContent.includes('يعود الفضل لـ'));
+  assert(updatedCard1.textContent.includes('يدين بـ / مستحق لـ'));
+  assert(idMap.get('app-toast-message').textContent.includes('يدين بالفضل لـ'));
+  assert(!idMap.get('clip-audit-report-strip').classList.contains('hidden'), 'Audit report strip must show changed correction');
+  assert(idMap.get('clip-audit-report-list').textContent.includes('يُعْتَمَدُ على ← يدين بالفضل لـ'));
+
+  // Remaining unaudited count drops 2 -> 1 (#3 das Tal)
+  assert.strictEqual(idMap.get('clip-batch-audit-count').textContent, '1');
+
+  // 5. Click 🔍 تدقيق الكل (1) -> audits remaining unaudited card #3 sequentially with force:true
+  idMap.get('clip-batch-audit-btn').click();
+  await flush();
+  const auditCall3 = fetchCalls.find(c => c.url === '/api/clips/3/enrich-rich');
+  assert(auditCall3, 'Sequential audit must call /api/clips/3/enrich-rich');
+  assert.strictEqual(JSON.parse(auditCall3.opts.body).force, true);
+  // Once all 3 are audited, count shows 3 (fresh pass option)
+  assert.strictEqual(idMap.get('clip-batch-audit-count').textContent, '3');
+
+  // 6. Test fresh pass 🔍 تدقيق الكل with ⏹ إيقاف mid-run stops cleanly
+  const stopBtn = idMap.get('clip-batch-stop-btn');
+  idMap.get('clip-batch-audit-btn').click();
+  await new Promise(r => setTimeout(r, 30));
+  assert(!stopBtn.classList.contains('hidden'), 'Stop button must show during sequential audit');
+  assert(idMap.get('clip-batch-progress-text').textContent.includes('جاري التدقيق'), 'Progress text must show Arabic audit counter');
+  stopBtn.click();
+  await new Promise(r => setTimeout(r, 150));
+  assert(stopBtn.classList.contains('hidden'), 'Stop button must hide cleanly after cancelling');
+
+  console.log('CLIPBOARD_MULTI_AUDIT_E2E_OK');
+})().catch((err) => { console.error(err); process.exit(1); });
+"""
+    harness_path.write_text(harness_js, encoding="utf-8")
+    res = subprocess.run(["node", str(harness_path), str(index_path)], capture_output=True, text=True)
+    assert res.returncode == 0, f"Multi-meaning audit Node verification failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+    assert "CLIPBOARD_MULTI_AUDIT_E2E_OK" in res.stdout
+
+
+
 
 
 

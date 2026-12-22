@@ -2194,7 +2194,7 @@ class TestGermanCoachBackend(unittest.TestCase):
                 self.assertIsNotNone(final_item)
                 # Only the 1 new clip triggered Groq (never the pre-existing old_clip!)
                 self.assertEqual(len(groq_calls), 1)
-                self.assertEqual(groq_calls[0]["temperature"], 0.2)
+                self.assertEqual(groq_calls[0]["temperature"], 0.15)
                 self.assertIn(ctx_sent, groq_calls[0]["messages"][1]["content"])
                 # Guardrail preserved 'leiden an' (never stripped to 'leiden' and never reverted to 'woran')
                 self.assertEqual(final_item["text"], "leiden an")
@@ -2241,6 +2241,325 @@ class TestGermanCoachBackend(unittest.TestCase):
                         break
                 self.assertIsNotNone(pending_after)
                 self.assertTrue(pending_after["needs_enrichment"])
+
+    def test_clip_multi_meaning_anti_poisoning_audit_and_diff(self):
+        """
+        Verifies:
+        1) Anti-poisoning: Groq prompt does NOT pass old wrong `arabic_meaning` (e.g. `يُعْتَمَدُ على` for `verdanken`)
+           as ground truth, uses temperature=0.15, and requests extra_meanings_ar + multi-meaning synonyms (' / ').
+        2) Legacy v1 enriched cards lacking `multi_meaning_audited: true` are audited even with `force=False`
+           (as well as `force=True` from per-card ↻), overwrite poisoned meaning/example, store `multi_meaning_audited: true`,
+           deduplicate `extra_meanings_ar`, preserve multi-meaning synonyms (' / '), and return accurate `audit_diff`.
+        3) Concrete single-meaning nouns keep `extra_meanings_ar == []` with zero padding.
+        4) Subsequent `force=False` hits cache in 0 Groq calls; background worker for new clips uses upgraded prompt.
+        """
+        import time
+        from unittest.mock import patch
+        import app.main as coach_main
+        from app.db import save_clip
+
+        clear_clips()
+        poisoned_v1 = save_clip(
+            text="verdanken",
+            arabic_meaning="يُعْتَمَدُ على",
+            label="القراءة: B2",
+            examples=[{"tag": "مثال أساسي", "de": "Wir verdanken dem Fortschritt viel.", "ar": "نحن نعتمد على التقدم كثيراً."}],
+            synonyms=["schulden"],
+            synonym_meta=[
+                {
+                    "schema_version": 3,
+                    "word": "schulden",
+                    "meaning_ar": "مدين بـ",
+                    "when_short_ar": "يعني مستحق لشخص",
+                    "pos": "verb",
+                    "same_pos": True,
+                    "match_pct": 80,
+                    "register": "both",
+                    "register_label_ar": "شارع وعمل",
+                    "fits_main_sentence": False,
+                    "swapped_example": None,
+                    "swapped_example_ar": None,
+                    "own_example": "Ich schulde dir noch zehn Euro.",
+                    "own_example_ar": "ما زلت مديناً لك بعشرة يورو.",
+                    "diff_ar": "يُستخدم للديون المالية غالباً",
+                }
+            ],
+            usage_meta={
+                "usage_schema_version": 7,
+                "frequency": "medium",
+                "context": "work",
+                "headword_usage_pct": 82,
+                "spoken_note": "تعبير ألماني رسمي",
+                "headword_pos": "verb",
+                "quick_example": "Wir verdanken dem Fortschritt viel.",
+                "quick_example_ar": "نحن نعتمد على التقدم كثيراً.",
+                "street_mode": "original_is_natural",
+            },
+            rich_card={
+                "schema_version": 2,
+                "base_word": "verdanken",
+                "base_arabic": "يُعْتَمَدُ على",
+                "extra_examples": [{"level": "A1", "de": "Ich verdanke dir viel.", "ar": "أعتمد عليك كثيراً."}],
+            },
+        )
+        noun_clip = save_clip(text="das Tal", arabic_meaning="الوادي")
+
+        captured_calls = []
+
+        def fake_groq(messages, *, temperature=0.15, timeout_sec=18.0):
+            captured_calls.append({"messages": messages, "temperature": temperature})
+            user_msg = messages[1]["content"]
+            if '"dennoch"' in user_msg:
+                return {
+                    "base_word": "dennoch",
+                    "base_arabic": "مع ذلك",
+                    "extra_meanings_ar": ["بالرغم من ذلك", "ومع هذا"],
+                    "pos": "phrase",
+                    "grammar_note": "Konjunktionaladverb",
+                    "frequency_label": "🟢 يومي",
+                    "frequency_pct": 88,
+                    "register": "شارع وعمل",
+                    "example_de": "Es regnet stark, dennoch gehen wir spazieren.",
+                    "example_ar": "تمطر بغزارة، ومع ذلك نذهب للتنزه.",
+                    "synonyms": [
+                        {
+                            "word": "trotzdem",
+                            "arabic": "بالرغم من ذلك / مع ذلك",
+                            "nuance_ar": "أكثر شيوعاً في المحادثة",
+                            "similarity_pct": 92,
+                            "fit": "fits_here",
+                            "register": "شارع",
+                            "swapped_example": "Es regnet stark, trotzdem gehen wir spazieren.",
+                            "swapped_example_ar": "تمطر بغزارة، وبالرغم من ذلك نذهب للتنزه.",
+                            "own_example": "Er war müde, trotzdem arbeitete er weiter.",
+                            "own_example_ar": "كان متعباً، ومع ذلك واصل العمل.",
+                        },
+                        {
+                            "word": "jedoch",
+                            "arabic": "لكن / غير أن / ومع ذلك",
+                            "nuance_ar": "أكثر استخداماً في العمل والكتابة",
+                            "similarity_pct": 82,
+                            "fit": "other_context",
+                            "register": "عمل",
+                            "swapped_example": None,
+                            "swapped_example_ar": None,
+                            "own_example": "Der Plan klingt gut, jedoch fehlen uns die Mittel.",
+                            "own_example_ar": "تبدو الخطة جيدة، غير أننا نفتقر للوسائل.",
+                        },
+                    ],
+                    "usage_meta": {
+                        "frequency": "daily",
+                        "context": "work",
+                        "headword_usage_pct": 88,
+                        "spoken_note": "أداة ربط أساسية في مستوى B2",
+                        "street_mode": "original_is_natural",
+                    },
+                    "preposition_meta": {"has_preposition": False, "is_reflexive": False, "usage_mode": "direct_only", "items": [], "pattern_tip_ar": None},
+                    "extra_examples": [
+                        {"level": "A1", "de": "Es ist kalt, dennoch gehe ich raus.", "ar": "الجو بارد، ومع ذلك أخرج."},
+                        {"level": "A2", "de": "Sie hatte Angst, dennoch sprach sie.", "ar": "كانت خائفة، ومع ذلك تحدثت."},
+                        {"level": "B1", "de": "Der Zug hatte Verspätung, dennoch kamen wir pünktlich.", "ar": "تأخر القطار، ومع ذلك وصلنا في الموعد."},
+                        {"level": "B2", "de": "Die Kosten sind hoch, dennoch lohnt sich das Projekt.", "ar": "التكاليف مرتفعة، ومع ذلك يستحق المشروع."},
+                        {"level": "C1", "de": "Die Lage bleibt angespannt, dennoch besteht Hoffnung.", "ar": "يبقى الوضع متوتراً، ومع ذلك هناك أمل."},
+                    ],
+                }
+            if '"das Tal"' in user_msg:
+                return {
+                    "base_word": "das Tal",
+                    "base_arabic": "الوادي",
+                    "extra_meanings_ar": [],
+                    "pos": "noun",
+                    "grammar_note": "Plural: die Täler",
+                    "frequency_label": "🔵 متداول",
+                    "frequency_pct": 74,
+                    "register": "شارع وعمل",
+                    "example_de": "Wir wandern durch das grüne Tal.",
+                    "example_ar": "نحن نتنزه عبر الوادي الأخضر.",
+                    "synonyms": [
+                        {
+                            "word": "die Senke",
+                            "arabic": "المنخفض / الوهد",
+                            "nuance_ar": "أصغر وأقل عمقاً من الوادي",
+                            "similarity_pct": 75,
+                            "fit": "other_context",
+                            "register": "عمل",
+                            "swapped_example": None,
+                            "swapped_example_ar": None,
+                            "own_example": "Das Wasser sammelt sich in der Senke.",
+                            "own_example_ar": "يتجمع الماء في المنخفض.",
+                        },
+                        {
+                            "word": "die Schlucht",
+                            "arabic": "الخانق / المضيق الجبلي",
+                            "nuance_ar": "وادي ضيق جداً بين جبلين",
+                            "similarity_pct": 70,
+                            "fit": "other_context",
+                            "register": "شارع وعمل",
+                            "swapped_example": None,
+                            "swapped_example_ar": None,
+                            "own_example": "Die Schlucht ist sehr tief.",
+                            "own_example_ar": "المضيق الجبلي عميق جداً.",
+                        },
+                    ],
+                    "usage_meta": {
+                        "frequency": "medium",
+                        "context": "street",
+                        "headword_usage_pct": 74,
+                        "spoken_note": "تستخدم للطبيعة والجغرافيا",
+                        "street_mode": "original_is_natural",
+                    },
+                    "preposition_meta": {"has_preposition": False, "is_reflexive": False, "usage_mode": "direct_only", "items": [], "pattern_tip_ar": None},
+                    "extra_examples": [
+                        {"level": "A1", "de": "Das Tal ist schön.", "ar": "الوادي جميل."},
+                        {"level": "A2", "de": "Wir fahren ins Tal.", "ar": "نسافر إلى الوادي."},
+                        {"level": "B1", "de": "Im Tal liegt ein Dorf.", "ar": "تقع قرية في الوادي."},
+                        {"level": "B2", "de": "Der Fluss fließt durch das Tal.", "ar": "يجري النهر عبر الوادي."},
+                        {"level": "C1", "de": "Das Tal prägt das Klima der Region.", "ar": "يشكل الوادي مناخ المنطقة."},
+                    ],
+                }
+            return {
+                "base_word": "verdanken",
+                "base_arabic": "يدين بالفضل لـ",
+                "extra_meanings_ar": ["يرجع الفضل إلى", "يعود الفضل لـ", "يدين بالفضل لـ"],
+                "pos": "verb",
+                "grammar_note": "+ Dativ (jemandem) + Akkusativ (etwas) • Perfekt: hat verdankt",
+                "frequency_label": "🔵 متداول",
+                "frequency_pct": 82,
+                "register": "شارع وعمل",
+                "example_de": "Wir verdanken der modernen Medizin ein längeres Leben.",
+                "example_ar": "نحن ندين بالفضل للطب الحديث في حياة أطول.",
+                "synonyms": [
+                    {
+                        "word": "schulden",
+                        "arabic": "يدين بـ / مستحق لـ",
+                        "nuance_ar": "غالباً للديون أو الشكر المباشر",
+                        "similarity_pct": 82,
+                        "fit": "other_context",
+                        "register": "شارع وعمل",
+                        "swapped_example": None,
+                        "swapped_example_ar": None,
+                        "own_example": "Ich schulde dir meinen Dank.",
+                        "own_example_ar": "أنا مدين لك بالشكر.",
+                    },
+                    {
+                        "word": "zuschreiben",
+                        "arabic": "ينسب إلى / يعزو إلى / يردّ إلى",
+                        "nuance_ar": "أكثر رسمية عند تحليل الأسباب",
+                        "similarity_pct": 80,
+                        "fit": "other_context",
+                        "register": "عمل",
+                        "swapped_example": None,
+                        "swapped_example_ar": None,
+                        "own_example": "Man schreibt den Erfolg guter Planung zu.",
+                        "own_example_ar": "يُعزى النجاح إلى التخطيط الجيد.",
+                    },
+                ],
+                "usage_meta": {
+                    "frequency": "medium",
+                    "context": "work",
+                    "headword_usage_pct": 82,
+                    "spoken_note": "فعل مهم للتعبير عن العرفان بالفضل",
+                    "street_mode": "original_is_natural",
+                },
+                "preposition_meta": {"has_preposition": False, "is_reflexive": False, "usage_mode": "direct_only", "items": [], "pattern_tip_ar": None},
+                "extra_examples": [
+                    {"level": "A1", "de": "Ich verdanke dir viel.", "ar": "أنا أدين لك بالكثير."},
+                    {"level": "A2", "de": "Wir verdanken ihr diesen Erfolg.", "ar": "ندين لها بهذا النجاح."},
+                    {"level": "B1", "de": "Er verdankt seinem Lehrer alles.", "ar": "هو يدين لمعلمه بكل شيء."},
+                    {"level": "B2", "de": "Diesen Fortschritt verdanken wir der Forschung.", "ar": "ندين بهذا التقدم للبحث العلمي."},
+                    {"level": "C1", "de": "Der Autor verdankt seinen Ruf diesem Roman.", "ar": "يدين الكاتب بشهرته لهذه الرواية."},
+                ],
+            }
+
+        gemini_guard = patch(
+            "app.gemini_service._call_gemini_json",
+            side_effect=AssertionError("Gemini must NEVER run during clip audit!"),
+        )
+        with gemini_guard, patch.object(coach_main, "AUTO_ENRICH_NEW_CLIPS", True), patch.object(
+            coach_main, "AUTO_ENRICH_PACING_SEC", 0.01
+        ), patch(
+            "app.main.resolve_groq_api_key", return_value="gsk_test_mock"
+        ), patch(
+            "app.clip_lemma_service.resolve_groq_api_key", return_value="gsk_test_mock"
+        ), patch(
+            "app.clip_lemma_service._post_groq_json", side_effect=fake_groq
+        ):
+            with TestClient(app) as client:
+                # 1. GET /api/clips exposes multi_meaning_audited=False on legacy v1 card
+                init_items = client.get("/api/clips").json()["items"]
+                v1_item = next(x for x in init_items if x["id"] == poisoned_v1["id"])
+                self.assertFalse(v1_item["multi_meaning_audited"])
+                self.assertEqual(v1_item["extra_meanings_ar"], [])
+
+                # 2. Auditing v1 card (even with force=False) runs Groq WITHOUT passing poisoned Arabic!
+                r_audit = client.post(f"/api/clips/{poisoned_v1['id']}/enrich-rich", json={"force": False})
+                self.assertEqual(r_audit.status_code, 200)
+                self.assertEqual(len(captured_calls), 1)
+                self.assertEqual(captured_calls[0]["temperature"], 0.15)
+                prompt_blob = captured_calls[0]["messages"][0]["content"] + "\n" + captured_calls[0]["messages"][1]["content"]
+                self.assertNotIn("يُعْتَمَدُ على", prompt_blob)
+                self.assertIn("extra_meanings_ar", prompt_blob)
+
+                ad = r_audit.json()
+                self.assertFalse(ad["cached"])
+                self.assertTrue(ad["multi_meaning_audited"])
+                self.assertTrue(ad["rich_card"]["multi_meaning_audited"])
+                self.assertEqual(ad["rich_card"]["schema_v"], 2)
+                self.assertEqual(ad["arabic_meaning"], "يدين بالفضل لـ")
+                self.assertEqual(ad["extra_meanings_ar"], ["يرجع الفضل إلى", "يعود الفضل لـ"])
+                self.assertEqual(ad["rich_card"]["extra_meanings_ar"], ["يرجع الفضل إلى", "يعود الفضل لـ"])
+                self.assertEqual(ad["synonym_meta"][0]["meaning_ar"], "يدين بـ / مستحق لـ")
+                self.assertEqual(ad["synonym_meta"][1]["meaning_ar"], "ينسب إلى / يعزو إلى / يردّ إلى")
+                self.assertIn("ندين بالفضل", ad["usage_meta"]["quick_example_ar"])
+                self.assertEqual(
+                    ad["audit_diff"],
+                    {
+                        "changed": True,
+                        "old_word": "verdanken",
+                        "new_word": "verdanken",
+                        "old_arabic": "يُعْتَمَدُ على",
+                        "new_arabic": "يدين بالفضل لـ",
+                    },
+                )
+
+                # 3. Second call with force=False hits cache cleanly (0 extra Groq calls)
+                r_cached = client.post(f"/api/clips/{poisoned_v1['id']}/enrich-rich", json={"force": False})
+                self.assertEqual(r_cached.status_code, 200)
+                self.assertTrue(r_cached.json()["cached"])
+                self.assertFalse(r_cached.json()["audit_diff"]["changed"])
+                self.assertEqual(len(captured_calls), 1)
+
+                # 4. Per-card force=True re-audit runs Groq and reports changed=False when verified accurate
+                r_force = client.post(f"/api/clips/{poisoned_v1['id']}/enrich-rich", json={"force": True})
+                self.assertEqual(r_force.status_code, 200)
+                self.assertEqual(len(captured_calls), 2)
+                self.assertFalse(r_force.json()["cached"])
+                self.assertFalse(r_force.json()["audit_diff"]["changed"])
+
+                # 5. Concrete single-meaning noun gets extra_meanings_ar=[] with zero padding
+                r_noun = client.post(f"/api/clips/{noun_clip['id']}/enrich-rich", json={"force": True})
+                self.assertEqual(r_noun.status_code, 200)
+                self.assertEqual(r_noun.json()["extra_meanings_ar"], [])
+                self.assertTrue(r_noun.json()["multi_meaning_audited"])
+
+                # 6. Fast POST /api/clips (<200ms) enqueues background worker using upgraded prompt
+                t0 = time.perf_counter()
+                r_new = client.post("/api/clips", json={"text": "dennoch", "arabic_meaning": "مع ذلك"})
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertEqual(r_new.status_code, 200)
+                self.assertLess(elapsed_ms, 250.0)
+                new_id = r_new.json()["id"]
+                bg_done = None
+                for _ in range(40):
+                    time.sleep(0.02)
+                    hit = next(x for x in client.get("/api/clips").json()["items"] if x["id"] == new_id)
+                    if hit["enrich_status"] == "ready":
+                        bg_done = hit
+                        break
+                self.assertIsNotNone(bg_done)
+                self.assertTrue(bg_done["multi_meaning_audited"])
+                self.assertEqual(bg_done["extra_meanings_ar"], ["بالرغم من ذلك", "ومع هذا"])
+                self.assertEqual(bg_done["synonym_meta"][1]["meaning_ar"], "لكن / غير أن / ومع ذلك")
 
 
 if __name__ == "__main__":

@@ -153,7 +153,7 @@ def normalize_synonym_meta_list(
         if not entry:
             return None
 
-        meaning_ar = _normalize_arabic_short(entry.get("meaning_ar"), max_words=8)
+        meaning_ar = _normalize_arabic_short(entry.get("meaning_ar"), max_words=16)
         if not meaning_ar:
             return None
 

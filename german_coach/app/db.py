@@ -1059,10 +1059,20 @@ def _clip_row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
     looks_inflected = bool(looks_inflected_german(r["text"], usage_meta))
     has_quick_ex = bool(isinstance(usage_meta, dict) and str(usage_meta.get("quick_example") or "").strip())
     needs_enrichment = (not has_synonyms) or looks_inflected or (not has_quick_ex) or (synonym_meta is None)
+    extra_meanings_ar: List[str] = []
+    if isinstance(rich_card, dict) and isinstance(rich_card.get("extra_meanings_ar"), list):
+        extra_meanings_ar = [
+            " ".join(str(x or "").split()).strip()
+            for x in rich_card["extra_meanings_ar"]
+            if str(x or "").strip()
+        ][:3]
+    multi_meaning_audited = bool(isinstance(rich_card, dict) and rich_card.get("multi_meaning_audited") is True)
     return {
         "id": r["id"],
         "text": r["text"],
         "arabic_meaning": r["arabic_meaning"] or "",
+        "extra_meanings_ar": extra_meanings_ar,
+        "multi_meaning_audited": multi_meaning_audited,
         "label": r["label"] or "",
         "grammar_explanation": r["grammar_explanation"] or "",
         "examples": json.loads(r["examples_json"] or "[]"),
@@ -1281,6 +1291,8 @@ def save_clip(
             "id": clip_id,
             "text": clean_text,
             "arabic_meaning": arabic_meaning or "",
+            "extra_meanings_ar": [],
+            "multi_meaning_audited": False,
             "label": label or "",
             "grammar_explanation": grammar_explanation or "",
             "examples": examples,
