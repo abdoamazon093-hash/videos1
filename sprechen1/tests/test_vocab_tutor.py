@@ -5709,6 +5709,483 @@ ctx.globalThis = ctx;
     assert "BATCH_RESUME_IDIOM_E2E_OK" in res.stdout
 
 
+def test_audio_trimmer_popover_zoom_splitscreen_positioning(tmp_path):
+    """Runs node --check on audio_trimmer.html JS and verifies zoom-safe split-screen popover bounds."""
+    from pathlib import Path
+    import re
+    import subprocess
+
+    trimmer_path = Path(__file__).resolve().parents[1] / "app" / "static" / "audio_trimmer.html"
+    html = trimmer_path.read_text(encoding="utf-8")
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert scripts, "Expected inline <script> in audio_trimmer.html"
+    inline_js = scripts[-1]
+
+    js_path = tmp_path / "audio_trimmer_inline.js"
+    js_path.write_text(inline_js, encoding="utf-8")
+    chk = subprocess.run(["node", "--check", str(js_path)], capture_output=True, text=True)
+    assert chk.returncode == 0, f"node --check failed on audio_trimmer.html JS:\n{chk.stderr}"
+
+    # Verify CSS does not rely on unzoomed 100vw or omit overflow containment
+    assert "width: 335px;" in html
+    assert "max-height: calc(100% - 20px);" in html
+    assert "overflow-y: auto;" in html
+    assert "100vw" not in html
+
+    harness_path = tmp_path / "audio_trimmer_popover_test.js"
+    harness_js = r"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const html = fs.readFileSync(process.argv[2], 'utf8');
+const scriptMatch = html.match(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/i);
+assert(scriptMatch, 'Expected inline script');
+const inlineSrc = scriptMatch[1];
+
+// 1. Extract and exhaustively unit-test computeWordPopoverPosition directly from production HTML
+const fnStart = inlineSrc.indexOf('function computeWordPopoverPosition(');
+const fnEnd = inlineSrc.indexOf('function getLivePopoverAnchorRect(');
+assert(fnStart >= 0 && fnEnd > fnStart, 'Could not locate computeWordPopoverPosition');
+const fnSrc = inlineSrc.slice(fnStart, fnEnd);
+
+const unitSandbox = { Math, Number, Object, Array };
+vm.runInNewContext(`${fnSrc}\nthis.computeWordPopoverPosition = computeWordPopoverPosition;`, unitSandbox);
+const computePos = unitSandbox.computeWordPopoverPosition;
+
+function assertInsideViewport(res, vw, vh, label) {
+  assert(res.visualRect.left >= 0, `${label}: visual left ${res.visualRect.left} < 0`);
+  assert(res.visualRect.top >= 0, `${label}: visual top ${res.visualRect.top} < 0`);
+  assert(res.visualRect.right <= vw + 0.01, `${label}: visual right ${res.visualRect.right} > vw ${vw}`);
+  assert(res.visualRect.bottom <= vh + 0.01, `${label}: visual bottom ${res.visualRect.bottom} > vh ${vh}`);
+  assert(res.visualRect.width > 0 && res.visualRect.height > 0, `${label}: empty dimensions`);
+}
+
+// Scenario A: 'ganzen' in middle of narrow split-screen (680x760) at 140% zoom, lower-mid line
+const ganzenRes = computePos({
+  anchorRect: { left: 290, top: 440, right: 360, bottom: 472, width: 70, height: 32 },
+  popoverWidth: 335,
+  popoverHeight: 255,
+  viewportWidth: 680,
+  viewportHeight: 760,
+  zoomScale: 1.4,
+  margin: 12,
+  gap: 8,
+});
+assertInsideViewport(ganzenRes, 680, 760, 'ganzen@140%');
+assert.strictEqual(ganzenRes.placement, 'above', 'ganzen lower-mid must flip cleanly above instead of dropping off bottom');
+assert(ganzenRes.visualRect.bottom <= 440, `ganzen popover bottom ${ganzenRes.visualRect.bottom} must sit above word top 440`);
+
+// Scenario B: 'ausgesuchten' near right edge of transcript in split-screen (680x760) at 140% zoom
+const ausgeRes = computePos({
+  anchorRect: { left: 545, top: 440, right: 655, bottom: 472, width: 110, height: 32 },
+  popoverWidth: 335,
+  popoverHeight: 265,
+  viewportWidth: 680,
+  viewportHeight: 760,
+  zoomScale: 1.4,
+  margin: 12,
+  gap: 8,
+});
+assertInsideViewport(ausgeRes, 680, 760, 'ausgesuchten@140%');
+assert(ausgeRes.visualRect.right <= 680 - 12 * 1.4 + 0.5, 'ausgesuchten must stay strictly inside right padding');
+
+// Scenario C: Narrower split-screen (480x700) at 150% zoom -> responsive width shrinks below 335px local
+const ultraNarrow = computePos({
+  anchorRect: { left: 380, top: 200, right: 460, bottom: 228, width: 80, height: 28 },
+  popoverWidth: 335,
+  popoverHeight: 240,
+  viewportWidth: 480,
+  viewportHeight: 700,
+  zoomScale: 1.5,
+  margin: 12,
+  gap: 8,
+});
+assertInsideViewport(ultraNarrow, 480, 700, 'ultraNarrow@150%');
+assert(ultraNarrow.width <= Math.floor(480 / 1.5 - 24), 'Must cap width to fit 150% zoomed narrow viewport');
+
+// Scenario D: Short wide split-screen (960x380) at 140% zoom where neither above nor below fits -> side placement!
+const shortWide = computePos({
+  anchorRect: { left: 740, top: 150, right: 860, bottom: 185, width: 120, height: 35 },
+  popoverWidth: 335,
+  popoverHeight: 220,
+  viewportWidth: 960,
+  viewportHeight: 380,
+  zoomScale: 1.4,
+  margin: 12,
+  gap: 8,
+});
+assertInsideViewport(shortWide, 960, 380, 'shortWide@140%');
+assert.strictEqual(shortWide.placement, 'left', 'Must place beside word on left when neither above nor below fits');
+assert(shortWide.visualRect.right < 740, 'Side popover must not cover the word');
+
+// Scenario E: Exhaustive grid sweep across zooms [0.7..1.5], split-screen sizes, and word coordinates
+for (const zoomScale of [0.7, 1.0, 1.25, 1.4, 1.5]) {
+  for (const [vw, vh] of [[420, 420], [520, 680], [680, 760], [768, 820], [1280, 720]]) {
+    for (const [rx, ry] of [[8, 12], [vw * 0.45, vh * 0.52], [vw - 95, vh * 0.55], [vw - 110, vh - 40]]) {
+      const res = computePos({
+        anchorRect: { left: rx, top: ry, right: rx + 85, bottom: ry + 28, width: 85, height: 28 },
+        popoverWidth: 335,
+        popoverHeight: 265,
+        viewportWidth: vw,
+        viewportHeight: vh,
+        zoomScale,
+        margin: 12,
+        gap: 8,
+      });
+      assertInsideViewport(res, vw, vh, `grid z=${zoomScale} ${vw}x${vh} (${rx},${ry})`);
+    }
+  }
+}
+
+// 2. Full DOM Integration Harness running the entire audio_trimmer.html inline script
+class ClassList {
+  constructor(el) { this.el = el; this.set = new Set(); }
+  _sync() { this.el._className = Array.from(this.set).join(' '); }
+  add(...names) { names.forEach(n => n && this.set.add(n)); this._sync(); }
+  remove(...names) { names.forEach(n => this.set.delete(n)); this._sync(); }
+  toggle(n, force) {
+    const on = force === undefined ? !this.set.has(n) : Boolean(force);
+    if (on) this.set.add(n); else this.set.delete(n);
+    this._sync();
+    return on;
+  }
+  contains(n) { return this.set.has(n); }
+}
+
+class MockEl {
+  constructor(tag, id = '') {
+    this.tagName = String(tag || 'div').toUpperCase();
+    this.id = id;
+    this.nodeType = 1;
+    this.style = {};
+    this.dataset = {};
+    this.attributes = {};
+    this._html = '';
+    this.textContent = '';
+    this.value = '';
+    this.checked = false;
+    this.disabled = false;
+    this.children = [];
+    this.parentElement = null;
+    this.listeners = {};
+    this.classList = new ClassList(this);
+    this._rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+    this._offsetW = 0;
+    this._offsetH = 0;
+    this.isConnected = true;
+  }
+  setAttribute(k, v) {
+    this.attributes[k] = String(v);
+    if (k === 'class') {
+      this.classList.set = new Set(String(v).split(/\s+/).filter(Boolean));
+    }
+  }
+  getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null; }
+  addEventListener(type, fn) {
+    if (!this.listeners[type]) this.listeners[type] = [];
+    this.listeners[type].push(fn);
+  }
+  removeEventListener(type, fn) {
+    if (!this.listeners[type]) return;
+    this.listeners[type] = this.listeners[type].filter(f => f !== fn);
+  }
+  dispatchEvent(evt) {
+    evt.target = evt.target || this;
+    evt.preventDefault = evt.preventDefault || (() => {});
+    evt.stopPropagation = evt.stopPropagation || (() => {});
+    const list = this.listeners[evt.type] || [];
+    for (const fn of list) fn(evt);
+  }
+  closest(sel) {
+    let cur = this;
+    while (cur) {
+      if (cur._matches(sel)) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+  _matches(sel) {
+    if (sel.startsWith('.')) return this.classList.contains(sel.slice(1));
+    if (sel.startsWith('#')) return this.id === sel.slice(1);
+    const m = sel.match(/^\[([^\]=]+)(?:="([^"]*)")?\]$/);
+    if (m) {
+      const val = this.getAttribute(m[1]);
+      return m[2] === undefined ? val !== null : val === m[2];
+    }
+    return this.tagName.toLowerCase() === sel.toLowerCase();
+  }
+  contains(other) {
+    let cur = other;
+    while (cur) { if (cur === this) return true; cur = cur.parentElement; }
+    return false;
+  }
+  getBoundingClientRect() { return { ...this._rect }; }
+  get offsetWidth() {
+    if (this.id === 'word-popover') {
+      const wPx = parseInt(this.style.width || '335', 10) || 335;
+      const maxW = parseInt(this.style.maxWidth || '9999', 10) || 9999;
+      return Math.min(wPx, maxW);
+    }
+    return this._offsetW;
+  }
+  get offsetHeight() {
+    if (this.id === 'word-popover') {
+      const contentH = this._html.includes('معاني أخرى:') ? 295 : 210;
+      const maxH = parseInt(this.style.maxHeight || '9999', 10) || 9999;
+      return Math.min(contentH, maxH);
+    }
+    return this._offsetH;
+  }
+  set innerHTML(val) {
+    this._html = String(val || '');
+  }
+  get innerHTML() { return this._html; }
+  querySelectorAll() { return []; }
+  querySelector() { return null; }
+  appendChild(ch) { ch.parentElement = this; this.children.push(ch); return ch; }
+  remove() {}
+  focus() {}
+  click() {}
+}
+
+const idEls = new Map();
+for (const tagId of [
+  'word-popover', 'src-tab-upload', 'src-tab-youtube', 'src-tab-playlist',
+  'panel-upload', 'panel-youtube', 'panel-playlist', 'file-input', 'dropzone',
+  'selected-file-pill', 'youtube-url-input', 'playlist-url-input', 'btn-preview-playlist',
+  'playlist-preview-wrap', 'playlist-preview-title', 'playlist-preview-count',
+  'playlist-preview-list', 'pl-sel-new', 'pl-sel-all', 'pl-sel-none',
+  'pl-chk-transcribe', 'pl-chk-vocab', 'pl-chk-vocab-lbl', 'pl-chk-delete-raw',
+  'btn-start-playlist-job', 'playlist-job-banner', 'pending-resume-banner',
+  'pending-resume-text', 'btn-resume-pending', 'custom-title-input',
+  'btn-process-audio', 'btn-process-label', 'items-list', 'empty-state',
+  'items-count-badge', 'toast', 'at-b2-modal', 'at-b2-close', 'at-b2-doc-title',
+  'at-b2-reextract', 'at-b2-summary', 'at-b2-lvl-pills', 'at-b2-sort-toggle',
+  'at-b2-saved-banner', 'at-b2-list', 'at-b2-sel-new', 'at-b2-sel-all',
+  'at-b2-sel-none', 'at-b2-enrich-cb', 'at-b2-save-doc', 'at-b2-sel-count',
+  'at-b2-export-csv', 'at-b2-export-txt',
+  'range-min-silence', 'num-min-silence', 'lbl-min-silence',
+  'range-keep-silence', 'num-keep-silence', 'lbl-keep-silence',
+  'range-noise-db', 'num-noise-db', 'lbl-noise-db'
+]) {
+  idEls.set(tagId, new MockEl('div', tagId));
+}
+idEls.get('word-popover').classList.add('word-popover', 'hidden');
+
+// Live transcript word spans for 'ganzen' and 'ausgesuchten' + transcript-box container
+const boxEl = new MockEl('div');
+boxEl.setAttribute('data-transcript-box', '1');
+boxEl._rect = { left: 20, top: 200, right: 660, bottom: 520, width: 640, height: 320 };
+
+const spanGanzen = new MockEl('span');
+spanGanzen.classList.add('tw-word');
+spanGanzen.setAttribute('data-card-id', '1');
+spanGanzen.setAttribute('data-word-idx', '0');
+spanGanzen.setAttribute('data-seg', '0');
+spanGanzen.textContent = 'ganzen';
+spanGanzen._rect = { left: 280, top: 440, right: 350, bottom: 470, width: 70, height: 30 };
+boxEl.appendChild(spanGanzen);
+
+const spanAusge = new MockEl('span');
+spanAusge.classList.add('tw-word');
+spanAusge.setAttribute('data-card-id', '1');
+spanAusge.setAttribute('data-word-idx', '1');
+spanAusge.setAttribute('data-seg', '0');
+spanAusge.textContent = 'ausgesuchten';
+spanAusge._rect = { left: 550, top: 440, right: 655, bottom: 470, width: 105, height: 30 };
+boxEl.appendChild(spanAusge);
+
+const itemsListEl = idEls.get('items-list');
+itemsListEl.querySelector = (sel) => {
+  if (sel === '.tw-word[data-card-id="1"][data-word-idx="0"]') return spanGanzen;
+  if (sel === '.tw-word[data-card-id="1"][data-word-idx="1"]') return spanAusge;
+  if (sel === 'audio[data-player-id="1"]') return null;
+  return null;
+};
+itemsListEl.querySelectorAll = () => [];
+
+const docListeners = {};
+const winListeners = {};
+const documentMock = {
+  documentElement: { style: { zoom: '1' }, clientWidth: 680, clientHeight: 740 },
+  body: new MockEl('body'),
+  getElementById: (id) => idEls.get(id) || null,
+  querySelectorAll: () => [],
+  querySelector: () => null,
+  createElement: (tag) => new MockEl(tag),
+  addEventListener: (t, fn) => { (docListeners[t] = docListeners[t] || []).push(fn); },
+};
+
+const windowMock = {
+  innerWidth: 680,
+  innerHeight: 740,
+  location: { origin: 'http://127.0.0.1:8095' },
+  parent: null,
+  addEventListener: (t, fn) => { (winListeners[t] = winListeners[t] || []).push(fn); },
+  getSelection: () => null,
+  confirm: () => true,
+};
+
+let translateCalls = 0;
+async function mockFetch(url) {
+  const u = String(url);
+  if (u === '/api/clips' || u === '/coach/api/clips') {
+    return { ok: true, status: 200, json: async () => ({ items: [] }) };
+  }
+  if (u === '/api/audio-trimmer/items') {
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        items: [{ id: 1, title: 'Goethe B2', source_type: 'upload', original_duration_sec: 120, trimmed_duration_sec: 100, saved_duration_sec: 20, removed_pauses_count: 4, min_silence_sec: 2.0, keep_silence_sec: 0.7, noise_db: -35, has_transcript: true }]
+      })
+    };
+  }
+  if (u === '/api/audio-trimmer/items/1/transcript') {
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        has_transcript: true,
+        full_text: 'ganzen ausgesuchten',
+        segments: [{ start: 0, end: 4, text: 'ganzen ausgesuchten' }],
+        words: [
+          { word: 'ganzen', start: 0.2, end: 0.9, seg_idx: 0 },
+          { word: 'ausgesuchten', start: 1.0, end: 1.9, seg_idx: 0 },
+        ]
+      })
+    };
+  }
+  if (u === '/api/audio-trimmer/items/1/vocab') {
+    return { ok: true, status: 200, json: async () => ({ has_vocab: false }) };
+  }
+  if (u === '/api/audio-trimmer/playlist-jobs/active') {
+    return { ok: true, status: 200, json: async () => ({ has_active: false }) };
+  }
+  if (u === '/api/translate/quick') {
+    translateCalls += 1;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        context_meaning_ar: 'مختارة بعناية',
+        other_meanings_ar: 'منتقاة، مختارة، مصطفاة، متميزة (معاني متعددة تزيد ارتفاع البطاقة)',
+        is_contextual: true,
+      })
+    };
+  }
+  return { ok: true, status: 200, json: async () => ({}) };
+}
+
+const storageMap = new Map([['videos1_zoom_pct_v1', '140']]);
+const rafQueue = [];
+const sandbox = {
+  window: windowMock,
+  document: documentMock,
+  localStorage: {
+    getItem: (k) => storageMap.has(k) ? storageMap.get(k) : null,
+    setItem: (k, v) => storageMap.set(k, String(v)),
+  },
+  fetch: mockFetch,
+  Audio: class { pause() {} play() { return Promise.resolve(); } },
+  setTimeout,
+  clearTimeout,
+  requestAnimationFrame: (cb) => { rafQueue.push(cb); return rafQueue.length; },
+  cancelAnimationFrame: () => {},
+  URL: { createObjectURL: () => 'blob:1', revokeObjectURL: () => {} },
+  FormData: class { append() {} },
+  Date,
+  Math,
+  Number,
+  String,
+  Boolean,
+  Array,
+  Object,
+  Map,
+  Set,
+  JSON,
+  Promise,
+  Error,
+  encodeURIComponent,
+  parseInt,
+  parseFloat,
+  console,
+};
+sandbox.window.document = documentMock;
+sandbox.window.localStorage = sandbox.localStorage;
+
+vm.runInNewContext(inlineSrc, sandbox);
+
+(async () => {
+  // Wait for preloadTranscriptForItem & loadItems async ticks
+  for (let i = 0; i < 20; i++) await new Promise(r => setTimeout(r, 10));
+
+  assert.strictEqual(documentMock.documentElement.style.zoom, '1.4', 'Must restore 140% zoom on init');
+  const pop = idEls.get('word-popover');
+
+  function readPopVisualBox(z) {
+    const left = parseFloat(pop.style.left);
+    const top = parseFloat(pop.style.top);
+    const w = pop.offsetWidth;
+    const h = pop.offsetHeight;
+    return {
+      left: left * z,
+      top: top * z,
+      right: (left + w) * z,
+      bottom: (top + h) * z,
+      placement: pop.dataset.placement,
+    };
+  }
+
+  // Click 'ganzen' in split-screen (680x740) at 140% zoom
+  // Check initial loading placement ('above' since 210px fits above 440px but not below 470px)
+  itemsListEl.dispatchEvent({ type: 'click', target: spanGanzen });
+  const boxGanzenLoading = readPopVisualBox(1.4);
+  assert.strictEqual(boxGanzenLoading.placement, 'above', 'Loading popover must immediately flip above word');
+  for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 10));
+  assert(translateCalls >= 1, 'Expected contextual translation fetch on word click');
+  assert(!pop.classList.contains('hidden'), 'Popover must be visible after click');
+
+  const boxGanzen = readPopVisualBox(1.4);
+  assert(boxGanzen.left >= 0 && boxGanzen.right <= 680, `ganzen DOM visual X out of bounds: ${JSON.stringify(boxGanzen)}`);
+  assert(boxGanzen.top >= 0 && boxGanzen.bottom <= 740, `ganzen DOM visual Y out of bounds: ${JSON.stringify(boxGanzen)}`);
+  assert(['above', 'clamped-above'].includes(boxGanzen.placement), `Expanded 295px-tall popover at 140% zoom must stay above word, got ${boxGanzen.placement}`);
+  assert(boxGanzen.bottom <= 440, `ganzen popover bottom ${boxGanzen.bottom} must not drop below word top 440`);
+
+  // Click 'ausgesuchten' near right edge in split-screen (680x740) at 140% zoom
+  itemsListEl.dispatchEvent({ type: 'click', target: spanAusge });
+  for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 10));
+  const boxAusge = readPopVisualBox(1.4);
+  assert(boxAusge.left >= 0 && boxAusge.right <= 680 - 12 * 1.4 + 1, `ausgesuchten DOM visual X clipped right edge: ${JSON.stringify(boxAusge)}`);
+  assert(boxAusge.top >= 0 && boxAusge.bottom <= 740 - 12 * 1.4 + 1, `ausgesuchten DOM visual Y clipped bottom: ${JSON.stringify(boxAusge)}`);
+
+  // Simulate split-screen resize narrower (460x620) & verify resize listener keeps popover inside viewport
+  windowMock.innerWidth = 460;
+  windowMock.innerHeight = 620;
+  (winListeners.resize || []).forEach(fn => fn({ type: 'resize' }));
+  while (rafQueue.length) rafQueue.shift()();
+  const boxResized = readPopVisualBox(1.4);
+  assert(boxResized.left >= 0 && boxResized.right <= 460, `Resized visual X out of bounds: ${JSON.stringify(boxResized)}`);
+  assert(boxResized.top >= 0 && boxResized.bottom <= 620, `Resized visual Y out of bounds: ${JSON.stringify(boxResized)}`);
+
+  // Simulate transcript scroll moving word up, and verify scroll listener repositions popover
+  spanAusge._rect = { left: 340, top: 240, right: 430, bottom: 268, width: 90, height: 28 };
+  itemsListEl.dispatchEvent({ type: 'scroll', target: boxEl });
+  while (rafQueue.length) rafQueue.shift()();
+  const boxScrolled = readPopVisualBox(1.4);
+  assert(boxScrolled.top >= 0 && boxScrolled.bottom <= 620, `Scrolled visual Y out of bounds: ${JSON.stringify(boxScrolled)}`);
+
+  console.log('AUDIO_TRIMMER_POPOVER_ZOOM_SPLITSCREEN_OK');
+})().catch((err) => { console.error(err); process.exit(1); });
+"""
+    harness_path.write_text(harness_js, encoding="utf-8")
+    res = subprocess.run(["node", str(harness_path), str(trimmer_path)], capture_output=True, text=True)
+    assert res.returncode == 0, f"Audio trimmer popover Node test failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+    assert "AUDIO_TRIMMER_POPOVER_ZOOM_SPLITSCREEN_OK" in res.stdout
+
+
+
 
 
 

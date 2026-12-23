@@ -32,6 +32,7 @@ const inlineFiles = [
   'static/index.html',
   'english_vocab/app/static/index.html',
   'sprechen1/app/static/index.html',
+  'sprechen1/app/static/audio_trimmer.html',
 ];
 for (const rel of inlineFiles) {
   const html = fs.readFileSync(rel, 'utf8');

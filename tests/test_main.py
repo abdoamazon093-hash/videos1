@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v98" in html
+    assert "v99" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v98"
+    assert client.get("/api/version").json()["current_tag"] == "v99"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v98"',
-        'data-src="/coach/?v=v98"',
-        'data-src="/sentences/?v=v98"',
-        'data-src="/audio-trimmer/?v=v98"',
-        'data-src="/reader/?v=v98"',
-        'data-src="/en/vocab/?v=v98"',
-        'data-src="/en/coach/?v=v98"',
+        'data-src="/vocab/?v=v99"',
+        'data-src="/coach/?v=v99"',
+        'data-src="/sentences/?v=v99"',
+        'data-src="/audio-trimmer/?v=v99"',
+        'data-src="/reader/?v=v99"',
+        'data-src="/en/vocab/?v=v99"',
+        'data-src="/en/coach/?v=v99"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v98"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v98"
+    assert launch_app.get_current_version() == "v99"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v99"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html

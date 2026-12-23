@@ -779,7 +779,11 @@
     .word-popover {
       position: fixed;
       z-index: 9500;
-      width: min(335px, calc(100vw - 20px));
+      width: 335px;
+      max-width: calc(100% - 20px);
+      max-height: calc(100% - 20px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
       background: #ffffff;
       border: 1px solid #94a3b8;
       border-radius: 13px;
@@ -805,7 +809,9 @@
       font-size: 0.98rem;
       font-weight: 800;
       color: #0f172a;
+      min-width: 0;
       word-break: break-word;
+      overflow-wrap: anywhere;
     }
 
     .wp-close {
@@ -847,6 +853,8 @@
       font-size: 0.92rem;
       font-weight: 900;
       color: #0e7490;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .wp-tr-tag {
@@ -863,6 +871,8 @@
       font-size: 0.75rem;
       font-weight: 600;
       color: #475569;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .wp-btn-row {
@@ -1723,6 +1733,7 @@
       let sliceStopRafId = null;
       let activeRepeatState = null; // { timerId, cancelled, itemId, startSec, endSec, totalReps, currentRep, text }
       let popoverState = null; // { itemId, segIdx, startIdx, endIdx, startSec, endSec, segStart, segEnd, text, segText, anchorEl, trStatus, trData }
+      let popoverRepositionRafId = null;
       let ttsAudioPlayer = null;
       const wordPopoverEl = document.getElementById('word-popover');
 
@@ -1805,9 +1816,22 @@
       const numDb = document.getElementById('num-noise-db');
       const lblDb = document.getElementById('lbl-noise-db');
 
+      let portalZoomScale = 1.0;
+
+      function getZoomScale() {
+        const z = Number(portalZoomScale);
+        if (Number.isFinite(z) && z > 0) return z;
+        const cssZ = parseFloat(document.documentElement && document.documentElement.style && document.documentElement.style.zoom);
+        return (Number.isFinite(cssZ) && cssZ > 0) ? cssZ : 1.0;
+      }
+
       function applyPageZoom(pct) {
         const n = Math.max(70, Math.min(150, parseInt(pct, 10) || 100));
-        document.documentElement.style.zoom = String(n / 100);
+        portalZoomScale = n / 100;
+        document.documentElement.style.zoom = String(portalZoomScale);
+        if (typeof repositionWordPopover === 'function') {
+          repositionWordPopover();
+        }
       }
       try {
         const z = localStorage.getItem('videos1_zoom_pct_v1');
@@ -1961,9 +1985,18 @@
 
       function closeWordPopover() {
         stopRepeatLoop(true);
+        if (popoverRepositionRafId) {
+          cancelAnimationFrame(popoverRepositionRafId);
+          popoverRepositionRafId = null;
+        }
         popoverState = null;
         if (wordPopoverEl) {
           wordPopoverEl.classList.add('hidden');
+          wordPopoverEl.style.visibility = '';
+          wordPopoverEl.style.width = '';
+          wordPopoverEl.style.maxWidth = '';
+          wordPopoverEl.style.maxHeight = '';
+          delete wordPopoverEl.dataset.placement;
           wordPopoverEl.innerHTML = '';
         }
         document.querySelectorAll('.tw-word.tw-selected').forEach(el => el.classList.remove('tw-selected'));
@@ -2005,10 +2038,17 @@
                   const key = makeWordTrKey(id, sIdx, w.word);
                   const cached = clientWordTrCache.get(key);
                   const hasTrClass = cached ? ' tw-has-tr' : '';
+                  const isSelected = Boolean(
+                    popoverState &&
+                    Number(popoverState.itemId) === Number(id) &&
+                    w._arrIdx >= popoverState.startIdx &&
+                    w._arrIdx <= popoverState.endIdx
+                  );
+                  const selClass = isSelected ? ' tw-selected' : '';
                   const titleAttr = cached && cached.context_meaning_ar
                     ? ` title="${escapeHTML(cached.context_meaning_ar)}"`
                     : '';
-                  return `<span class="tw-word${hasTrClass}" data-card-id="${id}" data-word-idx="${w._arrIdx}" data-start="${w.start}" data-end="${w.end}" data-seg="${sIdx}"${titleAttr}>${escapeHTML(w.word)}</span>`;
+                  return `<span class="tw-word${hasTrClass}${selClass}" data-card-id="${id}" data-word-idx="${w._arrIdx}" data-start="${w.start}" data-end="${w.end}" data-seg="${sIdx}"${titleAttr}>${escapeHTML(w.word)}</span>`;
                 }).join(' ')
               : `<span>${escapeHTML(seg.text || '')}</span>`;
 
@@ -2026,7 +2066,15 @@
             `;
           }).join('');
         } else {
-          bodyHTML = `<div class="tw-seg">${words.map((w, idx) => `<span class="tw-word" data-card-id="${id}" data-word-idx="${idx}" data-start="${w.start}" data-end="${w.end}" data-seg="0">${escapeHTML(w.word)}</span>`).join(' ')}</div>`;
+          bodyHTML = `<div class="tw-seg">${words.map((w, idx) => {
+            const isSelected = Boolean(
+              popoverState &&
+              Number(popoverState.itemId) === Number(id) &&
+              idx >= popoverState.startIdx &&
+              idx <= popoverState.endIdx
+            );
+            return `<span class="tw-word${isSelected ? ' tw-selected' : ''}" data-card-id="${id}" data-word-idx="${idx}" data-start="${w.start}" data-end="${w.end}" data-seg="0">${escapeHTML(w.word)}</span>`;
+          }).join(' ')}</div>`;
         }
 
         const isBusy = transcribeBusyIds.has(id);
@@ -2374,19 +2422,240 @@
         runOne();
       }
 
+      /**
+       * Compute zoom-normalized, viewport-clamped position for the fixed word popover.
+       * Chromium CSS `zoom` on <html> causes `window.innerWidth/innerHeight` and
+       * `getBoundingClientRect()` to report unzoomed viewport CSS pixels while
+       * `position: fixed` `left`/`top`/`width`/`height` are scaled by `zoomScale`.
+       */
+      function computeWordPopoverPosition({
+        anchorRect,
+        popoverWidth,
+        popoverHeight,
+        viewportWidth,
+        viewportHeight,
+        zoomScale = 1.0,
+        margin = 12,
+        gap = 8,
+      }) {
+        const z = (Number.isFinite(Number(zoomScale)) && Number(zoomScale) > 0) ? Number(zoomScale) : 1.0;
+        const rawVw = Math.max(1, Number(viewportWidth) || 1024);
+        const rawVh = Math.max(1, Number(viewportHeight) || 768);
+        const vw = rawVw / z;
+        const vh = rawVh / z;
+
+        const basePad = Number.isFinite(Number(margin)) && Number(margin) > 0 ? Number(margin) : 12;
+        const pad = Math.min(basePad, Math.max(4, Math.floor(Math.min(vw, vh) / 6)));
+        const gapPx = Number.isFinite(Number(gap)) && Number(gap) >= 0 ? Number(gap) : 8;
+
+        const maxWidth = Math.max(1, Math.floor(vw - pad * 2));
+        const maxHeight = Math.max(1, Math.floor(vh - pad * 2));
+        const popW = Math.min(Math.max(1, Number(popoverWidth) || 335), maxWidth);
+        const popH = Math.min(Math.max(1, Number(popoverHeight) || 240), maxHeight);
+
+        const rect = anchorRect || { left: (vw * z) / 2, top: (vh * z) / 2, width: 0, height: 0 };
+        const rLeft = Number(rect.left || 0) / z;
+        const rTop = Number(rect.top || 0) / z;
+        const rWidth = (rect.width != null
+          ? Number(rect.width)
+          : Math.max(0, Number(rect.right || 0) - Number(rect.left || 0))) / z;
+        const rHeight = (rect.height != null
+          ? Number(rect.height)
+          : Math.max(0, Number(rect.bottom || 0) - Number(rect.top || 0))) / z;
+        const rRight = rLeft + rWidth;
+        const rBottom = rTop + rHeight;
+
+        const minLeft = Math.ceil(pad);
+        const maxLeft = Math.max(minLeft, Math.floor(vw - popW - pad));
+        const minTop = Math.ceil(pad);
+        const maxTop = Math.max(minTop, Math.floor(vh - popH - pad));
+
+        const centeredLeft = rLeft + (rWidth / 2) - (popW / 2);
+        let left = Math.max(minLeft, Math.min(maxLeft, centeredLeft));
+
+        const spaceBelow = (vh - pad) - (rBottom + gapPx);
+        const spaceAbove = (rTop - gapPx) - pad;
+
+        let top;
+        let placement;
+
+        if (popH <= spaceBelow && rBottom + gapPx >= minTop) {
+          top = rBottom + gapPx;
+          placement = 'below';
+        } else if (popH <= spaceAbove && rTop - popH - gapPx <= maxTop) {
+          top = rTop - popH - gapPx;
+          placement = 'above';
+        } else {
+          const spaceLeft = (rLeft - gapPx) - pad;
+          const spaceRight = (vw - pad) - (rRight + gapPx);
+          const fitsLeft = popW <= spaceLeft;
+          const fitsRight = popW <= spaceRight;
+
+          if (fitsLeft || fitsRight) {
+            if (fitsLeft && (!fitsRight || spaceLeft >= spaceRight)) {
+              left = rLeft - popW - gapPx;
+              placement = 'left';
+            } else {
+              left = rRight + gapPx;
+              placement = 'right';
+            }
+            top = rTop + (rHeight / 2) - (popH / 2);
+          } else if (spaceAbove >= spaceBelow) {
+            top = rTop - popH - gapPx;
+            placement = 'clamped-above';
+          } else {
+            top = rBottom + gapPx;
+            placement = 'clamped-below';
+          }
+        }
+
+        const clampedLeft = Math.max(minLeft, Math.min(maxLeft, Math.round(left)));
+        const clampedTop = Math.max(minTop, Math.min(maxTop, Math.round(top)));
+
+        return {
+          left: clampedLeft,
+          top: clampedTop,
+          width: popW,
+          height: popH,
+          maxWidth,
+          maxHeight,
+          placement,
+          visualRect: {
+            left: clampedLeft * z,
+            top: clampedTop * z,
+            right: (clampedLeft + popW) * z,
+            bottom: (clampedTop + popH) * z,
+            width: popW * z,
+            height: popH * z,
+          },
+        };
+      }
+
+      function getLivePopoverAnchorRect(st) {
+        if (!st) return null;
+        let rect = null;
+        let boxEl = null;
+
+        if (Number.isFinite(st.itemId) && Number.isFinite(st.startIdx)) {
+          const endIdx = Number.isFinite(st.endIdx) && st.endIdx >= st.startIdx ? st.endIdx : st.startIdx;
+          const spans = [];
+          for (let k = st.startIdx; k <= endIdx; k += 1) {
+            const el = itemsListEl && itemsListEl.querySelector(`.tw-word[data-card-id="${st.itemId}"][data-word-idx="${k}"]`);
+            if (el) spans.push(el);
+          }
+          if (spans.length > 0) {
+            st.anchorEl = spans[0];
+            boxEl = spans[0].closest ? spans[0].closest('[data-transcript-box]') : null;
+            let left = Infinity;
+            let top = Infinity;
+            let right = -Infinity;
+            let bottom = -Infinity;
+            for (const sp of spans) {
+              const r = sp.getBoundingClientRect();
+              if (!r || (r.width === 0 && r.height === 0)) continue;
+              left = Math.min(left, r.left);
+              top = Math.min(top, r.top);
+              right = Math.max(right, r.right);
+              bottom = Math.max(bottom, r.bottom);
+            }
+            if (Number.isFinite(left) && Number.isFinite(top)) {
+              rect = {
+                left,
+                top,
+                right,
+                bottom,
+                width: Math.max(0, right - left),
+                height: Math.max(0, bottom - top),
+              };
+            }
+          }
+        }
+
+        if (!rect && st.anchorEl && st.anchorEl.isConnected && typeof st.anchorEl.getBoundingClientRect === 'function') {
+          const r = st.anchorEl.getBoundingClientRect();
+          if (r && (r.width > 0 || r.height > 0)) {
+            rect = { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+            boxEl = st.anchorEl.closest ? st.anchorEl.closest('[data-transcript-box]') : null;
+          }
+        }
+
+        if (!rect) rect = st.anchorRect || null;
+        if (!rect) return null;
+
+        if (boxEl && typeof boxEl.getBoundingClientRect === 'function') {
+          const boxRect = boxEl.getBoundingClientRect();
+          if (boxRect && boxRect.height > 0) {
+            const clampedTop = Math.max(boxRect.top, Math.min(boxRect.bottom, rect.top));
+            const clampedBottom = Math.max(clampedTop, Math.min(boxRect.bottom, rect.bottom));
+            rect = {
+              left: rect.left,
+              right: rect.right,
+              top: clampedTop,
+              bottom: clampedBottom,
+              width: rect.width,
+              height: Math.max(0, clampedBottom - clampedTop),
+            };
+          }
+        }
+        return rect;
+      }
+
       function positionWordPopover(anchor) {
         if (!wordPopoverEl || !anchor) return;
         const rect = typeof anchor.getBoundingClientRect === 'function' ? anchor.getBoundingClientRect() : anchor;
-        const popW = Math.min(345, window.innerWidth - 20);
-        const popH = wordPopoverEl.offsetHeight || 240;
-        let left = rect.left + (rect.width || 0) / 2 - popW / 2;
-        left = Math.max(10, Math.min(window.innerWidth - popW - 10, left));
-        let top = rect.bottom + 8;
-        if (top + popH > window.innerHeight - 10) {
-          top = Math.max(10, rect.top - popH - 8);
-        }
-        wordPopoverEl.style.left = `${Math.round(left)}px`;
-        wordPopoverEl.style.top = `${Math.round(top)}px`;
+        if (!rect) return;
+
+        const z = getZoomScale();
+        const rawVw = window.innerWidth || document.documentElement.clientWidth || 1024;
+        const rawVh = window.innerHeight || document.documentElement.clientHeight || 768;
+        const vw = rawVw / z;
+        const vh = rawVh / z;
+        const pad = Math.min(12, Math.max(4, Math.floor(Math.min(vw, vh) / 6)));
+        const maxAllowedW = Math.max(1, Math.floor(vw - pad * 2));
+        const maxAllowedH = Math.max(1, Math.floor(vh - pad * 2));
+        const targetW = Math.min(335, maxAllowedW);
+
+        wordPopoverEl.style.visibility = 'hidden';
+        wordPopoverEl.classList.remove('hidden');
+        wordPopoverEl.style.width = `${targetW}px`;
+        wordPopoverEl.style.maxWidth = `${maxAllowedW}px`;
+        wordPopoverEl.style.maxHeight = `${maxAllowedH}px`;
+        wordPopoverEl.style.left = '0px';
+        wordPopoverEl.style.top = '0px';
+
+        const measuredW = Math.min(maxAllowedW, wordPopoverEl.offsetWidth || targetW);
+        const measuredH = Math.min(maxAllowedH, wordPopoverEl.offsetHeight || 240);
+
+        const pos = computeWordPopoverPosition({
+          anchorRect: rect,
+          popoverWidth: measuredW,
+          popoverHeight: measuredH,
+          viewportWidth: rawVw,
+          viewportHeight: rawVh,
+          zoomScale: z,
+          margin: pad,
+          gap: 8,
+        });
+
+        wordPopoverEl.style.left = `${pos.left}px`;
+        wordPopoverEl.style.top = `${pos.top}px`;
+        wordPopoverEl.dataset.placement = pos.placement;
+        wordPopoverEl.style.visibility = 'visible';
+      }
+
+      function repositionWordPopover() {
+        if (!popoverState || !wordPopoverEl || wordPopoverEl.classList.contains('hidden')) return;
+        const liveAnchor = getLivePopoverAnchorRect(popoverState) || popoverState.anchorRect || popoverState.anchorEl;
+        if (liveAnchor) positionWordPopover(liveAnchor);
+      }
+
+      function scheduleRepositionWordPopover() {
+        if (!popoverState || !wordPopoverEl || wordPopoverEl.classList.contains('hidden')) return;
+        if (popoverRepositionRafId) return;
+        popoverRepositionRafId = requestAnimationFrame(() => {
+          popoverRepositionRafId = null;
+          repositionWordPopover();
+        });
       }
 
       function renderWordPopover() {
@@ -2468,7 +2737,8 @@
           ` : ''}
         `;
         wordPopoverEl.classList.remove('hidden');
-        positionWordPopover(st.anchorRect || st.anchorEl);
+        const liveAnchor = getLivePopoverAnchorRect(st) || st.anchorRect || st.anchorEl;
+        positionWordPopover(liveAnchor);
       }
 
       async function preloadCoachClipsStatus() {
@@ -2483,8 +2753,8 @@
             const k = String(c && c.text || '').trim().toLowerCase();
             if (k) savedClipsStatusMap.set(k, { saved: true, isSpecial: Boolean(c.is_special) });
           });
-          if (popoverState) renderWordPopover();
           if (openTranscriptIds.size > 0) renderItemsList();
+          if (popoverState) renderWordPopover();
           if (b2ModalEl && !b2ModalEl.classList.contains('hidden')) renderB2ModalList();
         } catch (_) {}
       }
@@ -3094,6 +3364,9 @@
             clearWordHighlight();
           });
         });
+        if (popoverState) {
+          repositionWordPopover();
+        }
       }
 
       async function loadItems() {
@@ -3787,6 +4060,12 @@
           else closeWordPopover();
         }
       });
+
+      window.addEventListener('resize', scheduleRepositionWordPopover);
+      window.addEventListener('scroll', scheduleRepositionWordPopover, { passive: true });
+      if (itemsListEl) {
+        itemsListEl.addEventListener('scroll', scheduleRepositionWordPopover, { capture: true, passive: true });
+      }
 
       window.addEventListener('storage', (e) => {
         if (e.key === 'german_clips_updated') preloadCoachClipsStatus();
