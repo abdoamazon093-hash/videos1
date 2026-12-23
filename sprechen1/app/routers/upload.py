@@ -2,6 +2,7 @@ import io
 import json
 import logging
 import asyncio
+import re
 import threading
 import uuid
 from pathlib import Path
@@ -264,8 +265,36 @@ async def _process_standard_import(
     }
 
 
+def _build_clean_fallback_title(filename: str) -> str:
+    """Turn a raw upload filename (including scraped hashes/domains) into a clean readable title."""
+    base_name = Path(filename or "").name
+    stem = Path(base_name).stem.strip()
+    if not stem:
+        return "Uploaded Document"
+
+    without_hash = re.sub(r"[_-][0-9a-f]{12,}$", "", stem, flags=re.IGNORECASE).strip(" _-")
+    if re.search(r"[A-Za-zÄÖÜäöüß\u0600-\u06FF]{2,}", without_hash):
+        stem = without_hash
+
+    without_domain = re.sub(
+        r"^(?:www\.)?[a-z0-9-]+\.(?:info|com|net|org|de|io)[_-]+",
+        "",
+        stem,
+        flags=re.IGNORECASE,
+    ).strip(" _-")
+    if re.search(r"[A-Za-zÄÖÜäöüß\u0600-\u06FF]{2,}", without_domain):
+        stem = without_domain
+
+    cleaned = re.sub(r"[_\-]+", " ", stem)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned:
+        return "Uploaded Document"
+    return cleaned.title()
+
+
 def _validate_and_save_upload(file_bytes: bytes, filename: str, title: Optional[str]) -> str:
-    ext = Path(filename).suffix.lower()
+    base_name = Path(filename or "").name
+    ext = Path(base_name).suffix.lower()
     if ext not in [".docx", ".pdf", ".txt", ".tsv", ".csv"]:
         raise HTTPException(
             status_code=400,
@@ -274,10 +303,12 @@ def _validate_and_save_upload(file_bytes: bytes, filename: str, title: Optional[
     if len(file_bytes) == 0:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
-    safe_name = f"{Path(filename).stem}_{Path(filename).suffix}"
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(base_name).stem).strip("._") or "upload"
+    safe_name = f"{safe_stem}{ext}"
     dest_path = UPLOADS_DIR / safe_name
     dest_path.write_bytes(file_bytes)
-    return title.strip() if title and title.strip() else Path(filename).stem.replace("_", " ").title()
+    return title.strip() if title and title.strip() else _build_clean_fallback_title(base_name)
 
 
 @router.post("")

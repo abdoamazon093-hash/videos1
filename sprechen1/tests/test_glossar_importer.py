@@ -587,3 +587,231 @@ def test_section_scoped_groq_enrichment_partial_rate_limit_and_reaudit(monkeypat
     assert reaudit_ok.status_code == 200
     assert reaudit_ok.json()["status"] == "ok"
     assert reaudit_ok.json()["word"]["arabic"] == "يقدم تقريراً عن"
+
+
+def _build_inked_scanned_glossar_pdf_bytes() -> bytes:
+    """Create a 2-page Glossar PDF whose Page 2 is an inked raster scan with a clear gutter."""
+    doc = fitz.open()
+
+    p1 = doc.new_page(width=595, height=842)
+    p1.insert_text((45, 36), "Projekt B2 neu - Glossar 6", fontsize=9)
+    p1.insert_text((250, 66), "Modelltest 1", fontsize=13)
+    p1.insert_text((252, 86), "Lesen - Teil 1", fontsize=11)
+    p1.insert_text((48, 108), "Seite 6", fontsize=10)
+    p1.insert_text((48, 134), "der Anspruch,", fontsize=10)
+    p1.insert_text((325, 134), "η απαίτηση", fontsize=10)
+    p1.insert_text((56, 148), "¨-e", fontsize=10)
+
+    # Page 2: pure raster image (no selectable text), with dark ink blocks on left & right columns
+    # and a clean center gutter + clean top band separator near 14% height
+    p2 = doc.new_page(width=595, height=842)
+    scan_arr = np.full((842, 595, 3), 255, dtype=np.uint8)
+    scan_arr[42:62, 220:360] = 25   # Top centered header ink
+    scan_arr[72:90, 48:130] = 25    # Top Seite ink
+    scan_arr[150:720, 45:255] = 25  # Left German column ink
+    scan_arr[150:720, 330:545] = 25 # Right Greek column ink
+    pix = fitz.Pixmap(fitz.csRGB, 595, 842, scan_arr.tobytes(), False)
+    p2.insert_image(fitz.Rect(0, 0, 595, 842), pixmap=pix)
+
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def test_preprocess_scan_image_accepts_pil_and_numpy_arrays():
+    from PIL import Image
+    from app.services.reader_ocr import _preprocess_scan_image
+
+    full_gray = np.full((160, 220), 220, dtype=np.uint8)
+    full_gray[30:120, 40:180] = 35
+    non_contig_slice = full_gray[10:130, 15:195]
+    assert not non_contig_slice.flags["C_CONTIGUOUS"]
+
+    out_slice = _preprocess_scan_image(non_contig_slice)
+    assert isinstance(out_slice, Image.Image)
+    assert out_slice.mode == "L"
+    assert out_slice.size == (180, 120)
+
+    arr_3d = np.full((64, 96, 1), 180, dtype=np.uint8)
+    out_3d = _preprocess_scan_image(arr_3d)
+    assert isinstance(out_3d, Image.Image)
+    assert out_3d.mode == "L"
+    assert out_3d.size == (96, 64)
+
+    pil_rgb = Image.new("RGB", (90, 50), color=(240, 240, 240))
+    out_pil = _preprocess_scan_image(pil_rgb)
+    assert isinstance(out_pil, Image.Image)
+    assert out_pil.mode == "L"
+    assert out_pil.size == (90, 50)
+
+
+def _install_real_handoff_tesseract_spy(monkeypatch, tmp_path: Path):
+    """
+    Keep real PyMuPDF rendering, numpy slicing, gutter detection, PIL conversion,
+    and reader_ocr._preprocess_scan_image active; spy only on pytesseract.image_to_data.
+    """
+    import pytesseract
+    from PIL import Image
+    from app.services import glossar_importer
+
+    tessdata_dir = tmp_path / "tessdata"
+    tessdata_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(
+        glossar_importer,
+        "get_ocr_readiness",
+        lambda: {
+            "tesseract_ready": True,
+            "tesseract_cmd": "tesseract",
+            "has_deu_traineddata": True,
+            "tessdata_dir": str(tessdata_dir),
+            "missing_reason_ar": "",
+            "install_cmd": "",
+        },
+    )
+
+    observed_crops: List[Dict[str, Any]] = []
+
+    def fake_image_to_data(img, lang="deu", config="", output_type=None, timeout=0):
+        assert isinstance(img, Image.Image), f"Expected PIL.Image.Image, got {type(img).__name__}"
+        assert img.mode == "L"
+        w, h = img.size
+        assert w >= 16 and h >= 16
+        observed_crops.append({"size": (w, h), "mode": img.mode, "lang": lang})
+
+        # Header band crop is wide & short; body crop is taller than wide
+        if w > h * 2:
+            words = [
+                (200, 36, 95, 18, "Modelltest", "96"),
+                (302, 36, 26, 18, "15", "96"),
+                (200, 62, 85, 16, "Sprechen", "95"),
+                (290, 62, 10, 16, "-", "95"),
+                (305, 62, 38, 16, "Teil", "95"),
+                (348, 62, 16, 16, "1", "95"),
+                (45, 90, 48, 16, "Seite", "94"),
+                (98, 90, 34, 16, "238", "94"),
+            ]
+        else:
+            words = [
+                (42, 40, 110, 18, "vor/schlagen", "94"),
+                (158, 40, 26, 18, "(er", "93"),
+                (188, 40, 62, 18, "schlägt", "93"),
+                (254, 40, 36, 18, "vor,", "93"),
+                (54, 64, 58, 18, "schlug", "94"),
+                (118, 64, 34, 18, "vor,", "94"),
+                (158, 64, 30, 18, "hat", "94"),
+                (194, 64, 115, 18, "vorgeschlagen)", "94"),
+                (20, 104, 10, 16, "b", "90"),
+                (42, 104, 105, 18, "teil/nehmen", "95"),
+                (152, 104, 24, 18, "an", "95"),
+                (182, 104, 12, 18, "+", "95"),
+                (200, 104, 14, 18, "D", "95"),
+            ]
+        return {
+            "text": [item[4] for item in words],
+            "conf": [item[5] for item in words],
+            "left": [item[0] for item in words],
+            "top": [item[1] for item in words],
+            "width": [item[2] for item in words],
+            "height": [item[3] for item in words],
+        }
+
+    monkeypatch.setattr(pytesseract, "image_to_data", fake_image_to_data)
+    return observed_crops
+
+
+def test_default_ocr_scanned_page_real_pixmap_numpy_pil_handoff(monkeypatch, tmp_path: Path):
+    observed_crops = _install_real_handoff_tesseract_spy(monkeypatch, tmp_path)
+    pdf_bytes = _build_inked_scanned_glossar_pdf_bytes()
+
+    progress_events: List[Dict[str, Any]] = []
+
+    def on_progress(ev: Dict[str, Any]) -> None:
+        progress_events.append({**ev, "crops_seen_so_far": len(observed_crops)})
+
+    # Crucial: do NOT pass ocr_page_fn so the REAL _default_ocr_scanned_page -> numpy -> PIL
+    # -> _preprocess_scan_image -> pytesseract.image_to_data path runs end-to-end.
+    res = extract_glossar_from_pdf_bytes(
+        pdf_bytes,
+        filename="ilide.info-projekt-b2-glossar-pr_db2b752d6a805925846acaba4a101a16.pdf",
+        progress_cb=on_progress,
+    )
+
+    assert res["is_glossar"] is True
+    assert res["total_pages"] == 2
+    assert res["ocr_pages_count"] == 1
+    assert res["scanned_page_numbers"] == [2]
+    assert len(observed_crops) == 2  # header band + left column crop
+
+    # OCR phase must be reported BEFORE Tesseract runs on Page 2
+    ocr_before = [e for e in progress_events if e["phase"] == "ocr" and e["current_page"] == 2 and e["crops_seen_so_far"] == 0]
+    assert len(ocr_before) == 1
+
+    scanned_words = [e for e in res["entries"] if e["page_number"] == 2]
+    assert len(scanned_words) == 2
+    assert scanned_words[0]["word"] == "vor/schlagen"
+    assert scanned_words[0]["exam_unit"] == "Modelltest 15"
+    assert scanned_words[0]["skill"] == "Sprechen"
+    assert scanned_words[0]["teil"] == "Teil 1"
+    assert scanned_words[0]["book_page"] == "Seite 238"
+    assert scanned_words[0]["praeteritum"] == "schlug vor"
+    assert scanned_words[0]["perfekt"] == "hat vorgeschlagen"
+    assert scanned_words[1]["word"] == "teil/nehmen an + D"
+    assert scanned_words[1]["grammatical_case"] == "dat"
+
+
+def test_empty_title_fallback_and_async_scanned_glossar_upload(monkeypatch, tmp_path: Path):
+    _setup_isolated_env(monkeypatch, tmp_path)
+    _install_real_handoff_tesseract_spy(monkeypatch, tmp_path)
+
+    from app.routers import upload as upload_router
+    from app.services import glossar_enricher
+
+    def _forbid(*args, **kwargs):
+        raise AssertionError("LLM API must NOT be called during Glossar upload!")
+
+    monkeypatch.setattr(upload_router, "enrich_vocabulary_batch", _forbid)
+    monkeypatch.setattr(upload_router, "schedule_document_enrichment", _forbid)
+    monkeypatch.setattr(glossar_enricher, "post_groq_chat_json", _forbid)
+    monkeypatch.setattr(glossar_enricher, "_resolve_coach_db_path", lambda: "")
+
+    pdf_bytes = _build_inked_scanned_glossar_pdf_bytes()
+    client = TestClient(fastapi_app)
+
+    start_res = client.post(
+        "/api/upload/start",
+        files={
+            "file": (
+                "ilide.info-projekt-b2-glossar-pr_db2b752d6a805925846acaba4a101a16.pdf",
+                pdf_bytes,
+                "application/pdf",
+            )
+        },
+        data={"title": ""},
+    )
+    assert start_res.status_code == 200
+    job_id = start_res.json()["job_id"]
+
+    final_job = None
+    for _ in range(40):
+        st = client.get(f"/api/upload/status/{job_id}").json()
+        if st["status"] in ("done", "error"):
+            final_job = st
+            break
+        time.sleep(0.05)
+
+    assert final_job is not None
+    assert final_job["status"] == "done", final_job.get("error")
+    result = final_job["result"]
+    assert result["doc_format"] == "glossar"
+    assert result["title"] == "Projekt B2 Glossar Pr"
+    assert result["ocr_pages_count"] == 1
+    assert result["enrichment_started"] is False
+
+    words_res = client.get(
+        f"/api/documents/{result['document_id']}/words",
+        params={"exam_unit": "Modelltest 15", "skill": "Sprechen", "teil": "Teil 1"},
+    )
+    assert words_res.status_code == 200
+    words = [w["word"] for w in words_res.json()["words"]]
+    assert "vor/schlagen" in words
+    assert "teil/nehmen an + D" in words

@@ -36,9 +36,9 @@ import pymupdf as fitz  # PyMuPDF
 from app.services.case_classifier import classify_case
 from app.services.extractor import clean_for_tts, clean_for_youglish
 from app.services.reader_ocr import (
-    _build_tesseract_config,
-    _ensure_pytesseract_no_window_patched,
+    MAX_OCR_IMAGE_EDGE_PX,
     _preprocess_scan_image,
+    configure_tesseract_runtime,
     get_ocr_readiness,
 )
 
@@ -106,7 +106,7 @@ LEADING_MARGIN_PREFIX_RE = re.compile(
     re.IGNORECASE,
 )
 LEADING_LOWER_LETTER_MARGIN_RE = re.compile(
-    r"^([a-f])\s+(?=(?:der|die|das|ein|eine|sich|etwas|jmd[mn]?\.?|[A-ZÄÖÜ]))"
+    r"^([a-f])\s+(?=(?:der|die|das|ein|eine|sich|etwas|jmd[mn]?\.?|[A-Za-zÄÖÜäöüß(]))"
 )
 
 # Plural / grammatical continuation clues
@@ -807,6 +807,58 @@ def _find_vertical_gutter_split(
     return max(0.38, min(0.62, expected_ratio))
 
 
+def _find_horizontal_header_split(
+    gray_img: Any,
+    default_ratio: float = 0.14,
+) -> int:
+    """
+    Find a clean horizontal whitespace row near `default_ratio * H` so the top
+    header crop never slices across a line of text.
+    """
+    try:
+        h, w = gray_img.shape[:2]
+    except Exception:
+        return 0
+    default_y = int(h * default_ratio)
+    if h < 120 or w < 100:
+        return default_y
+
+    y_lo = max(16, int(h * 0.11))
+    y_hi = min(h - 16, int(h * 0.18))
+    if y_hi <= y_lo:
+        return default_y
+
+    band = gray_img[y_lo:y_hi, int(w * 0.04):int(w * 0.96)]
+    if band.size == 0:
+        return default_y
+
+    row_dark = (band < 195).mean(axis=1)
+    is_clear = row_dark < 0.006
+    best_center = None
+    best_score = -1.0
+    run_start: Optional[int] = None
+    expected_local = default_y - y_lo
+
+    for idx, clear in enumerate(is_clear):
+        if clear and run_start is None:
+            run_start = idx
+        elif (not clear or idx == len(is_clear) - 1) and run_start is not None:
+            end_idx = idx if not clear else idx + 1
+            run_len = end_idx - run_start
+            if run_len >= 4:
+                center = (run_start + end_idx) * 0.5
+                dist_penalty = abs(center - expected_local) * 0.25
+                score = run_len - dist_penalty
+                if score > best_score:
+                    best_score = score
+                    best_center = center
+            run_start = None
+
+    if best_center is not None:
+        return y_lo + int(round(best_center))
+    return default_y
+
+
 def _default_ocr_scanned_page(
     page: fitz.Page,
     expected_split_ratio: float = 0.50,
@@ -814,7 +866,7 @@ def _default_ocr_scanned_page(
 ) -> Tuple[List[WordBox], List[WordBox], float, float]:
     """
     Render a scanned image page via PyMuPDF and run local Tesseract (`deu`) OCR on:
-    1. Top full-width header strip (0 .. 0.14*H) for Modelltest / Seite / Skill headers
+    1. Top full-width header strip (0 .. header_y1) for Modelltest / Seite / Skill headers
     2. Cropped left German column (0 .. gutter_split_x) for vocabulary & mid-page headers
     Returns `(header_tokens, left_body_tokens, page_w_px, page_h_px)`.
     """
@@ -824,14 +876,26 @@ def _default_ocr_scanned_page(
 
     import numpy as np
     import pytesseract
+    from PIL import Image
 
-    pytesseract.pytesseract.tesseract_cmd = readiness["tesseract_cmd"]
-    _ensure_pytesseract_no_window_patched()
-    cfg = _build_tesseract_config(readiness.get("tessdata_dir", ""))
+    cfg = configure_tesseract_runtime(
+        readiness["tesseract_cmd"],
+        readiness.get("tessdata_dir", ""),
+    )
 
-    pix = page.get_pixmap(dpi=dpi, colorspace=fitz.csGRAY, alpha=False)
-    img_w, img_h = int(pix.width), int(pix.height)
-    gray = np.frombuffer(pix.samples, dtype=np.uint8).reshape(img_h, img_w)
+    rect = page.rect
+    max_pts = max(1.0, float(rect.width or 595.0), float(rect.height or 842.0))
+    effective_dpi = float(dpi)
+    if (max_pts * effective_dpi / 72.0) > MAX_OCR_IMAGE_EDGE_PX:
+        effective_dpi = max(120.0, (MAX_OCR_IMAGE_EDGE_PX * 72.0) / max_pts)
+
+    pix = page.get_pixmap(dpi=int(round(effective_dpi)), colorspace=fitz.csGRAY, alpha=False)
+    try:
+        img_w, img_h = int(pix.width), int(pix.height)
+        stride = int(getattr(pix, "stride", img_w) or img_w)
+        gray = np.frombuffer(pix.samples, dtype=np.uint8).reshape(img_h, stride)[:, :img_w].copy()
+    finally:
+        pix = None
 
     split_ratio = _find_vertical_gutter_split(gray, expected_ratio=expected_split_ratio)
     split_px = int(img_w * split_ratio)
@@ -839,13 +903,27 @@ def _default_ocr_scanned_page(
     def _run_crop_ocr(crop_gray: Any, x_offset: int, y_offset: int) -> List[WordBox]:
         if crop_gray.size == 0 or crop_gray.shape[0] < 16 or crop_gray.shape[1] < 16:
             return []
-        pre = _preprocess_scan_image(crop_gray)
-        data = pytesseract.image_to_data(
-            pre,
-            lang="deu",
-            config=cfg,
-            output_type=pytesseract.Output.DICT,
-        )
+        crop_pil = Image.fromarray(np.ascontiguousarray(crop_gray, dtype=np.uint8)).convert("L")
+        pre = None
+        try:
+            pre = _preprocess_scan_image(crop_pil)
+            data = pytesseract.image_to_data(
+                pre,
+                lang="deu",
+                config=cfg,
+                output_type=pytesseract.Output.DICT,
+                timeout=60,
+            )
+        finally:
+            try:
+                crop_pil.close()
+            except Exception:
+                pass
+            if pre is not None:
+                try:
+                    pre.close()
+                except Exception:
+                    pass
         out: List[WordBox] = []
         n = len(data.get("text", []))
         for i in range(n):
@@ -870,7 +948,7 @@ def _default_ocr_scanned_page(
         return out
 
     # Top header band (full width) captures top Modelltest / Seite / Skill lines even if centered
-    header_y1 = int(img_h * 0.14)
+    header_y1 = _find_horizontal_header_split(gray, default_ratio=0.14)
     header_tokens = _run_crop_ocr(gray[:header_y1, :], 0, 0)
 
     # Strict left German column (0 .. split_px) below top strip
@@ -1037,6 +1115,17 @@ def extract_glossar_from_pdf_bytes(
 
             if is_scanned:
                 scanned_page_numbers.append(pdf_page_num)
+                if progress_cb is not None:
+                    try:
+                        progress_cb({
+                            "phase": "ocr",
+                            "current_page": pdf_page_num,
+                            "total_pages": total_pages,
+                            "ocr_pages": len(scanned_page_numbers),
+                            "extracted_words": len(all_entries),
+                        })
+                    except Exception:
+                        pass
                 h_toks, left_toks, img_w, img_h = ocr_fn(page, median_split_ratio)
                 # Operate in OCR pixel coordinates when scanned
                 header_tokens_extra = h_toks
@@ -1050,31 +1139,36 @@ def extract_glossar_from_pdf_bytes(
                 split_x, has_bilingual, det_ratio = _detect_page_split_x(
                     tokens, pw, ph, fallback_ratio=median_split_ratio
                 )
-
-            if progress_cb is not None:
-                try:
-                    progress_cb({
-                        "phase": "ocr" if is_scanned else "extract",
-                        "current_page": pdf_page_num,
-                        "total_pages": total_pages,
-                        "ocr_pages": len(scanned_page_numbers),
-                        "extracted_words": len(all_entries),
-                    })
-                except Exception:
-                    pass
+                if progress_cb is not None:
+                    try:
+                        progress_cb({
+                            "phase": "extract",
+                            "current_page": pdf_page_num,
+                            "total_pages": total_pages,
+                            "ocr_pages": len(scanned_page_numbers),
+                            "extracted_words": len(all_entries),
+                        })
+                    except Exception:
+                        pass
 
             # Build visual rows
             if is_scanned:
                 header_rows = _group_tokens_into_rows(header_tokens_extra)
                 body_rows = _group_tokens_into_rows(tokens)
                 rows = header_rows + body_rows
-                # On scanned pages left crop may have clipped running header or centered headers
+                # On scanned pages body left_tokens are already strictly cropped left of gutter.
+                # For full-width header rows, keep full row.tokens for centered section detection
+                # while restricting left_tokens to left of the column split so right-column text
+                # cannot leak if a vocab entry appears near the top band.
+                header_split_x = pw * max(0.38, min(0.62, median_split_ratio))
                 for r in body_rows:
                     r.left_tokens = list(r.tokens)
                     r.right_tokens = []
                 for r in header_rows:
-                    r.left_tokens = list(r.tokens)
-                    r.right_tokens = []
+                    r.left_tokens = [t for t in r.tokens if t.x0 < header_split_x]
+                    r.right_tokens = [t for t in r.tokens if t.x0 >= header_split_x]
+                    r.has_greek_right = any(GREEK_CHAR_RE.search(t.text) for t in r.right_tokens)
+                    r.has_any_right = bool(r.right_tokens)
             else:
                 rows = _group_tokens_into_rows(tokens)
                 for r in rows:
@@ -1083,14 +1177,28 @@ def extract_glossar_from_pdf_bytes(
                     r.has_greek_right = any(GREEK_CHAR_RE.search(t.text) for t in r.right_tokens)
                     r.has_any_right = bool(r.right_tokens)
 
-            # Estimate body left margin X0 from rows that are not headers/footers
-            left_x0_samples = [
-                r.left_tokens[0].x0
-                for r in rows
-                if r.left_tokens
-                and 0.08 * ph <= r.y_mid <= 0.92 * ph
-                and not _is_running_header_or_footer(r.full_text, r.y_mid / max(1.0, ph))
-            ]
+            # Estimate body left margin X0 from rows that are not headers/footers,
+            # skipping narrow far-left margin sub-markers (`a`, `b`, `§`, `28`) when followed by body text.
+            left_x0_samples: List[float] = []
+            for r in rows:
+                if (
+                    r.left_tokens
+                    and 0.08 * ph <= r.y_mid <= 0.92 * ph
+                    and not _is_running_header_or_footer(r.full_text, r.y_mid / max(1.0, ph))
+                ):
+                    first_tok = r.left_tokens[0]
+                    first_txt = first_tok.text.strip()
+                    if (
+                        len(r.left_tokens) >= 2
+                        and (
+                            MARGIN_SUBMARKER_ONLY_RE.match(first_txt)
+                            or (STANDALONE_NUMBER_RE.match(first_txt) and len(first_txt) <= 2)
+                        )
+                        and (r.left_tokens[1].x0 - first_tok.x0) >= 6.0
+                    ):
+                        left_x0_samples.append(r.left_tokens[1].x0)
+                    else:
+                        left_x0_samples.append(first_tok.x0)
             body_margin_x0 = float(statistics.quantiles(left_x0_samples, n=10)[1]) if len(left_x0_samples) >= 5 else (
                 min(left_x0_samples) if left_x0_samples else 0.0
             )
@@ -1230,6 +1338,18 @@ def extract_glossar_from_pdf_bytes(
                 parsed["teil"] = tl
                 parsed["book_page"] = bp
                 all_entries.append(parsed)
+
+            if progress_cb is not None and is_scanned:
+                try:
+                    progress_cb({
+                        "phase": "ocr",
+                        "current_page": pdf_page_num,
+                        "total_pages": total_pages,
+                        "ocr_pages": len(scanned_page_numbers),
+                        "extracted_words": len(all_entries),
+                    })
+                except Exception:
+                    pass
 
         sections_summary = summarize_glossar_sections(all_entries)
         return {

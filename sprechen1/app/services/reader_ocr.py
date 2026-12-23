@@ -291,9 +291,45 @@ def build_clean_paragraphs_from_words(words: List[Dict[str, Any]]) -> List[Dict[
     return paragraphs
 
 
-def _preprocess_scan_image(gray_img: Image.Image) -> Image.Image:
+def configure_tesseract_runtime(tess_cmd: str, tessdata_dir: Any) -> str:
+    """Configures pytesseract executable, headless Windows flags, and tessdata dir."""
+    global _ACTIVE_TESSDATA_DIR
+    _ensure_pytesseract_no_window_patched()
+    pytesseract.pytesseract.tesseract_cmd = tess_cmd
+    tess_path = Path(tessdata_dir) if tessdata_dir else get_tessdata_dir()
+    _ACTIVE_TESSDATA_DIR = tess_path
+    return _build_tesseract_config(tess_path)
+
+
+def _coerce_to_grayscale_pil(image_or_array: Any) -> Image.Image:
+    """Converts a PIL Image or NumPy array cleanly into a standalone grayscale PIL Image."""
+    if isinstance(image_or_array, Image.Image):
+        return image_or_array.convert("L")
+    import numpy as np
+
+    if isinstance(image_or_array, np.ndarray) or (
+        hasattr(image_or_array, "shape") and hasattr(image_or_array, "dtype")
+    ):
+        arr = np.asarray(image_or_array)
+        if arr.ndim == 3:
+            if arr.shape[2] == 1:
+                arr = arr[:, :, 0]
+            elif arr.shape[2] >= 3:
+                arr = np.ascontiguousarray(arr[:, :, :3])
+        elif arr.ndim != 2:
+            raise ValueError(f"Unsupported image array shape for OCR preprocessing: {arr.shape}")
+        if arr.dtype != np.uint8:
+            arr = np.clip(arr, 0, 255).astype(np.uint8)
+        arr = np.ascontiguousarray(arr)
+        return Image.fromarray(arr).convert("L")
+    if hasattr(image_or_array, "convert"):
+        return image_or_array.convert("L")
+    raise TypeError(f"Expected PIL.Image.Image or numpy.ndarray, got {type(image_or_array).__name__}")
+
+
+def _preprocess_scan_image(gray_img: Any) -> Image.Image:
     """Gentle grayscale contrast + sharpen preserving German umlaut dots."""
-    img = gray_img.convert("L")
+    img = _coerce_to_grayscale_pil(gray_img)
     img = ImageOps.autocontrast(img, cutoff=0.5)
     img = img.filter(ImageFilter.UnsharpMask(radius=1.2, percent=130, threshold=3))
     return img
@@ -329,11 +365,7 @@ def _extract_ocr_words_from_image(
     tessdata_dir: Path,
 ) -> List[Dict[str, Any]]:
     """Runs pytesseract word-level OCR (`deu`) and returns normalized 0..1 word boxes."""
-    global _ACTIVE_TESSDATA_DIR
-    _ensure_pytesseract_no_window_patched()
-    pytesseract.pytesseract.tesseract_cmd = tess_cmd
-    _ACTIVE_TESSDATA_DIR = tessdata_dir
-    config = _build_tesseract_config(tessdata_dir)
+    config = configure_tesseract_runtime(tess_cmd, tessdata_dir)
 
     raw_data = pytesseract.image_to_data(
         img,
