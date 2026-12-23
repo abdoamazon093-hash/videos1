@@ -815,3 +815,477 @@ def test_empty_title_fallback_and_async_scanned_glossar_upload(monkeypatch, tmp_
     words = [w["word"] for w in words_res.json()["words"]]
     assert "vor/schlagen" in words
     assert "teil/nehmen an + D" in words
+
+
+def _build_e2e_backfill_glossar_pdf_bytes() -> bytes:
+    """Synthetic bilingual Glossar PDF exercising idioms, prepositions, and all local backfill sources."""
+    doc = fitz.open()
+    p1 = doc.new_page(width=595, height=842)
+    p1.insert_text((45, 36), "Projekt B2 neu - Glossar 12", fontsize=9)
+    p1.insert_text((250, 64), "Modelltest 1", fontsize=13)
+    p1.insert_text((252, 84), "Lesen - Teil 1", fontsize=11)
+    p1.insert_text((48, 106), "Seite 12", fontsize=10)
+
+    rows = [
+        ("zur Verfügung stellen", "θέτω στη διάθεση"),
+        ("eine Rolle spielen", "παίζω ρόλο"),
+        ("Stellung nehmen zu + D", "παίρνω θέση"),
+        ("in Betracht ziehen", "λαμβάνω υπόψη"),
+        ("vor Augen haben", "έχω υπόψη"),
+        ("berichten über + A", "αναφέρω για"),
+        ("der Anspruch, ¨-e", "η απαίτηση"),
+        ("zu/treffen", "ισχύω"),
+        ("ein/büßen (hat eingebüßt)", "χάνω"),
+        ("der Verzicht (Sg.)", "η παραίτηση"),
+        ("vor/schlagen", "προτείνω"),
+        ("das Kauderwelsch_unbekannt", "άγνωστη λέξη"),
+    ]
+    y = 136
+    for de_txt, gr_txt in rows:
+        p1.insert_text((48, y), de_txt, fontsize=10)
+        p1.insert_text((325, y), gr_txt, fontsize=10)
+        y += 28
+
+    p1.insert_text((290, 815), "12", fontsize=9)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def test_e2e_glossar_upload_offline_backfill_idioms_and_rich_meta_roundtrip(monkeypatch, tmp_path: Path):
+    """
+    End-to-end regression test covering:
+    - Real POST /api/upload/start & POST /api/upload
+    - Idioms with and without `bad_literals` (no dict ever bound to `arabic` param 6)
+    - Real production schemas for sprechen.db (`translation_cache`, `context_word_translations`,
+      `vocabulary_words`, `word_examples`) and external `german_coach.db` (`clips`, `word_meanings_cache`,
+      `translation_cache`) with populated dict/list metadata
+    - Real SQLite INSERT -> read back via /api/documents, /api/documents/{id}/words, and /api/vocab/*
+    """
+    _setup_isolated_env(monkeypatch, tmp_path)
+
+    from app.routers import upload as upload_router
+    from app.services import glossar_enricher
+
+    def _forbid(*args, **kwargs):
+        raise AssertionError("LLM API must NOT be called during Glossar upload/backfill!")
+
+    monkeypatch.setattr(upload_router, "enrich_vocabulary_batch", _forbid)
+    monkeypatch.setattr(upload_router, "schedule_document_enrichment", _forbid)
+    monkeypatch.setattr(glossar_enricher, "post_groq_chat_json", _forbid)
+
+    # Create isolated temp coach.db matching the REAL production german_coach.db schema
+    coach_db = tmp_path / "coach_real_schema.db"
+    c_conn = sqlite3.connect(str(coach_db))
+    c_conn.executescript("""
+        CREATE TABLE clips (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            text TEXT,
+            arabic_meaning TEXT,
+            label TEXT,
+            grammar_explanation TEXT,
+            examples_json TEXT,
+            synonyms_json TEXT,
+            is_open INTEGER DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            is_special INTEGER DEFAULT 0,
+            usage_meta_json TEXT,
+            preposition_meta_json TEXT,
+            deep_explain_json TEXT,
+            synonym_meta_json TEXT,
+            surface_form TEXT,
+            rich_card_json TEXT,
+            case_tag TEXT,
+            pronominal_note TEXT,
+            context_sentence TEXT
+        );
+        CREATE TABLE word_meanings_cache (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            word_lower TEXT UNIQUE,
+            german_word TEXT,
+            arabic_meaning TEXT,
+            examples_json TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE translation_cache (
+            text_lower TEXT PRIMARY KEY,
+            source_text TEXT NOT NULL,
+            arabic_translation TEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+
+    usage_berichten = {
+        "usage_schema_version": 7,
+        "frequency": "daily",
+        "context": "work",
+        "headword_usage_pct": 88,
+        "spoken_note": "فعل رسمي وشائع جداً في الأخبار",
+        "quick_example": "Die Zeitung berichtet über das neue Gesetz.",
+        "quick_example_ar": "تقدم الصحيفة تقريراً عن القانون الجديد.",
+        "headword_pos": "verb",
+        "street_mode": "original_is_natural",
+        "street_alternative": None,
+        "street_alt_pos": None,
+        "street_alt_meaning_ar": None,
+        "street_alt_grammar": None,
+        "street_alt_preposition": None,
+        "street_usage_pct": None,
+        "work_vs_street": None,
+        "meaning_scope_warning_ar": None,
+        "pos_shift_note_ar": None,
+        "street_example": None,
+        "street_example_ar": None,
+    }
+    syn_meta_berichten = [
+        {
+            "schema_version": 3,
+            "word": "informieren",
+            "meaning_ar": "يبلغ / يخبر",
+            "when_short_ar": "عند إعلام شخص بأمر معين",
+            "pos": "verb",
+            "same_pos": True,
+            "match_pct": 85,
+            "register": "both",
+            "register_label_ar": "شارع وعمل",
+            "fits_main_sentence": False,
+            "swapped_example": None,
+            "swapped_example_ar": None,
+            "own_example": "Er informiert die Kollegen über den Plan.",
+            "own_example_ar": "هو يبلغ الزملاء بالخطة.",
+            "diff_ar": "تركز على إبلاغ الأشخاص مباشرة",
+        }
+    ]
+    rich_berichten = {
+        "schema_version": 2,
+        "extra_meanings_ar": ["يروي تفاصيل", "ينقل خبراً"],
+        "perfekt": "hat berichtet",
+        "praeteritum": "berichtete",
+        "extra_examples": [
+            {"tag": "C1", "de": "Die Medien berichten ausführlich über die Reform.", "ar": "تنقل وسائل الإعلام بتفصيل عن الإصلاح."}
+        ],
+    }
+    c_conn.execute(
+        """
+        INSERT INTO clips (text, arabic_meaning, examples_json, synonyms_json, usage_meta_json, synonym_meta_json, rich_card_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            "berichten über + A",
+            "يقدم تقريراً عن",
+            json.dumps([{"tag": "B2", "de": "Wir berichten heute über das Projekt.", "ar": "نحن نقدم تقريراً اليوم عن المشروع."}], ensure_ascii=False),
+            json.dumps(["informieren"], ensure_ascii=False),
+            json.dumps(usage_berichten, ensure_ascii=False),
+            json.dumps(syn_meta_berichten, ensure_ascii=False),
+            json.dumps(rich_berichten, ensure_ascii=False),
+        ),
+    )
+    c_conn.execute(
+        "INSERT INTO word_meanings_cache (word_lower, german_word, arabic_meaning, examples_json) VALUES (?, ?, ?, ?)",
+        (
+            "einbüßen",
+            "einbüßen",
+            "يخسر / يفقد",
+            json.dumps([{"de": "Die Firma hat Marktanteile eingebüßt.", "ar": "فقدت الشركة حصصاً في السوق."}], ensure_ascii=False),
+        ),
+    )
+    c_conn.commit()
+    c_conn.close()
+
+    monkeypatch.setattr(glossar_enricher, "_resolve_coach_db_path", lambda: str(coach_db))
+
+    # Seed isolated sprechen DB across vocabulary_words, word_examples, translation_cache, context_word_translations
+    usage_anspruch = {
+        "usage_schema_version": 7,
+        "frequency": "medium",
+        "context": "work",
+        "headword_usage_pct": 82,
+        "spoken_note": "اسم رسمي مهم في العقود والعمل",
+        "quick_example": "Jeder Mitarbeiter hat Anspruch auf Urlaub.",
+        "quick_example_ar": "لكل موظف الحق في إجازة.",
+        "headword_pos": "noun",
+        "street_mode": "original_is_natural",
+        "street_alternative": None,
+        "street_alt_pos": None,
+        "street_alt_meaning_ar": None,
+        "street_alt_grammar": None,
+        "street_alt_preposition": None,
+        "street_usage_pct": None,
+        "work_vs_street": None,
+        "meaning_scope_warning_ar": None,
+        "pos_shift_note_ar": None,
+        "street_example": None,
+        "street_example_ar": None,
+    }
+    prep_anspruch = {
+        "schema_version": 3,
+        "pos": "noun",
+        "is_reflexive": False,
+        "usage_mode": "required_prep",
+        "direct_pattern": None,
+        "direct_note_ar": "يستخدم الاسم عادةً مع حرف الجر الثابت (auf + A).",
+        "direct_example": None,
+        "direct_example_ar": None,
+        "has_preposition": True,
+        "items": [
+            {
+                "preposition": "auf",
+                "case": "Akkusativ",
+                "case_short": "+A",
+                "strength": "required",
+                "formula": "Anspruch auf (+A)",
+                "when_ar": "المطالبة بحق أو استحقاق",
+                "mini_example": "Sie hat Anspruch auf eine Entschädigung.",
+                "mini_example_ar": "لديها حق في التعويض.",
+                "pattern_key": "anspruch_auf",
+            }
+        ],
+        "pattern_tip_ar": "💡 قاعدة سريعة: الحق في شيء يأخذ (auf + A).",
+    }
+    syn_anspruch = [
+        {
+            "schema_version": 3,
+            "word": "das Recht",
+            "meaning_ar": "الحق",
+            "when_short_ar": "عند الحديث عن حق قانوني",
+            "pos": "noun",
+            "same_pos": True,
+            "match_pct": 88,
+            "register": "both",
+            "register_label_ar": "شارع وعمل",
+            "fits_main_sentence": False,
+            "swapped_example": None,
+            "swapped_example_ar": None,
+            "own_example": "Alle Menschen haben das Recht auf Bildung.",
+            "own_example_ar": "لكل الناس الحق في التعليم.",
+            "diff_ar": "أعم من المطالبة الرسمية المحددة",
+        }
+    ]
+    rich_anspruch = {
+        "schema_version": 2,
+        "word": "der Anspruch",
+        "extra_meanings_ar": ["المطالبة", "الاستحقاق"],
+        "source": "seed_rich_card",
+    }
+
+    with app_db.get_db() as conn:
+        cur_doc = conn.execute(
+            "INSERT INTO documents (title, filename, file_type, total_words) VALUES (?, ?, ?, ?)",
+            ("Seed Rich Doc", "seed.txt", "txt", 1),
+        )
+        seed_doc_id = cur_doc.lastrowid
+        cur_w = conn.execute(
+            """
+            INSERT INTO vocabulary_words
+            (document_id, page_number, word, spoken_word, youglish_query, arabic,
+             synonym, synonym_list_json, synonym_meta_json, usage_meta_json, preposition_meta_json,
+             extra_meanings_ar_json, rich_card_json)
+            VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                seed_doc_id,
+                "der Anspruch",
+                "der Anspruch",
+                "Anspruch",
+                "المطالبة / الاستحقاق",
+                "das Recht",
+                json.dumps(["das Recht"], ensure_ascii=False),
+                json.dumps(syn_anspruch, ensure_ascii=False),
+                json.dumps(usage_anspruch, ensure_ascii=False),
+                json.dumps(prep_anspruch, ensure_ascii=False),
+                json.dumps(["المطالبة", "الاستحقاق"], ensure_ascii=False),
+                json.dumps(rich_anspruch, ensure_ascii=False),
+            ),
+        )
+        seed_wid = cur_w.lastrowid
+        conn.execute(
+            "INSERT INTO word_examples (word_id, tag, de_sentence, ar_sentence, order_index) VALUES (?, ?, ?, ?, 0)",
+            (seed_wid, "B2", "Der Anspruch ist berechtigt.", "هذه المطالبة مبررة."),
+        )
+        # Real sprechen.db translation_cache schema
+        conn.execute(
+            "INSERT INTO translation_cache (text_lower, source_text, arabic_translation) VALUES (?, ?, ?)",
+            ("der verzicht", "der Verzicht", "التخلي / التنازل"),
+        )
+        # Real sprechen.db context_word_translations schema
+        conn.execute(
+            """
+            INSERT INTO context_word_translations
+            (cache_key, word, sentence_hash, context_meaning_ar, other_meanings_ar, lemma, provider)
+            VALUES (?, ?, ?, ?, ?, ?, 'groq')
+            """,
+            ("zutreffen::v2::abc", "zutreffen", "abc", "ينطبق / يصدق", "يكون صحيحاً", "zutreffen"),
+        )
+
+    pdf_bytes = _build_e2e_backfill_glossar_pdf_bytes()
+    client = TestClient(fastapi_app)
+
+    # 1. Real async upload flow (/api/upload/start -> status polling)
+    start_res = client.post(
+        "/api/upload/start",
+        files={"file": ("Projekt_B2_neu_Glossar.pdf", pdf_bytes, "application/pdf")},
+        data={"title": "E2E Glossar Start"},
+    )
+    assert start_res.status_code == 200, start_res.text
+    job_id = start_res.json()["job_id"]
+
+    final_job = None
+    for _ in range(50):
+        st = client.get(f"/api/upload/status/{job_id}").json()
+        if st["status"] in ("done", "error"):
+            final_job = st
+            break
+        time.sleep(0.05)
+
+    assert final_job is not None
+    assert final_job["status"] == "done", final_job.get("error")
+    doc_start_id = final_job["result"]["document_id"]
+    assert final_job["result"]["matched_offline"] >= 10
+
+    # 2. Real synchronous upload flow (/api/upload)
+    sync_res = client.post(
+        "/api/upload",
+        files={"file": ("Projekt_B2_neu_Glossar.pdf", pdf_bytes, "application/pdf")},
+        data={"title": "E2E Glossar Sync"},
+    )
+    assert sync_res.status_code == 200, sync_res.text
+    doc_sync_id = sync_res.json()["document_id"]
+    assert sync_res.json()["doc_format"] == "glossar"
+
+    # 3. Read back saved documents via /api/documents
+    docs_res = client.get("/api/documents")
+    assert docs_res.status_code == 200
+    docs = docs_res.json()
+    saved_doc = next(d for d in docs if d["id"] == doc_start_id)
+    assert saved_doc["title"] == "E2E Glossar Start"
+    assert saved_doc["doc_format"] == "glossar"
+    assert saved_doc["total_words"] == 12
+    assert saved_doc["translated_count"] == 11  # all except das Kauderwelsch_unbekannt
+
+    # 4. Read back words via /api/documents/{id}/words and verify rich metadata + clean strings
+    words_res = client.get(f"/api/documents/{doc_start_id}/words", params={"sort": "original"})
+    assert words_res.status_code == 200
+    words_list = words_res.json()["words"]
+    assert len(words_list) == 12
+    by_word = {w["word"]: w for w in words_list}
+
+    for w_obj in words_list:
+        assert isinstance(w_obj["arabic"], str)
+
+    # Idiom without bad_literals (previously bound a dict into arabic param 6!)
+    assert by_word["zur Verfügung stellen"]["arabic"] == "يُتيح / يضع تحت التصرف"
+    assert "يوفّر / يقدّم للاستخدام" in by_word["zur Verfügung stellen"]["extra_meanings_ar"]
+    assert by_word["eine Rolle spielen"]["arabic"] == "يلعب دوراً / يكون مهماً"
+    assert by_word["Stellung nehmen zu + D"]["arabic"] == "يبدي رأيه / يتخذ موقفاً"
+    assert by_word["in Betracht ziehen"]["arabic"] == "يأخذ بعين الاعتبار / يدرس خياراً"
+    assert by_word["vor Augen haben"]["arabic"] == "يضع نصب عينيه"
+
+    # Local sprechen.db vocabulary_words rich metadata
+    anspruch = by_word["der Anspruch, ¨-e"]
+    assert anspruch["arabic"] == "المطالبة / الاستحقاق"
+    assert isinstance(anspruch["usage_meta"], dict)
+    assert anspruch["usage_meta"]["headword_usage_pct"] == 82
+    assert isinstance(anspruch["preposition_meta"], dict)
+    assert anspruch["preposition_meta"]["items"][0]["preposition"] == "auf"
+    assert isinstance(anspruch["synonym_meta"], list)
+    assert anspruch["synonym_meta"][0]["word"] == "das Recht"
+    assert isinstance(anspruch["rich_card"], dict)
+    assert anspruch["extra_meanings_ar"] == ["المطالبة", "الاستحقاق"]
+    assert len(anspruch["examples"]) >= 1
+
+    # Local sprechen.db translation_cache + context_word_translations
+    assert by_word["der Verzicht (Sg.)"]["arabic"] == "التخلي / التنازل"
+    assert by_word["zu/treffen"]["arabic"] == "ينطبق / يصدق"
+
+    # External german_coach.db clips + word_meanings_cache
+    berichten = by_word["berichten über + A"]
+    assert berichten["arabic"] == "يقدم تقريراً عن"
+    assert isinstance(berichten["usage_meta"], dict)
+    assert isinstance(berichten["preposition_meta"], dict)
+    assert berichten["preposition_meta"]["items"][0]["preposition"] == "über"
+    assert isinstance(berichten["synonym_meta"], list)
+    assert len(berichten["examples"]) >= 1
+    assert by_word["ein/büßen"]["arabic"] == "يخسر / يفقد"
+    assert by_word["vor/schlagen"]["arabic"] == "يقترح فكرة أو خطة"
+    assert by_word["das Kauderwelsch_unbekannt"]["arabic"] == ""
+
+    # 5. Read back via /api/vocab/* and /api/word endpoints with HTTP 200
+    anspruch_id = anspruch["id"]
+    u_res = client.post("/api/vocab/usage-meta/batch", json={"word_ids": [anspruch_id]})
+    assert u_res.status_code == 200
+    assert str(anspruch_id) in u_res.json()["usage_map"]
+
+    p_res = client.post("/api/vocab/preposition-meta/batch", json={"word_ids": [anspruch_id]})
+    assert p_res.status_code == 200
+    assert str(anspruch_id) in p_res.json()["preposition_map"]
+
+    s_res = client.post("/api/vocab/synonym-meta/batch", json={"word_ids": [anspruch_id]})
+    assert s_res.status_code == 200
+    assert str(anspruch_id) in s_res.json()["synonym_map"]
+
+    lookup_res = client.post("/api/word", json={"word": "zur Verfügung stellen"})
+    assert lookup_res.status_code == 200
+    assert lookup_res.json()["arabic_meaning"] == "يُتيح / يضع تحت التصرف"
+
+    # Verify sync-uploaded document also succeeded cleanly
+    sync_words_res = client.get(f"/api/documents/{doc_sync_id}/words")
+    assert sync_words_res.status_code == 200
+    assert sync_words_res.json()["total_count"] == 12
+
+
+def test_glossar_upload_atomic_rollback_leaves_no_orphan_document(monkeypatch, tmp_path: Path):
+    """If any unexpected error happens mid-insert, no orphan document or word row remains in SQLite."""
+    _setup_isolated_env(monkeypatch, tmp_path)
+
+    from app.routers import upload as upload_router
+    from app.services import glossar_enricher
+
+    monkeypatch.setattr(glossar_enricher, "_resolve_coach_db_path", lambda: "")
+
+    orig_prepare = upload_router._prepare_glossar_word_record
+    call_idx = 0
+
+    def _fail_midway(it):
+        nonlocal call_idx
+        call_idx += 1
+        if call_idx == 2:
+            # Force a failure inside the SQLite transaction after documents INSERT has already run
+            return orig_prepare(it)[0], [("bad_tag", "de", "ar", {"bad": "dict"})]  # type: ignore[list-item]
+        return orig_prepare(it)
+
+    monkeypatch.setattr(upload_router, "_prepare_glossar_word_record", _fail_midway)
+
+    pdf_bytes = _build_bilingual_glossar_pdf_bytes()
+    client = TestClient(fastapi_app, raise_server_exceptions=False)
+
+    # 1. Sync /api/upload fails mid-insert -> atomic rollback
+    resp = client.post(
+        "/api/upload",
+        files={"file": ("Projekt_B2_neu_Glossar.pdf", pdf_bytes, "application/pdf")},
+        data={"title": "Should Rollback"},
+    )
+    assert resp.status_code == 500
+
+    # 2. Async /api/upload/start fails mid-insert -> status == error & atomic rollback
+    call_idx = 0
+    start_res = client.post(
+        "/api/upload/start",
+        files={"file": ("Projekt_B2_neu_Glossar.pdf", pdf_bytes, "application/pdf")},
+        data={"title": "Should Rollback Async"},
+    )
+    assert start_res.status_code == 200
+    job_id = start_res.json()["job_id"]
+    final_job = None
+    for _ in range(30):
+        st = client.get(f"/api/upload/status/{job_id}").json()
+        if st["status"] in ("done", "error"):
+            final_job = st
+            break
+        time.sleep(0.05)
+    assert final_job is not None and final_job["status"] == "error"
+
+    with app_db.get_db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM vocabulary_words").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM word_examples").fetchone()[0] == 0

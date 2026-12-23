@@ -84,13 +84,24 @@ post_groq_chat_json = _GROQ_MOD.post_groq_chat_json
 GREEK_CHAR_RE = re.compile(r"[\u0370-\u03FF\u1F00-\u1FFF]")
 
 
-def _strip_greek_text(val: str) -> str:
-    if not val:
+def _coerce_scalar_text(val: Any, default: str = "") -> str:
+    """Coerce scalar values to str while rejecting dict/list/container objects."""
+    if val is None or isinstance(val, (dict, list, tuple, set, bytes)):
+        return default
+    if isinstance(val, str):
+        return val.strip()
+    return str(val).strip()
+
+
+def _strip_greek_text(val: Any) -> str:
+    if val is None or isinstance(val, (dict, list, tuple, set, bytes)):
         return ""
     return re.sub(r"\s+", " ", GREEK_CHAR_RE.sub("", str(val))).strip()
 
 
-def _is_valid_arabic_meaning(text: str, raw_german: str = "") -> bool:
+def _is_valid_arabic_meaning(text: Any, raw_german: str = "") -> bool:
+    if not isinstance(text, str):
+        return False
     clean = _strip_greek_text(text)
     if not clean or not has_arabic_chars(clean):
         return False
@@ -165,11 +176,48 @@ def _safe_json_loads(raw: Any, default: Any) -> Any:
         return default
 
 
+def _normalize_synonym_list(raw_list: Any, fallback_syn_str: Any = "") -> List[str]:
+    candidates: List[str] = []
+    if isinstance(raw_list, list):
+        for item in raw_list:
+            if isinstance(item, dict):
+                tok = _strip_greek_text(item.get("word") or item.get("synonym") or "")
+            elif isinstance(item, str):
+                tok = _strip_greek_text(item)
+            else:
+                tok = ""
+            if tok:
+                candidates.append(tok)
+    elif isinstance(raw_list, str) and raw_list.strip():
+        candidates.extend(_strip_greek_text(p) for p in re.split(r"[,/]+", raw_list) if _strip_greek_text(p))
+
+    if not candidates and isinstance(fallback_syn_str, str) and fallback_syn_str.strip():
+        candidates.extend(_strip_greek_text(p) for p in re.split(r"[,/]+", fallback_syn_str) if _strip_greek_text(p))
+
+    seen = set()
+    out: List[str] = []
+    for cand in candidates:
+        low = cand.lower()
+        if low not in seen:
+            seen.add(low)
+            out.append(cand)
+    return out
+
+
 def _normalize_extra_meanings(raw_list: Any, primary_ar: str) -> List[str]:
     if isinstance(raw_list, str):
         items = [x.strip() for x in re.split(r"[,،/;\n]+", raw_list) if x.strip()]
     elif isinstance(raw_list, list):
-        items = [str(x or "").strip() for x in raw_list if str(x or "").strip()]
+        items = []
+        for x in raw_list:
+            if isinstance(x, str):
+                s = x.strip()
+            elif isinstance(x, dict):
+                s = _coerce_scalar_text(x.get("ar") or x.get("meaning") or x.get("arabic") or "")
+            else:
+                s = ""
+            if s:
+                items.append(s)
     else:
         return []
     prim_low = (primary_ar or "").strip().lower()
@@ -214,6 +262,14 @@ def _normalize_examples_list(raw_examples: Any, raw_word: str = "") -> List[Dict
     return out
 
 
+def _table_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
+    try:
+        rows = conn.execute(f'PRAGMA table_info("{table_name}")').fetchall()
+        return {str(r[1]).lower() for r in rows}
+    except Exception:
+        return set()
+
+
 def _load_local_knowledge_index(
     conn: sqlite3.Connection,
     coach_db_path: Optional[str] = None,
@@ -245,11 +301,14 @@ def _load_local_knowledge_index(
         ).fetchall()
         for row in ex_rows:
             wid = row["word_id"]
-            examples_by_word_id.setdefault(wid, []).append({
-                "tag": row["tag"] or "B2",
-                "de": row["de_sentence"] or "",
-                "ar": row["ar_sentence"] or "",
-            })
+            de_s = _strip_greek_text(row["de_sentence"] or "")
+            ar_s = _strip_greek_text(row["ar_sentence"] or "")
+            if de_s and ar_s:
+                examples_by_word_id.setdefault(wid, []).append({
+                    "tag": _coerce_scalar_text(row["tag"], "B2") or "B2",
+                    "de": de_s,
+                    "ar": ar_s,
+                })
     except Exception:
         pass
 
@@ -266,35 +325,42 @@ def _load_local_knowledge_index(
             """
         ).fetchall()
         for r in vw_rows:
-            ar = (r["arabic"] or "").strip()
-            w = (r["word"] or "").strip()
+            ar = _coerce_scalar_text(r["arabic"])
+            w = _coerce_scalar_text(r["word"])
             if not _is_valid_arabic_meaning(ar, w):
                 continue
             rich_obj = _safe_json_loads(r["rich_card_json"], {})
+            if not isinstance(rich_obj, dict):
+                rich_obj = {}
             prio = 70
-            if r["usage_meta_json"] or (isinstance(rich_obj, dict) and rich_obj):
+            if r["usage_meta_json"] or rich_obj:
                 prio = 90
+            syn_str = _coerce_scalar_text(r["synonym"])
+            syn_list = _normalize_synonym_list(_safe_json_loads(r["synonym_list_json"], []), syn_str)
+            syn_meta_raw = _safe_json_loads(r["synonym_meta_json"], None)
+            usage_meta_raw = _safe_json_loads(r["usage_meta_json"], None)
+            prep_meta_raw = _safe_json_loads(r["preposition_meta_json"], None)
             _register_entry(
                 w,
                 {
                     "arabic": ar,
                     "extra_meanings_ar": _normalize_extra_meanings(
                         _safe_json_loads(r["extra_meanings_ar_json"], [])
-                        or (rich_obj.get("extra_meanings_ar") if isinstance(rich_obj, dict) else []),
+                        or rich_obj.get("extra_meanings_ar"),
                         ar,
                     ),
-                    "synonym": r["synonym"] or "",
-                    "synonym_list": _safe_json_loads(r["synonym_list_json"], []),
-                    "synonym_meta": _safe_json_loads(r["synonym_meta_json"], None),
-                    "usage_meta": _safe_json_loads(r["usage_meta_json"], None),
-                    "preposition_meta": _safe_json_loads(r["preposition_meta_json"], None),
+                    "synonym": syn_str,
+                    "synonym_list": syn_list,
+                    "synonym_meta": syn_meta_raw if isinstance(syn_meta_raw, list) else None,
+                    "usage_meta": usage_meta_raw if isinstance(usage_meta_raw, dict) else None,
+                    "preposition_meta": prep_meta_raw if isinstance(prep_meta_raw, dict) else None,
                     "is_verb": bool(r["is_verb"]),
-                    "perfekt": r["perfekt"] or "",
-                    "praeteritum": r["praeteritum"] or "",
-                    "grammatical_case": r["grammatical_case"] or "none",
-                    "grammar_note": r["grammar_note"] or "",
+                    "perfekt": _coerce_scalar_text(r["perfekt"]),
+                    "praeteritum": _coerce_scalar_text(r["praeteritum"]),
+                    "grammatical_case": _coerce_scalar_text(r["grammatical_case"], "none") or "none",
+                    "grammar_note": _coerce_scalar_text(r["grammar_note"]),
                     "examples": examples_by_word_id.get(r["id"], []),
-                    "rich_card": rich_obj if isinstance(rich_obj, dict) else None,
+                    "rich_card": rich_obj or None,
                     "source": "vocabulary_words",
                 },
                 priority=prio,
@@ -302,52 +368,77 @@ def _load_local_knowledge_index(
     except Exception:
         pass
 
-    # 3. `sprechen.db` `translation_cache` & `context_word_translations`
+    # 3. `sprechen.db` `translation_cache` (supports both production and legacy schemas)
     try:
-        tc_rows = conn.execute(
-            "SELECT query_de, meaning_ar, is_verb, perfekt, praeteritum, synonym, synonym_list_json FROM translation_cache"
-        ).fetchall()
-        for r in tc_rows:
-            q = (r["query_de"] or "").strip()
-            ar = (r["meaning_ar"] or "").strip()
-            if _is_valid_arabic_meaning(ar, q):
-                _register_entry(
-                    q,
-                    {
-                        "arabic": ar,
-                        "is_verb": bool(r["is_verb"]),
-                        "perfekt": r["perfekt"] or "",
-                        "praeteritum": r["praeteritum"] or "",
-                        "synonym": r["synonym"] or "",
-                        "synonym_list": _safe_json_loads(r["synonym_list_json"], []),
-                        "source": "sprechen_translation_cache",
-                    },
-                    priority=45,
-                )
+        tc_cols = _table_columns(conn, "translation_cache")
+        if "source_text" in tc_cols and "arabic_translation" in tc_cols:
+            tc_rows = conn.execute(
+                "SELECT source_text, arabic_translation FROM translation_cache"
+            ).fetchall()
+            for r in tc_rows:
+                q = _coerce_scalar_text(r["source_text"])
+                ar = _coerce_scalar_text(r["arabic_translation"])
+                if _is_valid_arabic_meaning(ar, q):
+                    _register_entry(
+                        q,
+                        {
+                            "arabic": ar,
+                            "source": "sprechen_translation_cache",
+                        },
+                        priority=45,
+                    )
+        elif "query_de" in tc_cols and "meaning_ar" in tc_cols:
+            tc_rows = conn.execute(
+                "SELECT query_de, meaning_ar, is_verb, perfekt, praeteritum, synonym, synonym_list_json FROM translation_cache"
+            ).fetchall()
+            for r in tc_rows:
+                q = _coerce_scalar_text(r["query_de"])
+                ar = _coerce_scalar_text(r["meaning_ar"])
+                if _is_valid_arabic_meaning(ar, q):
+                    syn_str = _coerce_scalar_text(r["synonym"])
+                    _register_entry(
+                        q,
+                        {
+                            "arabic": ar,
+                            "is_verb": bool(r["is_verb"]),
+                            "perfekt": _coerce_scalar_text(r["perfekt"]),
+                            "praeteritum": _coerce_scalar_text(r["praeteritum"]),
+                            "synonym": syn_str,
+                            "synonym_list": _normalize_synonym_list(_safe_json_loads(r["synonym_list_json"], []), syn_str),
+                            "source": "sprechen_translation_cache",
+                        },
+                        priority=45,
+                    )
     except Exception:
         pass
 
+    # `sprechen.db` `context_word_translations` (supports both `word` and `word_de`)
     try:
-        cwt_rows = conn.execute(
-            "SELECT word_de, context_meaning_ar, other_meanings_ar FROM context_word_translations"
-        ).fetchall()
-        for r in cwt_rows:
-            q = (r["word_de"] or "").strip()
-            ar = (r["context_meaning_ar"] or "").strip()
-            if _is_valid_arabic_meaning(ar, q):
-                _register_entry(
-                    q,
-                    {
-                        "arabic": ar,
-                        "extra_meanings_ar": _normalize_extra_meanings(r["other_meanings_ar"] or "", ar),
-                        "source": "context_word_translations",
-                    },
-                    priority=40,
-                )
+        cwt_cols = _table_columns(conn, "context_word_translations")
+        word_col = "word" if "word" in cwt_cols else ("word_de" if "word_de" in cwt_cols else "")
+        if word_col and "context_meaning_ar" in cwt_cols:
+            extra_sel = ", other_meanings_ar" if "other_meanings_ar" in cwt_cols else ""
+            cwt_rows = conn.execute(
+                f"SELECT {word_col} AS word_term, context_meaning_ar{extra_sel} FROM context_word_translations"
+            ).fetchall()
+            for r in cwt_rows:
+                q = _coerce_scalar_text(r["word_term"])
+                ar = _coerce_scalar_text(r["context_meaning_ar"])
+                if _is_valid_arabic_meaning(ar, q):
+                    other_raw = _coerce_scalar_text(r["other_meanings_ar"]) if extra_sel else ""
+                    _register_entry(
+                        q,
+                        {
+                            "arabic": ar,
+                            "extra_meanings_ar": _normalize_extra_meanings(other_raw, ar),
+                            "source": "context_word_translations",
+                        },
+                        priority=40,
+                    )
     except Exception:
         pass
 
-    # 4. External `german_coach.db` read-only (`clips` + `word_meanings_cache`)
+    # 4. External `german_coach.db` read-only (`clips`, `word_meanings_cache`, `translation_cache`)
     resolved_coach = _resolve_coach_db_path() if coach_db_path is None else coach_db_path
     if resolved_coach and os.path.exists(resolved_coach):
         coach_conn: Optional[sqlite3.Connection] = None
@@ -355,86 +446,134 @@ def _load_local_knowledge_index(
             coach_conn = sqlite3.connect(f"file:{resolved_coach}?mode=ro", uri=True, timeout=5.0)
             coach_conn.row_factory = sqlite3.Row
 
-            clip_rows = coach_conn.execute(
-                """
-                SELECT text, lemma, arabic_meaning, rich_card_json, usage_meta_json,
-                       preposition_meta_json, synonym_meta_json, examples_json, synonyms_json,
-                       perfekt, praeteritum
-                FROM clips
-                WHERE arabic_meaning IS NOT NULL AND TRIM(arabic_meaning) != ''
-                ORDER BY updated_at DESC, id DESC
-                """
-            ).fetchall()
-            for r in clip_rows:
-                txt = (r["text"] or "").strip()
-                lemma = (r["lemma"] or "").strip()
-                ar = (r["arabic_meaning"] or "").strip()
-                if not _is_valid_arabic_meaning(ar, txt or lemma):
-                    continue
-                rich_obj = _safe_json_loads(r["rich_card_json"], {})
-                if not isinstance(rich_obj, dict):
-                    rich_obj = {}
-                um = _safe_json_loads(r["usage_meta_json"], None) or rich_obj.get("usage_meta")
-                pm = _safe_json_loads(r["preposition_meta_json"], None) or rich_obj.get("preposition_meta")
-                sm = _safe_json_loads(r["synonym_meta_json"], None) or rich_obj.get("synonym_meta")
-                syn_list = _safe_json_loads(r["synonyms_json"], [])
-                extra_ar = _normalize_extra_meanings(rich_obj.get("extra_meanings_ar"), ar)
+            clip_cols = _table_columns(coach_conn, "clips")
+            if clip_cols and "text" in clip_cols and "arabic_meaning" in clip_cols:
+                order_parts = []
+                if "updated_at" in clip_cols:
+                    order_parts.append("updated_at DESC")
+                if "id" in clip_cols:
+                    order_parts.append("id DESC")
+                order_sql = f"ORDER BY {', '.join(order_parts)}" if order_parts else ""
+                clip_rows = coach_conn.execute(
+                    f"""
+                    SELECT *
+                    FROM clips
+                    WHERE arabic_meaning IS NOT NULL AND TRIM(arabic_meaning) != ''
+                    {order_sql}
+                    """
+                ).fetchall()
+                for r in clip_rows:
+                    r_keys = set(r.keys())
+                    txt = _coerce_scalar_text(r["text"])
+                    lemma = _coerce_scalar_text(r["lemma"]) if "lemma" in r_keys else ""
+                    ar = _coerce_scalar_text(r["arabic_meaning"])
+                    if not _is_valid_arabic_meaning(ar, txt or lemma):
+                        continue
+                    rich_obj = _safe_json_loads(r["rich_card_json"], {}) if "rich_card_json" in r_keys else {}
+                    if not isinstance(rich_obj, dict):
+                        rich_obj = {}
+                    um = _safe_json_loads(r["usage_meta_json"], None) if "usage_meta_json" in r_keys else None
+                    if not isinstance(um, dict):
+                        um = rich_obj.get("usage_meta") if isinstance(rich_obj.get("usage_meta"), dict) else None
+                    pm = _safe_json_loads(r["preposition_meta_json"], None) if "preposition_meta_json" in r_keys else None
+                    if not isinstance(pm, dict):
+                        pm = rich_obj.get("preposition_meta") if isinstance(rich_obj.get("preposition_meta"), dict) else None
+                    sm = _safe_json_loads(r["synonym_meta_json"], None) if "synonym_meta_json" in r_keys else None
+                    if not isinstance(sm, list):
+                        sm = rich_obj.get("synonym_meta") if isinstance(rich_obj.get("synonym_meta"), list) else None
+                    raw_syns = _safe_json_loads(r["synonyms_json"], []) if "synonyms_json" in r_keys else []
+                    if not raw_syns and isinstance(rich_obj.get("synonyms"), list):
+                        raw_syns = rich_obj.get("synonyms")
+                    syn_list = _normalize_synonym_list(raw_syns)
+                    extra_ar = _normalize_extra_meanings(rich_obj.get("extra_meanings_ar"), ar)
 
-                # Merge examples from clips (`examples_json` + `rich_card_json.extra_examples`)
-                ex_combined: List[Dict[str, str]] = []
-                for src_ex in (
-                    _safe_json_loads(r["examples_json"], []),
-                    rich_obj.get("examples") or [],
-                    rich_obj.get("extra_examples") or [],
-                ):
-                    ex_combined.extend(_normalize_examples_list(src_ex))
+                    ex_combined: List[Dict[str, str]] = []
+                    raw_ex_col = _safe_json_loads(r["examples_json"], []) if "examples_json" in r_keys else []
+                    for src_ex in (
+                        raw_ex_col,
+                        rich_obj.get("examples") or [],
+                        rich_obj.get("extra_examples") or [],
+                    ):
+                        ex_combined.extend(_normalize_examples_list(src_ex))
 
-                payload = {
-                    "arabic": ar,
-                    "extra_meanings_ar": extra_ar,
-                    "usage_meta": um,
-                    "preposition_meta": pm,
-                    "synonym_meta": sm,
-                    "synonym_list": syn_list if isinstance(syn_list, list) else [],
-                    "perfekt": r["perfekt"] or rich_obj.get("perfekt") or "",
-                    "praeteritum": r["praeteritum"] or rich_obj.get("praeteritum") or "",
-                    "examples": _normalize_examples_list(ex_combined),
-                    "rich_card": rich_obj or None,
-                    "source": "german_coach_clips",
-                }
-                prio = 95 if rich_obj else 75
-                for term in (txt, lemma):
-                    if term:
-                        _register_entry(term, payload, priority=prio)
+                    perf_val = _coerce_scalar_text(r["perfekt"]) if "perfekt" in r_keys else ""
+                    if not perf_val:
+                        perf_val = _coerce_scalar_text(rich_obj.get("perfekt"))
+                    praet_val = _coerce_scalar_text(r["praeteritum"]) if "praeteritum" in r_keys else ""
+                    if not praet_val:
+                        praet_val = _coerce_scalar_text(rich_obj.get("praeteritum"))
 
-            wmc_rows = coach_conn.execute(
-                "SELECT key_lower, text, arabic_meaning, examples_json, synonyms_json, rich_card_json FROM word_meanings_cache"
-            ).fetchall()
-            for r in wmc_rows:
-                txt = (r["text"] or r["key_lower"] or "").strip()
-                ar = (r["arabic_meaning"] or "").strip()
-                if not _is_valid_arabic_meaning(ar, txt):
-                    continue
-                rich_obj = _safe_json_loads(r["rich_card_json"], {})
-                if not isinstance(rich_obj, dict):
-                    rich_obj = {}
-                _register_entry(
-                    txt,
-                    {
+                    payload = {
                         "arabic": ar,
-                        "extra_meanings_ar": _normalize_extra_meanings(rich_obj.get("extra_meanings_ar"), ar),
-                        "usage_meta": rich_obj.get("usage_meta"),
-                        "preposition_meta": rich_obj.get("preposition_meta"),
-                        "synonym_meta": rich_obj.get("synonym_meta"),
-                        "synonym_list": _safe_json_loads(r["synonyms_json"], []),
-                        "examples": _normalize_examples_list(
-                            _safe_json_loads(r["examples_json"], []) + (rich_obj.get("extra_examples") or [])
-                        ),
+                        "extra_meanings_ar": extra_ar,
+                        "usage_meta": um,
+                        "preposition_meta": pm,
+                        "synonym_meta": sm,
+                        "synonym": ", ".join(syn_list),
+                        "synonym_list": syn_list,
+                        "perfekt": perf_val,
+                        "praeteritum": praet_val,
+                        "examples": _normalize_examples_list(ex_combined),
                         "rich_card": rich_obj or None,
-                        "source": "word_meanings_cache",
-                    },
-                    priority=65,
-                )
+                        "source": "german_coach_clips",
+                    }
+                    prio = 95 if rich_obj else 75
+                    for term in (txt, lemma):
+                        if term:
+                            _register_entry(term, payload, priority=prio)
+
+            wmc_cols = _table_columns(coach_conn, "word_meanings_cache")
+            if wmc_cols and "arabic_meaning" in wmc_cols:
+                wmc_rows = coach_conn.execute("SELECT * FROM word_meanings_cache").fetchall()
+                for r in wmc_rows:
+                    r_keys = set(r.keys())
+                    txt = _coerce_scalar_text(
+                        (r["text"] if "text" in r_keys else None)
+                        or (r["german_word"] if "german_word" in r_keys else None)
+                        or (r["key_lower"] if "key_lower" in r_keys else None)
+                        or (r["word_lower"] if "word_lower" in r_keys else None)
+                    )
+                    ar = _coerce_scalar_text(r["arabic_meaning"])
+                    if not _is_valid_arabic_meaning(ar, txt):
+                        continue
+                    rich_obj = _safe_json_loads(r["rich_card_json"], {}) if "rich_card_json" in r_keys else {}
+                    if not isinstance(rich_obj, dict):
+                        rich_obj = {}
+                    raw_syns = _safe_json_loads(r["synonyms_json"], []) if "synonyms_json" in r_keys else []
+                    syn_list = _normalize_synonym_list(raw_syns)
+                    ex_raw = _safe_json_loads(r["examples_json"], []) if "examples_json" in r_keys else []
+                    extra_ex = rich_obj.get("extra_examples") if isinstance(rich_obj.get("extra_examples"), list) else []
+                    _register_entry(
+                        txt,
+                        {
+                            "arabic": ar,
+                            "extra_meanings_ar": _normalize_extra_meanings(rich_obj.get("extra_meanings_ar"), ar),
+                            "usage_meta": rich_obj.get("usage_meta") if isinstance(rich_obj.get("usage_meta"), dict) else None,
+                            "preposition_meta": rich_obj.get("preposition_meta") if isinstance(rich_obj.get("preposition_meta"), dict) else None,
+                            "synonym_meta": rich_obj.get("synonym_meta") if isinstance(rich_obj.get("synonym_meta"), list) else None,
+                            "synonym": ", ".join(syn_list),
+                            "synonym_list": syn_list,
+                            "examples": _normalize_examples_list((ex_raw if isinstance(ex_raw, list) else []) + extra_ex),
+                            "rich_card": rich_obj or None,
+                            "source": "word_meanings_cache",
+                        },
+                        priority=65,
+                    )
+
+            gc_tc_cols = _table_columns(coach_conn, "translation_cache")
+            if "source_text" in gc_tc_cols and "arabic_translation" in gc_tc_cols:
+                for r in coach_conn.execute("SELECT source_text, arabic_translation FROM translation_cache").fetchall():
+                    q = _coerce_scalar_text(r["source_text"])
+                    ar = _coerce_scalar_text(r["arabic_translation"])
+                    if _is_valid_arabic_meaning(ar, q):
+                        _register_entry(
+                            q,
+                            {
+                                "arabic": ar,
+                                "source": "german_coach_translation_cache",
+                            },
+                            priority=42,
+                        )
         except Exception:
             pass
         finally:
@@ -492,34 +631,42 @@ def backfill_glossar_entries_offline(
         if known_pm:
             entry["preposition_meta"] = known_pm
 
-        if hit and _is_valid_arabic_meaning(hit.get("arabic", ""), word):
+        if hit and _is_valid_arabic_meaning(hit.get("arabic"), word):
             matched_count += 1
-            entry["arabic"] = hit["arabic"]
+            entry["arabic"] = _strip_greek_text(hit["arabic"])
             if hit.get("extra_meanings_ar"):
-                entry["extra_meanings_ar"] = hit["extra_meanings_ar"]
-            if hit.get("synonym"):
-                entry["synonym"] = hit["synonym"]
-            if hit.get("synonym_list"):
-                entry["synonym_list"] = hit["synonym_list"]
-            elif hit.get("synonym_meta") and isinstance(hit["synonym_meta"], list):
-                entry["synonym_list"] = [
-                    (sm.get("word") or sm.get("synonym"))
-                    for sm in hit["synonym_meta"]
-                    if isinstance(sm, dict) and (sm.get("word") or sm.get("synonym"))
-                ]
-            if hit.get("perfekt") and not entry.get("perfekt"):
-                entry["perfekt"] = hit["perfekt"]
-            if hit.get("praeteritum") and not entry.get("praeteritum"):
-                entry["praeteritum"] = hit["praeteritum"]
+                norm_em = _normalize_extra_meanings(hit["extra_meanings_ar"], entry["arabic"])
+                if norm_em:
+                    entry["extra_meanings_ar"] = norm_em
+            syn_str_hit = _coerce_scalar_text(hit.get("synonym"))
+            if syn_str_hit:
+                entry["synonym"] = syn_str_hit
+            clean_syn_list = _normalize_synonym_list(hit.get("synonym_list"), syn_str_hit)
+            if clean_syn_list:
+                entry["synonym_list"] = clean_syn_list
+                if not entry.get("synonym"):
+                    entry["synonym"] = ", ".join(clean_syn_list)
+            elif isinstance(hit.get("synonym_meta"), list):
+                meta_syns = _normalize_synonym_list(hit["synonym_meta"])
+                if meta_syns:
+                    entry["synonym_list"] = meta_syns
+                    if not entry.get("synonym"):
+                        entry["synonym"] = ", ".join(meta_syns)
+            perf_hit = _coerce_scalar_text(hit.get("perfekt"))
+            if perf_hit and not entry.get("perfekt"):
+                entry["perfekt"] = perf_hit
+            praet_hit = _coerce_scalar_text(hit.get("praeteritum"))
+            if praet_hit and not entry.get("praeteritum"):
+                entry["praeteritum"] = praet_hit
             if hit.get("usage_meta"):
-                norm_u = normalize_usage_meta(hit["usage_meta"], word=word, arabic=hit["arabic"])
+                norm_u = normalize_usage_meta(hit["usage_meta"], word=word, arabic=entry["arabic"])
                 if norm_u:
                     entry["usage_meta"] = norm_u
             if hit.get("preposition_meta"):
-                norm_p = normalize_preposition_meta(hit["preposition_meta"], word=word, arabic=hit["arabic"])
+                norm_p = normalize_preposition_meta(hit["preposition_meta"], word=word, arabic=entry["arabic"])
                 if norm_p:
                     entry["preposition_meta"] = norm_p
-            if hit.get("synonym_meta") and isinstance(hit["synonym_meta"], list):
+            if isinstance(hit.get("synonym_meta"), list):
                 norm_s = normalize_synonym_meta_list(
                     hit["synonym_meta"],
                     entry.get("synonym_list") or [],
@@ -527,40 +674,73 @@ def backfill_glossar_entries_offline(
                 )
                 if norm_s:
                     entry["synonym_meta"] = norm_s
-            if hit.get("examples"):
-                entry["examples"] = hit["examples"]
-            if hit.get("rich_card"):
+            norm_ex = _normalize_examples_list(hit.get("examples"), raw_word=word)
+            if norm_ex:
+                entry["examples"] = norm_ex
+            if isinstance(hit.get("rich_card"), dict) and hit["rich_card"]:
                 entry["rich_card"] = hit["rich_card"]
             continue
 
-        # Fallback 1: German idioms table
-        idiom_ar = None
-        for cand in (spoken, word, re.sub(r",.*$", "", word).strip()):
+        # Fallback 1: German idioms table (`lookup_german_idiom` returns a metadata dict or None)
+        idiom_ar = ""
+        idiom_hit: Optional[Dict[str, Any]] = None
+        cand_terms: List[str] = []
+        for raw_c in (spoken, word, re.sub(r",.*$", "", word).strip(), *keys):
+            c_clean = _coerce_scalar_text(raw_c)
+            if c_clean and c_clean not in cand_terms:
+                cand_terms.append(c_clean)
+        for cand in cand_terms:
             res_idiom = lookup_german_idiom(cand)
-            if res_idiom and _is_valid_arabic_meaning(res_idiom, word):
-                idiom_ar = res_idiom
+            if isinstance(res_idiom, dict):
+                cand_ar = _strip_greek_text(res_idiom.get("arabic") or "")
+                if _is_valid_arabic_meaning(cand_ar, word):
+                    idiom_hit = res_idiom
+                    idiom_ar = cand_ar
+                    break
+            elif isinstance(res_idiom, str) and _is_valid_arabic_meaning(res_idiom, word):
+                idiom_ar = _strip_greek_text(res_idiom)
                 break
         if idiom_ar:
             matched_count += 1
             entry["arabic"] = idiom_ar
+            if idiom_hit:
+                norm_em = _normalize_extra_meanings(idiom_hit.get("extra_meanings_ar"), idiom_ar)
+                if norm_em and not entry.get("extra_meanings_ar"):
+                    entry["extra_meanings_ar"] = norm_em
+                idiom_syns = _normalize_synonym_list(idiom_hit.get("synonyms"))
+                if idiom_syns and not entry.get("synonym_list"):
+                    entry["synonym_list"] = idiom_syns
+                    if not entry.get("synonym"):
+                        entry["synonym"] = ", ".join(idiom_syns)
+                idiom_note = _strip_greek_text(idiom_hit.get("grammar_note") or "")
+                if idiom_note and not entry.get("grammar_note"):
+                    entry["grammar_note"] = idiom_note
+                ex_de = _strip_greek_text(idiom_hit.get("example_de") or "")
+                ex_ar = _strip_greek_text(idiom_hit.get("example_ar") or "")
+                if ex_de and ex_ar and not entry.get("examples"):
+                    idiom_ex = _normalize_examples_list([{"tag": "B2", "de": ex_de, "ar": ex_ar}], raw_word=word)
+                    if idiom_ex:
+                        entry["examples"] = idiom_ex
             continue
 
         # Fallback 2: Offline compact DE-AR dictionary
-        dict_ar = None
+        dict_ar = ""
         for k in keys:
             if k in OFFLINE_GERMAN_ARABIC_DICT:
                 dict_entry = OFFLINE_GERMAN_ARABIC_DICT[k]
-                cand_ar = dict_entry.get("ar", "") if isinstance(dict_entry, dict) else str(dict_entry or "")
+                cand_ar = _strip_greek_text(dict_entry.get("ar", "")) if isinstance(dict_entry, dict) else _strip_greek_text(dict_entry)
                 if _is_valid_arabic_meaning(cand_ar, word):
                     dict_ar = cand_ar
                     if isinstance(dict_entry, dict):
-                        if not entry.get("perfekt") and dict_entry.get("perf"):
-                            entry["perfekt"] = dict_entry["perf"]
-                        if not entry.get("praeteritum") and dict_entry.get("praet"):
-                            entry["praeteritum"] = dict_entry["praet"]
+                        perf_d = _coerce_scalar_text(dict_entry.get("perf"))
+                        praet_d = _coerce_scalar_text(dict_entry.get("praet"))
+                        if not entry.get("perfekt") and perf_d:
+                            entry["perfekt"] = perf_d
+                        if not entry.get("praeteritum") and praet_d:
+                            entry["praeteritum"] = praet_d
                     break
-        if not dict_ar and rb_arabic and _is_valid_arabic_meaning(rb_arabic, word):
-            dict_ar = rb_arabic
+        if not dict_ar and isinstance(rb_arabic, str) and _is_valid_arabic_meaning(rb_arabic, word):
+            dict_ar = _strip_greek_text(rb_arabic)
         if dict_ar:
             matched_count += 1
             entry["arabic"] = dict_ar
@@ -816,29 +996,35 @@ def _save_enriched_item_to_db(conn: sqlite3.Connection, upd: Dict[str, Any]) -> 
         WHERE id = ?
         """,
         (
-            upd["arabic"],
-            upd["synonym"],
-            json.dumps(upd["synonym_list"], ensure_ascii=False),
-            json.dumps(upd["synonym_meta"], ensure_ascii=False) if upd["synonym_meta"] else "",
-            1 if upd["is_verb"] else 0,
-            upd["perfekt"],
-            upd["praeteritum"],
-            upd["grammatical_case"],
-            json.dumps(upd["usage_meta"], ensure_ascii=False) if upd["usage_meta"] else "",
-            json.dumps(upd["preposition_meta"], ensure_ascii=False) if upd["preposition_meta"] else "",
-            json.dumps(upd["extra_meanings_ar"], ensure_ascii=False),
-            upd["grammar_note"],
-            json.dumps(upd["rich_card"], ensure_ascii=False),
+            _coerce_scalar_text(upd.get("arabic")),
+            _coerce_scalar_text(upd.get("synonym")),
+            json.dumps(upd["synonym_list"] if isinstance(upd.get("synonym_list"), list) else [], ensure_ascii=False),
+            json.dumps(upd["synonym_meta"], ensure_ascii=False) if upd.get("synonym_meta") else "",
+            1 if upd.get("is_verb") else 0,
+            _coerce_scalar_text(upd.get("perfekt")),
+            _coerce_scalar_text(upd.get("praeteritum")),
+            _coerce_scalar_text(upd.get("grammatical_case"), "none") or "none",
+            json.dumps(upd["usage_meta"], ensure_ascii=False) if upd.get("usage_meta") else "",
+            json.dumps(upd["preposition_meta"], ensure_ascii=False) if upd.get("preposition_meta") else "",
+            json.dumps(upd["extra_meanings_ar"] if isinstance(upd.get("extra_meanings_ar"), list) else [], ensure_ascii=False),
+            _coerce_scalar_text(upd.get("grammar_note")),
+            json.dumps(upd["rich_card"], ensure_ascii=False) if upd.get("rich_card") else "",
             wid,
         ),
     )
     if upd.get("examples"):
         conn.execute("DELETE FROM word_examples WHERE word_id = ?", (wid,))
         for idx, ex in enumerate(upd["examples"]):
-            conn.execute(
-                "INSERT INTO word_examples (word_id, tag, de_sentence, ar_sentence, order_index) VALUES (?, ?, ?, ?, ?)",
-                (wid, ex.get("tag", "B2"), ex.get("de", ""), ex.get("ar", ""), idx),
-            )
+            if not isinstance(ex, dict):
+                continue
+            de_s = _coerce_scalar_text(ex.get("de") or ex.get("sentence_de") or ex.get("de_sentence"))
+            ar_s = _coerce_scalar_text(ex.get("ar") or ex.get("sentence_ar") or ex.get("ar_sentence"))
+            tag_s = _coerce_scalar_text(ex.get("tag") or ex.get("level"), "B2") or "B2"
+            if de_s and ar_s:
+                conn.execute(
+                    "INSERT INTO word_examples (word_id, tag, de_sentence, ar_sentence, order_index) VALUES (?, ?, ?, ?, ?)",
+                    (wid, tag_s, de_s, ar_s, idx),
+                )
 
 
 def enrich_glossar_words_with_groq(

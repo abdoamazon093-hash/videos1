@@ -35,6 +35,157 @@ def _set_upload_job_state(job_id: str, **updates: Any) -> None:
             job.update(updates)
 
 
+def _coerce_sqlite_text(val: Any, default: str = "") -> str:
+    """Guarantee a SQLite-bindable str primitive (never dict/list/None)."""
+    if val is None:
+        return default
+    if isinstance(val, str):
+        return val
+    if isinstance(val, dict):
+        for k in ("arabic", "text", "word", "meaning", "ar", "de"):
+            cand = val.get(k)
+            if isinstance(cand, str) and cand.strip():
+                logger.warning("Coerced unexpected dict value via key %s into SQLite TEXT", k)
+                return cand.strip()
+        logger.warning("Dropped unexpected dict value in SQLite TEXT parameter")
+        return default
+    if isinstance(val, (list, tuple, set)):
+        parts = [str(x).strip() for x in val if isinstance(x, (str, int, float)) and str(x).strip()]
+        logger.warning("Coerced unexpected %s value into SQLite TEXT", type(val).__name__)
+        return ", ".join(parts) if parts else default
+    if isinstance(val, bytes):
+        return val.decode("utf-8", errors="replace")
+    return str(val)
+
+
+def _coerce_sqlite_int(val: Any, default: int = 0) -> int:
+    if isinstance(val, bool):
+        return 1 if val else 0
+    if isinstance(val, int):
+        return val
+    try:
+        return int(val)
+    except Exception:
+        return default
+
+
+def _coerce_sqlite_json(val: Any, default_empty: str = "") -> str:
+    """Serialize metadata dicts/lists cleanly to JSON text without double-encoding."""
+    if val is None:
+        return default_empty
+    if isinstance(val, str):
+        s = val.strip()
+        if not s:
+            return default_empty
+        try:
+            parsed = json.loads(s)
+            if not parsed and isinstance(parsed, (dict, list)):
+                return default_empty
+            return s
+        except Exception:
+            return json.dumps(s, ensure_ascii=False) if default_empty == "[]" else s
+    if isinstance(val, (dict, list)):
+        if not val:
+            return default_empty
+        return json.dumps(val, ensure_ascii=False, default=str)
+    if isinstance(val, (tuple, set)):
+        seq = list(val)
+        return json.dumps(seq, ensure_ascii=False, default=str) if seq else default_empty
+    return default_empty
+
+
+def _coerce_synonym_list_input(raw_list: Any) -> list[str]:
+    if not isinstance(raw_list, list):
+        return []
+    out: list[str] = []
+    for item in raw_list:
+        if isinstance(item, str) and item.strip():
+            out.append(item.strip())
+        elif isinstance(item, dict):
+            tok = item.get("word") or item.get("synonym")
+            if isinstance(tok, str) and tok.strip():
+                out.append(tok.strip())
+    return out
+
+
+def _assert_sqlite_primitives(params: tuple[Any, ...], context_label: str) -> tuple[Any, ...]:
+    """Ensure every bound SQLite parameter is a SQLite primitive before execution."""
+    for idx, val in enumerate(params, start=1):
+        if not isinstance(val, (type(None), int, float, str, bytes)):
+            raise TypeError(
+                f"Invalid SQLite parameter {idx} in {context_label}: unsupported type {type(val).__name__}"
+            )
+    return params
+
+
+def _prepare_glossar_word_record(it: Dict[str, Any]) -> tuple[tuple[Any, ...], list[tuple[str, str, str, int]]]:
+    is_v = bool(it.get("is_verb", False))
+    raw_syn_str = _coerce_sqlite_text(it.get("synonym", ""))
+    raw_syn_list = _coerce_synonym_list_input(it.get("synonym_list") or [])
+    raw_word = _coerce_sqlite_text(it.get("word", ""))
+    explicit_case = _coerce_sqlite_text(it.get("grammatical_case", ""))
+
+    clean_syn, clean_syn_list, c_case = split_synonyms_and_case(
+        raw_synonym=raw_syn_str,
+        raw_syn_list=raw_syn_list,
+        word=raw_word,
+        is_verb=is_v,
+        explicit_case=explicit_case,
+    )
+
+    usage_meta = it.get("usage_meta")
+    prep_meta = it.get("preposition_meta")
+    syn_meta = it.get("synonym_meta")
+    extra_ar = it.get("extra_meanings_ar")
+    if isinstance(extra_ar, str):
+        extra_ar = [x.strip() for x in re.split(r"[,،/;\n]+", extra_ar) if x.strip()]
+    elif not isinstance(extra_ar, list):
+        extra_ar = []
+    else:
+        extra_ar = [
+            _coerce_sqlite_text(x).strip()
+            for x in extra_ar
+            if _coerce_sqlite_text(x).strip()
+        ]
+    rich_card = it.get("rich_card")
+
+    word_params_without_doc = (
+        _coerce_sqlite_int(it.get("page_number") or it.get("page"), 1),
+        raw_word,
+        _coerce_sqlite_text(it.get("spoken_word", "")),
+        _coerce_sqlite_text(it.get("youglish_query", "")),
+        _coerce_sqlite_text(it.get("arabic", "")),
+        _coerce_sqlite_text(clean_syn),
+        _coerce_sqlite_json(clean_syn_list, "[]"),
+        _coerce_sqlite_json(syn_meta, ""),
+        1 if is_v else 0,
+        _coerce_sqlite_text(it.get("perfekt", "")),
+        _coerce_sqlite_text(it.get("praeteritum", "")),
+        _coerce_sqlite_text(c_case, "none") or "none",
+        _coerce_sqlite_json(usage_meta, ""),
+        _coerce_sqlite_json(prep_meta, ""),
+        _coerce_sqlite_text(it.get("exam_unit", "")),
+        _coerce_sqlite_text(it.get("skill", "")),
+        _coerce_sqlite_text(it.get("teil", "")),
+        _coerce_sqlite_text(it.get("book_page", "")),
+        _coerce_sqlite_json(extra_ar, "[]"),
+        _coerce_sqlite_text(it.get("grammar_note", "")),
+        _coerce_sqlite_json(rich_card, ""),
+    )
+
+    example_rows: list[tuple[str, str, str, int]] = []
+    for idx, ex in enumerate(it.get("examples") or []):
+        if not isinstance(ex, dict):
+            continue
+        de_s = _coerce_sqlite_text(ex.get("de") or ex.get("sentence_de") or ex.get("de_sentence") or "").strip()
+        ar_s = _coerce_sqlite_text(ex.get("ar") or ex.get("sentence_ar") or ex.get("ar_sentence") or "").strip()
+        tag_s = _coerce_sqlite_text(ex.get("tag") or ex.get("level") or "B2", "B2").strip() or "B2"
+        if de_s and ar_s:
+            example_rows.append((tag_s, de_s, ar_s, idx))
+
+    return word_params_without_doc, example_rows
+
+
 def _persist_glossar_import(
     file_bytes: bytes,
     filename: str,
@@ -61,14 +212,30 @@ def _persist_glossar_import(
     ext = Path(filename).suffix.lower()
     sections_summary = glossar_res.get("sections_summary") or {}
     glossar_meta_payload = {
-        **sections_summary,
-        "total_pages": glossar_res.get("total_pages", 0),
-        "ocr_pages_count": glossar_res.get("ocr_pages_count", 0),
-        "scanned_page_numbers": glossar_res.get("scanned_page_numbers", []),
+        **(sections_summary if isinstance(sections_summary, dict) else {}),
+        "total_pages": _coerce_sqlite_int(glossar_res.get("total_pages"), 0),
+        "ocr_pages_count": _coerce_sqlite_int(glossar_res.get("ocr_pages_count"), 0),
+        "scanned_page_numbers": list(glossar_res.get("scanned_page_numbers") or []),
     }
 
     with get_db() as conn:
         backfill_stats = backfill_glossar_entries_offline(conn, entries)
+
+        # Prepare and validate EVERY SQLite parameter tuple BEFORE inserting any document row
+        prepared_records = [_prepare_glossar_word_record(it) for it in entries]
+        if not prepared_records:
+            raise HTTPException(status_code=400, detail="No valid vocabulary words could be prepared from the Glossar PDF.")
+
+        doc_params = _assert_sqlite_primitives(
+            (
+                _coerce_sqlite_text(doc_title, "Uploaded Document"),
+                _coerce_sqlite_text(filename, "upload.pdf"),
+                _coerce_sqlite_text(ext.replace(".", ""), "pdf"),
+                len(prepared_records),
+                _coerce_sqlite_json(glossar_meta_payload, "{}") or "{}",
+            ),
+            "documents.insert",
+        )
 
         if progress_cb is not None:
             try:
@@ -83,37 +250,25 @@ def _persist_glossar_import(
             except Exception:
                 pass
 
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
+
         cursor = conn.execute(
             """
             INSERT INTO documents (title, filename, file_type, total_words, doc_format, glossar_meta_json)
             VALUES (?, ?, ?, ?, 'glossar', ?)
             """,
-            (
-                doc_title,
-                filename,
-                ext.replace(".", ""),
-                len(entries),
-                json.dumps(glossar_meta_payload, ensure_ascii=False),
-            ),
+            doc_params,
         )
         doc_id = cursor.lastrowid
+        if not doc_id:
+            raise RuntimeError("Failed to create document record during Glossar import.")
 
-        for it in entries:
-            is_v = bool(it.get("is_verb", False))
-            syn_list = it.get("synonym_list") or []
-            clean_syn, clean_syn_list, c_case = split_synonyms_and_case(
-                raw_synonym=it.get("synonym", ""),
-                raw_syn_list=syn_list,
-                word=it.get("word", ""),
-                is_verb=is_v,
-                explicit_case=it.get("grammatical_case", ""),
+        for word_tail_params, example_rows in prepared_records:
+            word_params = _assert_sqlite_primitives(
+                (doc_id, *word_tail_params),
+                "vocabulary_words.insert",
             )
-            usage_meta = it.get("usage_meta")
-            prep_meta = it.get("preposition_meta")
-            syn_meta = it.get("synonym_meta")
-            extra_ar = it.get("extra_meanings_ar") or []
-            rich_card = it.get("rich_card")
-
             w_cur = conn.execute(
                 """
                 INSERT INTO vocabulary_words
@@ -123,44 +278,22 @@ def _persist_glossar_import(
                  exam_unit, skill, teil, book_page, extra_meanings_ar_json, grammar_note, rich_card_json)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (
-                    doc_id,
-                    int(it.get("page_number") or it.get("page") or 1),
-                    it.get("word", ""),
-                    it.get("spoken_word", ""),
-                    it.get("youglish_query", ""),
-                    it.get("arabic", ""),
-                    clean_syn,
-                    json.dumps(clean_syn_list, ensure_ascii=False),
-                    json.dumps(syn_meta, ensure_ascii=False) if syn_meta else "",
-                    1 if is_v else 0,
-                    it.get("perfekt", ""),
-                    it.get("praeteritum", ""),
-                    c_case,
-                    json.dumps(usage_meta, ensure_ascii=False) if usage_meta else "",
-                    json.dumps(prep_meta, ensure_ascii=False) if prep_meta else "",
-                    it.get("exam_unit", ""),
-                    it.get("skill", ""),
-                    it.get("teil", ""),
-                    it.get("book_page", ""),
-                    json.dumps(extra_ar, ensure_ascii=False),
-                    it.get("grammar_note", ""),
-                    json.dumps(rich_card, ensure_ascii=False) if rich_card else "",
-                ),
+                word_params,
             )
             word_db_id = w_cur.lastrowid
 
-            for idx, ex in enumerate(it.get("examples") or []):
-                de_s = (ex.get("de") or ex.get("sentence_de") or "").strip()
-                ar_s = (ex.get("ar") or ex.get("sentence_ar") or "").strip()
-                if de_s and ar_s:
-                    conn.execute(
-                        """
-                        INSERT INTO word_examples (word_id, tag, de_sentence, ar_sentence, order_index)
-                        VALUES (?, ?, ?, ?, ?)
-                        """,
-                        (word_db_id, ex.get("tag", ex.get("level", "B2")), de_s, ar_s, idx),
-                    )
+            for tag_s, de_s, ar_s, idx in example_rows:
+                ex_params = _assert_sqlite_primitives(
+                    (word_db_id, tag_s, de_s, ar_s, idx),
+                    "word_examples.insert",
+                )
+                conn.execute(
+                    """
+                    INSERT INTO word_examples (word_id, tag, de_sentence, ar_sentence, order_index)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    ex_params,
+                )
 
     # Zero Gemini calls for Glossar books; enrichment runs strictly on-demand via Groq.
     return {
@@ -210,46 +343,62 @@ async def _process_standard_import(
     enriched_items = [item for sublist in chunk_results for item in sublist]
 
     with get_db() as conn:
+        if not conn.in_transaction:
+            conn.execute("BEGIN IMMEDIATE")
         cursor = conn.execute(
             "INSERT INTO documents (title, filename, file_type, total_words, doc_format) VALUES (?, ?, ?, ?, 'standard')",
-            (doc_title, filename, ext.replace(".", ""), len(enriched_items))
+            _assert_sqlite_primitives(
+                (
+                    _coerce_sqlite_text(doc_title, "Uploaded Document"),
+                    _coerce_sqlite_text(filename, "upload"),
+                    _coerce_sqlite_text(ext.replace(".", ""), "txt"),
+                    len(enriched_items),
+                ),
+                "standard.documents.insert",
+            ),
         )
         doc_id = cursor.lastrowid
 
         for it in enriched_items:
             is_v = bool(it.get("is_verb", False))
+            raw_word = _coerce_sqlite_text(it.get("word", ""))
             clean_syn, clean_syn_list, c_case = split_synonyms_and_case(
-                raw_synonym=it.get("synonym", ""),
-                raw_syn_list=it.get("synonym_list", []),
-                word=it.get("word", ""),
+                raw_synonym=_coerce_sqlite_text(it.get("synonym", "")),
+                raw_syn_list=_coerce_synonym_list_input(it.get("synonym_list", [])),
+                word=raw_word,
                 is_verb=is_v,
-                explicit_case=it.get("grammatical_case", ""),
+                explicit_case=_coerce_sqlite_text(it.get("grammatical_case", "")),
             )
             w_cur = conn.execute("""
                 INSERT INTO vocabulary_words
                 (document_id, page_number, word, spoken_word, youglish_query, arabic, synonym, synonym_list_json, is_verb, perfekt, praeteritum, grammatical_case)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
+            """, _assert_sqlite_primitives((
                 doc_id,
-                it.get("page", 1),
-                it.get("word", ""),
-                it.get("spoken_word", ""),
-                it.get("youglish_query", ""),
-                it.get("arabic", ""),
-                clean_syn,
-                json.dumps(clean_syn_list, ensure_ascii=False),
-                is_v,
-                it.get("perfekt", ""),
-                it.get("praeteritum", ""),
-                c_case
-            ))
+                _coerce_sqlite_int(it.get("page"), 1),
+                raw_word,
+                _coerce_sqlite_text(it.get("spoken_word", "")),
+                _coerce_sqlite_text(it.get("youglish_query", "")),
+                _coerce_sqlite_text(it.get("arabic", "")),
+                _coerce_sqlite_text(clean_syn),
+                _coerce_sqlite_json(clean_syn_list, "[]"),
+                1 if is_v else 0,
+                _coerce_sqlite_text(it.get("perfekt", "")),
+                _coerce_sqlite_text(it.get("praeteritum", "")),
+                _coerce_sqlite_text(c_case, "none") or "none",
+            ), "standard.vocabulary_words.insert"))
             word_db_id = w_cur.lastrowid
 
-            for idx, ex in enumerate(it.get("examples", [])):
+            for idx, ex in enumerate(it.get("examples") or []):
+                if not isinstance(ex, dict):
+                    continue
+                tag_s = _coerce_sqlite_text(ex.get("tag") or "مثال", "مثال") or "مثال"
+                de_s = _coerce_sqlite_text(ex.get("de") or "").strip()
+                ar_s = _coerce_sqlite_text(ex.get("ar") or "").strip()
                 conn.execute("""
                     INSERT INTO word_examples (word_id, tag, de_sentence, ar_sentence, order_index)
                     VALUES (?, ?, ?, ?, ?)
-                """, (word_db_id, ex.get("tag", "مثال"), ex.get("de", ""), ex.get("ar", ""), idx))
+                """, _assert_sqlite_primitives((word_db_id, tag_s, de_s, ar_s, idx), "standard.word_examples.insert"))
 
     # Automatically trigger non-blocking 3-stage enrichment (usage + prep + synonyms)
     enrichment_started = schedule_document_enrichment(doc_id)

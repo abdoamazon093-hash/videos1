@@ -50,7 +50,10 @@ def get_db() -> Generator[sqlite3.Connection, None, None]:
         yield conn
         conn.commit()
     except Exception as e:
-        conn.rollback()
+        try:
+            conn.rollback()
+        except Exception:
+            pass
         logger.error(f"Database transaction rolled back due to error: {e}")
         raise
     finally:
