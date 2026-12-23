@@ -67,6 +67,8 @@ def init_db() -> None:
             filename TEXT NOT NULL,
             file_type TEXT NOT NULL,
             total_words INTEGER DEFAULT 0,
+            doc_format TEXT DEFAULT 'standard',
+            glossar_meta_json TEXT DEFAULT '',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
@@ -89,6 +91,13 @@ def init_db() -> None:
             usage_meta_json TEXT DEFAULT '',
             preposition_meta_json TEXT DEFAULT '',
             deep_explain_json TEXT DEFAULT '',
+            exam_unit TEXT DEFAULT '',
+            skill TEXT DEFAULT '',
+            teil TEXT DEFAULT '',
+            book_page TEXT DEFAULT '',
+            extra_meanings_ar_json TEXT DEFAULT '[]',
+            grammar_note TEXT DEFAULT '',
+            rich_card_json TEXT DEFAULT '',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
 
@@ -136,7 +145,29 @@ def init_db() -> None:
             conn.execute("ALTER TABLE vocabulary_words ADD COLUMN deep_explain_json TEXT DEFAULT ''")
         if "synonym_meta_json" not in cols:
             conn.execute("ALTER TABLE vocabulary_words ADD COLUMN synonym_meta_json TEXT DEFAULT ''")
+        if "exam_unit" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN exam_unit TEXT DEFAULT ''")
+        if "skill" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN skill TEXT DEFAULT ''")
+        if "teil" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN teil TEXT DEFAULT ''")
+        if "book_page" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN book_page TEXT DEFAULT ''")
+        if "extra_meanings_ar_json" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN extra_meanings_ar_json TEXT DEFAULT '[]'")
+        if "grammar_note" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN grammar_note TEXT DEFAULT ''")
+        if "rich_card_json" not in cols:
+            conn.execute("ALTER TABLE vocabulary_words ADD COLUMN rich_card_json TEXT DEFAULT ''")
+
+        doc_cols = [r["name"] for r in conn.execute("PRAGMA table_info(documents)").fetchall()]
+        if "doc_format" not in doc_cols:
+            conn.execute("ALTER TABLE documents ADD COLUMN doc_format TEXT DEFAULT 'standard'")
+        if "glossar_meta_json" not in doc_cols:
+            conn.execute("ALTER TABLE documents ADD COLUMN glossar_meta_json TEXT DEFAULT ''")
+
         conn.execute("CREATE INDEX IF NOT EXISTS idx_vocab_case ON vocabulary_words(grammatical_case)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_vocab_doc_section ON vocabulary_words(document_id, exam_unit, skill, teil)")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS translation_cache (

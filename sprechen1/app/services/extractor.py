@@ -43,14 +43,20 @@ def clean_for_tts(raw_word: str) -> str:
 
     # Remove leading numbering like "1. ", "2) "
     w = re.sub(r'^\d+[\.\)\-]\s*', '', w)
-    # Remove parentheses content e.g. (sich)
+    # Remove parentheses content e.g. (sich), (er trifft zu, traf zu, hat zugetroffen)
     w = re.sub(r'\([^)]*\)', ' ', w)
-    # Remove cases e.g. + AKK, + DAT, + GEN
-    w = re.sub(r'\+\s*(AKK|DAT|GEN)\b', '', w, flags=re.IGNORECASE)
+    # Normalize dual gender articles e.g. "der/die Bekannte" -> "der Bekannte" before removing slashes
+    w = re.sub(r'\b(der|die|das)/(?:der|die|das)\b', r'\1', w, flags=re.IGNORECASE)
+    # Remove cases e.g. + AKK, + DAT, + GEN, + A, + D, + G, + N
+    w = re.sub(r'\+\s*(?:AKK|DAT|GEN|NOM|A|D|G|N)\b', '', w, flags=re.IGNORECASE)
     w = w.replace("+", " ")
     # Remove comma and everything after if it is grammatical e.g. "Chefsekretärin, -nen" -> "Chefsekretärin"
     w = re.sub(r',.*$', '', w)
-    # Remove slashes e.g. her/richten -> herrichten
+    # Remove standalone plural / number markers without comma e.g. "der Anspruch ¨-e", "(Pl.)", "Pl.", "Sg."
+    w = re.sub(r'\s+¨-[A-Za-zÄÖÜäöüß]*\b', '', w)
+    w = re.sub(r'\s+-(?:e|en|er|n|s|nen|se)\b', '', w)
+    w = re.sub(r'\b(?:Pl|Sg)\.\s*$', '', w, flags=re.IGNORECASE)
+    # Remove slashes e.g. her/richten -> herrichten, zu/treffen -> zutreffen
     w = w.replace("/", "")
     # Remove trailing hyphens
     w = re.sub(r'-+$', '', w)

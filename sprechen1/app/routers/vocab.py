@@ -3,8 +3,8 @@ import json
 import asyncio
 import logging
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from app.config import COACH_URL
 from app.db import get_db
@@ -12,6 +12,8 @@ from app.services.case_classifier import classify_case, split_synonyms_and_case
 from app.services.example_generator import generate_ai_example
 from app.services.fast_media import get_or_create_tts_audio, quick_translate_de_to_ar, translate_text_fast
 from app.services.gemini_keys import GeminiRateLimitError
+from app.services.glossar_importer import summarize_glossar_sections
+from app.services.glossar_enricher import enrich_glossar_words_with_groq
 from app.services.review_generator import (
     generate_missing_clip_sentences,
     get_cached_group_reviews,
@@ -71,6 +73,147 @@ class GenerateMissingClipsRequest(BaseModel):
     doc_id: int = 1
 
 
+class EnrichSectionBatchRequest(BaseModel):
+    exam_unit: str = ""
+    skill: str = ""
+    teil: str = ""
+    word_ids: Optional[List[int]] = None
+    mode: str = "missing"
+    limit: int = 8
+    chunk_size: int = 4
+
+
+class EnrichSingleCardRequest(BaseModel):
+    force: bool = True
+
+
+def _serialize_vocab_word_row(
+    r: Any,
+    ex_map: Dict[int, List[Dict[str, str]]],
+    *,
+    is_clip_doc: bool,
+    is_usage_meta_valid_v6: Any,
+    is_preposition_meta_valid_v3: Any,
+    is_synonym_meta_valid: Any,
+    tip_re: Any,
+) -> Dict[str, Any]:
+    wid = r["id"]
+    keys = r.keys()
+    is_v = bool(r["is_verb"])
+    raw_syn_list = json.loads(r["synonym_list_json"] or "[]")
+    clean_syn_str, syn_list, c_case = split_synonyms_and_case(
+        raw_synonym=r["synonym"],
+        raw_syn_list=raw_syn_list,
+        word=r["word"],
+        is_verb=is_v,
+        explicit_case=r["grammatical_case"] if "grammatical_case" in keys else "",
+    )
+    raw_usage = r["usage_meta_json"] if "usage_meta_json" in keys else ""
+    usage_meta = None
+    if raw_usage:
+        try:
+            parsed_usage = json.loads(raw_usage)
+            if is_usage_meta_valid_v6(parsed_usage, r["word"]):
+                usage_meta = parsed_usage
+        except Exception:
+            usage_meta = None
+    raw_prep = r["preposition_meta_json"] if "preposition_meta_json" in keys else ""
+    preposition_meta = None
+    if raw_prep:
+        try:
+            parsed_prep = json.loads(raw_prep)
+            if is_preposition_meta_valid_v3(parsed_prep):
+                if parsed_prep.get("pattern_tip_ar"):
+                    tip = tip_re.sub(r"([\u0600-\u06FF])([A-Za-zÄÖÜäöüß])", r"\1 \2", str(parsed_prep["pattern_tip_ar"]))
+                    tip = tip_re.sub(r"([A-Za-zÄÖÜäöüß])([\u0600-\u06FF])", r"\1 \2", tip)
+                    parsed_prep["pattern_tip_ar"] = tip_re.sub(r"\bspruch\s+haben\b", "Anspruch haben", tip, flags=tip_re.IGNORECASE)
+                preposition_meta = parsed_prep
+        except Exception:
+            preposition_meta = None
+    raw_deep = r["deep_explain_json"] if "deep_explain_json" in keys else ""
+    deep_explain = None
+    if raw_deep:
+        try:
+            deep_explain = json.loads(raw_deep)
+        except Exception:
+            deep_explain = None
+    raw_syn_meta = r["synonym_meta_json"] if "synonym_meta_json" in keys else ""
+    synonym_meta = None
+    if raw_syn_meta and syn_list:
+        try:
+            parsed_syn_meta = json.loads(raw_syn_meta)
+            u_q = usage_meta.get("quick_example", "") if isinstance(usage_meta, dict) else ""
+            u_pos = usage_meta.get("headword_pos", "") if isinstance(usage_meta, dict) else ""
+            if is_synonym_meta_valid(
+                parsed_syn_meta,
+                syn_list,
+                headword=r["word"],
+                headword_pos=u_pos,
+                quick_example=u_q,
+            ):
+                synonym_meta = parsed_syn_meta
+        except Exception:
+            synonym_meta = None
+
+    extra_meanings_ar: List[str] = []
+    if "extra_meanings_ar_json" in keys and r["extra_meanings_ar_json"]:
+        try:
+            parsed_em = json.loads(r["extra_meanings_ar_json"])
+            if isinstance(parsed_em, list):
+                extra_meanings_ar = [str(x).strip() for x in parsed_em if str(x).strip()]
+        except Exception:
+            extra_meanings_ar = []
+
+    rich_card = None
+    if "rich_card_json" in keys and r["rich_card_json"]:
+        try:
+            parsed_rc = json.loads(r["rich_card_json"])
+            if isinstance(parsed_rc, dict):
+                rich_card = parsed_rc
+        except Exception:
+            rich_card = None
+
+    w_str = r["word"] or ""
+    non_sep_parts = {"der", "die", "das", "ein", "eine", "einer", "eines", "einem", "einen", "dem", "den", "des", "und", "oder", "bzw", "man", "frau"}
+    sep_matches = re.findall(r"\b([a-zäöüß]{2,8})/([a-zäöüß]{3,})\b", w_str)
+    is_separable = any(l not in non_sep_parts and rt not in non_sep_parts for l, rt in sep_matches)
+
+    return {
+        "id": wid,
+        "document_id": r["document_id"],
+        "page": r["page_number"],
+        "word": w_str,
+        "spokenWord": r["spoken_word"],
+        "youglishQuery": r["youglish_query"],
+        "arabic": r["arabic"],
+        "synonym": clean_syn_str,
+        "synonymList": syn_list,
+        "synonym_meta": synonym_meta,
+        "grammatical_case": c_case,
+        "is_verb": is_v,
+        "is_separable": is_separable,
+        "perfekt": r["perfekt"] or "",
+        "praeteritum": r["praeteritum"] or "" if "praeteritum" in keys else "",
+        "is_learned": bool(r["is_learned"]),
+        "is_review": bool(r["is_review"]),
+        "is_special": bool(r["is_special"]) if "is_special" in keys else False,
+        "from_clipboard": is_clip_doc,
+        "usage_meta": usage_meta,
+        "preposition_meta": preposition_meta,
+        "deep_explain": deep_explain,
+        "custom_example_de": r["custom_example_de"],
+        "custom_example_ar": r["custom_example_ar"],
+        "examples": ex_map.get(wid, []),
+        "exam_unit": r["exam_unit"] or "" if "exam_unit" in keys else "",
+        "skill": r["skill"] or "" if "skill" in keys else "",
+        "teil": r["teil"] or "" if "teil" in keys else "",
+        "book_page": r["book_page"] or "" if "book_page" in keys else "",
+        "extra_meanings_ar": extra_meanings_ar,
+        "grammar_note": r["grammar_note"] or "" if "grammar_note" in keys else "",
+        "rich_card": rich_card,
+    }
+
+
 def german_sort_key(text: str):
     """
     Standard German DIN 5007-1 alphabetical sort key.
@@ -102,19 +245,26 @@ def get_document_words(
     page: Optional[str] = Query("all"),
     status: Optional[str] = Query("all"),
     sort: Optional[str] = Query("alpha"),
-    q: Optional[str] = Query("")
+    q: Optional[str] = Query(""),
+    exam_unit: Optional[str] = Query("all"),
+    skill: Optional[str] = Query("all"),
+    teil: Optional[str] = Query("all"),
 ):
     """
     Returns vocabulary words for a given document with filtering & sorting:
     - sort: 'alpha' (A-Z starting from 1, default), 'alpha_desc' (Z-A), 'original' (document order)
     - page: 'all' or specific page number
     - status: 'all', 'verbs', 'learned', 'review', 'unlearned'
-    - q: search query across word, spoken_word, arabic, synonym, perfekt, or word number
+    - exam_unit / skill / teil: Glossar hierarchy filters ('all' or specific section)
+    - q: search query across word, spoken_word, arabic, synonym, perfekt, section, or word number
     """
     with get_db() as conn:
         doc = conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
         if not doc:
             raise HTTPException(status_code=404, detail="Document not found")
+
+        doc_dict = dict(doc)
+        doc_format = doc_dict.get("doc_format") or "standard"
 
         sql = """
             SELECT w.*, 
@@ -130,7 +280,13 @@ def get_document_words(
         words_rows = conn.execute(sql, (document_id,)).fetchall()
 
         if not words_rows:
-            return {"document": dict(doc), "words": [], "total_count": 0}
+            return {
+                "document": doc_dict,
+                "doc_format": doc_format,
+                "glossar_sections": None,
+                "words": [],
+                "total_count": 0,
+            }
 
         word_ids = [r["id"] for r in words_rows]
         placeholders = ",".join("?" for _ in word_ids)
@@ -158,90 +314,24 @@ def get_document_words(
         import re as _re_tip
 
         is_clip_doc = bool(doc["filename"] == "__smart_clipboard__" or doc["file_type"] == "clipboard")
-        all_items = []
-        for r in words_rows:
-            wid = r["id"]
-            is_v = bool(r["is_verb"])
-            raw_syn_list = json.loads(r["synonym_list_json"] or "[]")
-            clean_syn_str, syn_list, c_case = split_synonyms_and_case(
-                raw_synonym=r["synonym"],
-                raw_syn_list=raw_syn_list,
-                word=r["word"],
-                is_verb=is_v,
-                explicit_case=r["grammatical_case"] if "grammatical_case" in r.keys() else "",
+        all_items = [
+            _serialize_vocab_word_row(
+                r,
+                ex_map,
+                is_clip_doc=is_clip_doc,
+                is_usage_meta_valid_v6=is_usage_meta_valid_v6,
+                is_preposition_meta_valid_v3=is_preposition_meta_valid_v3,
+                is_synonym_meta_valid=is_synonym_meta_valid,
+                tip_re=_re_tip,
             )
-            raw_usage = r["usage_meta_json"] if "usage_meta_json" in r.keys() else ""
-            usage_meta = None
-            if raw_usage:
-                try:
-                    parsed_usage = json.loads(raw_usage)
-                    if is_usage_meta_valid_v6(parsed_usage, r["word"]):
-                        usage_meta = parsed_usage
-                except Exception:
-                    usage_meta = None
-            raw_prep = r["preposition_meta_json"] if "preposition_meta_json" in r.keys() else ""
-            preposition_meta = None
-            if raw_prep:
-                try:
-                    parsed_prep = json.loads(raw_prep)
-                    if is_preposition_meta_valid_v3(parsed_prep):
-                        if parsed_prep.get("pattern_tip_ar"):
-                            tip = _re_tip.sub(r"([\u0600-\u06FF])([A-Za-zÄÖÜäöüß])", r"\1 \2", str(parsed_prep["pattern_tip_ar"]))
-                            tip = _re_tip.sub(r"([A-Za-zÄÖÜäöüß])([\u0600-\u06FF])", r"\1 \2", tip)
-                            parsed_prep["pattern_tip_ar"] = _re_tip.sub(r"\bspruch\s+haben\b", "Anspruch haben", tip, flags=_re_tip.IGNORECASE)
-                        preposition_meta = parsed_prep
-                except Exception:
-                    preposition_meta = None
-            raw_deep = r["deep_explain_json"] if "deep_explain_json" in r.keys() else ""
-            deep_explain = None
-            if raw_deep:
-                try:
-                    deep_explain = json.loads(raw_deep)
-                except Exception:
-                    deep_explain = None
-            raw_syn_meta = r["synonym_meta_json"] if "synonym_meta_json" in r.keys() else ""
-            synonym_meta = None
-            if raw_syn_meta and syn_list:
-                try:
-                    parsed_syn_meta = json.loads(raw_syn_meta)
-                    u_q = usage_meta.get("quick_example", "") if isinstance(usage_meta, dict) else ""
-                    u_pos = usage_meta.get("headword_pos", "") if isinstance(usage_meta, dict) else ""
-                    if is_synonym_meta_valid(
-                        parsed_syn_meta,
-                        syn_list,
-                        headword=r["word"],
-                        headword_pos=u_pos,
-                        quick_example=u_q,
-                    ):
-                        synonym_meta = parsed_syn_meta
-                except Exception:
-                    synonym_meta = None
-            all_items.append({
-                "id": wid,
-                "document_id": r["document_id"],
-                "page": r["page_number"],
-                "word": r["word"],
-                "spokenWord": r["spoken_word"],
-                "youglishQuery": r["youglish_query"],
-                "arabic": r["arabic"],
-                "synonym": clean_syn_str,
-                "synonymList": syn_list,
-                "synonym_meta": synonym_meta,
-                "grammatical_case": c_case,
-                "is_verb": bool(r["is_verb"]),
-                "perfekt": r["perfekt"] or "",
-                "praeteritum": r["praeteritum"] or "" if "praeteritum" in r.keys() else "",
-                "is_learned": bool(r["is_learned"]),
-                "is_review": bool(r["is_review"]),
-                "is_special": bool(r["is_special"]) if "is_special" in r.keys() else False,
-                "from_clipboard": is_clip_doc,
-                "usage_meta": usage_meta,
-                "preposition_meta": preposition_meta,
-                "deep_explain": deep_explain,
-                "custom_example_de": r["custom_example_de"],
-                "custom_example_ar": r["custom_example_ar"],
-                "examples": ex_map.get(wid, [])
-            })
+            for r in words_rows
+        ]
+
+        glossar_sections = None
+        if doc_format == "glossar" or any(it.get("exam_unit") or it.get("skill") for it in all_items):
+            if doc_format == "standard" and any(it.get("exam_unit") for it in all_items):
+                doc_format = "glossar"
+            glossar_sections = summarize_glossar_sections(all_items)
 
         # Apply sorting and numbering
         if sort == "akk_only":
@@ -297,6 +387,17 @@ def get_document_words(
         else:
             filtered_items = all_items
 
+        # Glossar structured hierarchy filtering
+        if exam_unit and exam_unit != "all":
+            eu_low = exam_unit.strip().lower()
+            filtered_items = [it for it in filtered_items if (it.get("exam_unit") or "").strip().lower() == eu_low]
+        if skill and skill != "all":
+            sk_low = skill.strip().lower()
+            filtered_items = [it for it in filtered_items if (it.get("skill") or "").strip().lower() == sk_low]
+        if teil and teil != "all":
+            tl_low = teil.strip().lower()
+            filtered_items = [it for it in filtered_items if (it.get("teil") or "").strip().lower() == tl_low]
+
         if status == "verbs":
             filtered_items = [it for it in filtered_items if it["is_verb"] or it["perfekt"]]
         elif status == "learned":
@@ -321,14 +422,216 @@ def get_document_words(
                 or q_clean in it["arabic"].lower()
                 or q_clean in it["synonym"].lower()
                 or q_clean in it["perfekt"].lower()
+                or q_clean in (it.get("grammar_note") or "").lower()
+                or q_clean in (it.get("exam_unit") or "").lower()
+                or q_clean in (it.get("skill") or "").lower()
+                or q_clean in (it.get("teil") or "").lower()
+                or any(q_clean in em.lower() for em in (it.get("extra_meanings_ar") or []))
                 or str(it["page_word_num"]) == q_clean
                 or str(it["id"]) == q_clean
             ]
 
         return {
-            "document": dict(doc),
+            "document": doc_dict,
+            "doc_format": doc_format,
+            "glossar_sections": glossar_sections,
             "words": filtered_items,
             "total_count": len(filtered_items)
+        }
+
+
+def _fetch_serialized_words_by_ids(conn: Any, document_id: int, word_ids: List[int]) -> List[Dict[str, Any]]:
+    if not word_ids:
+        return []
+    doc = conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
+    if not doc:
+        return []
+    is_clip_doc = bool(doc["filename"] == "__smart_clipboard__" or doc["file_type"] == "clipboard")
+    placeholders = ",".join("?" for _ in word_ids)
+    rows = conn.execute(
+        f"""
+        SELECT w.*,
+               COALESCE(p.is_learned, 0) as is_learned,
+               COALESCE(p.is_review, 0) as is_review,
+               p.custom_example_de,
+               p.custom_example_ar
+        FROM vocabulary_words w
+        LEFT JOIN user_progress p ON w.id = p.word_id
+        WHERE w.id IN ({placeholders})
+        """,
+        word_ids,
+    ).fetchall()
+    ex_rows = conn.execute(
+        f"""
+        SELECT word_id, tag, de_sentence, ar_sentence
+        FROM word_examples
+        WHERE word_id IN ({placeholders})
+        ORDER BY word_id, order_index
+        """,
+        word_ids,
+    ).fetchall()
+    ex_map: Dict[int, List[Dict[str, str]]] = {}
+    for e in ex_rows:
+        ex_map.setdefault(e["word_id"], []).append({
+            "tag": e["tag"],
+            "de": e["de_sentence"],
+            "ar": e["ar_sentence"],
+        })
+
+    from app.services.usage_analyzer import is_usage_meta_valid_v6
+    from app.services.preposition_analyzer import is_preposition_meta_valid_v3
+    from app.services.synonym_analyzer import is_synonym_meta_valid
+    import re as _re_tip
+
+    by_id = {}
+    for r in rows:
+        item = _serialize_vocab_word_row(
+            r,
+            ex_map,
+            is_clip_doc=is_clip_doc,
+            is_usage_meta_valid_v6=is_usage_meta_valid_v6,
+            is_preposition_meta_valid_v3=is_preposition_meta_valid_v3,
+            is_synonym_meta_valid=is_synonym_meta_valid,
+            tip_re=_re_tip,
+        )
+        by_id[item["id"]] = item
+    return [by_id[wid] for wid in word_ids if wid in by_id]
+
+
+@router.post("/words/{word_id}/enrich-rich")
+def enrich_single_word_rich(
+    word_id: int,
+    payload: EnrichSingleCardRequest = Body(default_factory=EnrichSingleCardRequest),
+):
+    """Enrich or re-audit a single Vocab Tutor / Glossar word via Groq ONLY (zero Gemini)."""
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM vocabulary_words WHERE id = ?", (word_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Word not found")
+
+        row_dict = dict(row)
+        if not payload.force and row_dict.get("arabic") and row_dict.get("rich_card_json"):
+            items = _fetch_serialized_words_by_ids(conn, int(row_dict["document_id"]), [word_id])
+            return {"status": "ok", "word": items[0] if items else None, "cached": True}
+
+        res = enrich_glossar_words_with_groq(conn, [row_dict], chunk_size=1)
+        if res["status"] == "rate_limited":
+            retry_sec = int(res.get("retry_after_sec") or 0)
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "status": "rate_limited",
+                    "detail": res.get("error") or "Rate limited",
+                    "retry_after_sec": retry_sec,
+                    "limit_type": res.get("limit_type") or "unknown",
+                },
+                headers={"Retry-After": str(retry_sec)} if retry_sec > 0 else {},
+            )
+        if res["status"] == "missing_key":
+            raise HTTPException(status_code=503, detail=res.get("error") or "GROQ_API_KEY missing")
+        if res["enriched_count"] == 0:
+            raise HTTPException(status_code=502, detail=res.get("error") or "Failed to enrich card via Groq")
+
+        items = _fetch_serialized_words_by_ids(conn, int(row_dict["document_id"]), [word_id])
+        return {"status": "ok", "word": items[0] if items else None}
+
+
+@router.post("/documents/{document_id}/enrich-section-batch")
+def enrich_document_section_batch(
+    document_id: int,
+    payload: EnrichSectionBatchRequest = Body(default_factory=EnrichSectionBatchRequest),
+):
+    """
+    Rate-limit-resilient, section-scoped Groq rich-card enrichment for Glossar
+    sections (`Modelltest / Skill / Teil`) or explicit `word_ids`. ZERO Gemini calls.
+    """
+    with get_db() as conn:
+        doc = conn.execute("SELECT id FROM documents WHERE id = ?", (document_id,)).fetchone()
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+        clauses = ["document_id = ?"]
+        params: List[Any] = [document_id]
+
+        if payload.word_ids:
+            clean_ids = [int(wid) for wid in payload.word_ids if int(wid) > 0][:60]
+            if not clean_ids:
+                return {"status": "ok", "enriched_count": 0, "remaining_count": 0, "items": []}
+            ph = ",".join("?" for _ in clean_ids)
+            clauses.append(f"id IN ({ph})")
+            params.extend(clean_ids)
+        else:
+            if payload.exam_unit and payload.exam_unit != "all":
+                clauses.append("LOWER(COALESCE(exam_unit, '')) = LOWER(?)")
+                params.append(payload.exam_unit.strip())
+            if payload.skill and payload.skill != "all":
+                clauses.append("LOWER(COALESCE(skill, '')) = LOWER(?)")
+                params.append(payload.skill.strip())
+            if payload.teil and payload.teil != "all":
+                clauses.append("LOWER(COALESCE(teil, '')) = LOWER(?)")
+                params.append(payload.teil.strip())
+
+        if (payload.mode or "missing") != "reaudit" and not payload.word_ids:
+            clauses.append("(COALESCE(TRIM(arabic), '') = '' OR COALESCE(TRIM(rich_card_json), '') = '')")
+
+        limit_n = max(1, min(60, int(payload.limit or 8)))
+        where_sql = " AND ".join(clauses)
+        rows = conn.execute(
+            f"""
+            SELECT * FROM vocabulary_words
+            WHERE {where_sql}
+            ORDER BY CASE WHEN COALESCE(TRIM(arabic), '') = '' THEN 0 ELSE 1 END, page_number ASC, id ASC
+            LIMIT ?
+            """,
+            (*params, limit_n),
+        ).fetchall()
+
+        if not rows:
+            return {
+                "status": "ok",
+                "enriched_count": 0,
+                "failed_count": 0,
+                "remaining_count": 0,
+                "items": [],
+            }
+
+        res = enrich_glossar_words_with_groq(
+            conn,
+            [dict(r) for r in rows],
+            chunk_size=max(1, min(6, int(payload.chunk_size or 4))),
+        )
+        updated_ids = [int(it["id"]) for it in (res.get("items") or []) if it.get("id")]
+        serialized_items = _fetch_serialized_words_by_ids(conn, document_id, updated_ids)
+
+        if res["status"] == "rate_limited" and len(serialized_items) == 0:
+            retry_sec = int(res.get("retry_after_sec") or 0)
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "status": "rate_limited",
+                    "detail": res.get("error") or "Rate limited",
+                    "retry_after_sec": retry_sec,
+                    "limit_type": res.get("limit_type") or "unknown",
+                    "enriched_count": 0,
+                    "remaining_count": int(res.get("remaining_count") or len(rows)),
+                    "items": [],
+                },
+                headers={"Retry-After": str(retry_sec)} if retry_sec > 0 else {},
+            )
+
+        if res["status"] == "missing_key":
+            raise HTTPException(status_code=503, detail=res.get("error") or "GROQ_API_KEY missing")
+
+        return {
+            "status": res["status"],
+            "partial": bool(res["status"] == "rate_limited" and len(serialized_items) > 0),
+            "retry_after_sec": int(res.get("retry_after_sec") or 0),
+            "limit_type": str(res.get("limit_type") or "unknown"),
+            "error": res.get("error") or "",
+            "enriched_count": len(serialized_items),
+            "failed_count": int(res.get("failed_count") or 0),
+            "remaining_count": int(res.get("remaining_count") or 0),
+            "items": serialized_items,
         }
 
 

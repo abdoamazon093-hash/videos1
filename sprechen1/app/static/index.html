@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v48)</title>
+  <title>قاموس ومُعلّم النطق التفاعلي — Vocab Tutor (v49)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -2063,7 +2063,68 @@
       border-color: #047857;
       color: #ffffff;
     }
-  </style>
+  /* Structured Exam Glossar Filters & Rich Badges */
+.glossar-filter-bar {
+  max-width: 780px;
+  margin: 0 auto 0.75rem auto;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.9rem;
+  padding: 0.65rem 0.75rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.glossar-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 9999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.glossar-pill-btn:hover {
+  border-color: #6366f1;
+  background: #eef2ff;
+  color: #312e81;
+}
+.glossar-pill-btn.active {
+  background: #4f46e5;
+  border-color: #4338ca;
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(79, 70, 229, 0.25);
+}
+.glossar-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 0.45rem;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #3730a3;
+  font-size: 11px;
+  font-weight: 800;
+  direction: ltr;
+}
+.glossar-grammar-note {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.45rem;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -2076,7 +2137,7 @@
           <a href="#/" class="flex items-center gap-1 text-white hover:text-sky-300 transition shrink-0 cursor-pointer" title="مكتبة الملفات">
             <span class="text-sm leading-none">📚</span>
             <span class="hidden sm:inline text-xs font-black tracking-tight">Vocab Tutor</span>
-            <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.2 rounded-full">v48</span>
+            <span id="app-version-badge" class="text-[10px] bg-sky-500 text-slate-950 font-extrabold px-1.5 py-0.2 rounded-full">v49</span>
           </a>
 
           <!-- Study Inline Controls (Single 38px Bar) -->
@@ -2600,6 +2661,42 @@
       <div id="doc-enrich-progress-strip" class="hidden max-w-[780px] mx-auto mb-2 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-bold flex items-center justify-between gap-2 no-print">
         <span id="doc-enrich-progress-text">⏳ جاري تنظيم وتحليل الملف وإضافة النسب والمرادفات...</span>
         <span id="doc-enrich-progress-pct" class="px-2 py-0.5 rounded-md bg-sky-600 text-white text-[11px] font-extrabold">0%</span>
+      </div>
+
+      <!-- Structured Exam Glossar Section Filter Bar (shown only on Glossar books) -->
+      <div id="glossar-filter-bar" class="glossar-filter-bar hidden no-print" dir="rtl">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-black text-indigo-800 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-lg">📘 تصفية الكتاب</span>
+            <select id="glossar-exam-select" class="h-7 px-2 rounded-lg border border-slate-300 bg-white text-xs font-extrabold text-slate-800 focus:outline-none focus:border-indigo-500 cursor-pointer" dir="ltr">
+              <option value="all">الكل (كل الامتحانات)</option>
+            </select>
+            <span id="glossar-section-count" class="text-xs font-black text-slate-700 bg-slate-100 px-2 py-0.5 rounded-lg">0 كلمة</span>
+            <span id="glossar-translated-badge" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">مترجم: 0</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="glossar-enrich-missing-btn" type="button" class="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer transition disabled:opacity-50" title="ترجمة وإثراء الكلمات غير المترجمة في هذا القسم فقط (عبر Groq)">
+              ✨ إثراء القسم (0)
+            </button>
+            <button id="glossar-reaudit-section-btn" type="button" class="h-7 px-2.5 rounded-lg bg-teal-50 hover:bg-teal-600 text-teal-800 hover:text-white border border-teal-200 text-[11px] font-extrabold cursor-pointer transition disabled:opacity-50" title="تدقيق وإعادة إثراء جميع كلمات القسم المعروض">
+              ↻ تدقيق الكل
+            </button>
+            <button id="glossar-stop-batch-btn" type="button" class="hidden h-7 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold cursor-pointer transition">
+              ⏹ إيقاف
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-1.5 pt-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-black text-slate-500 ml-1">المهارة:</span>
+            <div id="glossar-skill-pills" class="flex flex-wrap items-center gap-1"></div>
+          </div>
+          <div id="glossar-teil-row" class="flex flex-wrap items-center gap-1.5 hidden">
+            <span class="text-[11px] font-black text-slate-500 ml-1">الجزء:</span>
+            <div id="glossar-teil-pills" class="flex flex-wrap items-center gap-1"></div>
+          </div>
+          <div id="glossar-batch-status" class="hidden text-[11px] font-extrabold text-indigo-700 bg-indigo-50/70 border border-indigo-200/80 rounded-lg px-2.5 py-1"></div>
+        </div>
       </div>
 
       <!-- Cards View (Default Vertical Single-Column) -->
@@ -3396,6 +3493,370 @@
       let currentFilteredItems = [];
       let renderedItemsCount = 0;
       let renderLastGroup = null;
+      let currentDocFormat = 'standard';
+      let currentGlossarSections = null;
+      let activeExamUnitFilter = 'all';
+      let activeSkillFilter = 'all';
+      let activeTeilFilter = 'all';
+      let glossarBatchRunning = false;
+      let glossarBatchStopRequested = false;
+      const enrichingVocabWordIds = new Set();
+
+      function formatShortExamUnit(eu) {
+        const s = String(eu || '').trim();
+        if (!s) return '';
+        return s
+          .replace(/^Modell\s*-?\s*test\s+/i, 'MT ')
+          .replace(/^Übungs\s*-?\s*test\s+/i, 'ÜT ')
+          .replace(/^Prüfungs\s*-?\s*test\s+/i, 'PT ')
+          .replace(/^Kapitel\s+/i, 'Kap ')
+          .replace(/^Lektion\s+/i, 'Lekt ');
+      }
+
+      function formatGlossarBadgeText(item) {
+        if (!item) return '';
+        const parts = [];
+        if (item.exam_unit) parts.push(formatShortExamUnit(item.exam_unit));
+        const stParts = [];
+        if (item.skill) stParts.push(item.skill);
+        if (item.teil) stParts.push(String(item.teil).replace(/^Teil\s+/i, 'T'));
+        if (stParts.length > 0) parts.push(stParts.join(' '));
+        if (item.book_page) {
+          parts.push(String(item.book_page).replace(/^Seite\s+/i, 'ص'));
+        } else if ((currentDocFormat === 'glossar' || parts.length > 0) && item.page) {
+          parts.push(`ص${item.page}`);
+        }
+        return parts.join(' • ');
+      }
+
+      function buildGlossarCardBadgeHTML(item) {
+        const txt = formatGlossarBadgeText(item);
+        if (!txt) return '';
+        return `<span class="glossar-card-badge" title="${escapeHTML([item.exam_unit, item.skill, item.teil, item.book_page].filter(Boolean).join(' • '))}">📘 ${escapeHTML(txt)}</span>`;
+      }
+
+      function buildGlossarGrammarPillHTML(item) {
+        const pills = [];
+        if (item.is_separable) {
+          pills.push('<span class="glossar-grammar-note" title="فعل منفصل (trennbar)">✂️ فعل منفصل</span>');
+        }
+        if (item.grammar_note) {
+          pills.push(`<span class="glossar-grammar-note" dir="auto">${escapeHTML(item.grammar_note)}</span>`);
+        }
+        return pills.length > 0 ? `<div class="mt-1 flex items-center flex-wrap gap-1">${pills.join('')}</div>` : '';
+      }
+
+      function getGlossarSectionLabelSummary() {
+        if (currentDocFormat !== 'glossar') return '';
+        const bits = [];
+        if (activeExamUnitFilter !== 'all') bits.push(activeExamUnitFilter);
+        if (activeSkillFilter !== 'all') bits.push(activeSkillFilter);
+        if (activeTeilFilter !== 'all') bits.push(activeTeilFilter);
+        return bits.join(' • ');
+      }
+
+      function getGlossarSectionSlug() {
+        const bits = [];
+        if (activeExamUnitFilter !== 'all') bits.push(formatShortExamUnit(activeExamUnitFilter).replace(/\s+/g, ''));
+        if (activeSkillFilter !== 'all') bits.push(activeSkillFilter);
+        if (activeTeilFilter !== 'all') bits.push(activeTeilFilter.replace(/\s+/g, ''));
+        return bits.join('_').replace(/[^\w\u00C0-\u024F-]+/g, '_');
+      }
+
+      function getAvailableTeilsForActiveSelection() {
+        const sec = currentGlossarSections || {};
+        let rawTeils = null;
+        if (activeSkillFilter !== 'all') {
+          if (activeExamUnitFilter !== 'all' && sec.exam_skill_parts && sec.exam_skill_parts[activeExamUnitFilter] && Array.isArray(sec.exam_skill_parts[activeExamUnitFilter][activeSkillFilter])) {
+            rawTeils = sec.exam_skill_parts[activeExamUnitFilter][activeSkillFilter];
+          } else if (sec.skills_parts && Array.isArray(sec.skills_parts[activeSkillFilter])) {
+            rawTeils = sec.skills_parts[activeSkillFilter];
+          }
+        }
+        if (Array.isArray(rawTeils) && rawTeils.length > 0) {
+          return rawTeils;
+        }
+        const set = new Set();
+        (vocabItems || []).forEach(it => {
+          if (activeExamUnitFilter !== 'all' && (it.exam_unit || '') !== activeExamUnitFilter) return;
+          if (activeSkillFilter !== 'all' && (it.skill || '') !== activeSkillFilter) return;
+          if (it.teil) set.add(it.teil);
+        });
+        return Array.from(set).sort((a, b) => {
+          const na = parseInt(String(a).replace(/\D+/g, ''), 10) || 999;
+          const nb = parseInt(String(b).replace(/\D+/g, ''), 10) || 999;
+          return na !== nb ? na - nb : String(a).localeCompare(String(b));
+        });
+      }
+
+      function updateGlossarSectionCounters() {
+        const countEl = document.getElementById('glossar-section-count');
+        const trEl = document.getElementById('glossar-translated-badge');
+        const missBtn = document.getElementById('glossar-enrich-missing-btn');
+        const reBtn = document.getElementById('glossar-reaudit-section-btn');
+        const stopBtn = document.getElementById('glossar-stop-batch-btn');
+        if (currentDocFormat !== 'glossar' || viewMode === 'clipboard') return;
+
+        const scoped = Array.isArray(currentFilteredItems) ? currentFilteredItems : [];
+        const total = scoped.length;
+        const translated = scoped.filter(it => it.arabic && String(it.arabic).trim() !== '').length;
+        const missingCount = scoped.filter(it => !it.arabic || String(it.arabic).trim() === '' || !it.rich_card).length;
+
+        if (countEl) countEl.textContent = `${total} كلمة`;
+        if (trEl) trEl.textContent = `مترجم: ${translated} / ${total}`;
+        if (missBtn) {
+          missBtn.disabled = glossarBatchRunning || missingCount === 0;
+          missBtn.textContent = missingCount === 0 ? `✅ القسم مكتمل (${total})` : `✨ إثراء القسم (${missingCount})`;
+        }
+        if (reBtn) {
+          reBtn.disabled = glossarBatchRunning || total === 0;
+          reBtn.textContent = `↻ تدقيق الكل (${total})`;
+        }
+        if (stopBtn) {
+          stopBtn.classList.toggle('hidden', !glossarBatchRunning);
+        }
+      }
+
+      function renderGlossarFilterBar() {
+        const bar = document.getElementById('glossar-filter-bar');
+        if (!bar) return;
+        const shouldShow = viewMode !== 'clipboard' && currentDocFormat === 'glossar';
+        bar.classList.toggle('hidden', !shouldShow);
+        if (!shouldShow) return;
+
+        const sec = currentGlossarSections || {};
+        const examSelect = document.getElementById('glossar-exam-select');
+        const skillPills = document.getElementById('glossar-skill-pills');
+        const teilRow = document.getElementById('glossar-teil-row');
+        const teilPills = document.getElementById('glossar-teil-pills');
+
+        const examUnits = Array.isArray(sec.exam_units) && sec.exam_units.length > 0
+          ? sec.exam_units
+          : Array.from(new Set((vocabItems || []).map(it => it.exam_unit).filter(Boolean)));
+        const skills = Array.isArray(sec.skills) && sec.skills.length > 0
+          ? sec.skills
+          : Array.from(new Set((vocabItems || []).map(it => it.skill).filter(Boolean)));
+
+        if (examSelect) {
+          examSelect.innerHTML = '<option value="all">الكل (كل الامتحانات)</option>' +
+            examUnits.map(eu => `<option value="${escapeHTML(eu)}">${escapeHTML(eu)}</option>`).join('');
+          examSelect.value = examUnits.includes(activeExamUnitFilter) ? activeExamUnitFilter : 'all';
+          if (examSelect.value === 'all') activeExamUnitFilter = 'all';
+        }
+
+        if (skillPills) {
+          const btns = ['<button type="button" data-glossar-skill="all" class="glossar-pill-btn' + (activeSkillFilter === 'all' ? ' active' : '') + '">الكل</button>'];
+          skills.forEach(sk => {
+            btns.push(`<button type="button" data-glossar-skill="${escapeHTML(sk)}" class="glossar-pill-btn${activeSkillFilter === sk ? ' active' : ''}">${escapeHTML(sk)}</button>`);
+          });
+          skillPills.innerHTML = btns.join('');
+        }
+
+        const availTeils = getAvailableTeilsForActiveSelection();
+        if (activeTeilFilter !== 'all' && !availTeils.includes(activeTeilFilter)) {
+          activeTeilFilter = 'all';
+        }
+        if (teilRow && teilPills) {
+          teilRow.classList.toggle('hidden', availTeils.length === 0);
+          if (availTeils.length > 0) {
+            const tBtns = ['<button type="button" data-glossar-teil="all" class="glossar-pill-btn' + (activeTeilFilter === 'all' ? ' active' : '') + '">الكل</button>'];
+            availTeils.forEach(tl => {
+              tBtns.push(`<button type="button" data-glossar-teil="${escapeHTML(tl)}" class="glossar-pill-btn${activeTeilFilter === tl ? ' active' : ''}">${escapeHTML(tl)}</button>`);
+            });
+            teilPills.innerHTML = tBtns.join('');
+          } else {
+            teilPills.innerHTML = '';
+          }
+        }
+
+        if (!bar.dataset.boundGlossar) {
+          bar.dataset.boundGlossar = '1';
+          if (examSelect) {
+            examSelect.addEventListener('change', () => {
+              activeExamUnitFilter = examSelect.value || 'all';
+              renderGlossarFilterBar();
+              renderList({ reset: true });
+            });
+          }
+          bar.addEventListener('click', (e) => {
+            const skBtn = e.target.closest('[data-glossar-skill]');
+            if (skBtn) {
+              activeSkillFilter = skBtn.getAttribute('data-glossar-skill') || 'all';
+              activeTeilFilter = 'all';
+              renderGlossarFilterBar();
+              renderList({ reset: true });
+              return;
+            }
+            const tlBtn = e.target.closest('[data-glossar-teil]');
+            if (tlBtn) {
+              activeTeilFilter = tlBtn.getAttribute('data-glossar-teil') || 'all';
+              renderGlossarFilterBar();
+              renderList({ reset: true });
+              return;
+            }
+          });
+          const missBtn = document.getElementById('glossar-enrich-missing-btn');
+          const reBtn = document.getElementById('glossar-reaudit-section-btn');
+          const stopBtn = document.getElementById('glossar-stop-batch-btn');
+          if (missBtn) missBtn.addEventListener('click', () => runGlossarSectionEnrichment('missing'));
+          if (reBtn) reBtn.addEventListener('click', () => runGlossarSectionEnrichment('reaudit'));
+          if (stopBtn) {
+            stopBtn.addEventListener('click', () => {
+              glossarBatchStopRequested = true;
+              const statusEl = document.getElementById('glossar-batch-status');
+              if (statusEl) {
+                statusEl.classList.remove('hidden');
+                statusEl.textContent = '⏹ جاري إيقاف الإثراء بعد انتهاء الدفعة الحالية...';
+              }
+            });
+          }
+        }
+        updateGlossarSectionCounters();
+      }
+
+      function mergeUpdatedVocabItemsIntoList(updatedList) {
+        if (!Array.isArray(updatedList) || updatedList.length === 0) return;
+        const byId = new Map(updatedList.map(it => [Number(it.id), it]));
+        vocabItems = vocabItems.map(old => {
+          const fresh = byId.get(Number(old.id));
+          if (!fresh) return old;
+          return {
+            ...fresh,
+            page_word_num: old.page_word_num,
+            alpha_num: old.alpha_num,
+          };
+        });
+      }
+
+      async function enrichSingleVocabCardRich(wordId) {
+        const wid = Number(wordId);
+        if (!wid || enrichingVocabWordIds.has(wid)) return;
+        enrichingVocabWordIds.add(wid);
+        const btns = document.querySelectorAll(`[data-vocab-enrich="${wid}"]`);
+        btns.forEach(b => { b.disabled = true; b.textContent = '⏳'; });
+        try {
+          const res = await fetch(`/api/words/${wid}/enrich-rich`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ force: true })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 429) {
+            const waitSec = Number(data.retry_after_sec || 0);
+            showToast(`⏳ تم الوصول لحد Groq (${data.limit_type || 'rate limit'})${waitSec > 0 ? ` — انتظر ${waitSec}ث` : ''}`, 4200);
+            return;
+          }
+          if (!res.ok || !data.word) {
+            showToast(`⚠️ ${data.detail || 'تعذر ترجمة وإثراء الكارت حالياً.'}`, 3500);
+            return;
+          }
+          mergeUpdatedVocabItemsIntoList([data.word]);
+          showToast(`✅ تم إثراء الكارت "${data.word.spokenWord || data.word.word}" بالعربية!`);
+        } catch (_) {
+          showToast('⚠️ تعذر الاتصال بالخادم أثناء إثراء الكارت.');
+        } finally {
+          enrichingVocabWordIds.delete(wid);
+          const scrollY = window.scrollY;
+          renderList();
+          window.scrollTo(0, scrollY);
+        }
+      }
+
+      async function runGlossarSectionEnrichment(mode = 'missing') {
+        if (glossarBatchRunning || !currentDocumentId || viewMode === 'clipboard') return;
+        const scoped = getFilteredItems();
+        const targets = mode === 'reaudit'
+          ? scoped.slice()
+          : scoped.filter(it => !it.arabic || String(it.arabic).trim() === '' || !it.rich_card);
+
+        if (targets.length === 0) {
+          showToast('✅ جميع كلمات القسم المختار مترجمة ومُثرّاة بالفعل!');
+          return;
+        }
+
+        glossarBatchRunning = true;
+        glossarBatchStopRequested = false;
+        updateGlossarSectionCounters();
+
+        const statusEl = document.getElementById('glossar-batch-status');
+        if (statusEl) {
+          statusEl.classList.remove('hidden');
+          statusEl.textContent = `⏳ بدء إثراء ${targets.length} كلمة في القسم الحالي عبر Groq...`;
+        }
+
+        let completed = 0;
+        const CHUNK_SIZE = 4;
+
+        try {
+          for (let i = 0; i < targets.length; i += CHUNK_SIZE) {
+            if (glossarBatchStopRequested) {
+              if (statusEl) statusEl.textContent = `⏹ تم الإيقاف بأمان — تم حفظ ${completed} من ${targets.length} كلمة.`;
+              break;
+            }
+            const chunkIds = targets.slice(i, i + CHUNK_SIZE).map(it => it.id);
+            if (statusEl) {
+              statusEl.textContent = `⏳ جاري إثراء ${Math.min(completed + chunkIds.length, targets.length)} / ${targets.length} كلمة وحفظها في قاعدة البيانات...`;
+            }
+
+            let res = await fetch(`/api/documents/${currentDocumentId}/enrich-section-batch`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                exam_unit: activeExamUnitFilter === 'all' ? '' : activeExamUnitFilter,
+                skill: activeSkillFilter === 'all' ? '' : activeSkillFilter,
+                teil: activeTeilFilter === 'all' ? '' : activeTeilFilter,
+                word_ids: chunkIds,
+                mode,
+                limit: chunkIds.length,
+                chunk_size: CHUNK_SIZE,
+              })
+            });
+            let data = await res.json().catch(() => ({}));
+
+            if (Array.isArray(data.items) && data.items.length > 0) {
+              completed += data.items.length;
+              mergeUpdatedVocabItemsIntoList(data.items);
+              const scrollY = window.scrollY;
+              renderList();
+              window.scrollTo(0, scrollY);
+            }
+
+            if (res.status === 429 || data.status === 'rate_limited') {
+              const waitSec = Math.max(3, Math.min(60, Number(data.retry_after_sec || 12)));
+              if (data.limit_type === 'daily_rpd' || Number(data.retry_after_sec || 0) > 90) {
+                if (statusEl) {
+                  statusEl.textContent = `⏳ انتهى الحد اليومي المؤقت لـ Groq (${data.limit_type || 'RPD'}) — تم حفظ ${completed} كلمة حتى الآن.`;
+                }
+                break;
+              }
+              for (let s = waitSec; s > 0; s--) {
+                if (glossarBatchStopRequested) break;
+                if (statusEl) {
+                  statusEl.textContent = `⏳ استراحة قصيرة لحد Groq (${s}ث متبقية) — تم حفظ ${completed} كلمة...`;
+                }
+                await new Promise(r => setTimeout(r, 1000));
+              }
+              if (!glossarBatchStopRequested) {
+                i -= CHUNK_SIZE; // Retry same chunk cleanly
+              }
+              continue;
+            }
+
+            if (!res.ok) {
+              if (statusEl) statusEl.textContent = `⚠️ ${data.detail || data.error || 'تعذر استكمال الدفعة'} — تم حفظ ${completed} كلمة.`;
+              break;
+            }
+          }
+          if (!glossarBatchStopRequested && completed > 0 && statusEl && !statusEl.textContent.includes('⚠️') && !statusEl.textContent.includes('⏳ انتهى')) {
+            statusEl.textContent = `✅ اكتمل إثراء وحفظ ${completed} كلمة في القسم الحالي!`;
+            showToast(`✅ اكتمل إثراء ${completed} كلمة بالعربية الكاملة!`);
+          }
+        } finally {
+          glossarBatchRunning = false;
+          glossarBatchStopRequested = false;
+          updateGlossarSectionCounters();
+        }
+      }
       let infiniteObserver = null;
       const searchInput = document.getElementById('search-input');
       const clearSearchBtn = document.getElementById('clear-search-btn');
@@ -3701,19 +4162,21 @@
             const percent = total > 0 ? Math.round((learned / total) * 100) : 0;
             const fileTypeBadge = doc.file_type ? doc.file_type.toUpperCase() : 'DOC';
             const isClipboardDoc = doc.filename === '__smart_clipboard__' || doc.file_type === 'clipboard';
+            const isGlossarDoc = doc.doc_format === 'glossar';
+            const translatedCount = Number(doc.translated_count || 0);
             const canDelete = doc.id !== 1 && !isClipboardDoc;
 
             return `
-              <div class="bg-white rounded-3xl border ${isClipboardDoc ? 'border-indigo-300 shadow-md ring-1 ring-indigo-200' : 'border-slate-200'} hover:border-sky-300 shadow-sm hover:shadow-xl transition-all duration-200 p-5 flex flex-col justify-between gap-4 group">
+              <div class="bg-white rounded-3xl border ${isClipboardDoc ? 'border-indigo-300 shadow-md ring-1 ring-indigo-200' : (isGlossarDoc ? 'border-teal-300 shadow-sm ring-1 ring-teal-100' : 'border-slate-200')} hover:border-sky-300 shadow-sm hover:shadow-xl transition-all duration-200 p-5 flex flex-col justify-between gap-4 group">
                 <div class="space-y-3">
                   <!-- Top Row Badges -->
                   <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <span class="${isClipboardDoc ? 'bg-indigo-100 text-indigo-900 border-indigo-300' : 'bg-sky-50 text-sky-800 border-sky-200'} border text-[11px] font-black px-2.5 py-0.5 rounded-lg flex items-center gap-1">
-                      <span>${isClipboardDoc ? '📌' : '📄'}</span>
-                      <span>${isClipboardDoc ? 'الحافظة الذكية' : escapeHTML(fileTypeBadge)}</span>
+                    <span class="${isClipboardDoc ? 'bg-indigo-100 text-indigo-900 border-indigo-300' : (isGlossarDoc ? 'bg-teal-50 text-teal-900 border-teal-300' : 'bg-sky-50 text-sky-800 border-sky-200')} border text-[11px] font-black px-2.5 py-0.5 rounded-lg flex items-center gap-1">
+                      <span>${isClipboardDoc ? '📌' : (isGlossarDoc ? '📘' : '📄')}</span>
+                      <span>${isClipboardDoc ? 'الحافظة الذكية' : (isGlossarDoc ? 'كتاب منظّم (Glossar)' : escapeHTML(fileTypeBadge))}</span>
                     </span>
                     <span class="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-0.5 rounded-lg border border-slate-200">
-                      ${total} كلمة
+                      ${total} كلمة${isGlossarDoc ? ` • مترجم ${translatedCount}` : ''}
                     </span>
                   </div>
 
@@ -4001,6 +4464,14 @@
 
           const data = await res.json();
           currentDocInfo = data.document;
+          currentDocFormat = data.doc_format || (currentDocInfo && currentDocInfo.doc_format) || 'standard';
+          currentGlossarSections = data.glossar_sections || null;
+          activeExamUnitFilter = 'all';
+          activeSkillFilter = 'all';
+          activeTeilFilter = 'all';
+          glossarBatchStopRequested = true;
+          const batchStatusEl = document.getElementById('glossar-batch-status');
+          if (batchStatusEl) { batchStatusEl.textContent = ''; batchStatusEl.classList.add('hidden'); }
           vocabItems = data.words || [];
           renderedItemsCount = 0;
           renderLastGroup = null;
@@ -4008,6 +4479,7 @@
           prepEnrichAttemptedIds.clear();
           synEnrichAttemptedIds.clear();
           vocabItems.forEach(it => learnGenderFromGermanTerm(it.word));
+          renderGlossarFilterBar();
 
           // Sort alphabetically by default and number sequentially from 1 to N
           applySortingAndNumbering();
@@ -4281,6 +4753,12 @@
         return vocabItems.filter(item => {
           if (currentPage !== 'all' && item.page !== parseInt(currentPage, 10)) return false;
 
+          if (currentDocFormat === 'glossar') {
+            if (activeExamUnitFilter !== 'all' && (item.exam_unit || '') !== activeExamUnitFilter) return false;
+            if (activeSkillFilter !== 'all' && (item.skill || '') !== activeSkillFilter) return false;
+            if (activeTeilFilter !== 'all' && (item.teil || '') !== activeTeilFilter) return false;
+          }
+
           const c = getItemCase(item);
           // Dropdown case filters:
           if (currentSort === 'akk_only' && c !== 'akk') return false;
@@ -4305,6 +4783,11 @@
             item.spokenWord.toLowerCase().includes(q) ||
             item.perfekt.toLowerCase().includes(q) ||
             (item.praeteritum && item.praeteritum.toLowerCase().includes(q)) ||
+            (item.grammar_note && item.grammar_note.toLowerCase().includes(q)) ||
+            (item.exam_unit && item.exam_unit.toLowerCase().includes(q)) ||
+            (item.skill && item.skill.toLowerCase().includes(q)) ||
+            (item.teil && item.teil.toLowerCase().includes(q)) ||
+            (Array.isArray(item.extra_meanings_ar) && item.extra_meanings_ar.some(m => String(m || '').toLowerCase().includes(q))) ||
             item.arabic.toLowerCase().includes(q) ||
             item.synonym.toLowerCase().includes(q);
         });
@@ -4973,6 +5456,7 @@
       }
 
       async function enqueueMissingUsageEnrichment(docId, items) {
+        if (currentDocFormat === 'glossar') return;
         if (!docId || usageBatchRunning || !Array.isArray(items) || items.length === 0) return;
         const missing = items.filter(it => !isUsageMetaV6Complete(it.usage_meta) && it.id && !usageEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
@@ -5202,6 +5686,7 @@
       }
 
       async function enqueueMissingPrepositionEnrichment(docId, items) {
+        if (currentDocFormat === 'glossar') return;
         if (!docId || prepBatchRunning || !Array.isArray(items) || items.length === 0) return;
         const missing = items.filter(it => (!it.preposition_meta || it.preposition_meta.schema_version !== 3) && it.id && !prepEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
@@ -5593,6 +6078,7 @@
       }
 
       async function enqueueMissingSynonymEnrichment(docId, items) {
+        if (currentDocFormat === 'glossar') return;
         if (!docId || synBatchRunning || !Array.isArray(items) || items.length === 0) return;
         const missing = items.filter(it => (it.synonymList || []).length > 0 && isUsageMetaV6Complete(it.usage_meta) && !isSynonymMetaComplete(it) && it.id && !synEnrichAttemptedIds.has(it.id));
         if (missing.length === 0) return;
@@ -6765,12 +7251,24 @@
         const isLearned = learnedSet.has(item.id);
         const isSpecial = Boolean(item.is_special);
         const isMp3Sel = isItemMp3Selected(item);
+        const isEnrichingThis = enrichingVocabWordIds.has(Number(item.id));
+        const hasArabicText = Boolean(item.arabic && String(item.arabic).trim() !== '');
+        const isGlossarItem = Boolean(currentDocFormat === 'glossar' || item.exam_unit || item.skill || item.teil);
         const cardStyleClass = isSpecial ? 'card-special' : (isLearned ? 'card-learned' : 'card-default');
         const compactCaseTag = cCase === 'akk'
           ? '<span class="meta-chip" dir="ltr" title="Akkusativ (+A)">+A</span>'
           : (cCase === 'dat'
             ? '<span class="meta-chip" dir="ltr" title="Dativ (+D)">+D</span>'
             : (cCase === 'both' ? '<span class="meta-chip" dir="ltr" title="Dativ + Akkusativ">+D/+A</span>' : ''));
+        const extraMeaningsHtml = (Array.isArray(item.extra_meanings_ar) && item.extra_meanings_ar.length > 0 && typeof buildClipExtraMeaningsHTML === 'function')
+          ? buildClipExtraMeaningsHTML(item.extra_meanings_ar)
+          : '';
+        const sqliteExamplesList = (item.rich_card && Array.isArray(item.rich_card.extra_examples) && item.rich_card.extra_examples.length > 0)
+          ? item.rich_card.extra_examples
+          : (Array.isArray(item.examples) ? item.examples : []);
+        const extraLevelsAccordionHtml = (sqliteExamplesList.length > 0 && typeof buildClipboardExtraExamplesHTML === 'function')
+          ? buildClipboardExtraExamplesHTML({ ...item, rich_card: { ...(item.rich_card || {}), extra_examples: sqliteExamplesList } })
+          : '';
 
         return `
           <article data-word-card="${item.id}" class="vocab-card ${cardStyleClass}${isMp3Sel ? ' card-mp3-selected' : ''}">
@@ -6779,15 +7277,29 @@
               <div class="flex items-center gap-1 flex-wrap">
                 <span class="meta-chip font-extrabold text-slate-800" title="الترتيب #${itemNum}">#${itemNum}</span>
                 ${buildMp3CardControlsHTML(item, itemNum)}
+                ${buildGlossarCardBadgeHTML(item)}
                 ${compactCaseTag}
                 <span data-usage-slot="${item.id}">${renderUsageTopPillHTML(item.usage_meta)}</span>
                 ${item.from_clipboard ? '<span class="meta-chip" title="من الحافظة">📌</span>' : ''}
-                <span class="text-[10.5px] font-semibold text-slate-400 px-1">ص${item.page}</span>
+                ${!isGlossarItem ? `<span class="text-[10.5px] font-semibold text-slate-400 px-1">ص${item.page}</span>` : ''}
               </div>
 
-              <div class="flex items-center gap-1 no-print">
+              <div class="flex items-center gap-1 no-print flex-wrap">
                 <button type="button" data-popup-type="images" data-word-id="${item.id}" class="meta-util-btn" title="صور الكلمة">🖼️ صور</button>
                 <button type="button" data-popup-type="youglish" data-word-id="${item.id}" class="meta-util-btn" title="نطق بالفيديو على YouGlish">🎬 YouGlish</button>
+                <button
+                  type="button"
+                  data-vocab-to-clip="${item.id}"
+                  class="meta-util-btn"
+                  title="حفظ سريع في الحافظة"
+                >📌 للحافظة</button>
+                <button
+                  type="button"
+                  data-vocab-enrich="${item.id}"
+                  ${isEnrichingThis ? 'disabled' : ''}
+                  class="meta-util-btn bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-600 hover:text-white"
+                  title="ترجمة وتدقيق وإثراء الكارت بالعربية (Groq)"
+                >${isEnrichingThis ? '⏳' : '↻'}</button>
                 <button
                   type="button"
                   data-toggle-special="${item.id}"
@@ -6821,16 +7333,32 @@
                 ${buildStartFromHereButtonHTML(item.id)}
               </div>
 
-              <p class="hero-ar-meaning">${escapeHTML(item.arabic)}</p>
+              ${buildGlossarGrammarPillHTML(item)}
+
+              ${hasArabicText ? `
+                <p class="hero-ar-meaning">${escapeHTML(item.arabic)}</p>
+                ${extraMeaningsHtml}
+              ` : `
+                <div class="mt-2 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2 flex-wrap no-print">
+                  <span class="text-xs font-extrabold text-amber-900">⏳ لم تُترجم بعد — جاهزة للإثراء بالعربية الكاملة</span>
+                  <button
+                    type="button"
+                    data-vocab-enrich="${item.id}"
+                    ${isEnrichingThis ? 'disabled' : ''}
+                    class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer transition disabled:opacity-50"
+                  >${isEnrichingThis ? '⏳ جاري الترجمة...' : '✨ ترجمة وإثراء الآن'}</button>
+                </div>
+              `}
 
               <!-- Main Sentence Box (Primary Focus & Live Swap Target) -->
               <div data-starter-slot="${item.id}" data-starter-compact="0">${renderStarterExampleHTML(item)}</div>
             </div>
 
-            <!-- ZONE 3: Ranked Substitutes & Synonyms + Compact Preposition Strip + Lazy Examples -->
+            <!-- ZONE 3: Ranked Substitutes & Synonyms + Compact Preposition Strip + Lazy & Collapsible Examples -->
             <div class="space-y-1.5">
               <div data-syn-slot="${item.id}">${renderSynonymsInteractiveHTML(item)}</div>
               <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta, { wordId: item.id, deepExplain: item.deep_explain, contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}` })}</div>
+              ${extraLevelsAccordionHtml}
               ${renderExampleBoxHTML(item)}
             </div>
 
@@ -6920,14 +7448,21 @@
                   </button>
                 </div>
               ` : ''}
-              <div class="mt-1 flex items-center gap-2 text-xs no-print">
+              <div class="mt-1 flex items-center gap-2 text-xs no-print flex-wrap">
                 <button type="button" data-popup-type="youglish" data-word-id="${item.id}" class="text-rose-600 hover:underline">🎬 YouGlish</button>
                 <span>•</span>
                 <button type="button" data-popup-type="images" data-word-id="${item.id}" class="text-indigo-600 hover:underline">🖼️ صور</button>
+                <span>•</span>
+                <button type="button" data-vocab-to-clip="${item.id}" class="text-sky-700 hover:underline">📌 للحافظة</button>
+                <span>•</span>
+                <button type="button" data-vocab-enrich="${item.id}" class="text-teal-700 hover:underline font-bold">↻ تدقيق</button>
               </div>
+              ${buildGlossarCardBadgeHTML(item) ? `<div class="mt-1">${buildGlossarCardBadgeHTML(item)}</div>` : ''}
             </td>
             <td class="py-3 px-4 align-top">
-              <div class="font-bold text-slate-900 text-sm">${escapeHTML(item.arabic)}</div>
+              ${item.arabic ? `<div class="font-bold text-slate-900 text-sm">${escapeHTML(item.arabic)}</div>` : '<div class="text-xs font-bold text-amber-700">⏳ لم تُترجم بعد</div>'}
+              ${(Array.isArray(item.extra_meanings_ar) && item.extra_meanings_ar.length > 0 && typeof buildClipExtraMeaningsHTML === 'function') ? buildClipExtraMeaningsHTML(item.extra_meanings_ar) : ''}
+              ${buildGlossarGrammarPillHTML(item)}
               <div data-starter-slot="${item.id}" data-starter-compact="1">${renderStarterExampleHTML(item, { compact: true })}</div>
               <div data-usage-slot="${item.id}">${renderUsageMetaHTML(item.usage_meta)}</div>
               <div data-prep-slot="${item.id}">${renderPrepositionMetaHTML(item.preposition_meta, { wordId: item.id, deepExplain: item.deep_explain, contextText: `${item.word}${item.arabic ? ' — ' + item.arabic : ''}` })}</div>
@@ -7215,6 +7750,10 @@
 
         if (viewMode === 'clipboard') {
           updateClipboardModeHeaderUI();
+          const gBar = document.getElementById('glossar-filter-bar');
+          if (gBar) gBar.classList.add('hidden');
+        } else {
+          if (typeof renderGlossarFilterBar === 'function') renderGlossarFilterBar();
         }
 
         if (currentFilteredItems.length === 0) {
@@ -7877,6 +8416,49 @@
           return;
         }
 
+        // Glossar / Vocab per-card Groq enrich / ↻ re-audit
+        const vocabEnrichBtn = e.target.closest('[data-vocab-enrich]');
+        if (vocabEnrichBtn) {
+          e.stopPropagation();
+          const wid = parseInt(vocabEnrichBtn.getAttribute('data-vocab-enrich'), 10);
+          if (wid) enrichSingleVocabCardRich(wid);
+          return;
+        }
+
+        // Fast ~20ms save from Vocab Card to Shared Clipboard
+        const vocabToClipBtn = e.target.closest('[data-vocab-to-clip]');
+        if (vocabToClipBtn) {
+          e.stopPropagation();
+          const wid = parseInt(vocabToClipBtn.getAttribute('data-vocab-to-clip'), 10);
+          const item = (vocabItems || []).find(it => Number(it.id) === wid);
+          if (!item) return;
+          vocabToClipBtn.disabled = true;
+          try {
+            const clipRes = await fetch('/api/clips', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                text: item.spokenWord || item.word,
+                arabic_meaning: item.arabic || '',
+                label: formatGlossarBadgeText(item) || (currentDocInfo && currentDocInfo.title) || 'بنك المفردات',
+                is_special: Boolean(item.is_special),
+              })
+            });
+            if (clipRes.ok) {
+              loadVocabClips();
+              broadcastClipsSync();
+              showToast(`📌 تم حفظ "${item.spokenWord || item.word}" في الحافظة بنجاح!`);
+            } else {
+              showToast('⚠️ تعذر الحفظ في الحافظة.');
+            }
+          } catch (_) {
+            showToast('⚠️ تعذر الاتصال بالخادم.');
+          } finally {
+            vocabToClipBtn.disabled = false;
+          }
+          return;
+        }
+
         // Clipboard Card: On-demand 1-click normalize + rich synonym enrich OR per-card ↻ re-audit
         const clipEnrichBtn = e.target.closest('[data-clip-enrich], [data-clip-reaudit]');
         if (clipEnrichBtn) {
@@ -8199,10 +8781,14 @@
         currentStatus = 'all';
         currentSearch = '';
         clipboardDeckFilter = 'all';
+        activeExamUnitFilter = 'all';
+        activeSkillFilter = 'all';
+        activeTeilFilter = 'all';
         searchInput.value = '';
         if (pageSelect) pageSelect.value = 'all';
         clearSearchBtn.classList.add('hidden');
         if (viewMode === 'clipboard') updateClipboardModeHeaderUI();
+        else if (typeof renderGlossarFilterBar === 'function') renderGlossarFilterBar();
         renderList({ reset: true });
       });
 
@@ -8236,7 +8822,7 @@
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<span>⏳</span><span>جاري التحليل واستخراج الكلمات...</span>';
         statusEl.className = 'text-xs font-bold p-3 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 block';
-        statusEl.textContent = 'جاري قراءة الملف وتوليد البيرفكت والمرادفات والأمثلة السياقية... قد يستغرق لحظات قليلة.';
+        statusEl.textContent = 'جاري رفع الملف وفحص البنية والصفحات...';
 
         const formData = new FormData();
         formData.append('file', file);
@@ -8244,24 +8830,76 @@
           formData.append('title', title.trim());
         }
 
+        const handleSuccessResult = (result) => {
+          statusEl.className = 'text-xs font-bold p-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 block';
+          if (result.doc_format === 'glossar') {
+            statusEl.textContent = `✅ تم استيراد القاموس (${result.total_words} كلمة • ${result.matched_offline || 0} مترجمة محلياً${result.ocr_pages_count ? ` • ${result.ocr_pages_count} صفحة OCR` : ''})! جاري الفتح...`;
+          } else {
+            statusEl.textContent = `✅ تم إنشاء صفحة الملف واستخراج ${result.total_words} كلمة بنجاح! جاري الانتقال للصفحة...`;
+          }
+          setTimeout(() => {
+            if (onDone) onDone(result);
+            window.location.hash = `#/doc/${result.document_id}`;
+          }, 900);
+        };
+
         try {
-          const res = await fetch('/api/upload', {
+          let result = null;
+          let usedStartEndpoint = false;
+          const startRes = await fetch('/api/upload/start', {
             method: 'POST',
             body: formData
           });
-          const result = await res.json();
 
-          if (res.ok && result.status === 'success') {
-            statusEl.className = 'text-xs font-bold p-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 block';
-            statusEl.textContent = `✅ تم إنشاء صفحة الملف واستخراج ${result.total_words} كلمة بنجاح! جاري الانتقال للصفحة...`;
-            setTimeout(() => {
-              if (onDone) onDone();
-              // Navigate directly to the new document's dedicated page!
-              window.location.hash = `#/doc/${result.document_id}`;
-            }, 1000);
+          if (startRes.ok) {
+            usedStartEndpoint = true;
+            const jobInit = await startRes.json();
+            const jobId = jobInit.job_id;
+            while (jobId) {
+              await new Promise(r => setTimeout(r, 700));
+              const stRes = await fetch(`/api/upload/status/${encodeURIComponent(jobId)}`, { cache: 'no-store' });
+              if (!stRes.ok) throw new Error('تعذر متابعة حالة الرفع');
+              const st = await stRes.json();
+              if (st.status === 'done' && st.result) {
+                result = st.result;
+                break;
+              }
+              if (st.status === 'error') {
+                result = { status: 'error', detail: st.error || 'فشل معالجة الملف' };
+                break;
+              }
+              const tp = st.total_pages || 0;
+              const cp = st.current_page || 0;
+              const ew = st.extracted_words || 0;
+              if (st.phase === 'ocr') {
+                statusEl.textContent = `🔍 فحص الصفحات المصوّرة (OCR): صفحة ${cp} / ${tp} (${ew} كلمة حتى الآن)...`;
+              } else if (st.phase === 'extract') {
+                statusEl.textContent = tp > 0
+                  ? `📄 استخراج الكلمات الألمانية وتحديد الأقسام: صفحة ${cp} / ${tp} (${ew} كلمة)...`
+                  : '📄 جاري قراءة صفحات الملف...';
+              } else if (st.phase === 'backfill') {
+                statusEl.textContent = `📚 مطابقة ${ew} كلمة مع القواميس المحفوظة محلياً (أوفلاين)...`;
+              } else if (st.phase === 'saving') {
+                statusEl.textContent = `💾 حفظ ${ew} كلمة في قاعدة البيانات...`;
+              } else if (st.phase === 'standard') {
+                statusEl.textContent = '⏳ جاري تجهيز الملف والكلمات...';
+              }
+            }
+          }
+
+          if (!usedStartEndpoint) {
+            const res = await fetch('/api/upload', { method: 'POST', body: formData });
+            result = await res.json();
+            if (!res.ok) {
+              result = { status: 'error', detail: result.detail || 'فشل استخراج الكلمات من الملف' };
+            }
+          }
+
+          if (result && result.status === 'success') {
+            handleSuccessResult(result);
           } else {
             statusEl.className = 'text-xs font-bold p-3 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 block';
-            statusEl.textContent = `❌ خطأ: ${result.detail || 'فشل استخراج الكلمات من الملف'}`;
+            statusEl.textContent = `❌ خطأ: ${(result && result.detail) || 'فشل استخراج الكلمات من الملف'}`;
           }
         } catch (err) {
           statusEl.className = 'text-xs font-bold p-3 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 block';
@@ -11060,9 +11698,11 @@
 
         const srcBadge = document.getElementById('mp3-source-badge');
         if (srcBadge) {
-          const srcName = viewMode === 'clipboard'
+          const secSummary = viewMode !== 'clipboard' ? getGlossarSectionLabelSummary() : '';
+          const baseName = viewMode === 'clipboard'
             ? 'كروت الحافظة'
             : ((currentDocInfo && currentDocInfo.title) ? currentDocInfo.title : 'الملف الحالي');
+          const srcName = secSummary ? `${baseName} (${secSummary})` : baseName;
           srcBadge.textContent = `${srcName} • ${total} كلمة معروضة`;
         }
 
@@ -11457,7 +12097,8 @@
             startBtn.disabled = true;
 
             const bounds = getResolvedRangeBounds();
-            const prefix = viewMode === 'clipboard' ? 'clipboard' : 'vocab';
+            const secSlug = viewMode !== 'clipboard' ? getGlossarSectionSlug() : '';
+            const prefix = viewMode === 'clipboard' ? 'clipboard' : (secSlug ? `glossar_${secSlug}` : 'vocab');
             const label = mp3SelectionMode === 'range'
               ? `${prefix}_${bounds.from}_to_${bounds.to}`
               : `${prefix}_selected_${chosen.length}`;

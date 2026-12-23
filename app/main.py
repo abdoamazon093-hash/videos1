@@ -607,7 +607,12 @@ async def proxy_words(path: str, request: Request):
 
 @app.api_route("/api/upload{path:path}", methods=["GET", "POST", "OPTIONS"])
 async def proxy_upload(path: str, request: Request):
-    return await forward_request(VOCAB_URL, request)
+    return await forward_request(VOCAB_URL, request, timeout_sec=300.0)
+
+
+@app.api_route("/vocab/api/upload{path:path}", methods=["GET", "POST", "OPTIONS"])
+async def proxy_vocab_prefix_upload(path: str, request: Request):
+    return await forward_request(VOCAB_URL, request, timeout_sec=300.0)
 
 
 @app.api_route("/api/export{path:path}", methods=["GET", "OPTIONS"])
