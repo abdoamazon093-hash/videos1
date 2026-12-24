@@ -1339,7 +1339,9 @@ html[data-portal-theme]:not([data-portal-theme="default"]) #radar-stats-bars [st
 html[data-portal-theme]:not([data-portal-theme="default"]) {
   --bg: var(--pt-bg);
   --surface: var(--pt-surface);
+  --surface-alt: var(--pt-surface-2);
   --border: var(--pt-border);
+  --border-soft: var(--pt-border);
   --text: var(--pt-text);
   --muted: var(--pt-muted);
   --accent: var(--pt-accent);
@@ -1501,11 +1503,43 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .wp-btn.wp-star.saved
 html[data-portal-theme]:not([data-portal-theme="default"]) .reader-toolbar,
 html[data-portal-theme]:not([data-portal-theme="default"]) .side-drawer,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-drawer,
+html[data-portal-theme]:not([data-portal-theme="default"]) .notebook-drawer,
 html[data-portal-theme]:not([data-portal-theme="default"]) .library-overlay,
 html[data-portal-theme]:not([data-portal-theme="default"]) .clean-toolbar {
   background: var(--pt-surface) !important;
   color: var(--pt-text) !important;
   border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .drawer-header,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-tabs-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-format-toolbar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-draw-toolbar {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-input,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-select,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-input,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-json-textarea,
+html[data-portal-theme]:not([data-portal-theme="default"]) .title-input,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-search-input,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-select,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-note-title-input {
+  background: var(--pt-input-bg) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-input::placeholder,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-input::placeholder,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-json-textarea::placeholder,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-search-input::placeholder,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-note-title-input::placeholder {
+  color: var(--pt-muted) !important;
+  opacity: 0.9;
 }
 
 html[data-portal-theme]:not([data-portal-theme="default"]) .tb-btn,
@@ -1517,6 +1551,7 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .ink-mode-switch,
 html[data-portal-theme]:not([data-portal-theme="default"]) .hl-count-pill,
 html[data-portal-theme]:not([data-portal-theme="default"]) .drawer-close,
 html[data-portal-theme]:not([data-portal-theme="default"]) .drawer-tab,
+html[data-portal-theme]:not([data-portal-theme="default"]) .mini-icon-btn,
 html[data-portal-theme]:not([data-portal-theme="default"]) .hl-filter-pill,
 html[data-portal-theme]:not([data-portal-theme="default"]) .hl-drawer-card,
 html[data-portal-theme]:not([data-portal-theme="default"]) .bookmark-card,
@@ -1528,8 +1563,10 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .hl-row,
 html[data-portal-theme]:not([data-portal-theme="default"]) .scanned-notice,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-box,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-filter-bar,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-filter-pill,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-mistake-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-save-rule-btn,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-draw-toolbar,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-draw-btn,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-toggle-btn,
@@ -1540,6 +1577,13 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-pinned-note-it
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-card-note-btn,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-q-card,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-prompt-pre,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-filter-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-fmt-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-tab-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-meta-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-draw-toggle-btn,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lib-card,
 html[data-portal-theme]:not([data-portal-theme="default"]) .book-card,
 html[data-portal-theme]:not([data-portal-theme="default"]) .pop-btn,
@@ -1550,6 +1594,125 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .inline-trig-card {
   background: var(--pt-surface-2) !important;
   color: var(--pt-text) !important;
   border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .tb-btn:hover:not(:disabled),
+html[data-portal-theme]:not([data-portal-theme="default"]) .mini-icon-btn:hover:not(:disabled),
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-btn:hover:not(:disabled),
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-fmt-btn:hover:not(:disabled),
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-filter-pill:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-draw-btn:hover:not(:disabled),
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-filter-pill:hover {
+  background: var(--pt-surface-3) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-rich-editor {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-under-note-wrap {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-save-pill {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-drag-handle {
+  color: var(--pt-muted) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-q-badge {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border: 1px solid var(--pt-border-strong) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-mt-badge {
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-star-btn {
+  background: var(--pt-review-bg) !important;
+  border-color: var(--pt-review-border) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .lk-scan-green {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .lk-scan-yellow {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .lk-scan-reason {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .lk-reason-label {
+  color: var(--pt-text-2) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .lk-scan-red {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .lk-purple-pill {
+  background: var(--pt-review-bg) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-review-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-green,
+html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-green.lk-soft-sentence {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-bottom-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-yellow,
+html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-yellow.lk-soft-sentence {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-bottom-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-red,
+html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-red.lk-soft-sentence {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-bottom-color: var(--pt-die-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .inline-trig-green {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .inline-trig-yellow {
+  background: var(--pt-mark-bg) !important;
+  color: var(--pt-mark-text) !important;
+  border-color: var(--pt-mark-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .inline-trig-red {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .trig-jump-btn {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
 }
 
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-trap-box {
@@ -1577,14 +1740,69 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-bubble.is-u
 html[data-portal-theme]:not([data-portal-theme="default"]) .drawer-tab.active,
 html[data-portal-theme]:not([data-portal-theme="default"]) .hl-filter-pill.active,
 html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-filter-pill.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-chip.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-draw-btn.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-toggle-btn.active,
 html[data-portal-theme]:not([data-portal-theme="default"]) .ink-mode-btn.active,
-html[data-portal-theme]:not([data-portal-theme="default"]) .tb-btn.active {
-  background: var(--pt-accent-soft) !important;
+html[data-portal-theme]:not([data-portal-theme="default"]) .tb-btn.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-tab-btn.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-filter-pill.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-fmt-btn.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-draw-toggle-btn.active {
+  background: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-save-rule-btn.saved {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-mistake-btn.marked,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-draw-btn.is-eraser.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-btn.is-danger-active {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .draw-clear-confirm,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-inline-confirm {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .draw-clear-confirm *,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-inline-confirm * {
+  color: var(--pt-die-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .draw-clear-confirm .draw-confirm-yes,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-inline-confirm .nb-confirm-yes {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-card-note-textarea {
+  background: var(--pt-input-bg) !important;
   color: var(--pt-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .draw-width-btn {
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .draw-width-btn.active {
+  background: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
   border-color: var(--pt-accent) !important;
 }
 
 html[data-portal-theme]:not([data-portal-theme="default"]) .reader-popover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nb-hl-popover,
 html[data-portal-theme]:not([data-portal-theme="default"]) .tb-dropdown-menu,
 html[data-portal-theme]:not([data-portal-theme="default"]) .color-picker-popover,
 html[data-portal-theme]:not([data-portal-theme="default"]) .search-results-popover,

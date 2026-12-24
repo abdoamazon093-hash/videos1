@@ -34,6 +34,23 @@ from app.services.reader_lesen import (
     toggle_lesen_mistake,
     update_lesen_card_note,
 )
+from app.services.reader_notebook import (
+    clear_notebook_drawings,
+    create_lesen_rule,
+    create_notebook_drawing,
+    create_personal_note,
+    delete_lesen_rule,
+    delete_notebook_drawing,
+    delete_personal_note,
+    get_notebook_summary,
+    list_lesen_rules,
+    list_notebook_drawings,
+    list_personal_notes,
+    reorder_lesen_rules,
+    reorder_personal_notes,
+    update_lesen_rule,
+    update_personal_note,
+)
 from app.services.reader_ocr import (
     cancel_ocr_batch,
     cleanup_ocr_page_with_groq,
@@ -189,6 +206,60 @@ class ReaderLesenCardNoteCreateRequest(BaseModel):
 
 class ReaderLesenCardNoteUpdateRequest(BaseModel):
     answer_text: str = Field(..., min_length=1, max_length=4000)
+
+
+class ReaderLesenRuleCreateRequest(BaseModel):
+    source_key: str = Field(default="", max_length=140)
+    doc_id: int = Field(default=0, ge=0)
+    doc_title: str = Field(default="", max_length=240)
+    analysis_id: int = Field(default=0, ge=0)
+    q_num: int = Field(default=0, ge=0)
+    modelltest_num: int = Field(default=0, ge=0)
+    teil_tag: str = Field(default="عام", max_length=36)
+    meta_label: str = Field(default="", max_length=140)
+    reliability_tier: str = Field(default="", max_length=32)
+    rule_html: str = Field(..., min_length=1, max_length=32000)
+    evidence_html: str = Field(default="", max_length=24000)
+    include_evidence: bool = True
+    personal_note_html: str = Field(default="", max_length=120000)
+
+
+class ReaderLesenRuleUpdateRequest(BaseModel):
+    teil_tag: Optional[str] = Field(default=None, max_length=36)
+    meta_label: Optional[str] = Field(default=None, max_length=140)
+    rule_html: Optional[str] = Field(default=None, max_length=32000)
+    evidence_html: Optional[str] = Field(default=None, max_length=24000)
+    include_evidence: Optional[bool] = None
+    personal_note_html: Optional[str] = Field(default=None, max_length=120000)
+    is_collapsed: Optional[bool] = None
+
+
+class ReaderPersonalNoteCreateRequest(BaseModel):
+    title: str = Field(default="", max_length=240)
+    category_tag: str = Field(default="عام", max_length=36)
+    body_html: str = Field(default="", max_length=120000)
+    is_collapsed: bool = False
+
+
+class ReaderPersonalNoteUpdateRequest(BaseModel):
+    title: Optional[str] = Field(default=None, max_length=240)
+    category_tag: Optional[str] = Field(default=None, max_length=36)
+    body_html: Optional[str] = Field(default=None, max_length=120000)
+    is_collapsed: Optional[bool] = None
+
+
+class ReaderNotebookReorderRequest(BaseModel):
+    ordered_ids: List[int] = Field(default_factory=list)
+
+
+class ReaderNotebookDrawingCreateRequest(BaseModel):
+    target_type: str = Field(..., min_length=1, max_length=16)
+    target_id: int = Field(..., ge=1)
+    tool: str = Field(..., min_length=1, max_length=32)
+    color: str = Field(..., min_length=1, max_length=24)
+    stroke_width: float = Field(default=0.006)
+    opacity: float = Field(default=1.0)
+    points: Any
 
 
 @router.get("/documents")
@@ -939,3 +1010,228 @@ def toggle_reader_lesen_mistake_endpoint(
         raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke))
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
+
+
+# ============================================================================
+# Persistent Rules & Personal Notes Hub ('دفتر القواعد وملاحظاتي')
+# ============================================================================
+
+
+@router.get("/notebook/summary")
+def get_reader_notebook_summary_endpoint(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return get_notebook_summary()
+
+
+@router.get("/notebook/rules")
+def list_reader_notebook_rules_endpoint(
+    response: Response,
+    teil_tag: Optional[str] = Query(default=None, max_length=36),
+    q: Optional[str] = Query(default=None, max_length=200),
+):
+    response.headers["Cache-Control"] = "no-store"
+    items = list_lesen_rules(teil_tag=teil_tag, q=q)
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/notebook/rules")
+def create_reader_notebook_rule_endpoint(
+    req: ReaderLesenRuleCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return create_lesen_rule(
+            rule_html=req.rule_html,
+            source_key=req.source_key,
+            doc_id=req.doc_id,
+            doc_title=req.doc_title,
+            analysis_id=req.analysis_id,
+            q_num=req.q_num,
+            modelltest_num=req.modelltest_num,
+            teil_tag=req.teil_tag,
+            meta_label=req.meta_label,
+            reliability_tier=req.reliability_tier,
+            evidence_html=req.evidence_html,
+            include_evidence=req.include_evidence,
+            personal_note_html=req.personal_note_html,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+
+
+@router.post("/notebook/rules/reorder")
+def reorder_reader_notebook_rules_endpoint(
+    req: ReaderNotebookReorderRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        final_order = reorder_lesen_rules(req.ordered_ids)
+        return {"ordered_ids": final_order, "total": len(final_order)}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+
+
+@router.patch("/notebook/rules/{rule_id}")
+def update_reader_notebook_rule_endpoint(
+    rule_id: int,
+    req: ReaderLesenRuleUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        updated = update_lesen_rule(
+            rule_id=rule_id,
+            teil_tag=req.teil_tag,
+            meta_label=req.meta_label,
+            rule_html=req.rule_html,
+            evidence_html=req.evidence_html,
+            include_evidence=req.include_evidence,
+            personal_note_html=req.personal_note_html,
+            is_collapsed=req.is_collapsed,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not updated:
+        raise HTTPException(status_code=404, detail="القاعدة غير موجودة.")
+    return updated
+
+
+@router.delete("/notebook/rules/{rule_id}")
+def delete_reader_notebook_rule_endpoint(rule_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_lesen_rule(rule_id):
+        raise HTTPException(status_code=404, detail="القاعدة غير موجودة.")
+    return {"deleted": True, "id": rule_id}
+
+
+@router.get("/notebook/notes")
+def list_reader_notebook_notes_endpoint(
+    response: Response,
+    category_tag: Optional[str] = Query(default=None, max_length=36),
+    q: Optional[str] = Query(default=None, max_length=200),
+):
+    response.headers["Cache-Control"] = "no-store"
+    items = list_personal_notes(category_tag=category_tag, q=q)
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/notebook/notes")
+def create_reader_notebook_note_endpoint(
+    req: ReaderPersonalNoteCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return create_personal_note(
+            title=req.title,
+            category_tag=req.category_tag,
+            body_html=req.body_html,
+            is_collapsed=req.is_collapsed,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+
+
+@router.post("/notebook/notes/reorder")
+def reorder_reader_notebook_notes_endpoint(
+    req: ReaderNotebookReorderRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        final_order = reorder_personal_notes(req.ordered_ids)
+        return {"ordered_ids": final_order, "total": len(final_order)}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+
+
+@router.patch("/notebook/notes/{note_id}")
+def update_reader_notebook_note_endpoint(
+    note_id: int,
+    req: ReaderPersonalNoteUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        updated = update_personal_note(
+            note_id=note_id,
+            title=req.title,
+            category_tag=req.category_tag,
+            body_html=req.body_html,
+            is_collapsed=req.is_collapsed,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if not updated:
+        raise HTTPException(status_code=404, detail="الملاحظة غير موجودة.")
+    return updated
+
+
+@router.delete("/notebook/notes/{note_id}")
+def delete_reader_notebook_note_endpoint(note_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_personal_note(note_id):
+        raise HTTPException(status_code=404, detail="الملاحظة غير موجودة.")
+    return {"deleted": True, "id": note_id}
+
+
+@router.get("/notebook/drawings")
+def list_reader_notebook_drawings_endpoint(
+    response: Response,
+    target_type: Optional[str] = Query(default=None, max_length=16),
+    target_id: Optional[int] = Query(default=None, ge=1),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        items = list_notebook_drawings(target_type=target_type, target_id=target_id)
+        return {"items": items, "total": len(items)}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+
+
+@router.post("/notebook/drawings")
+def create_reader_notebook_drawing_endpoint(
+    req: ReaderNotebookDrawingCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return create_notebook_drawing(
+            target_type=req.target_type,
+            target_id=req.target_id,
+            tool=req.tool,
+            color=req.color,
+            stroke_width=req.stroke_width,
+            opacity=req.opacity,
+            points=req.points,
+        )
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke)) from ke
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+
+
+@router.delete("/notebook/drawings/{drawing_id}")
+def delete_reader_notebook_drawing_endpoint(drawing_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_notebook_drawing(drawing_id):
+        raise HTTPException(status_code=404, detail="الرسم غير موجود.")
+    return {"deleted": True, "id": drawing_id}
+
+
+@router.delete("/notebook/drawings")
+def clear_reader_notebook_drawings_endpoint(
+    response: Response,
+    target_type: str = Query(..., max_length=16),
+    target_id: int = Query(..., ge=1),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        deleted = clear_notebook_drawings(target_type=target_type, target_id=target_id)
+        return {"deleted": deleted, "target_type": target_type, "target_id": target_id}
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke)) from ke
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve

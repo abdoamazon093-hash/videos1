@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v100" in html
+    assert "v101" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v100"
+    assert client.get("/api/version").json()["current_tag"] == "v101"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v100"',
-        'data-src="/coach/?v=v100"',
-        'data-src="/sentences/?v=v100"',
-        'data-src="/audio-trimmer/?v=v100"',
-        'data-src="/reader/?v=v100"',
-        'data-src="/en/vocab/?v=v100"',
-        'data-src="/en/coach/?v=v100"',
+        'data-src="/vocab/?v=v101"',
+        'data-src="/coach/?v=v101"',
+        'data-src="/sentences/?v=v101"',
+        'data-src="/audio-trimmer/?v=v101"',
+        'data-src="/reader/?v=v101"',
+        'data-src="/en/vocab/?v=v101"',
+        'data-src="/en/coach/?v=v101"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v100"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v100"
+    assert launch_app.get_current_version() == "v101"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v101"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -609,6 +609,23 @@ def test_portal_reader_tab_assets_and_streaming_range_proxy(client):
             ("GET", "/api/reader/documents/7/pages/2/ocr", "/api/reader/documents/7/pages/2/ocr"),
             ("POST", "/api/reader/documents/7/ocr-batch", "/api/reader/documents/7/ocr-batch"),
             ("GET", "/api/reader/documents/7/search?q=Test", "/api/reader/documents/7/search"),
+            ("GET", "/vocab/api/reader/notebook/summary", "/api/reader/notebook/summary"),
+            ("GET", "/vocab/api/reader/notebook/rules", "/api/reader/notebook/rules"),
+            ("POST", "/vocab/api/reader/notebook/rules", "/api/reader/notebook/rules"),
+            ("POST", "/vocab/api/reader/notebook/rules/reorder", "/api/reader/notebook/rules/reorder"),
+            ("PATCH", "/vocab/api/reader/notebook/rules/9", "/api/reader/notebook/rules/9"),
+            ("DELETE", "/vocab/api/reader/notebook/rules/9", "/api/reader/notebook/rules/9"),
+            ("GET", "/vocab/api/reader/notebook/notes", "/api/reader/notebook/notes"),
+            ("POST", "/vocab/api/reader/notebook/notes", "/api/reader/notebook/notes"),
+            ("POST", "/vocab/api/reader/notebook/notes/reorder", "/api/reader/notebook/notes/reorder"),
+            ("PATCH", "/vocab/api/reader/notebook/notes/9", "/api/reader/notebook/notes/9"),
+            ("DELETE", "/vocab/api/reader/notebook/notes/9", "/api/reader/notebook/notes/9"),
+            ("GET", "/vocab/api/reader/notebook/drawings", "/api/reader/notebook/drawings"),
+            ("POST", "/vocab/api/reader/notebook/drawings", "/api/reader/notebook/drawings"),
+            ("DELETE", "/vocab/api/reader/notebook/drawings/9", "/api/reader/notebook/drawings/9"),
+            ("GET", "/api/reader/notebook/rules", "/api/reader/notebook/rules"),
+            ("POST", "/api/reader/notebook/notes", "/api/reader/notebook/notes"),
+            ("POST", "/api/reader/notebook/drawings", "/api/reader/notebook/drawings"),
         ):
             r_ocr = client.request(method, proxy_url, json={} if method in ("POST", "PATCH") else None)
             assert r_ocr.status_code == 200
@@ -1021,8 +1038,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
 
     # Slim 28px portal top bar hosts the compact theme button without inflating height
     portal_html = client.get("/").text
-    assert 'href="/portal-theme.css?v=v100"' in portal_html
-    assert 'src="/portal-theme.js?v=v100"' in portal_html
+    assert 'href="/portal-theme.css?v=v101"' in portal_html
+    assert 'src="/portal-theme.js?v=v101"' in portal_html
     assert "height: 28px;" in portal_html
     assert "flex-wrap: nowrap;" in portal_html
 
@@ -1044,8 +1061,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
         Path("english_coach/app/static/index.html"),
     ):
         tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
-        assert '/portal-theme.css?v=v100' in tab_html, f"Missing portal-theme.css in {tab_path}"
-        assert '/portal-theme.js?v=v100' in tab_html, f"Missing portal-theme.js in {tab_path}"
+        assert '/portal-theme.css?v=v101' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v101' in tab_html, f"Missing portal-theme.js in {tab_path}"
 
     # Verify standalone sub-apps also expose /portal-theme.css and /portal-theme.js via isolated FastAPI clients
     for app_dir in (root_dir / "sprechen1", root_dir / "german_coach"):

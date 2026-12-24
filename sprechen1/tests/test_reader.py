@@ -4416,6 +4416,322 @@ async function fetch(url, opts) {{
     assert "READER_PREP_HANDOFF_OK" in run.stdout
 
 
+def test_notebook_rich_html_sanitization_preserves_formatting_and_blocks_xss():
+    from app.services import reader_notebook as rn_mod
+
+    raw = (
+        '<h2 dir="rtl" style="color: #4f46e5; text-align: right;">جدول القواعد</h2>'
+        '<script>alert("xss")</script>'
+        '<iframe src="https://evil.example"></iframe>'
+        '<table border="1" style="border-collapse: collapse; width: 100%;">'
+        '<thead><tr><th style="background-color: #fef08a; color: #1e293b;">الأداة</th></tr></thead>'
+        '<tbody><tr><td onclick="evil()" style="color: #b91c1c; font-weight: bold;">'
+        'obwohl <mark class="nb-word-hl" data-nb-hl="pink" style="--nb-hl-bg: rgba(249, 168, 212, 0.68); --nb-hl-border: #ec4899;">رغم أن</mark>'
+        '</td></tr></tbody></table>'
+        '<ul dir="ltr"><li><span style="background: url(javascript:alert(1)); color: green;">safe</span></li></ul>'
+        '<img src="data:image/png;base64,iVBORw0KGgo=" onerror="alert(2)" alt="ok">'
+        '<a href="javascript:alert(3)">bad</a>'
+        '<a href="https://example.com/grammar">link</a>'
+    )
+    cleaned = rn_mod.sanitize_rich_notebook_html(raw)
+    low = cleaned.lower()
+    assert "<script" not in low
+    assert "alert(" not in low
+    assert "<iframe" not in low
+    assert "onclick" not in low
+    assert "onerror" not in low
+    assert "javascript:" not in low
+    assert "url(" not in low
+
+    # Exact visual formatting MUST remain intact
+    assert '<h2 dir="rtl"' in cleaned
+    assert "color: #4f46e5" in cleaned
+    assert "<table" in cleaned and "<thead>" in cleaned and "<tbody>" in cleaned
+    assert "background-color: #fef08a" in cleaned
+    assert "font-weight: bold" in cleaned
+    assert 'class="nb-word-hl"' in cleaned
+    assert 'data-nb-hl="pink"' in cleaned
+    assert "--nb-hl-bg: rgba(249, 168, 212, 0.68)" in cleaned
+    assert "--nb-hl-border: #ec4899" in cleaned
+    assert '<ul dir="ltr">' in cleaned
+    assert "color: green" in cleaned
+    assert 'href="https://example.com/grammar"' in cleaned
+    assert 'target="_blank"' in cleaned
+
+
+def test_notebook_rules_and_notes_crud_dedup_search_filter_reorder_and_highlights(client):
+    c, _reader_dir = client
+    from app.db import get_db
+
+    with get_db() as conn:
+        conn.execute("DELETE FROM reader_notebook_drawings")
+        conn.execute("DELETE FROM reader_lesen_rules")
+        conn.execute("DELETE FROM reader_personal_notes")
+
+    try:
+        # 1. Create 3 Lesen rules with exact visual formatting & linked green/yellow evidence
+        ev_html = (
+            '<div class="lk-scan-row lk-scan-green"><span>🟢 النص:</span>'
+            '<mark class="lk-green lk-soft-sentence">Man sollte <span class="inline-trig-green">keinesfalls</span> warten.</mark></div>'
+            '<div class="lk-scan-row lk-scan-yellow"><span>🟡 الإجابة:</span>'
+            '<mark class="lk-yellow lk-soft-sentence">Es ist <span class="inline-trig-yellow">verboten</span>.</mark></div>'
+        )
+        r1_res = c.post(
+            "/api/reader/notebook/rules",
+            json={
+                "source_key": "analysis:10:q:14",
+                "doc_id": 5,
+                "doc_title": "Werkstatt B2",
+                "analysis_id": 10,
+                "q_num": 14,
+                "modelltest_num": 2,
+                "teil_tag": "Teil 2",
+                "meta_label": "MT2 • Teil 2 • ص122 • س14",
+                "reliability_tier": "trick_100",
+                "rule_html": '<strong>🟣 القاعدة:</strong> <span>النفي القاطع <mark class="nb-word-hl" data-nb-hl="yellow" style="--nb-hl-bg: rgba(254, 240, 138, 0.72); --nb-hl-border: #eab308;">keinesfalls</mark> يحسم المنع</span>',
+                "evidence_html": ev_html,
+                "include_evidence": True,
+                "personal_note_html": '<p dir="rtl">مثال: <strong>keineswegs</strong> نفس الفكرة</p>',
+            },
+        )
+        assert r1_res.status_code == 200
+        assert "no-store" in r1_res.headers.get("cache-control", "")
+        r1 = r1_res.json()
+        assert r1["already_saved"] is False
+        assert r1["teil_tag"] == "Teil 2"
+        assert "inline-trig-green" in r1["evidence_html"]
+        assert "inline-trig-yellow" in r1["evidence_html"]
+        assert 'class="nb-word-hl"' in r1["rule_html"]
+
+        # Sensible deduplication: clicking twice on the same question's rule doesn't duplicate
+        r1_dup = c.post(
+            "/api/reader/notebook/rules",
+            json={
+                "source_key": "analysis:10:q:14",
+                "doc_id": 5,
+                "q_num": 14,
+                "teil_tag": "Teil 2",
+                "rule_html": "<strong>🟣 القاعدة:</strong> مكرر",
+            },
+        )
+        assert r1_dup.status_code == 200
+        assert r1_dup.json()["already_saved"] is True
+        assert r1_dup.json()["id"] == r1["id"]
+
+        r2 = c.post(
+            "/api/reader/notebook/rules",
+            json={
+                "source_key": "analysis:11:q:3",
+                "teil_tag": "Teil 1",
+                "meta_label": "Teil 1 • ص10 • س3",
+                "rule_html": "<strong>🟣 القاعدة:</strong> <span>راقب الضمير العائد</span>",
+                "include_evidence": False,
+            },
+        ).json()
+        r3 = c.post(
+            "/api/reader/notebook/rules",
+            json={
+                "teil_tag": "Teil 2",
+                "meta_label": "قاعدة يدوية",
+                "rule_html": "<strong>🟣 القاعدة:</strong> <span>التضاد بـ jedoch</span>",
+            },
+        ).json()
+
+        # Filter & search
+        f_t2 = c.get("/api/reader/notebook/rules", params={"teil_tag": "Teil 2"}).json()
+        assert f_t2["total"] == 2
+        f_q = c.get("/api/reader/notebook/rules", params={"q": "keineswegs"}).json()
+        assert f_q["total"] == 1 and f_q["items"][0]["id"] == r1["id"]
+
+        # Update under-rule personal note & toggle evidence
+        upd_r1 = c.patch(
+            f"/api/reader/notebook/rules/{r1['id']}",
+            json={
+                "include_evidence": False,
+                "personal_note_html": '<p>تحديث <mark class="nb-word-hl" data-nb-hl="green" style="--nb-hl-bg: rgba(134, 239, 172, 0.68); --nb-hl-border: #22c55e;">جديد</mark></p>',
+            },
+        )
+        assert upd_r1.status_code == 200
+        assert upd_r1.json()["include_evidence"] is False
+        assert 'data-nb-hl="green"' in upd_r1.json()["personal_note_html"]
+
+        # Drag-and-drop reorder persistence for rules
+        reord_r = c.post(
+            "/api/reader/notebook/rules/reorder",
+            json={"ordered_ids": [r3["id"], r1["id"], r2["id"]]},
+        )
+        assert reord_r.status_code == 200
+        listed_rules = c.get("/api/reader/notebook/rules").json()["items"]
+        assert [x["id"] for x in listed_rules] == [r3["id"], r1["id"], r2["id"]]
+
+        # 2. Personal Rich Notes CRUD + exact formatting + reorder
+        n1 = c.post(
+            "/api/reader/notebook/notes",
+            json={
+                "title": "أدوات الربط",
+                "category_tag": "جرامر",
+                "body_html": '<table><tr><td style="background-color:#dbeafe; color:#1e3a8a;">obwohl</td><td>رغم أن</td></tr></table>',
+            },
+        ).json()
+        n2 = c.post(
+            "/api/reader/notebook/notes",
+            json={
+                "title": "ملاحظات قراءة",
+                "category_tag": "قراءة",
+                "body_html": '<ul dir="rtl"><li><b>انتبه</b> للعناوين</li></ul>',
+            },
+        ).json()
+        n3 = c.post(
+            "/api/reader/notebook/notes",
+            json={
+                "title": "اختصارات",
+                "category_tag": "تريكات",
+                "body_html": '<p><mark class="nb-word-hl" data-nb-hl="blue" style="--nb-hl-bg: rgba(125, 211, 252, 0.68); --nb-hl-border: #0284c7;">wichtig</mark></p>',
+            },
+        ).json()
+
+        assert "background-color:#dbeafe" in n1["body_html"] or "background-color: #dbeafe" in n1["body_html"]
+        assert c.get("/api/reader/notebook/notes", params={"category_tag": "جرامر"}).json()["total"] == 1
+        assert c.get("/api/reader/notebook/notes", params={"q": "obwohl"}).json()["total"] == 1
+
+        # Reorder notes and verify exact persistence
+        c.post("/api/reader/notebook/notes/reorder", json={"ordered_ids": [n2["id"], n3["id"], n1["id"]]})
+        listed_notes = c.get("/api/reader/notebook/notes").json()["items"]
+        assert [x["id"] for x in listed_notes] == [n2["id"], n3["id"], n1["id"]]
+
+        # Summary counts
+        summ = c.get("/api/reader/notebook/summary").json()
+        assert summ == {"rules_count": 3, "notes_count": 3, "total_count": 6}
+
+        # 3. Per-Card Freehand Drawings anchored to exact cards across reorder + cascade delete
+        d_rule = c.post(
+            "/api/reader/notebook/drawings",
+            json={
+                "target_type": "rule",
+                "target_id": r1["id"],
+                "tool": "pen",
+                "color": "red",
+                "stroke_width": 0.006,
+                "opacity": 1.0,
+                "points": [[0.1, 0.2], [0.4, 0.5]],
+            },
+        )
+        assert d_rule.status_code == 200
+        d_rule_id = d_rule.json()["id"]
+
+        d_note = c.post(
+            "/api/reader/notebook/drawings",
+            json={
+                "target_type": "note",
+                "target_id": n1["id"],
+                "tool": "ellipse",
+                "color": "indigo",
+                "stroke_width": 0.008,
+                "opacity": 0.9,
+                "points": [[0.2, 0.2], [0.7, 0.6]],
+            },
+        )
+        assert d_note.status_code == 200
+        d_note_id = d_note.json()["id"]
+
+        # Reject invalid target_type / nonexistent target_id
+        assert c.post(
+            "/api/reader/notebook/drawings",
+            json={"target_type": "invalid", "target_id": 1, "tool": "pen", "color": "red", "points": [[0.1, 0.1]]},
+        ).status_code == 400
+        assert c.post(
+            "/api/reader/notebook/drawings",
+            json={"target_type": "rule", "target_id": 999999, "tool": "pen", "color": "red", "points": [[0.1, 0.1]]},
+        ).status_code == 404
+
+        # Reorder rules & notes again and verify highlights AND drawings stay strictly attached to r1 and n1!
+        c.post("/api/reader/notebook/rules/reorder", json={"ordered_ids": [r2["id"], r3["id"], r1["id"]]})
+        c.post("/api/reader/notebook/notes/reorder", json={"ordered_ids": [n1["id"], n2["id"], n3["id"]]})
+
+        rules_after = c.get("/api/reader/notebook/rules").json()["items"]
+        assert [x["id"] for x in rules_after] == [r2["id"], r3["id"], r1["id"]]
+        r1_after = [x for x in rules_after if x["id"] == r1["id"]][0]
+        assert 'data-nb-hl="yellow"' in r1_after["rule_html"]
+        assert 'data-nb-hl="green"' in r1_after["personal_note_html"]
+        assert r1_after["drawings_count"] == 1
+
+        draws_r1 = c.get("/api/reader/notebook/drawings", params={"target_type": "rule", "target_id": r1["id"]}).json()["items"]
+        assert len(draws_r1) == 1 and draws_r1[0]["id"] == d_rule_id
+        draws_n1 = c.get("/api/reader/notebook/drawings", params={"target_type": "note", "target_id": n1["id"]}).json()["items"]
+        assert len(draws_n1) == 1 and draws_n1[0]["id"] == d_note_id
+
+        # Clear note drawings via query endpoint
+        clr_res = c.delete("/api/reader/notebook/drawings", params={"target_type": "note", "target_id": n1["id"]})
+        assert clr_res.status_code == 200 and clr_res.json()["deleted"] == 1
+        assert c.get("/api/reader/notebook/drawings", params={"target_type": "note", "target_id": n1["id"]}).json()["total"] == 0
+
+        # Delete rule r1 -> cascade deletes its drawings
+        assert c.delete(f"/api/reader/notebook/rules/{r1['id']}").status_code == 200
+        assert c.get("/api/reader/notebook/drawings", params={"target_type": "rule", "target_id": r1["id"]}).json()["total"] == 0
+    finally:
+        with get_db() as conn:
+            conn.execute("DELETE FROM reader_notebook_drawings")
+            conn.execute("DELETE FROM reader_lesen_rules")
+            conn.execute("DELETE FROM reader_personal_notes")
+
+
+def test_reader_html_notebook_js_syntax_and_markup_contract(client):
+    c, _reader_dir = client
+    html = c.get("/reader/").text
+    for marker in (
+        'id="btn-notebook-hub"',
+        'id="notebook-drawer"',
+        'id="nb-hl-popover"',
+        'id="btn-nb-tab-rules"',
+        'id="btn-nb-tab-notes"',
+        'id="nb-format-toolbar"',
+        'id="nb-draw-bar"',
+        'id="btn-nb-wide-toggle"',
+        "captureLesenQuestionRuleToNotebook",
+        "sanitizePastedRichHtmlClient",
+        "applyNotebookWordHighlight",
+        "removeNotebookWordHighlight",
+        "reorderNotebookListIds",
+        "commitNotebookDrawingStroke",
+    ):
+        assert marker in html, f"Missing Notebook Hub marker in reader.html: {marker}"
+
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert scripts
+    for s in scripts:
+        chk = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert chk.returncode == 0, f"reader.html JS syntax error:\n{chk.stderr}"
+
+    main_script = scripts[-1]
+    css_san_start = main_script.index("const _NB_DROP_TAGS =")
+    css_san_end = main_script.index("function sanitizeNodeIntoFragment(", css_san_start)
+    css_san_slice = main_script[css_san_start:css_san_end]
+    node_run = subprocess.run(
+        [
+            "node",
+            "-",
+        ],
+        input=f"""
+const assert = require('assert');
+{css_san_slice}
+assert.strictEqual(
+  sanitizeInlineStyleClient('color: #4f46e5; background-color: #fef08a; background: url(javascript:alert(1)); font-weight: 800;'),
+  'color: #4f46e5; background-color: #fef08a; font-weight: 800'
+);
+assert.strictEqual(
+  sanitizeInlineStyleClient('--nb-hl-bg: rgba(254, 240, 138, 0.72); --nb-hl-border: #eab308;'),
+  '--nb-hl-bg: rgba(254, 240, 138, 0.72); --nb-hl-border: #eab308'
+);
+console.log('NB_STYLE_SAN_OK');
+""",
+        text=True,
+        capture_output=True,
+    )
+    assert node_run.returncode == 0, f"Node sanitizer test failed:\n{node_run.stderr}"
+    assert "NB_STYLE_SAN_OK" in node_run.stdout
+
+
+
 
 
 

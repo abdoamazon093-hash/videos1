@@ -676,7 +676,7 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
         return
     if cache_key in _SP_READER_TABLES_KEYS:
         exists = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reader_lesen_card_notes'"
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reader_notebook_drawings'"
         ).fetchone()
         if exists:
             return
@@ -878,6 +878,74 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
     )
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_reader_lesen_card_notes_lookup ON reader_lesen_card_notes(doc_id, analysis_id, q_num)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_lesen_rules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source_key TEXT NOT NULL DEFAULT '',
+            doc_id INTEGER NOT NULL DEFAULT 0,
+            doc_title TEXT NOT NULL DEFAULT '',
+            analysis_id INTEGER NOT NULL DEFAULT 0,
+            q_num INTEGER NOT NULL DEFAULT 0,
+            modelltest_num INTEGER NOT NULL DEFAULT 0,
+            teil_tag TEXT NOT NULL DEFAULT 'عام',
+            meta_label TEXT NOT NULL DEFAULT '',
+            reliability_tier TEXT NOT NULL DEFAULT '',
+            rule_html TEXT NOT NULL DEFAULT '',
+            rule_text TEXT NOT NULL DEFAULT '',
+            evidence_html TEXT NOT NULL DEFAULT '',
+            include_evidence INTEGER NOT NULL DEFAULT 1,
+            personal_note_html TEXT NOT NULL DEFAULT '',
+            personal_note_text TEXT NOT NULL DEFAULT '',
+            is_collapsed INTEGER NOT NULL DEFAULT 0,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_lesen_rules_order ON reader_lesen_rules(sort_order ASC, id ASC)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_lesen_rules_source ON reader_lesen_rules(source_key)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_personal_notes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL DEFAULT '',
+            category_tag TEXT NOT NULL DEFAULT 'عام',
+            body_html TEXT NOT NULL DEFAULT '',
+            body_text TEXT NOT NULL DEFAULT '',
+            is_collapsed INTEGER NOT NULL DEFAULT 0,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_personal_notes_order ON reader_personal_notes(sort_order ASC, id ASC)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_notebook_drawings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            target_type TEXT NOT NULL,
+            target_id INTEGER NOT NULL,
+            tool TEXT NOT NULL,
+            color TEXT NOT NULL,
+            stroke_width REAL NOT NULL DEFAULT 0.006,
+            opacity REAL NOT NULL DEFAULT 1.0,
+            points_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_notebook_drawings_target ON reader_notebook_drawings(target_type, target_id, id ASC)"
     )
     with _SP_DB_LOCK:
         _SP_READER_TABLES_KEYS.add(_db_file_cache_key(get_db_path()))

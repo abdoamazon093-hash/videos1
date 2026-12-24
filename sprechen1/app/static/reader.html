@@ -801,6 +801,7 @@
     .mini-icon-btn {
       border: 1px solid var(--border-soft);
       background: var(--surface-alt);
+      color: var(--text);
       border-radius: 6px;
       padding: 2px 7px;
       font-size: 0.72rem;
@@ -1573,7 +1574,7 @@
       font-family: inherit;
       font-size: 0.76rem;
       font-weight: 700;
-      background: #f8fafc;
+      background: var(--surface-alt);
       color: var(--text);
     }
     .lesen-json-textarea {
@@ -2299,6 +2300,623 @@
       line-height: 1.45;
       resize: vertical;
       outline: none;
+    }
+    .lesen-q-badge {
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: 7px;
+      padding: 2px 8px;
+      font-size: 0.78rem;
+      font-weight: 900;
+    }
+    .lesen-mt-badge {
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #4338ca;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 999px;
+      padding: 1px 7px;
+    }
+    .lesen-star-btn {
+      background: #f5f3ff;
+      border-color: #c4b5fd;
+      color: #6d28d9;
+    }
+    .lesen-draw-btn.is-danger {
+      color: #fecdd3;
+      border-color: #be123c;
+    }
+    .lesen-rule-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 3px;
+    }
+    .lesen-save-rule-btn {
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid #c4b5fd;
+      background: #ffffff;
+      color: #5b21b6;
+      font-family: inherit;
+      font-size: 0.69rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .lesen-save-rule-btn:hover:not(:disabled) {
+      background: #ede9fe;
+      border-color: #8b5cf6;
+    }
+    .lesen-save-rule-btn.saved {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #166534;
+    }
+
+    /* ======================================================================
+       Rules & Personal Notes Hub ('دفتر القواعد وملاحظاتي')
+       ====================================================================== */
+    .notebook-drawer {
+      width: 460px;
+      min-width: 340px;
+      max-width: min(880px, 74vw);
+      position: relative;
+      background: var(--surface-alt);
+      z-index: 58;
+    }
+    .notebook-drawer.is-wide {
+      width: min(760px, 54vw);
+    }
+    .nb-header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .nb-save-pill {
+      font-size: 0.69rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+      white-space: nowrap;
+    }
+    .nb-save-pill.is-saving {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #fde68a;
+    }
+    .nb-tabs-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 7px 10px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border-soft);
+      flex-shrink: 0;
+    }
+    .nb-tab-btn {
+      height: 31px;
+      padding: 0 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.77rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+    }
+    .nb-tab-btn:hover { background: #eef2ff; border-color: #818cf8; }
+    .nb-tab-btn.active {
+      background: var(--indigo);
+      border-color: var(--indigo);
+      color: #ffffff;
+    }
+    .nb-tab-count {
+      font-size: 0.68rem;
+      font-weight: 900;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.12);
+    }
+    .nb-tab-btn.active .nb-tab-count {
+      background: rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+    }
+    .nb-format-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      padding: 6px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-soft);
+      flex-shrink: 0;
+    }
+    .nb-fmt-btn {
+      height: 25px;
+      min-width: 25px;
+      padding: 0 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+    .nb-fmt-btn:hover { background: #e2e8f0; }
+    .nb-fmt-btn.active { background: var(--indigo); color: #ffffff; border-color: var(--indigo); }
+    .nb-fmt-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+    .nb-select {
+      height: 25px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0 6px;
+      font-family: inherit;
+      font-size: 0.71rem;
+      font-weight: 700;
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .nb-draw-toolbar {
+      flex-shrink: 0;
+      background: #1e293b;
+      color: #f8fafc;
+      border-bottom: 1px solid #334155;
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 9;
+    }
+    .nb-tab-pane {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .nb-controls-bar {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-soft);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .nb-search-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nb-search-input {
+      flex: 1 1 150px;
+      min-width: 0;
+      height: 29px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      outline: none;
+    }
+    .nb-search-input:focus { border-color: var(--indigo); }
+    .nb-btn {
+      height: 29px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.73rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .nb-btn:hover:not(:disabled) { background: #e2e8f0; }
+    .nb-btn.nb-primary {
+      background: var(--indigo);
+      border-color: var(--indigo);
+      color: #ffffff;
+    }
+    .nb-btn.nb-primary:hover:not(:disabled) { background: var(--indigo-dark); }
+    .nb-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .nb-filter-pill {
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .nb-filter-pill:hover { background: #e2e8f0; }
+    .nb-filter-pill.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+    .nb-toggle-ev-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .nb-cards-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .nb-empty-state {
+      text-align: center;
+      padding: 24px 12px;
+      font-size: 0.79rem;
+      font-weight: 700;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .nb-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      transition: border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+    }
+    .nb-card.nb-card-flash {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
+    }
+    .nb-card.nb-dragging { opacity: 0.52; }
+    .nb-card.nb-drop-before { border-top: 3px solid var(--indigo); }
+    .nb-card.nb-drop-after { border-bottom: 3px solid var(--indigo); }
+    .nb-card.nb-draw-active {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.35);
+    }
+    .nb-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .nb-card-head-left,
+    .nb-card-head-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .nb-card-head-left { flex: 1 1 160px; }
+    .nb-drag-handle {
+      cursor: grab;
+      padding: 2px 4px;
+      border-radius: 5px;
+      color: var(--muted);
+      font-weight: 900;
+      font-size: 0.85rem;
+      line-height: 1;
+      user-select: none;
+    }
+    .nb-drag-handle:hover { background: rgba(99, 102, 241, 0.12); color: var(--indigo); }
+    .nb-drag-handle:active { cursor: grabbing; }
+    .nb-meta-pill {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .nb-draw-toggle-btn {
+      height: 23px;
+      padding: 0 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.69rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+    .nb-draw-toggle-btn.active {
+      background: var(--indigo);
+      border-color: var(--indigo);
+      color: #ffffff;
+    }
+    .nb-note-title-input {
+      flex: 1 1 110px;
+      min-width: 90px;
+      height: 25px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 800;
+      outline: none;
+    }
+    .nb-note-title-input:hover,
+    .nb-note-title-input:focus {
+      border-color: var(--border);
+      background: var(--surface-alt);
+    }
+    .nb-inline-confirm {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+      color: #9f1239;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 0.71rem;
+      font-weight: 800;
+    }
+    .nb-confirm-yes {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #b91c1c;
+    }
+    .nb-card-drawable {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 28px;
+    }
+    .nb-card-draw-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      pointer-events: none;
+      overflow: hidden;
+      display: block;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .nb-card.nb-draw-active .nb-card-draw-svg {
+      z-index: 8;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .nb-card.nb-draw-active.nb-draw-eraser .nb-card-draw-svg {
+      cursor: cell;
+    }
+    .nb-card.nb-draw-active .nb-card-drawable {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .nb-card.nb-draw-active .nb-card-drawable > :not(.nb-card-draw-svg) {
+      pointer-events: none;
+    }
+    .nb-card.nb-draw-active.nb-draw-eraser .nb-card-draw-svg .draw-item {
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+    .nb-card.nb-draw-active.nb-draw-eraser .nb-card-draw-svg .draw-item:hover {
+      opacity: 0.42 !important;
+      filter: drop-shadow(0 0 4px #ef4444);
+    }
+    .nb-rule-view {
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+      line-height: 1.55;
+      word-break: break-word;
+    }
+    .nb-evidence-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .nb-under-note-wrap {
+      border: 1px dashed var(--border);
+      background: var(--surface-alt);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nb-under-note-label {
+      font-size: 0.69rem;
+      font-weight: 800;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .nb-rich-editor {
+      min-height: 44px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border-soft);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.78rem;
+      line-height: 1.6;
+      outline: none;
+      overflow-x: auto;
+      word-break: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .nb-rich-editor:focus {
+      border-color: var(--indigo);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.16);
+    }
+    .nb-rich-editor:empty::before {
+      content: attr(data-placeholder);
+      color: var(--muted);
+      opacity: 0.75;
+      pointer-events: none;
+    }
+    .nb-rich-editor table,
+    .nb-rule-view table {
+      border-collapse: collapse;
+      max-width: 100%;
+      margin: 4px 0;
+    }
+    .nb-rich-editor th,
+    .nb-rich-editor td,
+    .nb-rule-view th,
+    .nb-rule-view td {
+      border: 1px solid var(--border);
+      padding: 4px 7px;
+    }
+    .nb-rich-editor ul,
+    .nb-rich-editor ol,
+    .nb-rule-view ul,
+    .nb-rule-view ol {
+      margin: 4px 0;
+      padding-inline-start: 20px;
+    }
+    .nb-rich-editor blockquote,
+    .nb-rule-view blockquote {
+      margin: 4px 0;
+      padding: 4px 9px;
+      border-inline-start: 3px solid var(--indigo);
+      background: rgba(99, 102, 241, 0.08);
+      border-radius: 4px;
+    }
+    .nb-note-body-editor {
+      min-height: 82px;
+    }
+    mark.nb-word-hl {
+      background: var(--nb-hl-bg, rgba(254, 240, 138, 0.72));
+      border-bottom: 1.5px solid var(--nb-hl-border, #eab308);
+      color: inherit;
+      border-radius: 3px;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+    html[data-portal-theme="soft-dark"] mark.nb-word-hl,
+    html[data-portal-theme="warm-night"] mark.nb-word-hl {
+      background: rgba(250, 204, 21, 0.25);
+      background: color-mix(in srgb, var(--nb-hl-border, #eab308) 32%, transparent);
+      color: var(--pt-text);
+      border-bottom: 2px solid var(--nb-hl-border, #eab308);
+    }
+    .nb-hl-popover {
+      position: fixed;
+      z-index: 965;
+      min-width: 220px;
+      max-width: min(300px, calc(100vw - 16px));
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      padding: 7px 9px;
+      box-shadow: 0 14px 32px rgba(2, 6, 23, 0.48);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      direction: rtl;
+    }
+    .nb-hl-pop-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .nb-hl-pop-btn {
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .nb-hl-pop-btn:hover { background: #334155; }
+    .nb-hl-pop-btn.is-remove {
+      background: #9f1239;
+      border-color: #fb7185;
+      color: #ffffff;
     }
 
     /* DOCX Stage */
@@ -3181,8 +3799,8 @@
       transition: width 0.2s ease;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v100">
-  <script src="/portal-theme.js?v=v100"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v101">
+  <script src="/portal-theme.js?v=v101"></script>
 </head>
 <body>
   <div class="reader-shell">
@@ -3202,28 +3820,31 @@
         <button id="btn-next-page" type="button" class="tb-btn tb-icon-only" title="الصفحة التالية (ArrowRight)">▶</button>
       </div>
 
-      <div id="reader-tools-group" class="tb-section hidden">
-        <button id="btn-select-mode" type="button" class="tb-btn active" title="وضع التحديد والقراءة (فتح نافذة الترجمة والتظليل)">تحديد</button>
+      <div class="tb-section" style="gap:4px;">
+        <div id="reader-tools-group" class="tb-section hidden">
+          <button id="btn-select-mode" type="button" class="tb-btn active" title="وضع التحديد والقراءة (فتح نافذة الترجمة والتظليل)">تحديد</button>
 
-        <div id="draw-split-group" class="split-dd-wrap hidden">
-          <button id="btn-toggle-draw-mode" type="button" class="tb-btn split-main-btn" title="تفعيل/إيقاف وضع الرسم الحر على صفحات الـ PDF">
-            <span id="draw-active-icon">✏️</span>
-            <span>رسم</span>
+          <div id="draw-split-group" class="split-dd-wrap hidden">
+            <button id="btn-toggle-draw-mode" type="button" class="tb-btn split-main-btn" title="تفعيل/إيقاف وضع الرسم الحر على صفحات الـ PDF">
+              <span id="draw-active-icon">✏️</span>
+              <span>رسم</span>
+            </button>
+            <button id="btn-dd-draw" type="button" class="tb-btn split-caret-btn tb-dd-trigger" aria-haspopup="true" aria-expanded="false" title="أدوات وسمك الرسم والملاحظات">▾</button>
+          </div>
+
+          <button id="btn-quick-callout" type="button" class="tb-btn tb-icon-only hidden" title="↗ سهم وملحوظة — اسحب من الكلمة إلى الهامش لكتابة ملحوظة">↗</button>
+
+          <button id="btn-unified-color-picker" type="button" class="unified-color-btn" title="اختيار لون من 15 لون">
+            <span id="unified-color-swatch" class="palette-swatch-dot" style="background:#fde047;"></span>
+            <span>🎨</span>
           </button>
-          <button id="btn-dd-draw" type="button" class="tb-btn split-caret-btn tb-dd-trigger" aria-haspopup="true" aria-expanded="false" title="أدوات وسمك الرسم والملاحظات">▾</button>
+
+          <button id="btn-quick-eraser" type="button" class="tb-btn tb-icon-only hidden" title="ممحاة سريعة للرسم">🧹</button>
+          <button id="btn-draw-undo" type="button" class="tb-btn tb-icon-only hidden" title="تراجع عن آخر رسم (Ctrl+Z)" disabled>↩</button>
+
+          <button id="btn-lesen-coach" type="button" class="tb-btn hidden" title="مدرب Lesen (B2) — تحليل عميق وتلوين الحلول بدون استهلاك API">🧠 Lesen</button>
         </div>
-
-        <button id="btn-quick-callout" type="button" class="tb-btn tb-icon-only hidden" title="↗ سهم وملحوظة — اسحب من الكلمة إلى الهامش لكتابة ملحوظة">↗</button>
-
-        <button id="btn-unified-color-picker" type="button" class="unified-color-btn" title="اختيار لون من 15 لون">
-          <span id="unified-color-swatch" class="palette-swatch-dot" style="background:#fde047;"></span>
-          <span>🎨</span>
-        </button>
-
-        <button id="btn-quick-eraser" type="button" class="tb-btn tb-icon-only hidden" title="ممحاة سريعة للرسم">🧹</button>
-        <button id="btn-draw-undo" type="button" class="tb-btn tb-icon-only hidden" title="تراجع عن آخر رسم (Ctrl+Z)" disabled>↩</button>
-
-        <button id="btn-lesen-coach" type="button" class="tb-btn hidden" title="مدرب Lesen (B2) — تحليل عميق وتلوين الحلول بدون استهلاك API">🧠 Lesen</button>
+        <button id="btn-notebook-hub" type="button" class="tb-btn" title="دفتر القواعد وملاحظاتي — قواعد الـ Lesen وملاحظاتي المنسّقة">📓 الدفتر <span id="notebook-hub-count" class="hl-count-pill">0</span></button>
         <button id="btn-toggle-exam-hl" type="button" class="tb-btn hidden" title="👁 هايلايت الحلول — إظهار / إخفاء تلوين أسئلة وإثباتات الامتحان على الصفحات">👁 إظهار الحلول</button>
       </div>
 
@@ -3333,11 +3954,11 @@
             </div>
             <div style="display:flex; align-items:center; gap:4px;">
               <button id="btn-lesen-draw-undo" type="button" class="lesen-draw-btn" title="تراجع عن آخر رسم (Ctrl+Z)" disabled>↩ تراجع</button>
-              <button id="btn-lesen-draw-clear" type="button" class="lesen-draw-btn" style="color:#fecdd3; border-color:#be123c;" title="مسح رسومات اللوحة">🗑 مسح رسومات اللوحة</button>
+              <button id="btn-lesen-draw-clear" type="button" class="lesen-draw-btn is-danger" title="مسح رسومات اللوحة">🗑 مسح رسومات اللوحة</button>
             </div>
           </div>
           <div id="lesen-draw-clear-confirm-box" class="draw-clear-confirm hidden">
-            <span style="font-size:0.71rem; font-weight:800; color:#fecdd3;">مسح كل رسومات هذا التحليل؟</span>
+            <span style="font-size:0.71rem; font-weight:800;">مسح كل رسومات هذا التحليل؟</span>
             <div style="display:flex; gap:4px;">
               <button id="btn-lesen-draw-clear-confirm" type="button" class="draw-tb-btn draw-confirm-yes">✓ نعم امسح</button>
               <button id="btn-lesen-draw-clear-cancel" type="button" class="draw-tb-btn">✕ إلغاء</button>
@@ -3429,6 +4050,138 @@
               انسخ برومبت الـ Teil والصقه في Gemini أو ChatGPT، ثم الصق الـ JSON هنا لتظهر التركات والتلوين التلقائي على الكتاب.
             </div>
           </div>
+        </div>
+      </aside>
+
+      <!-- Rules & Personal Notes Hub ('دفتر القواعد وملاحظاتي') -->
+      <aside id="notebook-drawer" class="side-drawer drawer-left notebook-drawer hidden" aria-label="دفتر القواعد وملاحظاتي">
+        <div id="nb-resize-handle" class="lesen-resize-handle" title="اسحب لتغيير عرض الدفتر"></div>
+        <div class="drawer-header">
+          <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+            <span>📓 دفتر القواعد وملاحظاتي</span>
+            <span id="nb-save-status" class="nb-save-pill">✓ تم الحفظ</span>
+          </div>
+          <div class="nb-header-actions">
+            <button id="btn-nb-wide-toggle" type="button" class="mini-icon-btn" title="تبديل بين العرض المدمج والتوسيع بجانب الكتاب">⤢ توسيع</button>
+            <button id="btn-close-notebook" type="button" class="drawer-close" aria-label="إغلاق الدفتر">×</button>
+          </div>
+        </div>
+
+        <div class="nb-tabs-bar" role="tablist" aria-label="تبويبات دفتر القواعد وملاحظاتي">
+          <button id="btn-nb-tab-rules" type="button" class="nb-tab-btn active" role="tab" aria-selected="true" data-nb-tab="rules">
+            <span>🎯 قواعد وتريكات الـ Lesen</span>
+            <span id="nb-rules-tab-count" class="nb-tab-count">0</span>
+          </button>
+          <button id="btn-nb-tab-notes" type="button" class="nb-tab-btn" role="tab" aria-selected="false" data-nb-tab="notes">
+            <span>📝 ملاحظاتي</span>
+            <span id="nb-notes-tab-count" class="nb-tab-count">0</span>
+          </button>
+        </div>
+
+        <!-- Sticky Per-Card Drawing Toolbar (reusing Reader / Lesen pen tools) -->
+        <div id="nb-draw-bar" class="nb-draw-toolbar hidden" role="toolbar" aria-label="أدوات الرسم على البطاقة">
+          <div class="lesen-draw-row" style="justify-content:space-between;">
+            <span id="nb-draw-target-label" style="font-size:0.71rem; font-weight:800;">✏️ الرسم مفعّل على البطاقة</span>
+            <button id="btn-nb-draw-done" type="button" class="lesen-draw-btn active" title="إيقاف وضع الرسم والعودة للكتابة والتظليل">✓ إنهاء الرسم</button>
+          </div>
+          <div class="lesen-draw-row">
+            <button type="button" class="lesen-draw-btn active" data-nb-draw-tool="pen" title="قلم حر">✏️ قلم</button>
+            <button type="button" class="lesen-draw-btn" data-nb-draw-tool="highlighter" title="هايلايتر حر">🖍️ هايلايتر</button>
+            <button type="button" class="lesen-draw-btn" data-nb-draw-tool="ellipse" title="دائرة">⭕ دائرة</button>
+            <button type="button" class="lesen-draw-btn" data-nb-draw-tool="line" title="خط">📏 خط</button>
+            <button type="button" class="lesen-draw-btn" data-nb-draw-tool="rect" title="مربع">⬜ مربع</button>
+            <button type="button" class="lesen-draw-btn is-eraser" data-nb-draw-tool="eraser" title="ممحاة">🧹 ممحاة</button>
+          </div>
+          <div class="lesen-draw-row" style="justify-content:space-between;">
+            <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+              <button id="btn-nb-draw-color" type="button" class="lesen-draw-btn" title="اختيار لون من 15 لون">
+                <span id="nb-draw-color-swatch" class="palette-swatch-dot" style="background:#ef4444;"></span>
+                <span>لون</span>
+              </button>
+              <button type="button" class="lesen-draw-btn" data-nb-draw-width="thin" title="سمك رفيع">رفيع</button>
+              <button type="button" class="lesen-draw-btn active" data-nb-draw-width="medium" title="سمك متوسط">متوسط</button>
+              <button type="button" class="lesen-draw-btn" data-nb-draw-width="thick" title="سمك عريض">عريض</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px;">
+              <button id="btn-nb-draw-undo" type="button" class="lesen-draw-btn" title="تراجع عن آخر رسم (Ctrl+Z)" disabled>↩ تراجع</button>
+              <button id="btn-nb-draw-clear" type="button" class="lesen-draw-btn is-danger" title="مسح رسومات هذه البطاقة">🗑 مسح رسومات البطاقة</button>
+            </div>
+          </div>
+          <div id="nb-draw-clear-confirm-box" class="draw-clear-confirm hidden">
+            <span style="font-size:0.71rem; font-weight:800;">مسح كل رسومات هذه البطاقة؟</span>
+            <div style="display:flex; gap:4px;">
+              <button id="btn-nb-draw-clear-confirm" type="button" class="draw-tb-btn draw-confirm-yes">✓ نعم امسح</button>
+              <button id="btn-nb-draw-clear-cancel" type="button" class="draw-tb-btn">✕ إلغاء</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Rich Formatting Toolbar (never alters pasted text unless user clicks) -->
+        <div id="nb-format-toolbar" class="nb-format-toolbar" role="toolbar" aria-label="أدوات التنسيق الاختيارية">
+          <button type="button" class="nb-fmt-btn" data-nb-cmd="bold" title="عريض (Bold)"><b>B</b></button>
+          <button type="button" class="nb-fmt-btn" data-nb-cmd="italic" title="مائل (Italic)"><i>I</i></button>
+          <button type="button" class="nb-fmt-btn" data-nb-cmd="underline" title="تسطير (Underline)"><u>U</u></button>
+          <span class="nb-fmt-sep"></span>
+          <select id="nb-fmt-block-select" class="nb-select" title="حجم / عنوان الفقرة">
+            <option value="">حجم / عنوان</option>
+            <option value="P">نص عادي</option>
+            <option value="H2">عنوان كبير</option>
+            <option value="H3">عنوان فرعي</option>
+            <option value="BLOCKQUOTE">اقتباس</option>
+          </select>
+          <button id="btn-nb-fmt-color" type="button" class="nb-fmt-btn" title="لون الخط (15 لون)">A🎨</button>
+          <button id="btn-nb-fmt-hilite" type="button" class="nb-fmt-btn" title="لون الخلفية / التظليل (15 لون)">🖍️🎨</button>
+          <span class="nb-fmt-sep"></span>
+          <button type="button" class="nb-fmt-btn" data-nb-cmd="insertUnorderedList" title="قائمة نقطية">• قائمة</button>
+          <button type="button" class="nb-fmt-btn" data-nb-cmd="insertOrderedList" title="قائمة مرقمة">1. قائمة</button>
+          <button id="btn-nb-fmt-dir" type="button" class="nb-fmt-btn" title="تبديل اتجاه الفقرة RTL / LTR">RTL⇄LTR</button>
+          <span class="nb-fmt-sep"></span>
+          <button id="btn-nb-fmt-adapt" type="button" class="nb-fmt-btn" title="توافق ألوان النص المحدد أو البطاقة مع الوضع الحالي يدوياً">🎨 توافق مع الوضع</button>
+          <button type="button" class="nb-fmt-btn" data-nb-cmd="removeFormat" title="إزالة التنسيق عن النص المحدد">🧹 مسح التنسيق</button>
+        </div>
+
+        <!-- Tab 1: Global Lesen Rules & Tricks -->
+        <div id="nb-tab-pane-rules" class="nb-tab-pane">
+          <div class="nb-controls-bar">
+            <div class="nb-search-row">
+              <input id="nb-rules-search" type="search" class="nb-search-input" placeholder="🔍 ابحث في القواعد، الكلمات المفتاحية، أو ملاحظاتك..." />
+              <button id="btn-nb-add-rule" type="button" class="nb-btn nb-primary" title="إضافة قاعدة جديدة يدوياً">➕ قاعدة</button>
+            </div>
+            <div id="nb-rules-filter-row" class="nb-filter-row">
+              <button type="button" class="nb-filter-pill active" data-nb-rule-filter="الكل">الكل</button>
+              <button type="button" class="nb-filter-pill" data-nb-rule-filter="Teil 1">Teil 1</button>
+              <button type="button" class="nb-filter-pill" data-nb-rule-filter="Teil 2">Teil 2</button>
+              <button type="button" class="nb-filter-pill" data-nb-rule-filter="Teil 3">Teil 3</button>
+              <button type="button" class="nb-filter-pill" data-nb-rule-filter="Teil 4">Teil 4</button>
+              <button type="button" class="nb-filter-pill" data-nb-rule-filter="Teil 5">Teil 5</button>
+              <button type="button" class="nb-filter-pill" data-nb-rule-filter="عام">عام</button>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+              <label class="nb-toggle-ev-label">
+                <input id="nb-include-evidence-toggle" type="checkbox" checked />
+                <span>حفظ وإظهار شواهد 🟢 النص و 🟡 الإجابة تلقائياً</span>
+              </label>
+            </div>
+          </div>
+          <div id="nb-rules-list" class="nb-cards-scroll"></div>
+        </div>
+
+        <!-- Tab 2: Rich Personal Notes -->
+        <div id="nb-tab-pane-notes" class="nb-tab-pane hidden">
+          <div class="nb-controls-bar">
+            <div class="nb-search-row">
+              <input id="nb-notes-search" type="search" class="nb-search-input" placeholder="🔍 ابحث في ملاحظات الجرامر والقراءة..." />
+              <button id="btn-nb-add-note" type="button" class="nb-btn nb-primary" title="إضافة بطاقة ملاحظة جديدة">➕ ملاحظة</button>
+            </div>
+            <div id="nb-notes-filter-row" class="nb-filter-row">
+              <button type="button" class="nb-filter-pill active" data-nb-note-filter="الكل">الكل</button>
+              <button type="button" class="nb-filter-pill" data-nb-note-filter="جرامر">جرامر</button>
+              <button type="button" class="nb-filter-pill" data-nb-note-filter="قراءة">قراءة</button>
+              <button type="button" class="nb-filter-pill" data-nb-note-filter="تريكات">تريكات</button>
+              <button type="button" class="nb-filter-pill" data-nb-note-filter="عام">عام</button>
+            </div>
+          </div>
+          <div id="nb-notes-list" class="nb-cards-scroll"></div>
         </div>
       </aside>
 
@@ -3619,6 +4372,9 @@
     </div>
     <div id="color-picker-grid" class="color-picker-grid"></div>
   </div>
+
+  <!-- Notebook Card Highlighter Palette & Selection Popover (reusing Reader 15-Color Palette) -->
+  <div id="nb-hl-popover" class="nb-hl-popover hidden" role="dialog" aria-label="أدوات التظليل على الدفتر"></div>
 
   <!-- Toast -->
   <div id="reader-toast" class="reader-toast hidden"></div>
@@ -8079,6 +8835,7 @@
               <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" title="حفظ في الحافظة (وتظليل أصفر تلقائي)" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
               <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="حفظ في مميز جداً" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
               ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
+              ${(typeof saveSelectedRuleToNotebook === 'function') ? `<button type="button" class="pop-btn" style="background:#5b21b6; border-color:#8b5cf6;" data-pop-save-rule="1" title="حفظ النص المحدد كقاعدة في دفتر القواعد">📌 قاعدة</button>` : ''}
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="استماع للقطعة">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
               ${copyBtnHtml}
             </div>
@@ -9010,6 +9767,9 @@
           lesenDrawer.classList.add('hidden');
           if (btnLesenCoach) btnLesenCoach.classList.remove('active');
         }
+        if (willOpen && typeof openNotebookDrawer === 'function') {
+          openNotebookDrawer(false);
+        }
         if (willOpen && hlDrawerDirty) {
           hlDrawerDirty = false;
           renderHighlightsDrawer();
@@ -9122,6 +9882,9 @@
           if (highlightsDrawer && !highlightsDrawer.classList.contains('hidden')) {
             highlightsDrawer.classList.add('hidden');
             btnToggleHighlights.classList.remove('active');
+          }
+          if (typeof openNotebookDrawer === 'function') {
+            openNotebookDrawer(false);
           }
           if (!activeLesenAnalysis && !lesenPageRangeEdited) {
             syncDefaultLesenPageRange(currentPage);
@@ -9721,7 +10484,7 @@
         const trPage = (trHl && trHl.page_num) || it.trap_page || entry.page_end || entry.page_start || currentPage;
 
         const mtBadge = showSourceBadge
-          ? `<span style="font-size:0.68rem; font-weight:800; color:#4338ca; background:#eef2ff; border:1px solid #c7d2fe; border-radius:999px; padding:1px 7px;">${entry.modelltest_num > 0 ? `MT${entry.modelltest_num} • ` : ''}Teil ${entry.teil_num} • ص${entry.page_start}${entry.page_end > entry.page_start ? '-' + entry.page_end : ''}</span>`
+          ? `<span class="lesen-mt-badge">${entry.modelltest_num > 0 ? `MT${entry.modelltest_num} • ` : ''}Teil ${entry.teil_num} • ص${entry.page_start}${entry.page_end > entry.page_start ? '-' + entry.page_end : ''}</span>`
           : '';
 
         const row1Html = evQuote
@@ -9764,8 +10527,18 @@
             </div>`
           : '';
 
+        const ruleSourceKey = `analysis:${entry.id}:q:${q}`;
+        const isRuleSaved = (typeof isLesenRuleSavedInNotebook === 'function')
+          ? isLesenRuleSavedInNotebook(ruleSourceKey, currentDoc ? currentDoc.id : 0, q, trickText)
+          : false;
         const row5Html = (trickText && tierMeta.key !== 'comprehension')
-          ? `<div class="lk-purple-pill"><strong>🟣 القاعدة:</strong> ${escHtml(trickText)}</div>`
+          ? `<div class="lk-purple-pill">
+              <div class="lesen-rule-row-head">
+                <strong>🟣 القاعدة:</strong>
+                <button type="button" class="lesen-save-rule-btn${isRuleSaved ? ' saved' : ''}" data-lesen-save-rule="1" data-analysis-id="${entry.id}" data-q-num="${q}" title="حفظ القاعدة في دفتر القواعد وملاحظاتي">${isRuleSaved ? '✓ محفوظة' : '📌 حفظ القاعدة'}</button>
+              </div>
+              <div class="lesen-rule-text-body">${escHtml(trickText)}</div>
+            </div>`
           : '';
 
         const qaPanelHtml = (typeof buildLesenCardQaPanelHtml === 'function')
@@ -9780,7 +10553,7 @@
             <div class="lesen-q-main lesen-drawable" data-lesen-section="q_${q}" data-lesen-analysis-id="${entry.id}">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap;">
                 <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                  <span style="background:#0f172a; color:#fff; border-radius:7px; padding:2px 8px; font-size:0.78rem; font-weight:900;">س${q} ← ${escHtml(ansUpper)}</span>
+                  <span class="lesen-q-badge">س${q} ← ${escHtml(ansUpper)}</span>
                   <span class="lesen-tier-pill ${tierMeta.cls}">${tierMeta.label}</span>
                   ${mtBadge}
                 </div>
@@ -9790,7 +10563,7 @@
                   ${clipSaveText ? `
                     <button type="button" class="mini-icon-btn" data-lesen-tts="${escHtml(clipSaveText)}" title="نطق الجملة بالألماني">🔊</button>
                     <button type="button" class="mini-icon-btn" data-lesen-clip="0" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في الحافظة">📋</button>
-                    <button type="button" class="mini-icon-btn" style="background:#f5f3ff; border-color:#c4b5fd; color:#6d28d9;" data-lesen-clip="1" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في مميز جداً">★</button>
+                    <button type="button" class="mini-icon-btn lesen-star-btn" data-lesen-clip="1" data-clip-text="${escHtml(clipSaveText)}" data-clip-ar="${escHtml(clipArMeaning)}" title="حفظ في مميز جداً">★</button>
                   ` : ''}
                 </div>
               </div>
@@ -10765,6 +11538,21 @@
             }
             return;
           }
+          const saveRuleBtn = e.target.closest('[data-lesen-save-rule]');
+          if (saveRuleBtn) {
+            e.stopPropagation();
+            const aid = parseInt(saveRuleBtn.getAttribute('data-analysis-id') || '0', 10);
+            const qNum = parseInt(saveRuleBtn.getAttribute('data-q-num') || '0', 10);
+            if (aid && qNum && typeof captureLesenQuestionRuleToNotebook === 'function') {
+              saveRuleBtn.disabled = true;
+              try {
+                await captureLesenQuestionRuleToNotebook(aid, qNum);
+              } finally {
+                saveRuleBtn.disabled = false;
+              }
+            }
+            return;
+          }
           const mkBtn = e.target.closest('[data-lesen-mistake-toggle]');
           if (mkBtn) {
             if (!currentDoc) return;
@@ -10872,12 +11660,20 @@
           if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
           if (!lesenResultsArea.contains(sel.anchorNode)) return;
           const selectedText = sel.toString().replace(/\s+/g, ' ').trim();
-          if (!selectedText || selectedText.length > 350 || !GERMAN_LETTER_RE.test(selectedText)) return;
+          if (!selectedText || selectedText.length > 600) return;
 
           lastSelectionHandledAt = Date.now();
           const range = sel.getRangeAt(0);
           const anchorRect = range.getBoundingClientRect();
           const ctx = getLesenDrawableContext(sel.anchorNode);
+
+          if (!GERMAN_LETTER_RE.test(selectedText)) {
+            if (typeof openLesenSelectionCapturePopover === 'function') {
+              openLesenSelectionCapturePopover(range, selectedText, anchorRect, ctx);
+            }
+            return;
+          }
+          if (selectedText.length > 350) return;
           const segments = (ctx && ctx.sectionEl)
             ? computeLesenDrawHighlightRects(range, ctx.sectionEl)
             : [];
@@ -10898,12 +11694,16 @@
             return;
           }
 
+          const selectedFragHtml = (typeof serializeRangeHtmlSafe === 'function')
+            ? serializeRangeHtmlSafe(range)
+            : '';
           const snap = {
             mode: 'passage',
             sourceType: 'lesen_drawer',
             lesenAnalysisId: ctx ? ctx.analysisId : (activeLesenAnalysis && activeLesenAnalysis.id),
             lesenSectionKey: ctx ? ctx.sectionKey : 'panel',
             lesenDrawSegments: segments,
+            selectedHtml: selectedFragHtml,
             justLesenHighlighted: false,
             selectedText,
             text_de: selectedText,
@@ -12077,15 +12877,21 @@
           ? getColorEntry(activeNoteColor || 'amber').key
           : (colorPickerTarget === 'lesen_draw'
               ? getColorEntry(activeLesenDrawColor).key
-              : (colorPickerTarget === 'draw'
-                  ? getColorEntry(activeDrawColor).key
-                  : getColorEntry(activePenColor || activePenPaletteColor || 'yellow').key));
+              : (colorPickerTarget === 'nb_draw'
+                  ? getColorEntry(typeof nbActiveDrawColor !== 'undefined' ? nbActiveDrawColor : 'red').key
+                  : ((colorPickerTarget === 'nb_fmt_text' || colorPickerTarget === 'nb_fmt_hl')
+                      ? getColorEntry(typeof nbActiveFmtColor !== 'undefined' ? nbActiveFmtColor : 'yellow').key
+                      : (colorPickerTarget === 'draw'
+                          ? getColorEntry(activeDrawColor).key
+                          : getColorEntry(activePenColor || activePenPaletteColor || 'yellow').key))));
         if (colorPickerTitle) {
           colorPickerTitle.textContent = colorPickerTarget === 'note'
             ? '🎨 لون الملحوظة (15 لون)'
-            : ((colorPickerTarget === 'draw' || colorPickerTarget === 'lesen_draw')
+            : ((colorPickerTarget === 'draw' || colorPickerTarget === 'lesen_draw' || colorPickerTarget === 'nb_draw')
                 ? '🎨 لون الرسم (15 لون)'
-                : '🎨 لون التظليل (15 لون)');
+                : (colorPickerTarget === 'nb_fmt_text'
+                    ? '🎨 لون الخط (15 لون)'
+                    : '🎨 لون التظليل (15 لون)'));
         }
         colorPickerGrid.innerHTML = READER_COLORS.map((c) => `
           <button type="button"
@@ -13185,6 +13991,12 @@
             activeDrawColor = picked;
             if (activeLesenDrawTool === 'eraser') activeLesenDrawTool = lastNonEraserLesenDrawTool || 'pen';
             syncLesenDrawToolbarUI();
+          } else if (colorPickerTarget === 'nb_draw') {
+            if (typeof setNotebookDrawColor === 'function') setNotebookDrawColor(picked);
+          } else if (colorPickerTarget === 'nb_fmt_text') {
+            if (typeof applyNotebookToolbarColor === 'function') applyNotebookToolbarColor('foreColor', picked);
+          } else if (colorPickerTarget === 'nb_fmt_hl') {
+            if (typeof applyNotebookToolbarColor === 'function') applyNotebookToolbarColor('hiliteColor', picked);
           } else if (colorPickerTarget === 'draw') {
             activeDrawColor = picked;
             activeLesenDrawColor = picked;
@@ -13925,10 +14737,19 @@
           }
         }
         if (colorPickerPopover && !colorPickerPopover.classList.contains('hidden')) {
+          const nbBtnDrawCol = document.getElementById('btn-nb-draw-color');
+          const nbBtnFmtCol = document.getElementById('btn-nb-fmt-color');
+          const nbBtnFmtHl = document.getElementById('btn-nb-fmt-hilite');
           const inPicker = colorPickerPopover.contains(e.target) ||
             (btnUnifiedColorPicker && btnUnifiedColorPicker.contains(e.target)) ||
-            (btnLesenDrawColor && btnLesenDrawColor.contains(e.target));
+            (btnLesenDrawColor && btnLesenDrawColor.contains(e.target)) ||
+            (nbBtnDrawCol && nbBtnDrawCol.contains(e.target)) ||
+            (nbBtnFmtCol && nbBtnFmtCol.contains(e.target)) ||
+            (nbBtnFmtHl && nbBtnFmtHl.contains(e.target));
           if (!inPicker) closeColorPickerPopover();
+        }
+        if (typeof handleNotebookGlobalPointerDown === 'function') {
+          handleNotebookGlobalPointerDown(e);
         }
         const anyDropdownOpen = TOOLBAR_DROPDOWNS.some((d) => d.menu && !d.menu.classList.contains('hidden'));
         if (anyDropdownOpen) {
@@ -14301,6 +15122,10 @@
           closePopover();
           return;
         }
+        if (e.target.closest('[data-pop-save-rule]') && typeof saveSelectedRuleToNotebook === 'function') {
+          await saveSelectedRuleToNotebook(snap);
+          return;
+        }
         if (e.target.closest('[data-pop-copy]')) {
           const copyVal = getPopoverSelectedText(snap);
           if (!copyVal) return;
@@ -14552,7 +15377,12 @@
           closeSearchPopover();
           closeBatchPopover();
           resetTextLayerSelectionTrap();
-          if (activeLesenDrawStrokeState) {
+          if (typeof closeNotebookHlPopover === 'function') closeNotebookHlPopover();
+          if (typeof nbActiveDrawStrokeState !== 'undefined' && nbActiveDrawStrokeState) {
+            if (typeof cancelActiveNbDrawStroke === 'function') cancelActiveNbDrawStroke();
+          } else if (typeof nbActiveDrawTarget !== 'undefined' && nbActiveDrawTarget) {
+            if (typeof setNotebookCardDrawTarget === 'function') setNotebookCardDrawTarget(null);
+          } else if (activeLesenDrawStrokeState) {
             cancelActiveLesenDrawStroke();
           } else if (lesenDrawModeActive) {
             setLesenDrawModeActive(false);
@@ -14572,8 +15402,14 @@
           return;
         }
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target && e.target.isContentEditable);
+        if (isEditable) return;
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+          if (typeof nbActiveDrawTarget !== 'undefined' && nbActiveDrawTarget && typeof notebookDrawer !== 'undefined' && notebookDrawer && !notebookDrawer.classList.contains('hidden')) {
+            e.preventDefault();
+            if (typeof undoLastNotebookDrawing === 'function') undoLastNotebookDrawing();
+            return;
+          }
           if (lesenDrawModeActive && lesenDrawer && !lesenDrawer.classList.contains('hidden')) {
             e.preventDefault();
             undoLastLesenDrawing();
@@ -14627,9 +15463,2354 @@
         }
       });
 
+      // ======================================================================
+      // Rules & Personal Notes Hub ('دفتر القواعد وملاحظاتي')
+      // ======================================================================
+
+      const btnNotebookHub = document.getElementById('btn-notebook-hub');
+      const notebookHubCount = document.getElementById('notebook-hub-count');
+      const notebookDrawer = document.getElementById('notebook-drawer');
+      const nbResizeHandle = document.getElementById('nb-resize-handle');
+      const nbSaveStatus = document.getElementById('nb-save-status');
+      const btnNbWideToggle = document.getElementById('btn-nb-wide-toggle');
+      const btnCloseNotebook = document.getElementById('btn-close-notebook');
+      const btnNbTabRules = document.getElementById('btn-nb-tab-rules');
+      const btnNbTabNotes = document.getElementById('btn-nb-tab-notes');
+      const nbRulesTabCount = document.getElementById('nb-rules-tab-count');
+      const nbNotesTabCount = document.getElementById('nb-notes-tab-count');
+      const nbTabPaneRules = document.getElementById('nb-tab-pane-rules');
+      const nbTabPaneNotes = document.getElementById('nb-tab-pane-notes');
+
+      const nbDrawBar = document.getElementById('nb-draw-bar');
+      const nbDrawTargetLabel = document.getElementById('nb-draw-target-label');
+      const btnNbDrawDone = document.getElementById('btn-nb-draw-done');
+      const btnNbDrawColor = document.getElementById('btn-nb-draw-color');
+      const nbDrawColorSwatch = document.getElementById('nb-draw-color-swatch');
+      const btnNbDrawUndo = document.getElementById('btn-nb-draw-undo');
+      const btnNbDrawClear = document.getElementById('btn-nb-draw-clear');
+      const nbDrawClearConfirmBox = document.getElementById('nb-draw-clear-confirm-box');
+      const btnNbDrawClearConfirm = document.getElementById('btn-nb-draw-clear-confirm');
+      const btnNbDrawClearCancel = document.getElementById('btn-nb-draw-clear-cancel');
+
+      const nbFormatToolbar = document.getElementById('nb-format-toolbar');
+      const nbFmtBlockSelect = document.getElementById('nb-fmt-block-select');
+      const btnNbFmtColor = document.getElementById('btn-nb-fmt-color');
+      const btnNbFmtHilite = document.getElementById('btn-nb-fmt-hilite');
+      const btnNbFmtDir = document.getElementById('btn-nb-fmt-dir');
+      const btnNbFmtAdapt = document.getElementById('btn-nb-fmt-adapt');
+
+      const nbRulesSearch = document.getElementById('nb-rules-search');
+      const btnNbAddRule = document.getElementById('btn-nb-add-rule');
+      const nbRulesFilterRow = document.getElementById('nb-rules-filter-row');
+      const nbIncludeEvidenceToggle = document.getElementById('nb-include-evidence-toggle');
+      const nbRulesListEl = document.getElementById('nb-rules-list');
+
+      const nbNotesSearch = document.getElementById('nb-notes-search');
+      const btnNbAddNote = document.getElementById('btn-nb-add-note');
+      const nbNotesFilterRow = document.getElementById('nb-notes-filter-row');
+      const nbNotesListEl = document.getElementById('nb-notes-list');
+      const nbHlPopover = document.getElementById('nb-hl-popover');
+
+      const NB_WIDE_STORAGE_KEY = 'reader_nb_wide_v1';
+      const NB_WIDTH_STORAGE_KEY = 'reader_nb_width_v1';
+      const NB_INCLUDE_EV_STORAGE_KEY = 'reader_nb_include_ev_v1';
+      const NB_TEIL_TAGS = ['Teil 1', 'Teil 2', 'Teil 3', 'Teil 4', 'Teil 5', 'عام'];
+      const NB_NOTE_CATS = ['جرامر', 'قراءة', 'تريكات', 'عام'];
+
+      let nbRulesList = [];
+      let nbNotesList = [];
+      const nbDrawingsMap = new Map();
+      let nbActiveTab = 'rules';
+      let nbRuleFilterTag = 'الكل';
+      let nbRuleSearchQuery = '';
+      let nbNoteFilterCat = 'الكل';
+      let nbNoteSearchQuery = '';
+      let nbIncludeEvidenceDefault = true;
+      try {
+        const storedEv = localStorage.getItem(NB_INCLUDE_EV_STORAGE_KEY);
+        if (storedEv === '0') nbIncludeEvidenceDefault = false;
+      } catch (_) {}
+      if (nbIncludeEvidenceToggle) nbIncludeEvidenceToggle.checked = nbIncludeEvidenceDefault;
+
+      let nbWideMode = false;
+      try { nbWideMode = localStorage.getItem(NB_WIDE_STORAGE_KEY) === '1'; } catch (_) {}
+      let nbLoadedOnce = false;
+      const nbEditingRuleIds = new Set();
+      let nbConfirmDeleteRuleId = null;
+      let nbConfirmDeleteNoteId = null;
+      const nbScrollPositions = { rules: 0, notes: 0 };
+
+      let nbActiveDrawTarget = null; // { targetType: 'rule'|'note', targetId: number }
+      let nbActiveDrawTool = 'pen';
+      let nbLastNonEraserDrawTool = 'pen';
+      let nbActiveDrawWidthKey = 'medium';
+      let nbActiveDrawColor = 'red';
+      let nbActiveDrawStrokeState = null;
+      let nbDrawUndoStack = [];
+      let nbDrawUndoBusy = false;
+      let nbLastDrawCommitPromise = Promise.resolve();
+      const nbErasingInFlightIds = new Set();
+
+      let nbActiveFmtColor = 'yellow';
+      let nbActiveEditorCtx = null; // { editorEl, targetType, targetId, fieldName }
+      let nbSavedRange = null;
+      let nbHlPopoverState = null;
+      let nbDragState = null;
+      const nbDebounceTimers = new Map();
+      let nbSaveInFlightCount = 0;
+
+      function setNbSaveIndicator(saving) {
+        if (saving) nbSaveInFlightCount += 1;
+        else nbSaveInFlightCount = Math.max(0, nbSaveInFlightCount - 1);
+        if (!nbSaveStatus) return;
+        const isBusy = nbSaveInFlightCount > 0;
+        nbSaveStatus.classList.toggle('is-saving', isBusy);
+        nbSaveStatus.textContent = isBusy ? '⏳ جاري الحفظ...' : '✓ تم الحفظ';
+      }
+
+      function updateNotebookCountsUI() {
+        const rCount = nbRulesList.length;
+        const nCount = nbNotesList.length;
+        if (notebookHubCount) notebookHubCount.textContent = String(rCount + nCount);
+        if (nbRulesTabCount) nbRulesTabCount.textContent = String(rCount);
+        if (nbNotesTabCount) nbNotesTabCount.textContent = String(nCount);
+      }
+
+      function syncNotebookWidthUI() {
+        if (!notebookDrawer) return;
+        notebookDrawer.classList.toggle('is-wide', nbWideMode);
+        if (!nbWideMode) {
+          try {
+            const savedW = parseInt(localStorage.getItem(NB_WIDTH_STORAGE_KEY) || '', 10);
+            if (Number.isFinite(savedW) && savedW >= 340 && savedW <= 880) {
+              notebookDrawer.style.width = `${savedW}px`;
+            } else {
+              notebookDrawer.style.width = '';
+            }
+          } catch (_) {
+            notebookDrawer.style.width = '';
+          }
+        } else {
+          notebookDrawer.style.width = '';
+        }
+        if (btnNbWideToggle) {
+          btnNbWideToggle.textContent = nbWideMode ? '⤡ مدمج' : '⤢ توسيع';
+          btnNbWideToggle.classList.toggle('active', nbWideMode);
+        }
+        requestAnimationFrame(() => renderNotebookCardDrawings());
+      }
+      syncNotebookWidthUI();
+
+      // Security-only HTML Sanitizer preserving exact visual formatting on copy/paste
+      const _NB_DROP_TAGS = new Set([
+        'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'form',
+        'input', 'button', 'textarea', 'select', 'option', 'meta', 'link',
+        'base', 'noscript', 'template', 'applet', 'frame', 'frameset',
+      ]);
+      const _NB_ALLOWED_TAGS = new Set([
+        'p', 'div', 'span', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+        'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ins', 'sub', 'sup',
+        'mark', 'small', 'big', 'font', 'ul', 'ol', 'li', 'dl', 'dt', 'dd',
+        'table', 'caption', 'colgroup', 'col', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+        'blockquote', 'pre', 'code', 'kbd', 'a', 'img', 'section', 'article', 'header', 'footer',
+      ]);
+      const _NB_ALLOWED_STYLE_PROPS = new Set([
+        'color', 'background', 'background-color', 'font-weight', 'font-style',
+        'font-size', 'font-family', 'font-variant', 'text-decoration',
+        'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
+        'text-transform', 'text-align', 'direction', 'unicode-bidi',
+        'line-height', 'letter-spacing', 'white-space', 'word-break',
+        'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
+        'margin-inline', 'margin-inline-start', 'margin-inline-end',
+        'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
+        'padding-inline', 'padding-inline-start', 'padding-inline-end',
+        'border', 'border-top', 'border-bottom', 'border-left', 'border-right',
+        'border-color', 'border-width', 'border-style', 'border-radius',
+        'border-collapse', 'border-spacing', 'width', 'max-width', 'min-width',
+        'vertical-align', 'display', 'list-style', 'list-style-type',
+        '--nb-hl-bg', '--nb-hl-border',
+      ]);
+      const _NB_SAFE_DISPLAY_RE = /^(?:block|inline|inline-block|flex|inline-flex|table|table-row|table-cell|list-item|none)$/i;
+      const _NB_UNSAFE_CSS_RE = /(?:url\s*\(|expression\s*\(|javascript:|vbscript:|data:|@import|-moz-binding|behavior:|\\|\/\*|\*\/|[<>{}])/i;
+      const _NB_SAFE_DATA_IMG_RE = /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+
+      function sanitizeInlineStyleClient(rawStyle) {
+        if (!rawStyle) return '';
+        const noComments = String(rawStyle).replace(/\/\*[\s\S]*?\*\//g, '');
+        const kept = [];
+        for (const chunk of noComments.split(';')) {
+          const part = chunk.trim();
+          const colonIdx = part.indexOf(':');
+          if (colonIdx <= 0) continue;
+          const prop = part.slice(0, colonIdx).trim().toLowerCase();
+          const val = part.slice(colonIdx + 1).replace(/\s+/g, ' ').trim();
+          if (!prop || !val || !_NB_ALLOWED_STYLE_PROPS.has(prop)) continue;
+          if (_NB_UNSAFE_CSS_RE.test(val) || val.length > 220) continue;
+          if (prop === 'display' && !_NB_SAFE_DISPLAY_RE.test(val)) continue;
+          kept.push(`${prop}: ${val}`);
+        }
+        return kept.join('; ');
+      }
+
+      function sanitizeNodeIntoFragment(srcNode, outDoc) {
+        if (!srcNode) return null;
+        if (srcNode.nodeType === 3) {
+          return outDoc.createTextNode(srcNode.nodeValue || '');
+        }
+        if (srcNode.nodeType !== 1) return null;
+        const tag = String(srcNode.tagName || '').toLowerCase();
+        if (_NB_DROP_TAGS.has(tag)) return null;
+
+        if (!_NB_ALLOWED_TAGS.has(tag)) {
+          const frag = outDoc.createDocumentFragment();
+          for (const child of Array.from(srcNode.childNodes || [])) {
+            const cleanChild = sanitizeNodeIntoFragment(child, outDoc);
+            if (cleanChild) frag.appendChild(cleanChild);
+          }
+          return frag;
+        }
+
+        const el = outDoc.createElement(tag);
+        let isExtLink = false;
+        for (const attr of Array.from(srcNode.attributes || [])) {
+          const name = String(attr.name || '').toLowerCase();
+          const val = String(attr.value || '').trim();
+          if (!name || name.startsWith('on') || name === 'srcdoc' || name === 'formaction' || name === 'xmlns') continue;
+
+          if (name === 'dir' && /^(?:rtl|ltr|auto)$/i.test(val)) {
+            el.setAttribute('dir', val.toLowerCase());
+          } else if (name === 'align' && /^(?:left|right|center|justify)$/i.test(val)) {
+            el.setAttribute('align', val.toLowerCase());
+          } else if (name === 'style') {
+            const cleanCss = sanitizeInlineStyleClient(val);
+            if (cleanCss) el.setAttribute('style', cleanCss);
+          } else if (name === 'class' && /^[A-Za-z0-9_\-\s]{1,200}$/.test(val)) {
+            el.setAttribute('class', val.replace(/\s+/g, ' ').trim());
+          } else if (name === 'data-nb-hl' && /^[A-Za-z0-9_#-]{1,32}$/.test(val)) {
+            el.setAttribute('data-nb-hl', val.toLowerCase());
+          } else if (tag === 'font' && (name === 'color' || name === 'face' || name === 'size') && /^[A-Za-z0-9\s,#+\-]{1,80}$/.test(val)) {
+            el.setAttribute(name, val);
+          } else if ((tag === 'td' || tag === 'th') && (name === 'colspan' || name === 'rowspan') && /^\d+$/.test(val)) {
+            el.setAttribute(name, val);
+          } else if ((tag === 'td' || tag === 'th') && name === 'scope' && /^(?:col|row|colgroup|rowgroup)$/i.test(val)) {
+            el.setAttribute('scope', val.toLowerCase());
+          } else if (tag === 'table' && (name === 'border' || name === 'cellpadding' || name === 'cellspacing') && /^\d+$/.test(val)) {
+            el.setAttribute(name, val);
+          } else if ((tag === 'ol' || tag === 'ul') && name === 'start' && /^\d+$/.test(val)) {
+            el.setAttribute('start', val);
+          } else if ((tag === 'ol' || tag === 'ul') && name === 'type' && /^[1aAiI]$|^(?:disc|circle|square)$/.test(val)) {
+            el.setAttribute('type', val);
+          } else if (tag === 'a' && name === 'href') {
+            const low = val.toLowerCase();
+            if (low.startsWith('http://') || low.startsWith('https://') || low.startsWith('mailto:')) {
+              el.setAttribute('href', val);
+              isExtLink = true;
+            } else if (low.startsWith('#') || low.startsWith('/')) {
+              el.setAttribute('href', val);
+            }
+          } else if (tag === 'img' && name === 'src') {
+            const low = val.toLowerCase();
+            if (low.startsWith('http://') || low.startsWith('https://') || _NB_SAFE_DATA_IMG_RE.test(val)) {
+              el.setAttribute('src', val);
+            }
+          } else if ((tag === 'img' || tag === 'a' || tag === 'span' || tag === 'mark') && (name === 'alt' || name === 'title')) {
+            el.setAttribute(name, val.slice(0, 200));
+          }
+        }
+        if (isExtLink) {
+          el.setAttribute('target', '_blank');
+          el.setAttribute('rel', 'noopener noreferrer');
+        }
+        for (const child of Array.from(srcNode.childNodes || [])) {
+          const cleanChild = sanitizeNodeIntoFragment(child, outDoc);
+          if (cleanChild) el.appendChild(cleanChild);
+        }
+        return el;
+      }
+
+      function sanitizePastedRichHtmlClient(rawHtml) {
+        const parsed = new DOMParser().parseFromString(String(rawHtml || ''), 'text/html');
+        const frag = document.createDocumentFragment();
+        for (const child of Array.from((parsed && parsed.body && parsed.body.childNodes) || [])) {
+          const cleanChild = sanitizeNodeIntoFragment(child, document);
+          if (cleanChild) frag.appendChild(cleanChild);
+        }
+        const wrap = document.createElement('div');
+        wrap.appendChild(frag);
+        return wrap.innerHTML;
+      }
+
+      function serializeRangeHtmlSafe(range) {
+        if (!range) return '';
+        const tmp = document.createElement('div');
+        tmp.appendChild(range.cloneContents());
+        return sanitizePastedRichHtmlClient(tmp.innerHTML);
+      }
+
+      function isLesenRuleSavedInNotebook(sourceKey, docId, qNum, trickText) {
+        if (!Array.isArray(nbRulesList) || nbRulesList.length === 0) return false;
+        const sk = String(sourceKey || '').trim();
+        if (sk && nbRulesList.some((r) => String(r.source_key || '') === sk)) return true;
+        const normTxt = String(trickText || '').replace(/\s+/g, ' ').trim();
+        if (docId > 0 && qNum > 0 && normTxt) {
+          return nbRulesList.some(
+            (r) => Number(r.doc_id) === Number(docId) && Number(r.q_num) === Number(qNum) && String(r.rule_text || '').includes(normTxt)
+          );
+        }
+        return false;
+      }
+
+      function buildCapturedLesenEvidenceHtml(it, entry) {
+        if (!it || !entry) return '';
+        const bridge = it.paraphrase_bridge || {};
+        const evQuote = String(it.evidence_quote || bridge.text_de || '').trim();
+        const qkQuote = String(it.question_key_quote || bridge.question_de || '').trim();
+        const evTriggers = extractClientFallbackTriggers(it, 'evidence');
+        const qkTriggers = extractClientFallbackTriggers(it, 'question_key');
+        const parts = [];
+        if (evQuote) {
+          parts.push(
+            `<div class="lk-scan-row lk-scan-green"><span class="lk-reason-label">🟢 النص:</span><span class="lk-quote-text" dir="ltr"><mark class="lk-green lk-soft-sentence">${renderSentenceWithTriggersHtml(evQuote, evTriggers, 'inline-trig-green')}</mark></span></div>`
+          );
+        }
+        if (qkQuote) {
+          parts.push(
+            `<div class="lk-scan-row lk-scan-yellow"><span class="lk-reason-label">🟡 الإجابة:</span><span class="lk-quote-text" dir="ltr"><mark class="lk-yellow lk-soft-sentence">${renderSentenceWithTriggersHtml(qkQuote, qkTriggers, 'inline-trig-yellow')}</mark></span></div>`
+          );
+        }
+        return parts.join('');
+      }
+
+      async function createNotebookRuleRequest(payload) {
+        setNbSaveIndicator(true);
+        try {
+          const res = await fetch('/api/reader/notebook/rules', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          if (!nbRulesList.some((r) => Number(r.id) === Number(data.id))) {
+            nbRulesList.push(data);
+          }
+          updateNotebookCountsUI();
+          if (notebookDrawer && !notebookDrawer.classList.contains('hidden') && nbActiveTab === 'rules') {
+            renderNotebookRules();
+          }
+          renderLesenCards();
+          return data;
+        } finally {
+          setNbSaveIndicator(false);
+        }
+      }
+
+      async function captureLesenQuestionRuleToNotebook(analysisId, qNum) {
+        const aid = Number(analysisId || 0);
+        const q = Number(qNum || 0);
+        const entry = lesenAnalysesList.find((a) => Number(a.id) === aid) || activeLesenAnalysis;
+        if (!entry || !entry.analysis || !Array.isArray(entry.analysis.items)) {
+          showToast('⚠️ تعذر قراءة بيانات القاعدة');
+          return null;
+        }
+        const it = entry.analysis.items.find((x) => Number(x.q_num) === q);
+        if (!it) {
+          showToast('⚠️ السؤال غير موجود');
+          return null;
+        }
+        const trickText = String(it.reusable_trick_ar || '').trim();
+        if (!trickText) {
+          showToast('⚠️ لا توجد قاعدة مسجلة لهذا السؤال');
+          return null;
+        }
+
+        const hlLookup = new Map();
+        for (const h of (Array.isArray(entry.highlights) ? entry.highlights : [])) {
+          hlLookup.set(`${h.q_num}:${h.role}`, h);
+        }
+        const evHl = hlLookup.get(`${q}:evidence`);
+        const evPage = (evHl && evHl.page_num) || it.evidence_page || entry.page_start || currentPage;
+        const mtPrefix = entry.modelltest_num > 0 ? `MT${entry.modelltest_num} • ` : '';
+        const metaLabel = `${mtPrefix}Teil ${entry.teil_num} • ص${evPage} • س${q}`;
+        const ruleHtml = `<strong>🟣 القاعدة:</strong> <span>${escHtml(trickText)}</span>`;
+        const evidenceHtml = buildCapturedLesenEvidenceHtml(it, entry);
+
+        try {
+          const created = await createNotebookRuleRequest({
+            source_key: `analysis:${entry.id}:q:${q}`,
+            doc_id: currentDoc ? Number(currentDoc.id) : 0,
+            doc_title: currentDoc ? String(currentDoc.title || '') : '',
+            analysis_id: Number(entry.id),
+            q_num: q,
+            modelltest_num: Number(entry.modelltest_num || 0),
+            teil_tag: `Teil ${entry.teil_num}`,
+            meta_label: metaLabel,
+            reliability_tier: String(it.reliability_tier || ''),
+            rule_html: ruleHtml,
+            evidence_html: evidenceHtml,
+            include_evidence: Boolean(nbIncludeEvidenceDefault),
+          });
+          if (created.already_saved) {
+            showToast('✓ هذه القاعدة محفوظة بالفعل في الدفتر');
+          } else {
+            showToast(`📌 تم حفظ القاعدة (${metaLabel}) في «دفتر القواعد وملاحظاتي»`);
+          }
+          return created;
+        } catch (err) {
+          showToast(`⚠️ تعذر حفظ القاعدة: ${err.message}`, 3500);
+          return null;
+        }
+      }
+
+      async function saveSelectedRuleToNotebook(snap) {
+        if (!snap) return null;
+        const rawText = getPopoverSelectedText(snap);
+        if (!rawText) return null;
+        const selHtml = String(snap.selectedHtml || '').trim() || `<span>${escHtml(rawText)}</span>`;
+        let teilTag = 'عام';
+        let metaLabel = '';
+        let evidenceHtml = '';
+        let aid = 0;
+        let qNum = 0;
+        let mtNum = 0;
+
+        if (snap.sourceType === 'lesen_drawer') {
+          aid = Number(snap.lesenAnalysisId || (activeLesenAnalysis && activeLesenAnalysis.id) || 0);
+          const entry = lesenAnalysesList.find((a) => Number(a.id) === aid) || activeLesenAnalysis;
+          const secMatch = String(snap.lesenSectionKey || '').match(/^q_(\d+)$/);
+          qNum = secMatch ? parseInt(secMatch[1], 10) : 0;
+          if (entry) {
+            mtNum = Number(entry.modelltest_num || 0);
+            teilTag = `Teil ${entry.teil_num}`;
+            const mtPrefix = mtNum > 0 ? `MT${mtNum} • ` : '';
+            metaLabel = `${mtPrefix}Teil ${entry.teil_num} • ص${entry.page_start}${qNum ? ` • س${qNum}` : ''}`;
+            if (qNum && entry.analysis && Array.isArray(entry.analysis.items)) {
+              const it = entry.analysis.items.find((x) => Number(x.q_num) === qNum);
+              if (it) evidenceHtml = buildCapturedLesenEvidenceHtml(it, entry);
+            }
+          }
+        } else if (currentDoc) {
+          metaLabel = `ص${snap.pageNum || currentPage || 1}`;
+        }
+
+        try {
+          const created = await createNotebookRuleRequest({
+            source_key: '',
+            doc_id: currentDoc ? Number(currentDoc.id) : 0,
+            doc_title: currentDoc ? String(currentDoc.title || '') : '',
+            analysis_id: aid,
+            q_num: qNum,
+            modelltest_num: mtNum,
+            teil_tag: teilTag,
+            meta_label: metaLabel,
+            reliability_tier: '',
+            rule_html: selHtml,
+            evidence_html: evidenceHtml,
+            include_evidence: Boolean(evidenceHtml && nbIncludeEvidenceDefault),
+          });
+          closePopover();
+          closeNotebookHlPopover();
+          try { window.getSelection().removeAllRanges(); } catch (_) {}
+          showToast('📌 تم حفظ المحدد كقاعدة في الدفتر!');
+          return created;
+        } catch (err) {
+          showToast(`⚠️ ${err.message}`, 3500);
+          return null;
+        }
+      }
+
+      function openLesenSelectionCapturePopover(range, selectedText, anchorRect, ctx) {
+        if (!nbHlPopover || !range || !anchorRect) return;
+        const selectedHtml = serializeRangeHtmlSafe(range);
+        nbHlPopoverState = {
+          mode: 'lesen_capture',
+          range: range.cloneRange(),
+          selectedText,
+          selectedHtml,
+          lesenAnalysisId: ctx ? ctx.analysisId : (activeLesenAnalysis && activeLesenAnalysis.id),
+          lesenSectionKey: ctx ? ctx.sectionKey : '',
+          colorsExpanded: false,
+        };
+        nbHlPopover.innerHTML = `
+          <div class="nb-hl-pop-actions" style="justify-content:space-between;">
+            <button type="button" class="nb-hl-pop-btn" style="background:#5b21b6; border-color:#8b5cf6; color:#fff;" data-nb-pop-capture-rule="1">📌 حفظ كقاعدة</button>
+            <button type="button" class="nb-hl-pop-btn" data-nb-pop-copy="1">📋 نسخ</button>
+            <button type="button" class="nb-hl-pop-btn" data-nb-pop-close="1">✕</button>
+          </div>
+        `;
+        nbHlPopover.classList.remove('hidden');
+        positionFloatingElNearRect(nbHlPopover, anchorRect);
+      }
+
+      function positionFloatingElNearRect(el, rect) {
+        if (!el || !rect) return;
+        const z = portalZoomScale || 1.0;
+        const pad = 8;
+        const vw = (window.innerWidth || 1024) / z;
+        const vh = (window.innerHeight || 768) / z;
+        const popW = el.offsetWidth || 240;
+        const popH = el.offsetHeight || 68;
+        let left = (rect.left / z) + ((rect.width / z) / 2) - (popW / 2);
+        left = Math.max(pad, Math.min(vw - popW - pad, left));
+        let top = (rect.bottom / z) + 6;
+        if (top + popH > vh - pad) {
+          const above = (rect.top / z) - popH - 6;
+          top = above >= pad ? above : Math.max(pad, vh - popH - pad);
+        }
+        el.style.left = `${Math.round(left)}px`;
+        el.style.top = `${Math.round(top)}px`;
+      }
+
+      function closeNotebookHlPopover() {
+        nbHlPopoverState = null;
+        if (nbHlPopover) {
+          nbHlPopover.classList.add('hidden');
+          nbHlPopover.innerHTML = '';
+        }
+      }
+
+      function renderNotebookHlPopover(anchorRect) {
+        if (!nbHlPopover || !nbHlPopoverState) return;
+        const st = nbHlPopoverState;
+        const hasGerman = GERMAN_LETTER_RE.test(st.selectedText || '');
+        const hasMark = Boolean(st.clickedMarkEl) || (Array.isArray(st.marksInRange) && st.marksInRange.length > 0);
+        const activeCol = st.clickedMarkEl ? (st.clickedMarkEl.getAttribute('data-nb-hl') || 'yellow') : '';
+        nbHlPopover.innerHTML = `
+          <div class="pop-hl-row">
+            <span style="font-size:12px; line-height:1;" title="تظليل بالهايلايتر">🖍️</span>
+            <div class="pop-hl-dots">
+              <div class="pop-hl-quick">
+                <button type="button" class="pop-color-dot ${activeCol === 'yellow' ? 'active' : ''}" style="background:#fde047;" data-nb-hl-pick="yellow" title="أصفر"></button>
+                <button type="button" class="pop-color-dot ${activeCol === 'green' ? 'active' : ''}" style="background:#4ade80;" data-nb-hl-pick="green" title="أخضر"></button>
+                <button type="button" class="pop-color-dot ${activeCol === 'pink' ? 'active' : ''}" style="background:#f472b6;" data-nb-hl-pick="pink" title="وردي"></button>
+                <button type="button" class="pop-color-dot ${activeCol === 'blue' ? 'active' : ''}" style="background:#38bdf8;" data-nb-hl-pick="blue" title="أزرق سماوي"></button>
+                <button type="button" class="pop-color-dot ${activeCol === 'orange' ? 'active' : ''}" style="background:#fb923c;" data-nb-hl-pick="orange" title="برتقالي"></button>
+              </div>
+              <button type="button" class="palette-trigger-btn ${st.colorsExpanded ? 'active' : ''}" data-nb-hl-toggle-all="1" title="اختيار من 15 لون">🎨 15</button>
+            </div>
+          </div>
+          ${st.colorsExpanded ? `<div class="pop-all-colors-grid">${READER_COLORS.map((c) =>
+            `<button type="button" class="pop-color-dot ${activeCol === c.key ? 'active' : ''}" style="background:${c.hex};" data-nb-hl-pick="${c.key}" title="${escHtml(c.label)}"></button>`
+          ).join('')}</div>` : ''}
+          <div class="nb-hl-pop-actions">
+            ${hasMark ? '<button type="button" class="nb-hl-pop-btn is-remove" data-nb-hl-remove="1" title="إزالة التظليل">🧹 إزالة التظليل</button>' : ''}
+            ${hasGerman ? '<button type="button" class="nb-hl-pop-btn" data-nb-pop-tts="1" title="نطق بالألماني">🔊 نطق</button>' : ''}
+            <button type="button" class="nb-hl-pop-btn" data-nb-pop-copy="1" title="نسخ النص">📋 نسخ</button>
+            <button type="button" class="nb-hl-pop-btn" data-nb-pop-close="1" aria-label="إغلاق">✕</button>
+          </div>
+        `;
+        nbHlPopover.classList.remove('hidden');
+        if (anchorRect) positionFloatingElNearRect(nbHlPopover, anchorRect);
+      }
+
+      async function persistNotebookFieldHtml(targetType, targetId, fieldName, rawHtml) {
+        const id = Number(targetId || 0);
+        if (!id || !fieldName) return null;
+        const cleanHtml = sanitizePastedRichHtmlClient(rawHtml);
+        setNbSaveIndicator(true);
+        try {
+          const url = targetType === 'rule'
+            ? `/api/reader/notebook/rules/${id}`
+            : `/api/reader/notebook/notes/${id}`;
+          const res = await fetch(url, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ [fieldName]: cleanHtml }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          if (targetType === 'rule') {
+            const idx = nbRulesList.findIndex((r) => Number(r.id) === id);
+            if (idx >= 0) nbRulesList[idx] = data;
+          } else {
+            const idx = nbNotesList.findIndex((n) => Number(n.id) === id);
+            if (idx >= 0) nbNotesList[idx] = data;
+          }
+          return data;
+        } catch (err) {
+          showToast(`⚠️ تعذر الحفظ: ${err.message}`, 3500);
+          return null;
+        } finally {
+          setNbSaveIndicator(false);
+        }
+      }
+
+      function scheduleNotebookFieldSave(targetType, targetId, fieldName, htmlValue, immediate = false) {
+        const key = `${targetType}:${targetId}:${fieldName}`;
+        if (nbDebounceTimers.has(key)) {
+          clearTimeout(nbDebounceTimers.get(key));
+          nbDebounceTimers.delete(key);
+        }
+        if (immediate) {
+          persistNotebookFieldHtml(targetType, targetId, fieldName, htmlValue);
+          return;
+        }
+        const t = setTimeout(() => {
+          nbDebounceTimers.delete(key);
+          persistNotebookFieldHtml(targetType, targetId, fieldName, htmlValue);
+        }, 360);
+        nbDebounceTimers.set(key, t);
+      }
+
+      function getMarksOverlappingRange(fieldEl, range) {
+        if (!fieldEl || !range) return [];
+        return Array.from(fieldEl.querySelectorAll('mark.nb-word-hl')).filter((mk) => {
+          try {
+            return range.intersectsNode(mk);
+          } catch (_) {
+            return false;
+          }
+        });
+      }
+
+      function unwrapMarkElement(markEl) {
+        if (!markEl || !markEl.parentNode) return;
+        const parent = markEl.parentNode;
+        while (markEl.firstChild) {
+          parent.insertBefore(markEl.firstChild, markEl);
+        }
+        parent.removeChild(markEl);
+        parent.normalize();
+      }
+
+      function applyNotebookWordHighlight(st, colorKey) {
+        if (!st || !st.fieldEl) return;
+        const cEntry = getColorEntry(colorKey || 'yellow');
+        if (st.clickedMarkEl && (!st.range || st.range.collapsed)) {
+          st.clickedMarkEl.setAttribute('data-nb-hl', cEntry.key);
+          st.clickedMarkEl.style.setProperty('--nb-hl-bg', cEntry.hlBg);
+          st.clickedMarkEl.style.setProperty('--nb-hl-border', cEntry.border);
+          persistNotebookFieldHtml(st.targetType, st.targetId, st.fieldName, st.fieldEl.innerHTML);
+          closeNotebookHlPopover();
+          return;
+        }
+        const range = st.range;
+        if (!range || range.collapsed) return;
+
+        // Collect all Text nodes intersecting the Range inside st.fieldEl
+        const walker = document.createTreeWalker(st.fieldEl, NodeFilter.SHOW_TEXT, null);
+        const textNodes = [];
+        let node = walker.nextNode();
+        while (node) {
+          if (node.nodeValue && node.nodeValue.length > 0) {
+            try {
+              if (range.intersectsNode(node)) textNodes.push(node);
+            } catch (_) {}
+          }
+          node = walker.nextNode();
+        }
+        if (textNodes.length === 0) return;
+
+        const segments = [];
+        for (let idx = 0; idx < textNodes.length; idx++) {
+          let tn = textNodes[idx];
+          let startOff = (tn === range.startContainer) ? range.startOffset : 0;
+          let endOff = (tn === range.endContainer) ? range.endOffset : tn.nodeValue.length;
+          if (tn === range.startContainer && tn === range.endContainer) {
+            startOff = Math.min(range.startOffset, range.endOffset);
+            endOff = Math.max(range.startOffset, range.endOffset);
+          }
+          if (endOff <= startOff) continue;
+          if (endOff < tn.nodeValue.length) {
+            tn.splitText(endOff);
+          }
+          if (startOff > 0) {
+            tn = tn.splitText(startOff);
+          }
+          if (!tn.nodeValue || !tn.nodeValue.trim() && textNodes.length > 1) {
+            segments.push(tn);
+          } else if (tn.nodeValue.length > 0) {
+            segments.push(tn);
+          }
+        }
+
+        for (const segNode of segments) {
+          const existingMark = segNode.parentElement && segNode.parentElement.closest('mark.nb-word-hl');
+          if (existingMark && st.fieldEl.contains(existingMark)) {
+            existingMark.setAttribute('data-nb-hl', cEntry.key);
+            existingMark.style.setProperty('--nb-hl-bg', cEntry.hlBg);
+            existingMark.style.setProperty('--nb-hl-border', cEntry.border);
+            continue;
+          }
+          const mk = document.createElement('mark');
+          mk.className = 'nb-word-hl';
+          mk.setAttribute('data-nb-hl', cEntry.key);
+          mk.style.setProperty('--nb-hl-bg', cEntry.hlBg);
+          mk.style.setProperty('--nb-hl-border', cEntry.border);
+          segNode.parentNode.insertBefore(mk, segNode);
+          mk.appendChild(segNode);
+        }
+
+        try { window.getSelection().removeAllRanges(); } catch (_) {}
+        persistNotebookFieldHtml(st.targetType, st.targetId, st.fieldName, st.fieldEl.innerHTML);
+        closeNotebookHlPopover();
+        showToast('🖍️ تم حفظ التظليل');
+      }
+
+      function removeNotebookWordHighlight(st) {
+        if (!st || !st.fieldEl) return;
+        const targets = new Set();
+        if (st.clickedMarkEl && st.fieldEl.contains(st.clickedMarkEl)) {
+          targets.add(st.clickedMarkEl);
+        }
+        if (st.range) {
+          for (const mk of getMarksOverlappingRange(st.fieldEl, st.range)) {
+            targets.add(mk);
+          }
+        }
+        if (targets.size === 0) return;
+        targets.forEach((mk) => unwrapMarkElement(mk));
+        try { window.getSelection().removeAllRanges(); } catch (_) {}
+        persistNotebookFieldHtml(st.targetType, st.targetId, st.fieldName, st.fieldEl.innerHTML);
+        closeNotebookHlPopover();
+        showToast('🧹 تم إزالة التظليل');
+      }
+
+      function renderNotebookCardDrawings(targetType = null, targetId = null) {
+        const lists = [nbRulesListEl, nbNotesListEl].filter(Boolean);
+        for (const container of lists) {
+          const cards = Array.from(container.querySelectorAll('.nb-card[data-nb-target-type][data-nb-target-id]'));
+          for (const card of cards) {
+            const tType = card.getAttribute('data-nb-target-type') || '';
+            const tId = parseInt(card.getAttribute('data-nb-target-id') || '0', 10);
+            if (targetType && tType !== targetType) continue;
+            if (targetId != null && tId !== Number(targetId)) continue;
+            const drawableEl = card.querySelector('.nb-card-drawable');
+            const svg = drawableEl ? drawableEl.querySelector(':scope > .nb-card-draw-svg') : null;
+            if (!drawableEl || !svg || drawableEl.clientWidth <= 0 || drawableEl.clientHeight <= 0) continue;
+
+            const { vbW, vbH } = getLesenDrawableViewBoxSize(drawableEl);
+            svg.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+            const pendingEls = Array.from(svg.querySelectorAll('[data-pending-stroke="1"]'));
+            svg.innerHTML = '';
+
+            const key = `${tType}:${tId}`;
+            const list = nbDrawingsMap.get(key) || [];
+            const frag = document.createDocumentFragment();
+            for (const d of list) {
+              const node = buildSvgElementForDrawing(d, vbW, vbH, false);
+              if (node) frag.appendChild(node);
+            }
+            svg.appendChild(frag);
+            if (nbActiveDrawStrokeState && nbActiveDrawStrokeState.drawableEl === drawableEl && nbActiveDrawStrokeState.previewEl) {
+              svg.appendChild(nbActiveDrawStrokeState.previewEl);
+            }
+            pendingEls.forEach((pEl) => {
+              if (!svg.contains(pEl)) svg.appendChild(pEl);
+            });
+          }
+        }
+      }
+
+      function updateCardDrawCountBadge(targetType, targetId) {
+        const key = `${targetType}:${Number(targetId)}`;
+        const count = (nbDrawingsMap.get(key) || []).length;
+        const btn = document.querySelector(`.nb-draw-toggle-btn[data-nb-target-type="${targetType}"][data-nb-target-id="${Number(targetId)}"]`);
+        if (btn) {
+          const isAct = Boolean(nbActiveDrawTarget && nbActiveDrawTarget.targetType === targetType && Number(nbActiveDrawTarget.targetId) === Number(targetId));
+          btn.classList.toggle('active', isAct);
+          btn.textContent = count > 0 ? `✏️ رسم (${count})` : '✏️ رسم';
+        }
+        const modelList = targetType === 'rule' ? nbRulesList : nbNotesList;
+        const item = modelList.find((x) => Number(x.id) === Number(targetId));
+        if (item) item.drawings_count = count;
+      }
+
+      function syncNotebookDrawUI() {
+        const activeOn = Boolean(nbActiveDrawTarget);
+        if (nbDrawBar) nbDrawBar.classList.toggle('hidden', !activeOn);
+        if (!activeOn && nbDrawClearConfirmBox) nbDrawClearConfirmBox.classList.add('hidden');
+        if (nbDrawTargetLabel && activeOn) {
+          nbDrawTargetLabel.textContent = nbActiveDrawTarget.targetType === 'rule'
+            ? `✏️ الرسم مفعّل على بطاقة القاعدة #${nbActiveDrawTarget.targetId}`
+            : `✏️ الرسم مفعّل على الملاحظة #${nbActiveDrawTarget.targetId}`;
+        }
+        document.querySelectorAll('.nb-card[data-nb-target-type][data-nb-target-id]').forEach((card) => {
+          const tType = card.getAttribute('data-nb-target-type');
+          const tId = parseInt(card.getAttribute('data-nb-target-id') || '0', 10);
+          const isMatch = Boolean(activeOn && nbActiveDrawTarget.targetType === tType && Number(nbActiveDrawTarget.targetId) === tId);
+          card.classList.toggle('nb-draw-active', isMatch);
+          card.classList.toggle('nb-draw-eraser', isMatch && nbActiveDrawTool === 'eraser');
+        });
+        document.querySelectorAll('.nb-draw-toggle-btn[data-nb-target-type]').forEach((btn) => {
+          const tType = btn.getAttribute('data-nb-target-type');
+          const tId = parseInt(btn.getAttribute('data-nb-target-id') || '0', 10);
+          const isMatch = Boolean(activeOn && nbActiveDrawTarget.targetType === tType && Number(nbActiveDrawTarget.targetId) === tId);
+          btn.classList.toggle('active', isMatch);
+        });
+        document.querySelectorAll('[data-nb-draw-tool]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-nb-draw-tool') === nbActiveDrawTool);
+        });
+        document.querySelectorAll('[data-nb-draw-width]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-nb-draw-width') === nbActiveDrawWidthKey);
+        });
+        if (nbDrawColorSwatch) nbDrawColorSwatch.style.background = getColorEntry(nbActiveDrawColor).hex;
+        if (btnNbDrawUndo) btnNbDrawUndo.disabled = nbDrawUndoStack.length === 0;
+        if (btnNbDrawClear) btnNbDrawClear.disabled = !activeOn;
+      }
+
+      function cancelActiveNbDrawStroke() {
+        if (!nbActiveDrawStrokeState) return;
+        const st = nbActiveDrawStrokeState;
+        nbActiveDrawStrokeState = null;
+        if (st.previewEl && st.previewEl.parentNode) st.previewEl.parentNode.removeChild(st.previewEl);
+        try {
+          if (st.svgEl && st.pointerId != null && st.svgEl.hasPointerCapture(st.pointerId)) {
+            st.svgEl.releasePointerCapture(st.pointerId);
+          }
+        } catch (_) {}
+      }
+
+      function setNotebookCardDrawTarget(nextTarget) {
+        if (nextTarget && nextTarget.targetType && nextTarget.targetId) {
+          closeNotebookHlPopover();
+          closeColorPickerPopover();
+          try { window.getSelection().removeAllRanges(); } catch (_) {}
+          nbActiveDrawTarget = {
+            targetType: String(nextTarget.targetType),
+            targetId: Number(nextTarget.targetId),
+          };
+          if (nbActiveDrawTarget.targetType === 'note') {
+            const nObj = nbNotesList.find((x) => Number(x.id) === nbActiveDrawTarget.targetId);
+            if (nObj && nObj.is_collapsed) {
+              nObj.is_collapsed = false;
+              renderNotebookNotes();
+            }
+          }
+        } else {
+          nbActiveDrawTarget = null;
+          cancelActiveNbDrawStroke();
+          if (nbDrawClearConfirmBox) nbDrawClearConfirmBox.classList.add('hidden');
+        }
+        syncNotebookDrawUI();
+        if (nbActiveDrawTarget) {
+          requestAnimationFrame(() => renderNotebookCardDrawings(nbActiveDrawTarget.targetType, nbActiveDrawTarget.targetId));
+        }
+      }
+
+      function setNotebookDrawColor(picked) {
+        nbActiveDrawColor = picked;
+        if (nbActiveDrawTool === 'eraser') nbActiveDrawTool = nbLastNonEraserDrawTool || 'pen';
+        syncNotebookDrawUI();
+      }
+
+      function commitNotebookDrawingStroke(targetType, targetId, payload, pendingEl = null, recordUndo = true) {
+        const key = `${targetType}:${Number(targetId)}`;
+        const task = (async () => {
+          setNbSaveIndicator(true);
+          try {
+            const res = await fetch('/api/reader/notebook/drawings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                target_type: targetType,
+                target_id: Number(targetId),
+                ...payload,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+            if (pendingEl && pendingEl.parentNode) pendingEl.parentNode.removeChild(pendingEl);
+            const list = nbDrawingsMap.get(key) || [];
+            list.push(data);
+            nbDrawingsMap.set(key, list);
+            if (recordUndo) {
+              nbDrawUndoStack.push({ action: 'create', drawing: data });
+              if (nbDrawUndoStack.length > 100) nbDrawUndoStack.shift();
+            }
+            updateCardDrawCountBadge(targetType, targetId);
+            renderNotebookCardDrawings(targetType, Number(targetId));
+            syncNotebookDrawUI();
+            return data;
+          } catch (err) {
+            if (pendingEl && pendingEl.parentNode) pendingEl.parentNode.removeChild(pendingEl);
+            showToast(`⚠️ تعذر حفظ الرسم: ${err.message}`, 3500);
+            return null;
+          } finally {
+            setNbSaveIndicator(false);
+          }
+        })();
+        nbLastDrawCommitPromise = task;
+        return task;
+      }
+
+      function hitTestNotebookDrawing(targetType, targetId, nx, ny) {
+        const key = `${targetType}:${Number(targetId)}`;
+        const list = nbDrawingsMap.get(key) || [];
+        return hitTestDrawingInList(list, () => true, nx, ny, 0.024, 1.1);
+      }
+
+      async function eraseNotebookDrawingById(drawingId, recordUndo = true) {
+        const numId = Number(drawingId);
+        if (!Number.isFinite(numId) || numId <= 0 || nbErasingInFlightIds.has(numId)) return;
+        let target = null;
+        let foundKey = '';
+        for (const [k, list] of nbDrawingsMap.entries()) {
+          const found = list.find((d) => Number(d.id) === numId);
+          if (found) {
+            target = found;
+            foundKey = k;
+            break;
+          }
+        }
+        if (!target) return;
+        nbErasingInFlightIds.add(numId);
+        nbDrawingsMap.set(foundKey, (nbDrawingsMap.get(foundKey) || []).filter((d) => Number(d.id) !== numId));
+        updateCardDrawCountBadge(target.target_type, target.target_id);
+        renderNotebookCardDrawings(target.target_type, target.target_id);
+        if (recordUndo) {
+          nbDrawUndoStack.push({ action: 'erase', drawing: target });
+          if (nbDrawUndoStack.length > 100) nbDrawUndoStack.shift();
+          syncNotebookDrawUI();
+        }
+        try {
+          const res = await fetch(`/api/reader/notebook/drawings/${numId}`, { method: 'DELETE' });
+          if (!res.ok && res.status !== 404) {
+            const cur = nbDrawingsMap.get(foundKey) || [];
+            cur.push(target);
+            nbDrawingsMap.set(foundKey, cur);
+            updateCardDrawCountBadge(target.target_type, target.target_id);
+            renderNotebookCardDrawings(target.target_type, target.target_id);
+          }
+        } catch (_) {
+          const cur = nbDrawingsMap.get(foundKey) || [];
+          cur.push(target);
+          nbDrawingsMap.set(foundKey, cur);
+          updateCardDrawCountBadge(target.target_type, target.target_id);
+          renderNotebookCardDrawings(target.target_type, target.target_id);
+        } finally {
+          nbErasingInFlightIds.delete(numId);
+        }
+      }
+
+      async function undoLastNotebookDrawing() {
+        if (nbDrawUndoBusy) return;
+        nbDrawUndoBusy = true;
+        try {
+          await nbLastDrawCommitPromise;
+          if (nbDrawUndoStack.length === 0) return;
+          const op = nbDrawUndoStack.pop();
+          syncNotebookDrawUI();
+          if (op.action === 'create' && op.drawing) {
+            const d = op.drawing;
+            const key = `${d.target_type}:${Number(d.target_id)}`;
+            const res = await fetch(`/api/reader/notebook/drawings/${Number(d.id)}`, { method: 'DELETE' });
+            if (res.ok || res.status === 404) {
+              nbDrawingsMap.set(key, (nbDrawingsMap.get(key) || []).filter((x) => Number(x.id) !== Number(d.id)));
+              updateCardDrawCountBadge(d.target_type, d.target_id);
+              renderNotebookCardDrawings(d.target_type, d.target_id);
+              showToast('↩ تم التراجع عن آخر رسم');
+            }
+          } else if (op.action === 'erase' && op.drawing) {
+            const d = op.drawing;
+            const restored = await commitNotebookDrawingStroke(
+              d.target_type,
+              d.target_id,
+              {
+                tool: d.tool,
+                color: d.color,
+                stroke_width: d.stroke_width,
+                opacity: d.opacity,
+                points: d.points,
+              },
+              null,
+              false
+            );
+            if (restored) showToast('↩ تم استرجاع الرسم المحذوف');
+          }
+        } finally {
+          nbDrawUndoBusy = false;
+          syncNotebookDrawUI();
+        }
+      }
+
+      async function clearCardNotebookDrawings(targetType, targetId) {
+        const key = `${targetType}:${Number(targetId)}`;
+        setNbSaveIndicator(true);
+        try {
+          await nbLastDrawCommitPromise;
+          const res = await fetch(`/api/reader/notebook/drawings?target_type=${encodeURIComponent(targetType)}&target_id=${Number(targetId)}`, {
+            method: 'DELETE',
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          nbDrawingsMap.set(key, []);
+          nbDrawUndoStack = nbDrawUndoStack.filter(
+            (op) => !(op.drawing && op.drawing.target_type === targetType && Number(op.drawing.target_id) === Number(targetId))
+          );
+          if (nbDrawClearConfirmBox) nbDrawClearConfirmBox.classList.add('hidden');
+          updateCardDrawCountBadge(targetType, targetId);
+          renderNotebookCardDrawings(targetType, Number(targetId));
+          syncNotebookDrawUI();
+          showToast(`🗑 تم مسح رسومات البطاقة (${data.deleted || 0})`);
+        } catch (err) {
+          showToast(`⚠️ تعذر مسح الرسومات: ${err.message}`, 3500);
+        } finally {
+          setNbSaveIndicator(false);
+        }
+      }
+
+      function getFilteredNotebookRules() {
+        const needle = nbRuleSearchQuery.trim().toLowerCase();
+        return nbRulesList.filter((r) => {
+          if (nbRuleFilterTag !== 'الكل' && String(r.teil_tag || 'عام').toLowerCase() !== nbRuleFilterTag.toLowerCase()) {
+            return false;
+          }
+          if (needle) {
+            const hay = `${r.teil_tag || ''} ${r.meta_label || ''} ${r.doc_title || ''} ${r.rule_text || ''} ${r.personal_note_text || ''}`.toLowerCase();
+            if (!hay.includes(needle)) return false;
+          }
+          return true;
+        });
+      }
+
+      function getFilteredNotebookNotes() {
+        const needle = nbNoteSearchQuery.trim().toLowerCase();
+        return nbNotesList.filter((n) => {
+          if (nbNoteFilterCat !== 'الكل' && String(n.category_tag || 'عام').toLowerCase() !== nbNoteFilterCat.toLowerCase()) {
+            return false;
+          }
+          if (needle) {
+            const hay = `${n.title || ''} ${n.category_tag || ''} ${n.body_text || ''}`.toLowerCase();
+            if (!hay.includes(needle)) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderNotebookRules() {
+        if (!nbRulesListEl) return;
+        const items = getFilteredNotebookRules();
+        if (nbRulesFilterRow) {
+          nbRulesFilterRow.querySelectorAll('[data-nb-rule-filter]').forEach((btn) => {
+            btn.classList.toggle('active', btn.getAttribute('data-nb-rule-filter') === nbRuleFilterTag);
+          });
+        }
+        if (items.length === 0) {
+          nbRulesListEl.innerHTML = `<div class="nb-empty-state">
+            ${nbRulesList.length === 0
+              ? 'لا توجد قواعد محفوظة بعد.<br>اضغط <strong>📌 حفظ القاعدة</strong> داخل أي بطاقة في «مدرب Lesen»، أو اضغط <strong>➕ قاعدة</strong> لإضافة قاعدة جديدة.'
+              : 'لا توجد قواعد تطابق الفلتر أو البحث الحالي.'}
+          </div>`;
+          return;
+        }
+        nbRulesListEl.innerHTML = items.map((r, idx) => {
+          const rid = Number(r.id);
+          const drawKey = `rule:${rid}`;
+          const drawCount = (nbDrawingsMap.get(drawKey) || []).length || Number(r.drawings_count || 0);
+          const isDrawAct = Boolean(nbActiveDrawTarget && nbActiveDrawTarget.targetType === 'rule' && Number(nbActiveDrawTarget.targetId) === rid);
+          const isRuleEditing = nbEditingRuleIds.has(rid);
+          const showEv = Boolean(r.include_evidence && r.evidence_html);
+          const isConfirmDel = nbConfirmDeleteRuleId === rid;
+          const teilOpts = NB_TEIL_TAGS.map((tg) =>
+            `<option value="${escHtml(tg)}" ${String(r.teil_tag || 'عام') === tg ? 'selected' : ''}>${escHtml(tg)}</option>`
+          ).join('');
+          const tierPill = r.reliability_tier
+            ? (() => {
+                const m = getLesenTierMeta(r.reliability_tier);
+                return `<span class="lesen-tier-pill ${m.cls}">${m.label}</span>`;
+              })()
+            : '';
+
+          return `
+            <article class="nb-card${isDrawAct ? ` nb-draw-active${nbActiveDrawTool === 'eraser' ? ' nb-draw-eraser' : ''}` : ''}" data-nb-list="rules" data-nb-target-type="rule" data-nb-target-id="${rid}">
+              <div class="nb-card-head">
+                <div class="nb-card-head-left">
+                  <span class="nb-drag-handle" title="اسحب لإعادة ترتيب القاعدة">⋮⋮</span>
+                  <select class="nb-select" data-nb-rule-tag="${rid}" title="تصنيف الجزء">${teilOpts}</select>
+                  ${r.meta_label ? `<span class="nb-meta-pill">${escHtml(r.meta_label)}</span>` : ''}
+                  ${tierPill}
+                </div>
+                <div class="nb-card-head-right">
+                  ${r.evidence_html ? `<button type="button" class="mini-icon-btn" data-nb-rule-toggle-ev="${rid}" title="${r.include_evidence ? 'إخفاء شواهد النص والإجابة' : 'إظهار شواهد النص والإجابة'}">${r.include_evidence ? '👁 الشواهد' : '🙈 الشواهد'}</button>` : ''}
+                  <button type="button" class="mini-icon-btn${isRuleEditing ? ' active' : ''}" data-nb-rule-edit-toggle="${rid}" title="تعديل نص القاعدة">${isRuleEditing ? '✓ تم' : '✏️'}</button>
+                  <button type="button" class="nb-draw-toggle-btn${isDrawAct ? ' active' : ''}" data-nb-draw-toggle="1" data-nb-target-type="rule" data-nb-target-id="${rid}" title="تفعيل/إيقاف الرسم الحر على هذه القاعدة">✏️ رسم${drawCount > 0 ? ` (${drawCount})` : ''}</button>
+                  <button type="button" class="mini-icon-btn" data-nb-move="up" data-nb-list="rules" data-nb-id="${rid}" ${idx === 0 ? 'disabled' : ''} title="تحريك لأعلى">↑</button>
+                  <button type="button" class="mini-icon-btn" data-nb-move="down" data-nb-list="rules" data-nb-id="${rid}" ${idx === items.length - 1 ? 'disabled' : ''} title="تحريك لأسفل">↓</button>
+                  <button type="button" class="mini-icon-btn" data-nb-rule-del-ask="${rid}" title="حذف القاعدة">🗑</button>
+                </div>
+              </div>
+              ${isConfirmDel ? `
+                <div class="nb-inline-confirm">
+                  <span>حذف هذه القاعدة وكل رسوماتها نهائياً؟</span>
+                  <div style="display:flex; gap:4px;">
+                    <button type="button" class="mini-icon-btn nb-confirm-yes" data-nb-rule-del-confirm="${rid}">✓ نعم احذف</button>
+                    <button type="button" class="mini-icon-btn" data-nb-rule-del-cancel="${rid}">✕ إلغاء</button>
+                  </div>
+                </div>
+              ` : ''}
+              <div class="nb-card-drawable" data-nb-drawable="rule:${rid}">
+                <div class="lk-purple-pill nb-rule-view${isRuleEditing ? ' nb-rich-editor' : ''}" data-nb-field="rule_html" data-nb-target-type="rule" data-nb-target-id="${rid}" ${isRuleEditing ? 'contenteditable="true" dir="auto" data-placeholder="اكتب أو الصق القاعدة هنا..."' : ''}>${r.rule_html || ''}</div>
+                ${showEv ? `<div class="nb-evidence-box" data-nb-field="evidence_html" data-nb-target-type="rule" data-nb-target-id="${rid}">${r.evidence_html}</div>` : ''}
+                <div class="nb-under-note-wrap">
+                  <div class="nb-under-note-label">
+                    <span>📝 ملاحظتي تحت القاعدة:</span>
+                  </div>
+                  <div class="nb-rich-editor nb-under-note-editor" contenteditable="true" dir="auto" data-nb-field="personal_note_html" data-nb-target-type="rule" data-nb-target-id="${rid}" data-placeholder="اكتب ملاحظتك أو أمثلتك الإضافية هنا (يتم الحفظ تلقائياً)...">${r.personal_note_html || ''}</div>
+                </div>
+                <svg class="nb-card-draw-svg" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </div>
+            </article>
+          `;
+        }).join('');
+        requestAnimationFrame(() => renderNotebookCardDrawings('rule'));
+      }
+
+      function renderNotebookNotes() {
+        if (!nbNotesListEl) return;
+        const items = getFilteredNotebookNotes();
+        if (nbNotesFilterRow) {
+          nbNotesFilterRow.querySelectorAll('[data-nb-note-filter]').forEach((btn) => {
+            btn.classList.toggle('active', btn.getAttribute('data-nb-note-filter') === nbNoteFilterCat);
+          });
+        }
+        if (items.length === 0) {
+          nbNotesListEl.innerHTML = `<div class="nb-empty-state">
+            ${nbNotesList.length === 0
+              ? 'لا توجد ملاحظات شخصية بعد.<br>اضغط <strong>➕ ملاحظة</strong> وألصق جداول القواعد أو ملاحظاتك بأي تنسيق وألوان — سيتم حفظ التنسيق كاملاً تلقائياً!'
+              : 'لا توجد ملاحظات تطابق الفلتر أو البحث الحالي.'}
+          </div>`;
+          return;
+        }
+        nbNotesListEl.innerHTML = items.map((n, idx) => {
+          const nid = Number(n.id);
+          const drawKey = `note:${nid}`;
+          const drawCount = (nbDrawingsMap.get(drawKey) || []).length || Number(n.drawings_count || 0);
+          const isDrawAct = Boolean(nbActiveDrawTarget && nbActiveDrawTarget.targetType === 'note' && Number(nbActiveDrawTarget.targetId) === nid);
+          const isConfirmDel = nbConfirmDeleteNoteId === nid;
+          const cats = NB_NOTE_CATS.includes(String(n.category_tag || 'عام'))
+            ? NB_NOTE_CATS
+            : [...NB_NOTE_CATS, String(n.category_tag)];
+          const catOpts = cats.map((ct) =>
+            `<option value="${escHtml(ct)}" ${String(n.category_tag || 'عام') === ct ? 'selected' : ''}>${escHtml(ct)}</option>`
+          ).join('');
+
+          return `
+            <article class="nb-card${isDrawAct ? ` nb-draw-active${nbActiveDrawTool === 'eraser' ? ' nb-draw-eraser' : ''}` : ''}" data-nb-list="notes" data-nb-target-type="note" data-nb-target-id="${nid}">
+              <div class="nb-card-head">
+                <div class="nb-card-head-left">
+                  <span class="nb-drag-handle" title="اسحب لإعادة ترتيب الملاحظة">⋮⋮</span>
+                  <input type="text" class="nb-note-title-input" data-nb-note-title="${nid}" value="${escHtml(n.title || '')}" placeholder="عنوان الملاحظة..." dir="auto" />
+                  <select class="nb-select" data-nb-note-cat="${nid}" title="تصنيف الملاحظة">${catOpts}</select>
+                </div>
+                <div class="nb-card-head-right">
+                  <button type="button" class="nb-draw-toggle-btn${isDrawAct ? ' active' : ''}" data-nb-draw-toggle="1" data-nb-target-type="note" data-nb-target-id="${nid}" title="تفعيل/إيقاف الرسم الحر على هذه الملاحظة">✏️ رسم${drawCount > 0 ? ` (${drawCount})` : ''}</button>
+                  <button type="button" class="mini-icon-btn" data-nb-move="up" data-nb-list="notes" data-nb-id="${nid}" ${idx === 0 ? 'disabled' : ''} title="تحريك لأعلى">↑</button>
+                  <button type="button" class="mini-icon-btn" data-nb-move="down" data-nb-list="notes" data-nb-id="${nid}" ${idx === items.length - 1 ? 'disabled' : ''} title="تحريك لأسفل">↓</button>
+                  <button type="button" class="mini-icon-btn" data-nb-note-collapse="${nid}" title="${n.is_collapsed ? 'توسيع الملاحظة' : 'طي الملاحظة'}">${n.is_collapsed ? '▸' : '▾'}</button>
+                  <button type="button" class="mini-icon-btn" data-nb-note-del-ask="${nid}" title="حذف الملاحظة">🗑</button>
+                </div>
+              </div>
+              ${isConfirmDel ? `
+                <div class="nb-inline-confirm">
+                  <span>حذف هذه الملاحظة وكل رسوماتها نهائياً؟</span>
+                  <div style="display:flex; gap:4px;">
+                    <button type="button" class="mini-icon-btn nb-confirm-yes" data-nb-note-del-confirm="${nid}">✓ نعم احذف</button>
+                    <button type="button" class="mini-icon-btn" data-nb-note-del-cancel="${nid}">✕ إلغاء</button>
+                  </div>
+                </div>
+              ` : ''}
+              ${n.is_collapsed ? '' : `
+                <div class="nb-card-drawable" data-nb-drawable="note:${nid}">
+                  <div class="nb-rich-editor nb-note-body-editor" contenteditable="true" dir="auto" data-nb-field="body_html" data-nb-target-type="note" data-nb-target-id="${nid}" data-placeholder="اكتب ملاحظاتك أو الصق جداول ونصوصاً منسّقة هنا (يُحفظ التنسيق كاملاً تلقائياً)...">${n.body_html || ''}</div>
+                  <svg class="nb-card-draw-svg" preserveAspectRatio="none" aria-hidden="true"></svg>
+                </div>
+              `}
+            </article>
+          `;
+        }).join('');
+        requestAnimationFrame(() => renderNotebookCardDrawings('note'));
+      }
+
+      async function loadNotebookAll(forceReload = false) {
+        if (nbLoadedOnce && !forceReload) return;
+        try {
+          const [rulesRes, notesRes, drawRes] = await Promise.all([
+            fetch('/api/reader/notebook/rules', { cache: 'no-store' }),
+            fetch('/api/reader/notebook/notes', { cache: 'no-store' }),
+            fetch('/api/reader/notebook/drawings', { cache: 'no-store' }),
+          ]);
+          if (rulesRes.ok) {
+            const rd = await rulesRes.json();
+            nbRulesList = Array.isArray(rd.items) ? rd.items : [];
+          }
+          if (notesRes.ok) {
+            const nd = await notesRes.json();
+            nbNotesList = Array.isArray(nd.items) ? nd.items : [];
+          }
+          if (drawRes.ok) {
+            const dd = await drawRes.json();
+            nbDrawingsMap.clear();
+            for (const item of (Array.isArray(dd.items) ? dd.items : [])) {
+              const key = `${item.target_type}:${Number(item.target_id)}`;
+              if (!nbDrawingsMap.has(key)) nbDrawingsMap.set(key, []);
+              nbDrawingsMap.get(key).push(item);
+            }
+          }
+          nbLoadedOnce = true;
+          updateNotebookCountsUI();
+          if (notebookDrawer && !notebookDrawer.classList.contains('hidden')) {
+            renderNotebookRules();
+            renderNotebookNotes();
+          }
+          if (lesenAnalysesList.length > 0) renderLesenCards();
+        } catch (_) {}
+      }
+
+      function switchNotebookTab(tabName) {
+        const next = tabName === 'notes' ? 'notes' : 'rules';
+        if (nbActiveDrawTarget) setNotebookCardDrawTarget(null);
+        if (nbActiveTab === 'rules' && nbRulesListEl) nbScrollPositions.rules = nbRulesListEl.scrollTop;
+        if (nbActiveTab === 'notes' && nbNotesListEl) nbScrollPositions.notes = nbNotesListEl.scrollTop;
+        nbActiveTab = next;
+        closeNotebookHlPopover();
+        if (btnNbTabRules) {
+          btnNbTabRules.classList.toggle('active', next === 'rules');
+          btnNbTabRules.setAttribute('aria-selected', next === 'rules' ? 'true' : 'false');
+        }
+        if (btnNbTabNotes) {
+          btnNbTabNotes.classList.toggle('active', next === 'notes');
+          btnNbTabNotes.setAttribute('aria-selected', next === 'notes' ? 'true' : 'false');
+        }
+        if (nbTabPaneRules) nbTabPaneRules.classList.toggle('hidden', next !== 'rules');
+        if (nbTabPaneNotes) nbTabPaneNotes.classList.toggle('hidden', next !== 'notes');
+        requestAnimationFrame(() => {
+          if (next === 'rules' && nbRulesListEl) nbRulesListEl.scrollTop = nbScrollPositions.rules || 0;
+          if (next === 'notes' && nbNotesListEl) nbNotesListEl.scrollTop = nbScrollPositions.notes || 0;
+          renderNotebookCardDrawings(next === 'rules' ? 'rule' : 'note');
+        });
+      }
+
+      function openNotebookDrawer(show = true) {
+        if (!notebookDrawer) return;
+        const willOpen = Boolean(show);
+        notebookDrawer.classList.toggle('hidden', !willOpen);
+        if (btnNotebookHub) btnNotebookHub.classList.toggle('active', willOpen);
+        if (willOpen) {
+          if (highlightsDrawer && !highlightsDrawer.classList.contains('hidden')) {
+            highlightsDrawer.classList.add('hidden');
+            if (btnToggleHighlights) btnToggleHighlights.classList.remove('active');
+          }
+          if (lesenDrawer && !lesenDrawer.classList.contains('hidden')) {
+            openLesenDrawer(false);
+          }
+          if (!nbLoadedOnce) {
+            loadNotebookAll(true);
+          } else {
+            renderNotebookRules();
+            renderNotebookNotes();
+          }
+          syncNotebookDrawUI();
+          requestAnimationFrame(() => renderNotebookCardDrawings());
+        } else {
+          closeNotebookHlPopover();
+          if (nbActiveDrawTarget) setNotebookCardDrawTarget(null);
+        }
+      }
+
+      async function persistNotebookOrder(listType, orderedIds) {
+        setNbSaveIndicator(true);
+        try {
+          const url = listType === 'rules'
+            ? '/api/reader/notebook/rules/reorder'
+            : '/api/reader/notebook/notes/reorder';
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ordered_ids: orderedIds }),
+          });
+          if (!res.ok) {
+            const errD = await res.json().catch(() => ({}));
+            throw new Error(errD.detail || `HTTP ${res.status}`);
+          }
+        } catch (err) {
+          showToast(`⚠️ تعذر حفظ الترتيب: ${err.message}`, 3500);
+        } finally {
+          setNbSaveIndicator(false);
+        }
+      }
+
+      function reorderNotebookListIds(listType, draggedId, targetId, placeAfter) {
+        const arr = listType === 'rules' ? nbRulesList : nbNotesList;
+        const dragIdx = arr.findIndex((x) => Number(x.id) === Number(draggedId));
+        if (dragIdx < 0) return;
+        const [movedItem] = arr.splice(dragIdx, 1);
+        const tgtIdx = arr.findIndex((x) => Number(x.id) === Number(targetId));
+        if (tgtIdx < 0) {
+          arr.push(movedItem);
+        } else {
+          arr.splice(placeAfter ? tgtIdx + 1 : tgtIdx, 0, movedItem);
+        }
+        const orderedIds = arr.map((x) => Number(x.id));
+        if (listType === 'rules') renderNotebookRules();
+        else renderNotebookNotes();
+        persistNotebookOrder(listType, orderedIds);
+      }
+
+      function moveNotebookCardStep(listType, cardId, direction) {
+        const visible = listType === 'rules' ? getFilteredNotebookRules() : getFilteredNotebookNotes();
+        const vIdx = visible.findIndex((x) => Number(x.id) === Number(cardId));
+        if (vIdx < 0) return;
+        const swapVIdx = direction === 'up' ? vIdx - 1 : vIdx + 1;
+        if (swapVIdx < 0 || swapVIdx >= visible.length) return;
+        const targetId = Number(visible[swapVIdx].id);
+        reorderNotebookListIds(listType, cardId, targetId, direction === 'down');
+      }
+
+      // Formatting Toolbar helpers (only run when user explicitly clicks a toolbar control)
+      function saveActiveNotebookSelection() {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return;
+        const range = sel.getRangeAt(0);
+        const node = range.commonAncestorContainer;
+        const el = node && node.nodeType === 3 ? node.parentElement : node;
+        const editorEl = el && el.closest ? el.closest('.nb-rich-editor[contenteditable="true"]') : null;
+        if (!editorEl) return;
+        nbActiveEditorCtx = {
+          editorEl,
+          targetType: editorEl.getAttribute('data-nb-target-type') || 'note',
+          targetId: parseInt(editorEl.getAttribute('data-nb-target-id') || '0', 10),
+          fieldName: editorEl.getAttribute('data-nb-field') || 'body_html',
+        };
+        nbSavedRange = range.cloneRange();
+      }
+
+      function restoreActiveNotebookSelection() {
+        if (!nbActiveEditorCtx || !nbActiveEditorCtx.editorEl || !nbActiveEditorCtx.editorEl.isConnected) return false;
+        nbActiveEditorCtx.editorEl.focus({ preventScroll: true });
+        if (nbSavedRange) {
+          try {
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(nbSavedRange);
+          } catch (_) {}
+        }
+        return true;
+      }
+
+      function applyNotebookExecCommand(cmd, value = null) {
+        if (!restoreActiveNotebookSelection()) {
+          showToast('✍️ ضع المؤشر داخل أي ملاحظة أو حقل تعديل أولاً');
+          return;
+        }
+        try { document.execCommand('styleWithCSS', false, true); } catch (_) {}
+        try {
+          document.execCommand(cmd, false, value);
+        } catch (_) {}
+        saveActiveNotebookSelection();
+        const ctx = nbActiveEditorCtx;
+        if (ctx && ctx.targetId) {
+          scheduleNotebookFieldSave(ctx.targetType, ctx.targetId, ctx.fieldName, ctx.editorEl.innerHTML, false);
+        }
+      }
+
+      function applyNotebookToolbarColor(cmd, colorKey) {
+        nbActiveFmtColor = colorKey;
+        const cEntry = getColorEntry(colorKey || 'yellow');
+        if (!restoreActiveNotebookSelection()) {
+          showToast('✍️ حدد نصاً داخل الملاحظة أولاً');
+          return;
+        }
+        if (cmd === 'hiliteColor') {
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+            applyNotebookWordHighlight({
+              targetType: nbActiveEditorCtx.targetType,
+              targetId: nbActiveEditorCtx.targetId,
+              fieldName: nbActiveEditorCtx.fieldName,
+              fieldEl: nbActiveEditorCtx.editorEl,
+              range: sel.getRangeAt(0).cloneRange(),
+            }, colorKey);
+            return;
+          }
+          try { document.execCommand('styleWithCSS', false, true); } catch (_) {}
+          try { document.execCommand('hiliteColor', false, cEntry.hlBg); } catch (_) {}
+        } else {
+          try { document.execCommand('styleWithCSS', false, true); } catch (_) {}
+          try { document.execCommand('foreColor', false, cEntry.hex); } catch (_) {}
+        }
+        saveActiveNotebookSelection();
+        scheduleNotebookFieldSave(
+          nbActiveEditorCtx.targetType,
+          nbActiveEditorCtx.targetId,
+          nbActiveEditorCtx.fieldName,
+          nbActiveEditorCtx.editorEl.innerHTML,
+          false
+        );
+      }
+
+      function adaptNotebookSelectionToTheme() {
+        if (!restoreActiveNotebookSelection()) {
+          showToast('✍️ اضغط داخل الملاحظة المراد مواءمتها مع الثيم أولاً');
+          return;
+        }
+        const ctx = nbActiveEditorCtx;
+        const sel = window.getSelection();
+        let scopeEls = [];
+        if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+          const r = sel.getRangeAt(0);
+          scopeEls = Array.from(ctx.editorEl.querySelectorAll('*')).filter((el) => {
+            try { return r.intersectsNode(el); } catch (_) { return false; }
+          });
+        } else {
+          scopeEls = Array.from(ctx.editorEl.querySelectorAll('*'));
+        }
+        for (const el of scopeEls) {
+          if (el.matches('mark.nb-word-hl, mark.lk-green, mark.lk-yellow, mark.lk-red, .inline-trig-green, .inline-trig-yellow, .inline-trig-red')) {
+            continue;
+          }
+          if (el.tagName === 'FONT') {
+            el.removeAttribute('color');
+          }
+          if (el.style) {
+            el.style.removeProperty('color');
+            el.style.removeProperty('background');
+            el.style.removeProperty('background-color');
+            if (!el.getAttribute('style') || !el.getAttribute('style').trim()) {
+              el.removeAttribute('style');
+            }
+          }
+        }
+        scheduleNotebookFieldSave(ctx.targetType, ctx.targetId, ctx.fieldName, ctx.editorEl.innerHTML, true);
+        showToast('🎨 تم مواءمة ألوان النص مع الوضع الحالي');
+      }
+
+      // Wire Notebook Drawer Controls
+      if (btnNotebookHub) {
+        btnNotebookHub.addEventListener('click', () => {
+          closeAllDropdownMenus();
+          const isHidden = notebookDrawer && notebookDrawer.classList.contains('hidden');
+          openNotebookDrawer(isHidden);
+        });
+      }
+      if (btnCloseNotebook) btnCloseNotebook.addEventListener('click', () => openNotebookDrawer(false));
+      if (btnNbWideToggle) {
+        btnNbWideToggle.addEventListener('click', () => {
+          nbWideMode = !nbWideMode;
+          try { localStorage.setItem(NB_WIDE_STORAGE_KEY, nbWideMode ? '1' : '0'); } catch (_) {}
+          syncNotebookWidthUI();
+        });
+      }
+      if (nbResizeHandle && notebookDrawer) {
+        nbResizeHandle.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          nbResizeHandle.classList.add('dragging');
+          const startX = e.clientX;
+          const startW = notebookDrawer.getBoundingClientRect().width || 460;
+          const onMove = (ev) => {
+            const delta = ev.clientX - startX;
+            const nextW = Math.max(340, Math.min(880, Math.round(startW + delta)));
+            nbWideMode = false;
+            notebookDrawer.classList.remove('is-wide');
+            notebookDrawer.style.width = `${nextW}px`;
+            if (btnNbWideToggle) {
+              btnNbWideToggle.textContent = '⤢ توسيع';
+              btnNbWideToggle.classList.remove('active');
+            }
+          };
+          const onUp = () => {
+            nbResizeHandle.classList.remove('dragging');
+            const finalW = Math.round(notebookDrawer.getBoundingClientRect().width || 460);
+            try {
+              localStorage.setItem(NB_WIDE_STORAGE_KEY, '0');
+              localStorage.setItem(NB_WIDTH_STORAGE_KEY, String(finalW));
+            } catch (_) {}
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            requestAnimationFrame(() => renderNotebookCardDrawings());
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      }
+
+      if (btnNbTabRules) btnNbTabRules.addEventListener('click', () => switchNotebookTab('rules'));
+      if (btnNbTabNotes) btnNbTabNotes.addEventListener('click', () => switchNotebookTab('notes'));
+
+      if (nbIncludeEvidenceToggle) {
+        nbIncludeEvidenceToggle.addEventListener('change', () => {
+          nbIncludeEvidenceDefault = Boolean(nbIncludeEvidenceToggle.checked);
+          try { localStorage.setItem(NB_INCLUDE_EV_STORAGE_KEY, nbIncludeEvidenceDefault ? '1' : '0'); } catch (_) {}
+        });
+      }
+      if (nbRulesSearch) {
+        nbRulesSearch.addEventListener('input', () => {
+          nbRuleSearchQuery = nbRulesSearch.value || '';
+          renderNotebookRules();
+        });
+      }
+      if (nbRulesFilterRow) {
+        nbRulesFilterRow.addEventListener('click', (e) => {
+          const pill = e.target.closest('[data-nb-rule-filter]');
+          if (!pill) return;
+          nbRuleFilterTag = pill.getAttribute('data-nb-rule-filter') || 'الكل';
+          renderNotebookRules();
+        });
+      }
+      if (btnNbAddRule) {
+        btnNbAddRule.addEventListener('click', async () => {
+          const defaultTag = nbRuleFilterTag !== 'الكل' ? nbRuleFilterTag : 'عام';
+          btnNbAddRule.disabled = true;
+          try {
+            const created = await createNotebookRuleRequest({
+              teil_tag: defaultTag,
+              meta_label: 'قاعدة يدوية',
+              rule_html: '<strong>🟣 القاعدة:</strong> <span>اكتب القاعدة هنا...</span>',
+              evidence_html: '',
+              include_evidence: false,
+            });
+            nbEditingRuleIds.add(Number(created.id));
+            renderNotebookRules();
+            const cardEl = nbRulesListEl && nbRulesListEl.querySelector(`.nb-card[data-nb-target-id="${created.id}"]`);
+            if (cardEl) {
+              cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              const ed = cardEl.querySelector('[data-nb-field="rule_html"]');
+              if (ed) ed.focus();
+            }
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 3500);
+          } finally {
+            btnNbAddRule.disabled = false;
+          }
+        });
+      }
+
+      if (nbNotesSearch) {
+        nbNotesSearch.addEventListener('input', () => {
+          nbNoteSearchQuery = nbNotesSearch.value || '';
+          renderNotebookNotes();
+        });
+      }
+      if (nbNotesFilterRow) {
+        nbNotesFilterRow.addEventListener('click', (e) => {
+          const pill = e.target.closest('[data-nb-note-filter]');
+          if (!pill) return;
+          nbNoteFilterCat = pill.getAttribute('data-nb-note-filter') || 'الكل';
+          renderNotebookNotes();
+        });
+      }
+      if (btnNbAddNote) {
+        btnNbAddNote.addEventListener('click', async () => {
+          const defaultCat = nbNoteFilterCat !== 'الكل' ? nbNoteFilterCat : 'عام';
+          btnNbAddNote.disabled = true;
+          setNbSaveIndicator(true);
+          try {
+            const res = await fetch('/api/reader/notebook/notes', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                title: 'ملاحظة جديدة',
+                category_tag: defaultCat,
+                body_html: '',
+              }),
+            });
+            const created = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(created.detail || `HTTP ${res.status}`);
+            nbNotesList.push(created);
+            updateNotebookCountsUI();
+            renderNotebookNotes();
+            const cardEl = nbNotesListEl && nbNotesListEl.querySelector(`.nb-card[data-nb-target-id="${created.id}"]`);
+            if (cardEl) {
+              cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              const ed = cardEl.querySelector('[data-nb-field="body_html"]');
+              if (ed) ed.focus();
+            }
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 3500);
+          } finally {
+            setNbSaveIndicator(false);
+            btnNbAddNote.disabled = false;
+          }
+        });
+      }
+
+      // Wire Shared Optional Formatting Toolbar
+      if (nbFormatToolbar) {
+        nbFormatToolbar.addEventListener('mousedown', (e) => {
+          if (e.target.closest('button')) e.preventDefault();
+        });
+        nbFormatToolbar.addEventListener('click', (e) => {
+          const cmdBtn = e.target.closest('[data-nb-cmd]');
+          if (cmdBtn) {
+            applyNotebookExecCommand(cmdBtn.getAttribute('data-nb-cmd'));
+            return;
+          }
+          if (e.target.closest('#btn-nb-fmt-color')) {
+            e.stopPropagation();
+            saveActiveNotebookSelection();
+            openColorPickerPopover(btnNbFmtColor, 'nb_fmt_text');
+            return;
+          }
+          if (e.target.closest('#btn-nb-fmt-hilite')) {
+            e.stopPropagation();
+            saveActiveNotebookSelection();
+            openColorPickerPopover(btnNbFmtHilite, 'nb_fmt_hl');
+            return;
+          }
+          if (e.target.closest('#btn-nb-fmt-dir')) {
+            if (!restoreActiveNotebookSelection()) {
+              showToast('✍️ ضع المؤشر داخل الملاحظة أولاً');
+              return;
+            }
+            const sel = window.getSelection();
+            const anchorEl = sel && sel.anchorNode
+              ? (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode)
+              : nbActiveEditorCtx.editorEl;
+            const blk = (anchorEl && anchorEl.closest && anchorEl.closest('p, div, li, blockquote, h1, h2, h3, h4, td, th')) || nbActiveEditorCtx.editorEl;
+            const curDir = (blk.getAttribute('dir') || getComputedStyle(blk).direction || 'rtl').toLowerCase();
+            const nextDir = curDir === 'ltr' ? 'rtl' : 'ltr';
+            blk.setAttribute('dir', nextDir);
+            blk.style.textAlign = nextDir === 'ltr' ? 'left' : 'right';
+            scheduleNotebookFieldSave(nbActiveEditorCtx.targetType, nbActiveEditorCtx.targetId, nbActiveEditorCtx.fieldName, nbActiveEditorCtx.editorEl.innerHTML, true);
+            return;
+          }
+          if (e.target.closest('#btn-nb-fmt-adapt')) {
+            adaptNotebookSelectionToTheme();
+          }
+        });
+      }
+      if (nbFmtBlockSelect) {
+        nbFmtBlockSelect.addEventListener('change', () => {
+          const val = nbFmtBlockSelect.value;
+          nbFmtBlockSelect.value = '';
+          if (val) applyNotebookExecCommand('formatBlock', val);
+        });
+      }
+
+      // Wire Per-Card Notebook Draw Bar
+      if (btnNbDrawDone) btnNbDrawDone.addEventListener('click', () => setNotebookCardDrawTarget(null));
+      document.querySelectorAll('[data-nb-draw-tool]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tool = btn.getAttribute('data-nb-draw-tool') || 'pen';
+          nbActiveDrawTool = tool;
+          if (tool !== 'eraser') nbLastNonEraserDrawTool = tool;
+          if (nbDrawClearConfirmBox) nbDrawClearConfirmBox.classList.add('hidden');
+          syncNotebookDrawUI();
+        });
+      });
+      document.querySelectorAll('[data-nb-draw-width]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          nbActiveDrawWidthKey = btn.getAttribute('data-nb-draw-width') || 'medium';
+          syncNotebookDrawUI();
+        });
+      });
+      if (btnNbDrawColor) {
+        btnNbDrawColor.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openColorPickerPopover(btnNbDrawColor, 'nb_draw');
+        });
+      }
+      if (btnNbDrawUndo) btnNbDrawUndo.addEventListener('click', undoLastNotebookDrawing);
+      if (btnNbDrawClear) {
+        btnNbDrawClear.addEventListener('click', () => {
+          if (!nbActiveDrawTarget || !nbDrawClearConfirmBox) return;
+          nbDrawClearConfirmBox.classList.toggle('hidden');
+        });
+      }
+      if (btnNbDrawClearCancel && nbDrawClearConfirmBox) {
+        btnNbDrawClearCancel.addEventListener('click', () => nbDrawClearConfirmBox.classList.add('hidden'));
+      }
+      if (btnNbDrawClearConfirm) {
+        btnNbDrawClearConfirm.addEventListener('click', () => {
+          if (nbActiveDrawTarget) {
+            clearCardNotebookDrawings(nbActiveDrawTarget.targetType, nbActiveDrawTarget.targetId);
+          }
+        });
+      }
+
+      // Wire Floating Highlighter Palette & Selection Popover (#nb-hl-popover)
+      if (nbHlPopover) {
+        for (const evtName of ['pointerdown', 'mousedown']) {
+          nbHlPopover.addEventListener(evtName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          });
+        }
+        nbHlPopover.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (!nbHlPopoverState) return;
+          const st = nbHlPopoverState;
+          if (e.target.closest('[data-nb-pop-close]')) {
+            closeNotebookHlPopover();
+            return;
+          }
+          if (e.target.closest('[data-nb-pop-capture-rule]')) {
+            await saveSelectedRuleToNotebook({
+              sourceType: st.lesenSectionKey ? 'lesen_drawer' : 'notebook',
+              lesenAnalysisId: st.lesenAnalysisId,
+              lesenSectionKey: st.lesenSectionKey,
+              selectedText: st.selectedText,
+              selectedHtml: st.selectedHtml,
+            });
+            return;
+          }
+          if (e.target.closest('[data-nb-pop-copy]')) {
+            await copyTextToClipboardSafe(st.selectedText || '');
+            showToast('📋 تم نسخ النص');
+            closeNotebookHlPopover();
+            return;
+          }
+          if (e.target.closest('[data-nb-pop-tts]')) {
+            if (st.selectedText) speakGermanText(st.selectedText);
+            return;
+          }
+          if (e.target.closest('[data-nb-hl-toggle-all]')) {
+            st.colorsExpanded = !st.colorsExpanded;
+            const rect = st.range ? st.range.getBoundingClientRect() : (st.clickedMarkEl ? st.clickedMarkEl.getBoundingClientRect() : null);
+            renderNotebookHlPopover(rect);
+            return;
+          }
+          const pickBtn = e.target.closest('[data-nb-hl-pick]');
+          if (pickBtn) {
+            const col = pickBtn.getAttribute('data-nb-hl-pick') || 'yellow';
+            applyNotebookWordHighlight(st, col);
+            return;
+          }
+          if (e.target.closest('[data-nb-hl-remove]')) {
+            removeNotebookWordHighlight(st);
+          }
+        });
+      }
+
+      function attachNotebookListEvents(listEl, listType) {
+        if (!listEl) return;
+
+        // 1. Exact-format paste handler (security-only sanitization)
+        listEl.addEventListener('paste', (e) => {
+          const editor = e.target && e.target.closest ? e.target.closest('.nb-rich-editor[contenteditable="true"]') : null;
+          if (!editor) return;
+          const cd = e.clipboardData;
+          if (!cd) return;
+          const htmlStr = cd.getData('text/html');
+          if (htmlStr && htmlStr.trim()) {
+            e.preventDefault();
+            const safeHtml = sanitizePastedRichHtmlClient(htmlStr);
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount > 0) {
+              const range = sel.getRangeAt(0);
+              range.deleteContents();
+              const tpl = document.createElement('template');
+              tpl.innerHTML = safeHtml;
+              const frag = tpl.content;
+              const lastNode = frag.lastChild;
+              range.insertNode(frag);
+              if (lastNode) {
+                const afterRange = document.createRange();
+                afterRange.setStartAfter(lastNode);
+                afterRange.collapse(true);
+                sel.removeAllRanges();
+                sel.addRange(afterRange);
+              }
+            } else {
+              editor.innerHTML += safeHtml;
+            }
+            const tType = editor.getAttribute('data-nb-target-type') || 'note';
+            const tId = parseInt(editor.getAttribute('data-nb-target-id') || '0', 10);
+            const fName = editor.getAttribute('data-nb-field') || 'body_html';
+            scheduleNotebookFieldSave(tType, tId, fName, editor.innerHTML, false);
+          }
+        });
+
+        // 2. Auto-save on rich editor input, title input, or select change
+        listEl.addEventListener('input', (e) => {
+          const editor = e.target && e.target.closest ? e.target.closest('.nb-rich-editor[contenteditable="true"]') : null;
+          if (editor) {
+            saveActiveNotebookSelection();
+            const tType = editor.getAttribute('data-nb-target-type') || 'note';
+            const tId = parseInt(editor.getAttribute('data-nb-target-id') || '0', 10);
+            const fName = editor.getAttribute('data-nb-field') || 'body_html';
+            scheduleNotebookFieldSave(tType, tId, fName, editor.innerHTML, false);
+            return;
+          }
+          const titleInp = e.target && e.target.closest ? e.target.closest('[data-nb-note-title]') : null;
+          if (titleInp) {
+            const nid = parseInt(titleInp.getAttribute('data-nb-note-title') || '0', 10);
+            const key = `note:${nid}:title`;
+            if (nbDebounceTimers.has(key)) clearTimeout(nbDebounceTimers.get(key));
+            nbDebounceTimers.set(key, setTimeout(async () => {
+              nbDebounceTimers.delete(key);
+              setNbSaveIndicator(true);
+              try {
+                const res = await fetch(`/api/reader/notebook/notes/${nid}`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ title: titleInp.value }),
+                });
+                if (res.ok) {
+                  const data = await res.json();
+                  const idx = nbNotesList.findIndex((n) => Number(n.id) === nid);
+                  if (idx >= 0) nbNotesList[idx] = data;
+                }
+              } finally {
+                setNbSaveIndicator(false);
+              }
+            }, 350));
+          }
+        });
+
+        listEl.addEventListener('focusout', (e) => {
+          const editor = e.target && e.target.closest ? e.target.closest('.nb-rich-editor[contenteditable="true"]') : null;
+          if (editor) {
+            const tType = editor.getAttribute('data-nb-target-type') || 'note';
+            const tId = parseInt(editor.getAttribute('data-nb-target-id') || '0', 10);
+            const fName = editor.getAttribute('data-nb-field') || 'body_html';
+            const key = `${tType}:${tId}:${fName}`;
+            if (nbDebounceTimers.has(key)) {
+              scheduleNotebookFieldSave(tType, tId, fName, editor.innerHTML, true);
+            }
+          }
+        });
+
+        listEl.addEventListener('change', async (e) => {
+          const ruleTagSel = e.target.closest('[data-nb-rule-tag]');
+          if (ruleTagSel) {
+            const rid = parseInt(ruleTagSel.getAttribute('data-nb-rule-tag') || '0', 10);
+            setNbSaveIndicator(true);
+            try {
+              const res = await fetch(`/api/reader/notebook/rules/${rid}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ teil_tag: ruleTagSel.value }),
+              });
+              if (res.ok) {
+                const data = await res.json();
+                const idx = nbRulesList.findIndex((r) => Number(r.id) === rid);
+                if (idx >= 0) nbRulesList[idx] = data;
+                renderNotebookRules();
+              }
+            } finally {
+              setNbSaveIndicator(false);
+            }
+            return;
+          }
+          const noteCatSel = e.target.closest('[data-nb-note-cat]');
+          if (noteCatSel) {
+            const nid = parseInt(noteCatSel.getAttribute('data-nb-note-cat') || '0', 10);
+            setNbSaveIndicator(true);
+            try {
+              const res = await fetch(`/api/reader/notebook/notes/${nid}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ category_tag: noteCatSel.value }),
+              });
+              if (res.ok) {
+                const data = await res.json();
+                const idx = nbNotesList.findIndex((n) => Number(n.id) === nid);
+                if (idx >= 0) nbNotesList[idx] = data;
+                renderNotebookNotes();
+              }
+            } finally {
+              setNbSaveIndicator(false);
+            }
+          }
+        });
+
+        // 3. Card Header Actions, Delete Confirm, Per-Card Drawing Toggle & Text Highlighter Palette
+        listEl.addEventListener('click', async (e) => {
+          const drawToggleBtn = e.target.closest('[data-nb-draw-toggle]');
+          if (drawToggleBtn) {
+            e.stopPropagation();
+            const tType = drawToggleBtn.getAttribute('data-nb-target-type');
+            const tId = parseInt(drawToggleBtn.getAttribute('data-nb-target-id') || '0', 10);
+            const isSame = Boolean(nbActiveDrawTarget && nbActiveDrawTarget.targetType === tType && Number(nbActiveDrawTarget.targetId) === tId);
+            setNotebookCardDrawTarget(isSame ? null : { targetType: tType, targetId: tId });
+            if (!isSame) showToast('✏️ وضع الرسم مفعّل على هذه البطاقة فقط — اضغط إنهاء عند الانتهاء');
+            return;
+          }
+
+          const moveBtn = e.target.closest('[data-nb-move]');
+          if (moveBtn) {
+            e.stopPropagation();
+            const dir = moveBtn.getAttribute('data-nb-move');
+            const mType = moveBtn.getAttribute('data-nb-list');
+            const id = parseInt(moveBtn.getAttribute('data-nb-id') || '0', 10);
+            moveNotebookCardStep(mType, id, dir);
+            return;
+          }
+
+          const togEvBtn = e.target.closest('[data-nb-rule-toggle-ev]');
+          if (togEvBtn) {
+            const rid = parseInt(togEvBtn.getAttribute('data-nb-rule-toggle-ev') || '0', 10);
+            const rObj = nbRulesList.find((r) => Number(r.id) === rid);
+            if (!rObj) return;
+            setNbSaveIndicator(true);
+            try {
+              const res = await fetch(`/api/reader/notebook/rules/${rid}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ include_evidence: !rObj.include_evidence }),
+              });
+              if (res.ok) {
+                const data = await res.json();
+                const idx = nbRulesList.findIndex((r) => Number(r.id) === rid);
+                if (idx >= 0) nbRulesList[idx] = data;
+                renderNotebookRules();
+              }
+            } finally {
+              setNbSaveIndicator(false);
+            }
+            return;
+          }
+
+          const editRuleBtn = e.target.closest('[data-nb-rule-edit-toggle]');
+          if (editRuleBtn) {
+            const rid = parseInt(editRuleBtn.getAttribute('data-nb-rule-edit-toggle') || '0', 10);
+            if (nbEditingRuleIds.has(rid)) {
+              const ed = listEl.querySelector(`.nb-card[data-nb-target-id="${rid}"] [data-nb-field="rule_html"]`);
+              if (ed) await persistNotebookFieldHtml('rule', rid, 'rule_html', ed.innerHTML);
+              nbEditingRuleIds.delete(rid);
+            } else {
+              nbEditingRuleIds.add(rid);
+            }
+            renderNotebookRules();
+            return;
+          }
+
+          const rDelAsk = e.target.closest('[data-nb-rule-del-ask]');
+          if (rDelAsk) {
+            nbConfirmDeleteRuleId = parseInt(rDelAsk.getAttribute('data-nb-rule-del-ask') || '0', 10);
+            renderNotebookRules();
+            return;
+          }
+          if (e.target.closest('[data-nb-rule-del-cancel]')) {
+            nbConfirmDeleteRuleId = null;
+            renderNotebookRules();
+            return;
+          }
+          const rDelConf = e.target.closest('[data-nb-rule-del-confirm]');
+          if (rDelConf) {
+            const rid = parseInt(rDelConf.getAttribute('data-nb-rule-del-confirm') || '0', 10);
+            for (const k of Array.from(nbDebounceTimers.keys())) {
+              if (k.startsWith(`rule:${rid}:`)) {
+                clearTimeout(nbDebounceTimers.get(k));
+                nbDebounceTimers.delete(k);
+              }
+            }
+            setNbSaveIndicator(true);
+            try {
+              const res = await fetch(`/api/reader/notebook/rules/${rid}`, { method: 'DELETE' });
+              if (res.ok || res.status === 404) {
+                nbRulesList = nbRulesList.filter((r) => Number(r.id) !== rid);
+                nbDrawingsMap.delete(`rule:${rid}`);
+                if (nbActiveDrawTarget && nbActiveDrawTarget.targetType === 'rule' && Number(nbActiveDrawTarget.targetId) === rid) {
+                  setNotebookCardDrawTarget(null);
+                }
+                nbConfirmDeleteRuleId = null;
+                updateNotebookCountsUI();
+                renderNotebookRules();
+                renderLesenCards();
+                showToast('🗑 تم حذف القاعدة');
+              }
+            } finally {
+              setNbSaveIndicator(false);
+            }
+            return;
+          }
+
+          const nColBtn = e.target.closest('[data-nb-note-collapse]');
+          if (nColBtn) {
+            const nid = parseInt(nColBtn.getAttribute('data-nb-note-collapse') || '0', 10);
+            const nObj = nbNotesList.find((n) => Number(n.id) === nid);
+            if (!nObj) return;
+            setNbSaveIndicator(true);
+            try {
+              const res = await fetch(`/api/reader/notebook/notes/${nid}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ is_collapsed: !nObj.is_collapsed }),
+              });
+              if (res.ok) {
+                const data = await res.json();
+                const idx = nbNotesList.findIndex((n) => Number(n.id) === nid);
+                if (idx >= 0) nbNotesList[idx] = data;
+                if (data.is_collapsed && nbActiveDrawTarget && nbActiveDrawTarget.targetType === 'note' && Number(nbActiveDrawTarget.targetId) === nid) {
+                  setNotebookCardDrawTarget(null);
+                }
+                renderNotebookNotes();
+              }
+            } finally {
+              setNbSaveIndicator(false);
+            }
+            return;
+          }
+
+          const nDelAsk = e.target.closest('[data-nb-note-del-ask]');
+          if (nDelAsk) {
+            nbConfirmDeleteNoteId = parseInt(nDelAsk.getAttribute('data-nb-note-del-ask') || '0', 10);
+            renderNotebookNotes();
+            return;
+          }
+          if (e.target.closest('[data-nb-note-del-cancel]')) {
+            nbConfirmDeleteNoteId = null;
+            renderNotebookNotes();
+            return;
+          }
+          const nDelConf = e.target.closest('[data-nb-note-del-confirm]');
+          if (nDelConf) {
+            const nid = parseInt(nDelConf.getAttribute('data-nb-note-del-confirm') || '0', 10);
+            for (const k of Array.from(nbDebounceTimers.keys())) {
+              if (k.startsWith(`note:${nid}:`)) {
+                clearTimeout(nbDebounceTimers.get(k));
+                nbDebounceTimers.delete(k);
+              }
+            }
+            setNbSaveIndicator(true);
+            try {
+              const res = await fetch(`/api/reader/notebook/notes/${nid}`, { method: 'DELETE' });
+              if (res.ok || res.status === 404) {
+                nbNotesList = nbNotesList.filter((n) => Number(n.id) !== nid);
+                nbDrawingsMap.delete(`note:${nid}`);
+                if (nbActiveDrawTarget && nbActiveDrawTarget.targetType === 'note' && Number(nbActiveDrawTarget.targetId) === nid) {
+                  setNotebookCardDrawTarget(null);
+                }
+                nbConfirmDeleteNoteId = null;
+                updateNotebookCountsUI();
+                renderNotebookNotes();
+                showToast('🗑 تم حذف الملاحظة');
+              }
+            } finally {
+              setNbSaveIndicator(false);
+            }
+            return;
+          }
+
+          // Clicking directly on an existing highlight mark allows recoloring or removing in 1 click
+          const markEl = e.target.closest ? e.target.closest('mark.nb-word-hl') : null;
+          if (markEl) {
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed) {
+              const fieldEl = markEl.closest('[data-nb-field]');
+              if (fieldEl) {
+                const tType = fieldEl.getAttribute('data-nb-target-type');
+                const tId = parseInt(fieldEl.getAttribute('data-nb-target-id') || '0', 10);
+                const fName = fieldEl.getAttribute('data-nb-field');
+                if (!(nbActiveDrawTarget && nbActiveDrawTarget.targetType === tType && Number(nbActiveDrawTarget.targetId) === tId)) {
+                  nbHlPopoverState = {
+                    mode: 'highlight',
+                    targetType: tType,
+                    targetId: tId,
+                    fieldName: fName,
+                    fieldEl,
+                    clickedMarkEl: markEl,
+                    marksInRange: [markEl],
+                    range: null,
+                    selectedText: (markEl.textContent || '').trim(),
+                    colorsExpanded: false,
+                  };
+                  renderNotebookHlPopover(markEl.getBoundingClientRect());
+                }
+              }
+            }
+          }
+        });
+
+        // 4. Reader Highlighter Palette on text selection inside any Rule or Note card (when pen mode is OFF)
+        listEl.addEventListener('mouseup', () => {
+          saveActiveNotebookSelection();
+          const sel = window.getSelection();
+          if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+          const range = sel.getRangeAt(0);
+          const selectedText = sel.toString().replace(/\s+/g, ' ').trim();
+          if (!selectedText) return;
+          const anchorNode = range.commonAncestorContainer;
+          const anchorEl = anchorNode.nodeType === 3 ? anchorNode.parentElement : anchorNode;
+          const fieldEl = anchorEl && anchorEl.closest ? anchorEl.closest('[data-nb-field]') : null;
+          if (!fieldEl || !listEl.contains(fieldEl)) return;
+          const tType = fieldEl.getAttribute('data-nb-target-type');
+          const tId = parseInt(fieldEl.getAttribute('data-nb-target-id') || '0', 10);
+          const fName = fieldEl.getAttribute('data-nb-field');
+          if (nbActiveDrawTarget && nbActiveDrawTarget.targetType === tType && Number(nbActiveDrawTarget.targetId) === tId) {
+            return;
+          }
+          const marksInRange = getMarksOverlappingRange(fieldEl, range);
+          nbHlPopoverState = {
+            mode: 'highlight',
+            targetType: tType,
+            targetId: tId,
+            fieldName: fName,
+            fieldEl,
+            clickedMarkEl: marksInRange[0] || null,
+            marksInRange,
+            range: range.cloneRange(),
+            selectedText,
+            colorsExpanded: false,
+          };
+          renderNotebookHlPopover(range.getBoundingClientRect());
+        });
+
+        // 5. Drag & Drop Reordering (strictly triggered from .nb-drag-handle so text selection never breaks!)
+        listEl.addEventListener('mousedown', (e) => {
+          const handle = e.target && e.target.closest ? e.target.closest('.nb-drag-handle') : null;
+          if (!handle) return;
+          const card = handle.closest('.nb-card');
+          if (card) card.setAttribute('draggable', 'true');
+        });
+        listEl.addEventListener('dragstart', (e) => {
+          const card = e.target && e.target.closest ? e.target.closest('.nb-card[data-nb-target-id]') : null;
+          if (!card || card.getAttribute('draggable') !== 'true') {
+            e.preventDefault();
+            return;
+          }
+          const cardId = parseInt(card.getAttribute('data-nb-target-id') || '0', 10);
+          nbDragState = { listType, cardId };
+          card.classList.add('nb-dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(cardId));
+          }
+        });
+        listEl.addEventListener('dragover', (e) => {
+          if (!nbDragState || nbDragState.listType !== listType) return;
+          const overCard = e.target && e.target.closest ? e.target.closest('.nb-card[data-nb-target-id]') : null;
+          if (!overCard) return;
+          const overId = parseInt(overCard.getAttribute('data-nb-target-id') || '0', 10);
+          if (overId === nbDragState.cardId) return;
+          e.preventDefault();
+          listEl.querySelectorAll('.nb-drop-before, .nb-drop-after').forEach((el) => {
+            el.classList.remove('nb-drop-before', 'nb-drop-after');
+          });
+          const rect = overCard.getBoundingClientRect();
+          const placeAfter = e.clientY > (rect.top + rect.height / 2);
+          overCard.classList.add(placeAfter ? 'nb-drop-after' : 'nb-drop-before');
+        });
+        listEl.addEventListener('dragleave', (e) => {
+          const card = e.target && e.target.closest ? e.target.closest('.nb-card') : null;
+          if (card && !card.contains(e.relatedTarget)) {
+            card.classList.remove('nb-drop-before', 'nb-drop-after');
+          }
+        });
+        listEl.addEventListener('drop', (e) => {
+          if (!nbDragState || nbDragState.listType !== listType) return;
+          const overCard = e.target && e.target.closest ? e.target.closest('.nb-card[data-nb-target-id]') : null;
+          listEl.querySelectorAll('.nb-drop-before, .nb-drop-after, .nb-dragging').forEach((el) => {
+            el.classList.remove('nb-drop-before', 'nb-drop-after', 'nb-dragging');
+            el.removeAttribute('draggable');
+          });
+          if (!overCard) return;
+          e.preventDefault();
+          const targetId = parseInt(overCard.getAttribute('data-nb-target-id') || '0', 10);
+          if (!targetId || targetId === nbDragState.cardId) return;
+          const rect = overCard.getBoundingClientRect();
+          const placeAfter = e.clientY > (rect.top + rect.height / 2);
+          const draggedId = nbDragState.cardId;
+          nbDragState = null;
+          reorderNotebookListIds(listType, draggedId, targetId, placeAfter);
+        });
+        listEl.addEventListener('dragend', () => {
+          nbDragState = null;
+          listEl.querySelectorAll('.nb-drop-before, .nb-drop-after, .nb-dragging').forEach((el) => {
+            el.classList.remove('nb-drop-before', 'nb-drop-after', 'nb-dragging');
+            el.removeAttribute('draggable');
+          });
+        });
+
+        // 6. Per-Card Freehand Drawing Events (strictly anchored to active card's .nb-card-drawable)
+        listEl.addEventListener('pointerdown', (e) => {
+          if (!nbActiveDrawTarget) return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          const svgEl = e.target && e.target.closest ? e.target.closest('.nb-card-draw-svg') : null;
+          if (!svgEl) return;
+          const cardEl = svgEl.closest('.nb-card[data-nb-target-type][data-nb-target-id]');
+          const drawableEl = svgEl.closest('.nb-card-drawable');
+          if (!cardEl || !drawableEl) return;
+          const tType = cardEl.getAttribute('data-nb-target-type');
+          const tId = parseInt(cardEl.getAttribute('data-nb-target-id') || '0', 10);
+          if (tType !== nbActiveDrawTarget.targetType || tId !== Number(nbActiveDrawTarget.targetId)) return;
+
+          e.preventDefault();
+          e.stopPropagation();
+
+          if (nbActiveDrawTool === 'eraser') {
+            nbActiveDrawStrokeState = {
+              mode: 'eraser',
+              targetType: tType,
+              targetId: tId,
+              drawableEl,
+              svgEl,
+              pointerId: e.pointerId,
+            };
+            const hitItem = e.target && e.target.closest ? e.target.closest('.draw-item[data-draw-id]') : null;
+            if (hitItem) {
+              const id = parseInt(hitItem.getAttribute('data-draw-id') || '0', 10);
+              if (id > 0) {
+                eraseNotebookDrawingById(id, true);
+                return;
+              }
+            }
+            const pt = getLesenNormalizedPointFromEvent(drawableEl, e.clientX, e.clientY);
+            if (pt) {
+              const matched = hitTestNotebookDrawing(tType, tId, pt[0], pt[1]);
+              if (matched) eraseNotebookDrawingById(matched.id, true);
+            }
+            return;
+          }
+
+          const pt = getLesenNormalizedPointFromEvent(drawableEl, e.clientX, e.clientY);
+          if (!pt) return;
+          const { vbW, vbH } = getLesenDrawableViewBoxSize(drawableEl);
+          svgEl.setAttribute('viewBox', `0 0 ${vbW} ${vbH}`);
+
+          const preset = LESEN_DRAW_WIDTH_PRESETS[nbActiveDrawWidthKey] || LESEN_DRAW_WIDTH_PRESETS.medium;
+          const sw = nbActiveDrawTool === 'highlighter' ? preset.highlighter : preset.pen;
+          const op = nbActiveDrawTool === 'highlighter' ? 0.38 : 1.0;
+          const initPts = (nbActiveDrawTool === 'pen' || nbActiveDrawTool === 'highlighter') ? [pt] : [pt, pt];
+          const previewEl = buildSvgElementForDrawing({
+            tool: nbActiveDrawTool,
+            color: nbActiveDrawColor,
+            stroke_width: sw,
+            opacity: op,
+            points: initPts,
+          }, vbW, vbH, true);
+          if (!previewEl) return;
+          svgEl.appendChild(previewEl);
+          try { svgEl.setPointerCapture(e.pointerId); } catch (_) {}
+
+          nbActiveDrawStrokeState = {
+            mode: 'draw',
+            targetType: tType,
+            targetId: tId,
+            drawableEl,
+            svgEl,
+            pointerId: e.pointerId,
+            tool: nbActiveDrawTool,
+            color: nbActiveDrawColor,
+            strokeWidth: sw,
+            opacity: op,
+            points: initPts,
+            previewEl,
+          };
+        });
+
+        listEl.addEventListener('pointermove', (e) => {
+          const st = nbActiveDrawStrokeState;
+          if (!st || st.pointerId !== e.pointerId) return;
+          e.preventDefault();
+          if (st.mode === 'eraser') {
+            const pt = getLesenNormalizedPointFromEvent(st.drawableEl, e.clientX, e.clientY);
+            if (!pt) return;
+            const matched = hitTestNotebookDrawing(st.targetType, st.targetId, pt[0], pt[1]);
+            if (matched) eraseNotebookDrawingById(matched.id, true);
+            return;
+          }
+          const pt = getLesenNormalizedPointFromEvent(st.drawableEl, e.clientX, e.clientY);
+          if (!pt) return;
+          if (st.tool === 'pen' || st.tool === 'highlighter') {
+            const last = st.points[st.points.length - 1];
+            if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 0.003) return;
+            st.points.push(pt);
+          } else {
+            st.points[1] = pt;
+          }
+          const { vbW, vbH } = getLesenDrawableViewBoxSize(st.drawableEl);
+          if (st.tool === 'pen' || st.tool === 'highlighter') {
+            st.previewEl.setAttribute('d', buildSmoothSvgPathD(st.points, vbW, vbH));
+          } else if (st.tool === 'line' && st.points.length >= 2) {
+            st.previewEl.setAttribute('x1', (st.points[0][0] * vbW).toFixed(2));
+            st.previewEl.setAttribute('y1', (st.points[0][1] * vbH).toFixed(2));
+            st.previewEl.setAttribute('x2', (st.points[1][0] * vbW).toFixed(2));
+            st.previewEl.setAttribute('y2', (st.points[1][1] * vbH).toFixed(2));
+          } else if (st.tool === 'rect' && st.points.length >= 2) {
+            const x1 = st.points[0][0] * vbW;
+            const y1 = st.points[0][1] * vbH;
+            const x2 = st.points[1][0] * vbW;
+            const y2 = st.points[1][1] * vbH;
+            st.previewEl.setAttribute('x', Math.min(x1, x2).toFixed(2));
+            st.previewEl.setAttribute('y', Math.min(y1, y2).toFixed(2));
+            st.previewEl.setAttribute('width', Math.max(0.5, Math.abs(x2 - x1)).toFixed(2));
+            st.previewEl.setAttribute('height', Math.max(0.5, Math.abs(y2 - y1)).toFixed(2));
+          } else if (st.tool === 'ellipse' && st.points.length >= 2) {
+            const x1 = st.points[0][0] * vbW;
+            const y1 = st.points[0][1] * vbH;
+            const x2 = st.points[1][0] * vbW;
+            const y2 = st.points[1][1] * vbH;
+            st.previewEl.setAttribute('cx', ((x1 + x2) / 2).toFixed(2));
+            st.previewEl.setAttribute('cy', ((y1 + y2) / 2).toFixed(2));
+            st.previewEl.setAttribute('rx', Math.max(0.5, Math.abs(x2 - x1) / 2).toFixed(2));
+            st.previewEl.setAttribute('ry', Math.max(0.5, Math.abs(y2 - y1) / 2).toFixed(2));
+          }
+        });
+
+        const finishNbDrawPointer = (e, cancelled = false) => {
+          const st = nbActiveDrawStrokeState;
+          if (!st || st.pointerId !== e.pointerId) return;
+          nbActiveDrawStrokeState = null;
+          try {
+            if (st.svgEl && st.svgEl.hasPointerCapture(e.pointerId)) {
+              st.svgEl.releasePointerCapture(e.pointerId);
+            }
+          } catch (_) {}
+          if (st.mode === 'eraser') return;
+          if (cancelled) {
+            if (st.previewEl && st.previewEl.parentNode) st.previewEl.parentNode.removeChild(st.previewEl);
+            return;
+          }
+          const endPt = getLesenNormalizedPointFromEvent(st.drawableEl, e.clientX, e.clientY);
+          if (endPt) {
+            if (st.tool === 'pen' || st.tool === 'highlighter') {
+              const last = st.points[st.points.length - 1];
+              if (Math.hypot(endPt[0] - last[0], endPt[1] - last[1]) >= 0.001) st.points.push(endPt);
+            } else {
+              st.points[1] = endPt;
+            }
+          }
+          if (st.tool === 'line' || st.tool === 'rect' || st.tool === 'ellipse') {
+            const span = Math.hypot(st.points[1][0] - st.points[0][0], st.points[1][1] - st.points[0][1]);
+            if (span < 0.006) {
+              if (st.previewEl && st.previewEl.parentNode) st.previewEl.parentNode.removeChild(st.previewEl);
+              return;
+            }
+          }
+          if (st.previewEl) st.previewEl.setAttribute('data-pending-stroke', '1');
+          commitNotebookDrawingStroke(
+            st.targetType,
+            st.targetId,
+            {
+              tool: st.tool,
+              color: st.color,
+              stroke_width: st.strokeWidth,
+              opacity: st.opacity,
+              points: st.points,
+            },
+            st.previewEl,
+            true
+          );
+        };
+        listEl.addEventListener('pointerup', (e) => finishNbDrawPointer(e, false));
+        listEl.addEventListener('pointercancel', (e) => finishNbDrawPointer(e, true));
+
+        if (typeof ResizeObserver !== 'undefined') {
+          let nbResizeRaf = 0;
+          const nbRo = new ResizeObserver(() => {
+            if (nbResizeRaf) cancelAnimationFrame(nbResizeRaf);
+            nbResizeRaf = requestAnimationFrame(() => renderNotebookCardDrawings(listType === 'rules' ? 'rule' : 'note'));
+          });
+          nbRo.observe(listEl);
+        }
+
+        listEl.addEventListener('scroll', () => {
+          if (nbHlPopoverState) closeNotebookHlPopover();
+        }, { passive: true });
+      }
+
+      attachNotebookListEvents(nbRulesListEl, 'rules');
+      attachNotebookListEvents(nbNotesListEl, 'notes');
+
+      function handleNotebookGlobalPointerDown(e) {
+        if (nbHlPopover && !nbHlPopover.classList.contains('hidden')) {
+          if (!nbHlPopover.contains(e.target)) {
+            closeNotebookHlPopover();
+          }
+        }
+      }
+      document.addEventListener('pointerup', () => {
+        document.querySelectorAll('.nb-card[draggable="true"]').forEach((c) => {
+          if (!nbDragState) c.removeAttribute('draggable');
+        });
+      });
+
       // Startup
       (async function init() {
-        await Promise.all([loadDocumentsList(), preloadCoachClipsStatus()]);
+        await Promise.all([loadDocumentsList(), preloadCoachClipsStatus(), loadNotebookAll(true)]);
         let lastDocId = null;
         try {
           const raw = localStorage.getItem(LAST_DOC_STORAGE_KEY);
