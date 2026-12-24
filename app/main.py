@@ -468,6 +468,22 @@ if SPRECHEN_VENDOR_DIR.exists():
     app.mount("/static/vendor", StaticFiles(directory=str(SPRECHEN_VENDOR_DIR)), name="sprechen_vendor")
 
 if STATIC_DIR.exists():
+    @app.api_route("/portal-theme.css", methods=["GET", "HEAD"], include_in_schema=False)
+    def serve_portal_theme_css():
+        return _no_cache_file(
+            STATIC_DIR / "portal-theme.css",
+            media_type="text/css",
+            not_found_msg="portal-theme.css not found.",
+        )
+
+    @app.api_route("/portal-theme.js", methods=["GET", "HEAD"], include_in_schema=False)
+    def serve_portal_theme_js():
+        return _no_cache_file(
+            STATIC_DIR / "portal-theme.js",
+            media_type="application/javascript",
+            not_found_msg="portal-theme.js not found.",
+        )
+
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 

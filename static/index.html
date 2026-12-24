@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v99)</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v100)</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -536,6 +536,8 @@
       pointer-events: none !important;
     }
   </style>
+  <link rel="stylesheet" href="/portal-theme.css?v=v100">
+  <script src="/portal-theme.js?v=v100"></script>
 </head>
 <body>
 
@@ -545,7 +547,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v99</span>
+        <span class="tab-badge" id="portal-version-badge">v100</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -631,7 +633,17 @@
       <button id="mini-zoom-reset" type="button" class="mini-pill-btn mini-util" title="إعادة العرض للحجم الطبيعي 100%">100%</button>
       <button id="mini-zoom-in" type="button" class="mini-pill-btn mini-util" title="تكبير العرض">+</button>
       <button id="mini-fullscreen-btn" type="button" class="mini-pill-btn mini-util" title="ملء الشاشة / استعادة" aria-pressed="false">⛶</button>
+      <button id="mini-theme-btn" type="button" class="mini-pill-btn mini-util" title="مظهر الراحة البصرية (5 أوضاع)" aria-haspopup="true" aria-expanded="false" aria-controls="portal-theme-popover">🎨</button>
     </div>
+  </div>
+
+  <!-- Compact Eye-Comfort Theme Picker Popover (Outside 28px bar so it never clips or grows bar height) -->
+  <div id="portal-theme-popover" role="dialog" aria-label="اختر مظهر الراحة البصرية">
+    <div class="pt-popover-header">
+      <span>🎨 مظهر الراحة البصرية</span>
+      <span class="pt-popover-sub">يتزامن تلقائياً</span>
+    </div>
+    <div id="portal-theme-options" class="pt-theme-list"></div>
   </div>
 
   <!-- Insecure HTTP Warning Banner (Fallback) -->
@@ -646,7 +658,7 @@
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      data-src="/vocab/?v=v99"
+      data-src="/vocab/?v=v100"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Vocab Tutor Platform"
     ></iframe>
@@ -655,7 +667,7 @@
     <iframe
       id="frame-coach"
       class="app-frame"
-      data-src="/coach/?v=v99"
+      data-src="/coach/?v=v100"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Speaking Coach"
     ></iframe>
@@ -664,7 +676,7 @@
     <iframe
       id="frame-sentences"
       class="app-frame"
-      data-src="/sentences/?v=v99"
+      data-src="/sentences/?v=v100"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Sentence Memorizer"
     ></iframe>
@@ -673,7 +685,7 @@
     <iframe
       id="frame-audio-trimmer"
       class="app-frame"
-      data-src="/audio-trimmer/?v=v99"
+      data-src="/audio-trimmer/?v=v100"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="Goethe Audio Silence Trimmer"
     ></iframe>
@@ -682,7 +694,7 @@
     <iframe
       id="frame-reader"
       class="app-frame"
-      data-src="/reader/?v=v99"
+      data-src="/reader/?v=v100"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="Interactive PDF and Word Document Reader"
     ></iframe>
@@ -691,7 +703,7 @@
     <iframe
       id="frame-en-vocab"
       class="app-frame"
-      data-src="/en/vocab/?v=v99"
+      data-src="/en/vocab/?v=v100"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Vocab Tutor Platform"
     ></iframe>
@@ -700,7 +712,7 @@
     <iframe
       id="frame-en-coach"
       class="app-frame"
-      data-src="/en/coach/?v=v99"
+      data-src="/en/coach/?v=v100"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Speaking Coach"
     ></iframe>
@@ -758,7 +770,7 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v99',
+        current_tag: 'v100',
         vocab_tutor_version: 'v49',
         german_coach_version: 'v57',
         english_vocab_version: 'v51',
@@ -801,7 +813,7 @@
 
       function buildVersionedFrameUrl(baseUrl) {
         const clean = String(baseUrl || '').split('?')[0];
-        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v99');
+        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v100');
         return `${clean}?v=${tag}`;
       }
 
@@ -832,7 +844,7 @@
           badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v99';
+          portalVersionBadge.textContent = versionData.current_tag || 'v100';
         }
         const showDeExtras = currentLang === 'de';
         const clipsModeActive = showDeExtras && currentTab === 'vocab' && vocabInClipboardMode;
@@ -1261,6 +1273,16 @@
       const miniZoomReset = document.getElementById('mini-zoom-reset');
       const miniZoomIn = document.getElementById('mini-zoom-in');
       const miniFullscreenBtn = document.getElementById('mini-fullscreen-btn');
+      const miniThemeBtn = document.getElementById('mini-theme-btn');
+      const themePopover = document.getElementById('portal-theme-popover');
+      const themeOptionsList = document.getElementById('portal-theme-options');
+      const THEME_META_COLORS = {
+        'default': '#0f172a',
+        'warm-paper': '#3b2d20',
+        'soft-dark': '#111622',
+        'warm-night': '#17120d',
+        'eink': '#dad6cc'
+      };
 
       let currentZoomPct = (() => {
         try {
@@ -1278,6 +1300,93 @@
         } catch (_) {}
       }
 
+      function sendThemeToFrame(frame, themeId) {
+        if (!frame || !frame.contentWindow) return;
+        const activeTheme = themeId || (window.__videos1Theme ? window.__videos1Theme.getTheme() : 'default');
+        try {
+          frame.contentWindow.postMessage({ type: 'portal-theme', theme: activeTheme }, window.location.origin);
+        } catch (_) {}
+      }
+
+      function broadcastPortalTheme(themeId) {
+        const applied = window.__videos1Theme ? window.__videos1Theme.applyTheme(themeId, true) : (themeId || 'default');
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', THEME_META_COLORS[applied] || '#0f172a');
+        [frameDeVocab, frameDeCoach, frameDeSentences, frameDeAudioTrimmer, frameDeReader, frameEnVocab, frameEnCoach].forEach((f) => sendThemeToFrame(f, applied));
+        renderPortalThemeOptions(applied);
+      }
+
+      function renderPortalThemeOptions(activeTheme) {
+        if (!themeOptionsList || !window.__videos1Theme) return;
+        const themes = window.__videos1Theme.THEMES || [];
+        const current = activeTheme || window.__videos1Theme.getTheme();
+        themeOptionsList.innerHTML = '';
+        themes.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pt-theme-option' + (item.id === current ? ' active' : '');
+          btn.setAttribute('data-theme-id', item.id);
+          btn.setAttribute('aria-pressed', item.id === current ? 'true' : 'false');
+
+          const meta = document.createElement('span');
+          meta.className = 'pt-theme-meta';
+          const name = document.createElement('span');
+          name.className = 'pt-theme-name';
+          name.textContent = (item.id === current ? '✓ ' : '') + item.label;
+          const desc = document.createElement('span');
+          desc.className = 'pt-theme-desc';
+          desc.textContent = item.desc;
+          meta.appendChild(name);
+          meta.appendChild(desc);
+
+          const swatches = document.createElement('span');
+          swatches.className = 'pt-swatches';
+          (item.swatches || []).forEach((hex) => {
+            const dot = document.createElement('span');
+            dot.className = 'pt-swatch';
+            dot.style.backgroundColor = hex;
+            swatches.appendChild(dot);
+          });
+
+          btn.appendChild(meta);
+          btn.appendChild(swatches);
+          btn.addEventListener('click', () => {
+            broadcastPortalTheme(item.id);
+            closeThemePopover();
+          });
+          themeOptionsList.appendChild(btn);
+        });
+      }
+
+      function closeThemePopover() {
+        if (!themePopover) return;
+        themePopover.classList.remove('open');
+        if (miniThemeBtn) {
+          miniThemeBtn.classList.remove('active-theme-menu');
+          miniThemeBtn.setAttribute('aria-expanded', 'false');
+        }
+      }
+
+      function positionAndToggleThemePopover() {
+        if (!themePopover || !miniThemeBtn) return;
+        const willOpen = !themePopover.classList.contains('open');
+        if (!willOpen) {
+          closeThemePopover();
+          return;
+        }
+        renderPortalThemeOptions();
+        themePopover.classList.add('open');
+        miniThemeBtn.classList.add('active-theme-menu');
+        miniThemeBtn.setAttribute('aria-expanded', 'true');
+        try {
+          const rect = miniThemeBtn.getBoundingClientRect();
+          const popW = themePopover.offsetWidth || 248;
+          const left = Math.max(8, Math.min(window.innerWidth - popW - 8, rect.left + (rect.width / 2) - (popW / 2)));
+          themePopover.style.top = Math.max(30, Math.round(rect.bottom + 4)) + 'px';
+          themePopover.style.left = Math.round(left) + 'px';
+        } catch (_) {}
+      }
+
       function applyPortalZoom(pct) {
         currentZoomPct = Math.max(70, Math.min(150, Math.round(pct / 10) * 10));
         try { localStorage.setItem(ZOOM_KEY, String(currentZoomPct)); } catch (_) {}
@@ -1288,6 +1397,7 @@
       [frameDeVocab, frameDeCoach, frameDeSentences, frameDeAudioTrimmer, frameDeReader, frameEnVocab, frameEnCoach].forEach((f) => {
         if (f) f.addEventListener('load', () => {
           sendZoomToFrame(f);
+          sendThemeToFrame(f);
           if (f === frameDeVocab) {
             vocabFrameLoaded = true;
             if (pendingOpenClipboardOnLoad && f.contentWindow) {
@@ -1322,6 +1432,36 @@
           syncFullscreenButtonState();
         });
         document.addEventListener('fullscreenchange', syncFullscreenButtonState);
+      }
+
+      if (miniThemeBtn) {
+        miniThemeBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          positionAndToggleThemePopover();
+        });
+      }
+      document.addEventListener('click', (ev) => {
+        if (themePopover && themePopover.classList.contains('open')) {
+          if (!themePopover.contains(ev.target) && ev.target !== miniThemeBtn) {
+            closeThemePopover();
+          }
+        }
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') closeThemePopover();
+      });
+      window.addEventListener('blur', closeThemePopover);
+      window.addEventListener('portal-theme-changed', (ev) => {
+        const t = ev && ev.detail && ev.detail.theme ? ev.detail.theme : (window.__videos1Theme ? window.__videos1Theme.getTheme() : 'default');
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', THEME_META_COLORS[t] || '#0f172a');
+        renderPortalThemeOptions(t);
+      });
+      renderPortalThemeOptions();
+      {
+        const initTheme = window.__videos1Theme ? window.__videos1Theme.getTheme() : 'default';
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', THEME_META_COLORS[initTheme] || '#0f172a');
       }
 
       window.addEventListener('message', (e) => {

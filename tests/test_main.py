@@ -189,7 +189,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v99" in html
+    assert "v100" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +197,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v99"
+    assert client.get("/api/version").json()["current_tag"] == "v100"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +213,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v99"',
-        'data-src="/coach/?v=v99"',
-        'data-src="/sentences/?v=v99"',
-        'data-src="/audio-trimmer/?v=v99"',
-        'data-src="/reader/?v=v99"',
-        'data-src="/en/vocab/?v=v99"',
-        'data-src="/en/coach/?v=v99"',
+        'data-src="/vocab/?v=v100"',
+        'data-src="/coach/?v=v100"',
+        'data-src="/sentences/?v=v100"',
+        'data-src="/audio-trimmer/?v=v100"',
+        'data-src="/reader/?v=v100"',
+        'data-src="/en/vocab/?v=v100"',
+        'data-src="/en/coach/?v=v100"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +246,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v99"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v99"
+    assert launch_app.get_current_version() == "v100"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v100"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -978,6 +978,176 @@ console.log('VOCAB_TTS_CLEAN_OK');
     run = subprocess.run(["node", "-"], input=node_code, text=True, capture_output=True)
     assert run.returncode == 0, run.stderr
     assert "VOCAB_TTS_CLEAN_OK" in run.stdout
+
+
+def test_eye_comfort_theme_system_assets_and_sync(client):
+    """Verify 5-mode eye-comfort theme assets, slim top-bar switcher, PDF safety, and JS runtime sync."""
+    import json
+    import os
+    import re
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+
+    root_dir = Path(__file__).resolve().parent.parent
+
+    res_css = client.get("/portal-theme.css")
+    assert res_css.status_code == 200
+    assert "no-store" in res_css.headers.get("cache-control", "")
+    css_text = res_css.text
+
+    res_js = client.get("/portal-theme.js")
+    assert res_js.status_code == 200
+    assert "no-store" in res_js.headers.get("cache-control", "")
+    js_text = res_js.text
+
+    # Guard: NEVER invert PDF pages, canvases, or highlight layers (strip comments before asserting)
+    css_no_comments = re.sub(r"/\*.*?\*/", "", css_text, flags=re.S)
+    assert "invert(" not in css_no_comments
+
+    # All 5 required modes + Arabic labels exist
+    for mode_id, ar_label in (
+        ("default", "الافتراضي"),
+        ("warm-paper", "ورقي دافئ"),
+        ("soft-dark", "داكن ناعم"),
+        ("warm-night", "ليلي دافئ"),
+        ("eink", "حبر إلكتروني هادي"),
+    ):
+        assert f"'{mode_id}'" in js_text or f'"{mode_id}"' in js_text
+        assert ar_label in js_text
+        if mode_id != "default":
+            assert f'html[data-portal-theme="{mode_id}"]' in css_text
+
+    # Slim 28px portal top bar hosts the compact theme button without inflating height
+    portal_html = client.get("/").text
+    assert 'href="/portal-theme.css?v=v100"' in portal_html
+    assert 'src="/portal-theme.js?v=v100"' in portal_html
+    assert "height: 28px;" in portal_html
+    assert "flex-wrap: nowrap;" in portal_html
+
+    mini_start = portal_html.index('<div id="collapsed-mini-bar"')
+    mini_end = portal_html.index("</div>", mini_start)
+    mini_block = portal_html[mini_start:mini_end]
+    assert 'id="mini-theme-btn"' in mini_block
+    assert 'id="portal-theme-popover"' not in mini_block
+    assert 'id="portal-theme-popover"' in portal_html[mini_end:]
+
+    # All embedded German + English tab HTML templates load the shared theme stylesheet & controller
+    for tab_path in (
+        Path("sprechen1/app/static/index.html"),
+        Path("sprechen1/app/static/sentences.html"),
+        Path("sprechen1/app/static/audio_trimmer.html"),
+        Path("sprechen1/app/static/reader.html"),
+        Path("german_coach/app/static/index.html"),
+        Path("english_vocab/app/static/index.html"),
+        Path("english_coach/app/static/index.html"),
+    ):
+        tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
+        assert '/portal-theme.css?v=v100' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v100' in tab_html, f"Missing portal-theme.js in {tab_path}"
+
+    # Verify standalone sub-apps also expose /portal-theme.css and /portal-theme.js via isolated FastAPI clients
+    for app_dir in (root_dir / "sprechen1", root_dir / "german_coach"):
+        with tempfile.TemporaryDirectory() as td:
+            sub_env = {**os.environ, "DB_PATH": str(Path(td) / "test.db")}
+            probe = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "from fastapi.testclient import TestClient\n"
+                        "import app.config as cfg\n"
+                        "from app.main import app\n"
+                        "assert 'test.db' in str(cfg.DB_PATH)\n"
+                        "with TestClient(app) as c:\n"
+                        "    r1 = c.get('/portal-theme.css')\n"
+                        "    r2 = c.get('/portal-theme.js')\n"
+                        "    assert r1.status_code == 200 and 'no-store' in r1.headers.get('cache-control', '')\n"
+                        "    assert r2.status_code == 200 and 'videos1_portal_theme_v1' in r2.text\n"
+                        "print('SUBAPP_THEME_OK')\n"
+                    ),
+                ],
+                cwd=str(app_dir),
+                env=sub_env,
+                text=True,
+                capture_output=True,
+            )
+        assert probe.returncode == 0, f"{app_dir.name} failed:\n{probe.stdout}\n{probe.stderr}"
+        assert "SUBAPP_THEME_OK" in probe.stdout
+
+    # Node syntax check + runtime execution of portal-theme.js (localStorage persistence + postMessage sync)
+    syntax_check = subprocess.run(
+        ["node", "--check", str(root_dir / "static" / "portal-theme.js")],
+        text=True,
+        capture_output=True,
+    )
+    assert syntax_check.returncode == 0, syntax_check.stderr
+
+    runtime_script = f"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const store = {{}};
+const attrs = {{}};
+const listeners = {{}};
+const dispatched = [];
+
+const sandbox = {{
+  document: {{
+    documentElement: {{
+      setAttribute: (k, v) => {{ attrs[k] = String(v); }},
+      getAttribute: (k) => attrs[k] || null,
+    }},
+  }},
+  window: {{
+    location: {{ origin: 'http://127.0.0.1:8095' }},
+    localStorage: {{
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => {{ store[k] = String(v); }},
+    }},
+    addEventListener: (ev, fn) => {{ (listeners[ev] = listeners[ev] || []).push(fn); }},
+    dispatchEvent: (ev) => {{ dispatched.push(ev); }},
+  }},
+  CustomEvent: function (name, opts) {{ this.type = name; this.detail = (opts && opts.detail) || {{}}; }},
+}};
+sandbox.window.window = sandbox.window;
+vm.runInNewContext(fs.readFileSync({json.dumps(str(root_dir / "static" / "portal-theme.js"))}, 'utf8'), sandbox);
+
+const api = sandbox.window.__videos1Theme;
+assert.strictEqual(api.THEMES.length, 5);
+assert.strictEqual(api.getTheme(), 'default');
+assert.strictEqual(attrs['data-portal-theme'], 'default');
+
+// Invalid values fall back safely
+assert.strictEqual(api.applyTheme('unknown-xyz', true), 'default');
+
+// All 5 presets persist and apply cleanly
+for (const id of ['warm-paper', 'soft-dark', 'warm-night', 'eink', 'default']) {{
+  api.applyTheme(id, true);
+  assert.strictEqual(attrs['data-portal-theme'], id);
+  assert.strictEqual(store['videos1_portal_theme_v1'], id);
+}}
+
+// Cross-origin message ignored; same-origin message applies + persists
+listeners.message.forEach((fn) => fn({{ origin: 'https://evil.example', data: {{ type: 'portal-theme', theme: 'soft-dark' }} }}));
+assert.strictEqual(api.getTheme(), 'default');
+
+listeners.message.forEach((fn) => fn({{ origin: 'http://127.0.0.1:8095', data: {{ type: 'portal-theme', theme: 'warm-night' }} }}));
+assert.strictEqual(api.getTheme(), 'warm-night');
+assert.strictEqual(store['videos1_portal_theme_v1'], 'warm-night');
+
+// Storage sync updates attribute immediately
+listeners.storage.forEach((fn) => fn({{ key: 'videos1_portal_theme_v1', newValue: 'eink' }}));
+assert.strictEqual(api.getTheme(), 'eink');
+
+console.log('PORTAL_THEME_RUNTIME_OK');
+"""
+    runtime_res = subprocess.run(["node", "-"], input=runtime_script, text=True, capture_output=True)
+    assert runtime_res.returncode == 0, runtime_res.stderr + runtime_res.stdout
+    assert "PORTAL_THEME_RUNTIME_OK" in runtime_res.stdout
+
 
 
 

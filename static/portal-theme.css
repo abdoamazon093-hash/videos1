@@ -1,0 +1,1659 @@
+/* ==========================================================================
+   DE Coach / videos1 — Shared 5-Mode Eye-Comfort Theme System
+   Modes: default | warm-paper | soft-dark | warm-night | eink
+   Applies consistently to the portal shell AND all embedded tabs/iframes.
+   NEVER uses filter: invert() on PDF canvases/photos or highlights.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Theme Tokens (CSS Custom Properties per Mode)
+   -------------------------------------------------------------------------- */
+html[data-portal-theme="warm-paper"] {
+  color-scheme: light;
+  --pt-bg: #eee3cc;
+  --pt-surface: #faf3e3;
+  --pt-surface-2: #f3ead6;
+  --pt-surface-3: #e8dcc2;
+  --pt-border: #d8c8a8;
+  --pt-border-strong: #bfa982;
+  --pt-text: #2e2318;
+  --pt-text-2: #4a3a29;
+  --pt-muted: #725e49;
+  --pt-input-bg: #fdf8ec;
+  --pt-accent: #9a5b13;
+  --pt-accent-hover: #7c470d;
+  --pt-accent-soft: #f3e2c3;
+  --pt-accent-text: #fefaf0;
+  --pt-shadow: 0 4px 16px rgba(68, 46, 20, 0.08);
+  --pt-bar-bg: #3b2d20;
+  --pt-bar-bg-2: #4a3929;
+  --pt-bar-border: #634d38;
+  --pt-bar-text: #f7efe0;
+  --pt-bar-btn-bg: #2c2117;
+  --pt-mark-bg: #f4dc86;
+  --pt-mark-text: #2b2014;
+  --pt-mark-border: #d9b650;
+  --pt-der-bg: #dce8f5;
+  --pt-der-text: #1e428a;
+  --pt-der-border: #9ab7db;
+  --pt-die-bg: #f6dde4;
+  --pt-die-text: #961e44;
+  --pt-die-border: #dba2b3;
+  --pt-das-bg: #d9ecd9;
+  --pt-das-text: #196234;
+  --pt-das-border: #97c49a;
+  --pt-ok-bg: #dfeee0;
+  --pt-ok-text: #1a5c32;
+  --pt-ok-border: #94c298;
+  --pt-warn-bg: #f5e6cb;
+  --pt-warn-text: #7c440f;
+  --pt-warn-border: #d9b982;
+  --pt-street-bg: #f5e4cd;
+  --pt-street-text: #7a3e11;
+  --pt-street-border: #dab98e;
+  --pt-learned-bg: #e3eee2;
+  --pt-learned-border: #76ab7a;
+  --pt-review-bg: #e8e9ef;
+  --pt-review-border: #8792b3;
+  --pt-special-bg: #f5ead4;
+  --pt-special-border: #c9973b;
+}
+
+html[data-portal-theme="soft-dark"] {
+  color-scheme: dark;
+  --pt-bg: #151b26;
+  --pt-surface: #1d2432;
+  --pt-surface-2: #242d3e;
+  --pt-surface-3: #2d384c;
+  --pt-border: #334056;
+  --pt-border-strong: #475772;
+  --pt-text: #e2e8f0;
+  --pt-text-2: #cbd5e1;
+  --pt-muted: #94a3b8;
+  --pt-input-bg: #131823;
+  --pt-accent: #38bdf8;
+  --pt-accent-hover: #0ea5e9;
+  --pt-accent-soft: rgba(56, 189, 248, 0.16);
+  --pt-accent-text: #0b1220;
+  --pt-shadow: 0 8px 24px rgba(2, 6, 23, 0.42);
+  --pt-bar-bg: #111622;
+  --pt-bar-bg-2: #1b2233;
+  --pt-bar-border: #313d54;
+  --pt-bar-text: #e2e8f0;
+  --pt-bar-btn-bg: #182030;
+  --pt-mark-bg: #e4b83a;
+  --pt-mark-text: #111827;
+  --pt-mark-border: #ca9a22;
+  --pt-der-bg: rgba(59, 130, 246, 0.22);
+  --pt-der-text: #93c5fd;
+  --pt-der-border: rgba(96, 165, 250, 0.46);
+  --pt-die-bg: rgba(244, 63, 94, 0.22);
+  --pt-die-text: #fda4af;
+  --pt-die-border: rgba(251, 113, 133, 0.46);
+  --pt-das-bg: rgba(16, 185, 129, 0.22);
+  --pt-das-text: #6ee7b7;
+  --pt-das-border: rgba(52, 211, 153, 0.46);
+  --pt-ok-bg: rgba(16, 185, 129, 0.17);
+  --pt-ok-text: #6ee7b7;
+  --pt-ok-border: rgba(52, 211, 153, 0.45);
+  --pt-warn-bg: rgba(245, 158, 11, 0.17);
+  --pt-warn-text: #fcd34d;
+  --pt-warn-border: rgba(251, 191, 36, 0.45);
+  --pt-street-bg: rgba(217, 119, 6, 0.16);
+  --pt-street-text: #fde68a;
+  --pt-street-border: rgba(245, 158, 11, 0.38);
+  --pt-learned-bg: #172a27;
+  --pt-learned-border: #2f9e75;
+  --pt-review-bg: #1f2539;
+  --pt-review-border: #6474c9;
+  --pt-special-bg: #2a2319;
+  --pt-special-border: #d99b26;
+}
+
+html[data-portal-theme="warm-night"] {
+  color-scheme: dark;
+  --pt-bg: #191410;
+  --pt-surface: #231c16;
+  --pt-surface-2: #2d241c;
+  --pt-surface-3: #382d23;
+  --pt-border: #46382c;
+  --pt-border-strong: #5e4b3b;
+  --pt-text: #efe2cf;
+  --pt-text-2: #d8c6ae;
+  --pt-muted: #aa947a;
+  --pt-input-bg: #16110d;
+  --pt-accent: #eab308;
+  --pt-accent-hover: #ca8a04;
+  --pt-accent-soft: rgba(234, 179, 8, 0.18);
+  --pt-accent-text: #1c140c;
+  --pt-shadow: 0 8px 24px rgba(10, 6, 3, 0.5);
+  --pt-bar-bg: #17120d;
+  --pt-bar-bg-2: #261e16;
+  --pt-bar-border: #47392c;
+  --pt-bar-text: #efe2cf;
+  --pt-bar-btn-bg: #201912;
+  --pt-mark-bg: #dfa938;
+  --pt-mark-text: #1b130b;
+  --pt-mark-border: #b88422;
+  --pt-der-bg: rgba(74, 134, 212, 0.22);
+  --pt-der-text: #a4c8f6;
+  --pt-der-border: rgba(120, 172, 236, 0.42);
+  --pt-die-bg: rgba(218, 92, 114, 0.22);
+  --pt-die-text: #f3aebc;
+  --pt-die-border: rgba(232, 136, 152, 0.42);
+  --pt-das-bg: rgba(62, 168, 120, 0.22);
+  --pt-das-text: #8cdbb4;
+  --pt-das-border: rgba(102, 198, 152, 0.42);
+  --pt-ok-bg: rgba(62, 168, 120, 0.18);
+  --pt-ok-text: #8cdbb4;
+  --pt-ok-border: rgba(102, 198, 152, 0.42);
+  --pt-warn-bg: rgba(218, 154, 48, 0.18);
+  --pt-warn-text: #f5cd79;
+  --pt-warn-border: rgba(226, 176, 84, 0.42);
+  --pt-street-bg: rgba(198, 126, 44, 0.17);
+  --pt-street-text: #f6d59b;
+  --pt-street-border: rgba(216, 152, 72, 0.38);
+  --pt-learned-bg: #1d2922;
+  --pt-learned-border: #4d9c75;
+  --pt-review-bg: #26222c;
+  --pt-review-border: #8e7bb8;
+  --pt-special-bg: #2d2217;
+  --pt-special-border: #c98f32;
+}
+
+html[data-portal-theme="eink"] {
+  color-scheme: light;
+  --pt-bg: #e2e0d8;
+  --pt-surface: #f0eee8;
+  --pt-surface-2: #e7e4dc;
+  --pt-surface-3: #dbd7ce;
+  --pt-border: #c4bfb4;
+  --pt-border-strong: #969084;
+  --pt-text: #242320;
+  --pt-text-2: #3c3a35;
+  --pt-muted: #615e56;
+  --pt-input-bg: #f5f3ed;
+  --pt-accent: #3d3b36;
+  --pt-accent-hover: #292724;
+  --pt-accent-soft: #dcd8ce;
+  --pt-accent-text: #f5f3ed;
+  --pt-shadow: 0 3px 10px rgba(36, 35, 32, 0.08);
+  --pt-bar-bg: #dad6cc;
+  --pt-bar-bg-2: #e6e2d9;
+  --pt-bar-border: #aba598;
+  --pt-bar-text: #242320;
+  --pt-bar-btn-bg: #efede7;
+  --pt-mark-bg: #dad4bf;
+  --pt-mark-text: #1e1d1a;
+  --pt-mark-border: #5c5749;
+  /* E-Ink: low-glare stone tint + distinct underline pattern so der/die/das stay crisp */
+  --pt-der-bg: #dde2e7;
+  --pt-der-text: #21272e;
+  --pt-der-border: #8394a6;
+  --pt-die-bg: #eae0df;
+  --pt-die-text: #2d2123;
+  --pt-die-border: #b08b8f;
+  --pt-das-bg: #dde6df;
+  --pt-das-text: #1e2921;
+  --pt-das-border: #86a38d;
+  --pt-ok-bg: #dfe6de;
+  --pt-ok-text: #233325;
+  --pt-ok-border: #8ea390;
+  --pt-warn-bg: #ebe4d5;
+  --pt-warn-text: #3a3121;
+  --pt-warn-border: #afa082;
+  --pt-street-bg: #e8e2d7;
+  --pt-street-text: #332c22;
+  --pt-street-border: #a69b86;
+  --pt-learned-bg: #e3e7e1;
+  --pt-learned-border: #6d7c6d;
+  --pt-review-bg: #e4e4e7;
+  --pt-review-border: #7a7d87;
+  --pt-special-bg: #eae5d8;
+  --pt-special-border: #8f8264;
+}
+
+/* --------------------------------------------------------------------------
+   2. Portal Shell Theme Switcher Popover (All Modes Including Default)
+   -------------------------------------------------------------------------- */
+#portal-theme-popover {
+  position: fixed;
+  top: 32px;
+  left: 10px;
+  z-index: 2600;
+  width: 248px;
+  max-width: calc(100vw - 16px);
+  background: var(--pt-surface, #1e293b);
+  color: var(--pt-text, #f8fafc);
+  border: 1px solid var(--pt-border-strong, #475569);
+  border-radius: 12px;
+  padding: 8px;
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+  direction: rtl;
+  font-family: "Cairo", "Segoe UI", Tahoma, sans-serif;
+  display: none;
+}
+
+#portal-theme-popover.open {
+  display: block;
+}
+
+.pt-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 7px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--pt-border, #334155);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--pt-text, #f1f5f9);
+}
+
+.pt-popover-sub {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--pt-muted, #94a3b8);
+}
+
+.pt-theme-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pt-theme-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: right;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--pt-border, #334155);
+  background: var(--pt-surface-2, #0f172a);
+  color: var(--pt-text, #e2e8f0);
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.pt-theme-option:hover {
+  background: var(--pt-surface-3, #273449);
+  border-color: var(--pt-accent, #38bdf8);
+}
+
+.pt-theme-option.active {
+  border-color: var(--pt-accent, #38bdf8);
+  box-shadow: inset 0 0 0 1px var(--pt-accent, #38bdf8);
+  background: var(--pt-accent-soft, rgba(56, 189, 248, 0.16));
+}
+
+.pt-theme-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pt-theme-name {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.pt-theme-desc {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--pt-muted, #94a3b8);
+  line-height: 1.25;
+}
+
+.pt-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.pt-swatch {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  display: inline-block;
+}
+
+/* Theme button active indicator inside 28px mini bar */
+.mini-pill-btn.mini-util.active-theme-menu {
+  background: var(--pt-accent, #0284c7);
+  border-color: var(--pt-accent, #38bdf8);
+  color: var(--pt-accent-text, #fff);
+}
+
+/* Portal Shell Bar & Chrome under Non-Default Themes */
+html[data-portal-theme]:not([data-portal-theme="default"]) body {
+  background: var(--pt-bg);
+  color: var(--pt-text);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #collapsed-mini-bar {
+  background: linear-gradient(180deg, var(--pt-bar-bg) 0%, var(--pt-bar-bg-2) 100%);
+  border-bottom-color: var(--pt-bar-border);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #collapsed-mini-bar .mini-pill-btn {
+  background: var(--pt-bar-btn-bg);
+  color: var(--pt-bar-text);
+  border-color: var(--pt-bar-border);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #collapsed-mini-bar .mini-pill-btn:hover {
+  background: var(--pt-surface-3);
+  border-color: var(--pt-accent);
+  color: var(--pt-text);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #collapsed-mini-bar .mini-pill-btn.active {
+  background: var(--pt-accent);
+  border-color: var(--pt-accent);
+  color: var(--pt-accent-text);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .mini-zoom-group {
+  border-inline-start-color: var(--pt-bar-border);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #master-header {
+  background: linear-gradient(135deg, var(--pt-bar-bg) 0%, var(--pt-bar-bg-2) 100%);
+  border-bottom-color: var(--pt-bar-border);
+  color: var(--pt-bar-text);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #floating-quick-switch {
+  background: var(--pt-bar-bg);
+  border-color: var(--pt-bar-border);
+  box-shadow: var(--pt-shadow);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #workspace-frames {
+  background: var(--pt-bg);
+}
+
+/* --------------------------------------------------------------------------
+   3. Global Base & Semantic German Study Highlights (All Tabs)
+   -------------------------------------------------------------------------- */
+html[data-portal-theme]:not([data-portal-theme="default"]) body,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-slate-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-gray-50 {
+  background-color: var(--pt-bg) !important;
+  color: var(--pt-text);
+}
+
+/* Semantic German Gender Tags: der / die / das */
+html[data-portal-theme]:not([data-portal-theme="default"]) .gender-der {
+  background: var(--pt-der-bg) !important;
+  color: var(--pt-der-text) !important;
+  border-color: var(--pt-der-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .gender-die {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .gender-das {
+  background: var(--pt-das-bg) !important;
+  color: var(--pt-das-text) !important;
+  border-color: var(--pt-das-border) !important;
+}
+
+/* E-Ink specific: add distinct underline patterns so grammatical cues never fade */
+html[data-portal-theme="eink"] .gender-der {
+  border-bottom: 2.5px solid #486888 !important;
+}
+html[data-portal-theme="eink"] .gender-die {
+  border-bottom: 2.5px dashed #8a4954 !important;
+}
+html[data-portal-theme="eink"] .gender-das {
+  border-bottom: 2.5px dotted #436f50 !important;
+}
+
+/* Target Word Yellow Highlight & Coach Diff Highlight (Never white-on-yellow!) */
+html[data-portal-theme]:not([data-portal-theme="default"]) .starter-target-mark,
+html[data-portal-theme]:not([data-portal-theme="default"]) .diff-corrected-highlight {
+  background: var(--pt-mark-bg) !important;
+  color: var(--pt-mark-text) !important;
+  border-color: var(--pt-mark-border) !important;
+  box-shadow: none !important;
+}
+
+html[data-portal-theme="eink"] .starter-target-mark,
+html[data-portal-theme="eink"] .diff-corrected-highlight {
+  border-bottom: 2px solid var(--pt-mark-border) !important;
+  font-weight: 800;
+}
+
+/* Coach Strikethrough Error Tags (Readable in Dark/Night/E-Ink) */
+html[data-portal-theme="soft-dark"] .strike-grammar,
+html[data-portal-theme="soft-dark"] .strike-wrong {
+  color: #fca5a5 !important;
+  background: rgba(239, 68, 68, 0.2) !important;
+  border-bottom-color: #f87171 !important;
+}
+html[data-portal-theme="soft-dark"] .strike-logic {
+  color: #fdba74 !important;
+  background: rgba(249, 115, 22, 0.2) !important;
+  border-bottom-color: #fb923c !important;
+}
+html[data-portal-theme="soft-dark"] .strike-style {
+  color: #93c5fd !important;
+  background: rgba(59, 130, 246, 0.2) !important;
+  border-bottom-color: #60a5fa !important;
+}
+html[data-portal-theme="warm-night"] .strike-grammar,
+html[data-portal-theme="warm-night"] .strike-wrong {
+  color: #f4a5a5 !important;
+  background: rgba(225, 90, 90, 0.2) !important;
+  border-bottom-color: #e67e7e !important;
+}
+html[data-portal-theme="warm-night"] .strike-logic {
+  color: #f6c177 !important;
+  background: rgba(234, 179, 8, 0.18) !important;
+  border-bottom-color: #eab308 !important;
+}
+html[data-portal-theme="warm-night"] .strike-style {
+  color: #9cc5f4 !important;
+  background: rgba(96, 152, 224, 0.18) !important;
+  border-bottom-color: #7eb0eb !important;
+}
+html[data-portal-theme="eink"] .strike-grammar,
+html[data-portal-theme="eink"] .strike-logic,
+html[data-portal-theme="eink"] .strike-style,
+html[data-portal-theme="eink"] .strike-wrong {
+  color: var(--pt-text) !important;
+  background: var(--pt-surface-3) !important;
+  border-bottom-color: var(--pt-border-strong) !important;
+}
+
+/* Form Controls across all tabs */
+html[data-portal-theme]:not([data-portal-theme="default"]) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-portal-theme]:not([data-portal-theme="default"]) textarea,
+html[data-portal-theme]:not([data-portal-theme="default"]) select {
+  background-color: var(--pt-input-bg);
+  color: var(--pt-text);
+  border-color: var(--pt-border-strong);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) input::placeholder,
+html[data-portal-theme]:not([data-portal-theme="default"]) textarea::placeholder {
+  color: var(--pt-muted);
+  opacity: 0.9;
+}
+
+/* Subtle Dark/Night Scrollbars */
+html[data-portal-theme="soft-dark"] ::-webkit-scrollbar-track,
+html[data-portal-theme="warm-night"] ::-webkit-scrollbar-track {
+  background: var(--pt-bg);
+}
+html[data-portal-theme="soft-dark"] ::-webkit-scrollbar-thumb,
+html[data-portal-theme="warm-night"] ::-webkit-scrollbar-thumb {
+  background: var(--pt-border-strong);
+  border-radius: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   4. Vocab Tutor (sprechen1) + English Vocab Overrides
+   -------------------------------------------------------------------------- */
+html[data-portal-theme]:not([data-portal-theme="default"]) #vocab-global-header,
+html[data-portal-theme]:not([data-portal-theme="default"]) #study-tools-drawer,
+html[data-portal-theme]:not([data-portal-theme="default"]) #clipboard-mode-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) #vocab-group-nav,
+html[data-portal-theme]:not([data-portal-theme="default"]) #glossar-filter-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossar-filter-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) #table-container,
+html[data-portal-theme]:not([data-portal-theme="default"]) #vocab-clips-drawer,
+html[data-portal-theme]:not([data-portal-theme="default"]) #vocab-assistant-drawer,
+html[data-portal-theme]:not([data-portal-theme="default"]) #auto-review-dock {
+  background-color: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossar-pill-btn {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text-2) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossar-pill-btn:hover {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossar-pill-btn.active {
+  background: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossar-card-badge,
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossar-grammar-note {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text-2) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+
+/* Vocab Tailwind Common Surface/Text Classes (including opacity variants) */
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-white,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-white\/95,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-white\/90 {
+  background-color: var(--pt-surface) !important;
+  color: var(--pt-text);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-slate-50\/50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-slate-50\/60,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-slate-50\/80,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-slate-50\/90,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-slate-50\/98,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-slate-100,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-gray-100 {
+  background-color: var(--pt-surface-2) !important;
+  color: var(--pt-text);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-slate-200 {
+  background-color: var(--pt-surface-3) !important;
+  color: var(--pt-text);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-slate-50:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-slate-100:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-slate-200:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-slate-300:hover {
+  background-color: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-slate-900,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-slate-800,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-gray-900,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-gray-800 {
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-slate-700,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-gray-700 {
+  color: var(--pt-text-2) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-slate-600,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-slate-500,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-slate-400,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-gray-600,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-gray-500 {
+  color: var(--pt-muted) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .border-slate-100,
+html[data-portal-theme]:not([data-portal-theme="default"]) .border-slate-200,
+html[data-portal-theme]:not([data-portal-theme="default"]) .border-slate-300,
+html[data-portal-theme]:not([data-portal-theme="default"]) .border-indigo-200,
+html[data-portal-theme]:not([data-portal-theme="default"]) .border-sky-200,
+html[data-portal-theme]:not([data-portal-theme="default"]) .border-purple-200,
+html[data-portal-theme]:not([data-portal-theme="default"]) .border-teal-200,
+html[data-portal-theme]:not([data-portal-theme="default"]) .border-gray-200,
+html[data-portal-theme]:not([data-portal-theme="default"]) .border-gray-300 {
+  border-color: var(--pt-border) !important;
+}
+
+/* Pastel Alert/Pill Utility Classes inside Vocab Tutor */
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-amber-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-amber-50\/70,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-amber-50\/80,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-amber-50\/90,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-amber-100,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-amber-100\/70,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-amber-50:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-amber-100:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-amber-200:hover {
+  background-color: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-amber-950,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-amber-900,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-amber-800,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-amber-700 {
+  color: var(--pt-warn-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-emerald-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-emerald-50\/60,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-emerald-100,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-green-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-green-100,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-teal-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-emerald-50:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-emerald-100:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-teal-100:hover {
+  background-color: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-emerald-900,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-emerald-800,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-emerald-700,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-teal-900,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-teal-800,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-teal-700,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-green-800,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-green-700 {
+  color: var(--pt-ok-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-blue-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-sky-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-sky-100,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-sky-100\/80,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-sky-200,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-cyan-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-indigo-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-indigo-50\/40,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-indigo-50\/70,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-indigo-50\/90,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-indigo-100,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-indigo-100\/80,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-indigo-200,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-purple-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-purple-100,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-purple-100\/80,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-blue-100,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-indigo-50:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-indigo-100:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-purple-100:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-sky-100:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-cyan-100:hover {
+  background-color: var(--pt-surface-2) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+
+html[data-portal-theme="warm-paper"] .text-indigo-950,
+html[data-portal-theme="warm-paper"] .text-indigo-900,
+html[data-portal-theme="warm-paper"] .text-indigo-800,
+html[data-portal-theme="warm-paper"] .text-indigo-700,
+html[data-portal-theme="warm-paper"] .text-purple-950,
+html[data-portal-theme="warm-paper"] .text-purple-900,
+html[data-portal-theme="warm-paper"] .text-violet-700,
+html[data-portal-theme="warm-paper"] .text-cyan-900,
+html[data-portal-theme="warm-paper"] .text-sky-950,
+html[data-portal-theme="warm-paper"] .text-sky-900,
+html[data-portal-theme="warm-paper"] .text-sky-800,
+html[data-portal-theme="warm-paper"] .text-sky-700,
+html[data-portal-theme="warm-paper"] .text-blue-800,
+html[data-portal-theme="warm-paper"] .text-blue-700 {
+  color: #27477a !important;
+}
+
+html[data-portal-theme="soft-dark"] .text-indigo-950,
+html[data-portal-theme="soft-dark"] .text-indigo-900,
+html[data-portal-theme="soft-dark"] .text-indigo-800,
+html[data-portal-theme="soft-dark"] .text-indigo-700,
+html[data-portal-theme="soft-dark"] .text-purple-950,
+html[data-portal-theme="soft-dark"] .text-purple-900,
+html[data-portal-theme="soft-dark"] .text-violet-700,
+html[data-portal-theme="soft-dark"] .text-cyan-900,
+html[data-portal-theme="soft-dark"] .text-sky-950,
+html[data-portal-theme="soft-dark"] .text-sky-900,
+html[data-portal-theme="soft-dark"] .text-sky-800,
+html[data-portal-theme="soft-dark"] .text-sky-700,
+html[data-portal-theme="soft-dark"] .text-blue-800,
+html[data-portal-theme="soft-dark"] .text-blue-700 {
+  color: #93c5fd !important;
+}
+html[data-portal-theme="warm-night"] .text-indigo-950,
+html[data-portal-theme="warm-night"] .text-indigo-900,
+html[data-portal-theme="warm-night"] .text-indigo-800,
+html[data-portal-theme="warm-night"] .text-indigo-700,
+html[data-portal-theme="warm-night"] .text-purple-950,
+html[data-portal-theme="warm-night"] .text-purple-900,
+html[data-portal-theme="warm-night"] .text-violet-700,
+html[data-portal-theme="warm-night"] .text-cyan-900,
+html[data-portal-theme="warm-night"] .text-sky-950,
+html[data-portal-theme="warm-night"] .text-sky-900,
+html[data-portal-theme="warm-night"] .text-sky-800,
+html[data-portal-theme="warm-night"] .text-sky-700,
+html[data-portal-theme="warm-night"] .text-blue-800,
+html[data-portal-theme="warm-night"] .text-blue-700 {
+  color: #f3c677 !important;
+}
+html[data-portal-theme="eink"] .text-indigo-950,
+html[data-portal-theme="eink"] .text-indigo-900,
+html[data-portal-theme="eink"] .text-indigo-800,
+html[data-portal-theme="eink"] .text-indigo-700,
+html[data-portal-theme="eink"] .text-purple-950,
+html[data-portal-theme="eink"] .text-purple-900,
+html[data-portal-theme="eink"] .text-violet-700,
+html[data-portal-theme="eink"] .text-cyan-900,
+html[data-portal-theme="eink"] .text-sky-950,
+html[data-portal-theme="eink"] .text-sky-900,
+html[data-portal-theme="eink"] .text-sky-800,
+html[data-portal-theme="eink"] .text-sky-700,
+html[data-portal-theme="eink"] .text-blue-800,
+html[data-portal-theme="eink"] .text-blue-700 {
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-rose-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-rose-100,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-rose-50:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hover\:bg-rose-100:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-red-50,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bg-pink-50 {
+  background-color: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-rose-900,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-rose-800,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-rose-700,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-rose-600,
+html[data-portal-theme]:not([data-portal-theme="default"]) .text-red-700 {
+  color: var(--pt-die-text) !important;
+}
+
+/* Vocab Cards & Learned / Review / Special States */
+html[data-portal-theme]:not([data-portal-theme="default"]) .vocab-card {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+  box-shadow: var(--pt-shadow) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .vocab-card.card-learned {
+  background: var(--pt-learned-bg) !important;
+  border-color: var(--pt-learned-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .vocab-card.card-review {
+  background: var(--pt-review-bg) !important;
+  border-color: var(--pt-review-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .vocab-card.card-special {
+  background: var(--pt-special-bg) !important;
+  border-color: var(--pt-special-border) !important;
+}
+
+/* Vocab Card Header Chips, Hero Meaning, Starter Example & Usage */
+html[data-portal-theme]:not([data-portal-theme="default"]) .meta-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .meta-util-btn {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text-2) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .meta-util-btn:hover {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .hero-word-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hero-word-btn * {
+  color: var(--pt-text);
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .hero-word-btn .gender-der {
+  color: var(--pt-der-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .hero-word-btn .gender-die {
+  color: var(--pt-die-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .hero-word-btn .gender-das {
+  color: var(--pt-das-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .hero-ar-meaning {
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .hero-pos-badge,
+html[data-portal-theme]:not([data-portal-theme="default"]) .word-parts-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .noun-gender-pill {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border-strong) !important;
+  color: var(--pt-text-2) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .hero-extra-panel {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+
+/* Starter Example Box (including inline swapped backgrounds!) */
+html[data-portal-theme]:not([data-portal-theme="default"]) .starter-ex-box {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border-strong) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .starter-ex-box[style*="#fffbeb"] {
+  background: var(--pt-warn-bg) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .starter-ex-box[style*="#ecfdf5"] {
+  background: var(--pt-ok-bg) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .starter-ex-box [style*="#92400e"],
+html[data-portal-theme]:not([data-portal-theme="default"]) .starter-swap-note {
+  color: var(--pt-warn-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .starter-ex-de {
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .starter-ex-ar {
+  color: var(--pt-text-2) !important;
+}
+
+/* Clipboard Star Chip inline style override */
+html[data-portal-theme]:not([data-portal-theme="default"]) .meta-chip[style*="#fef3c7"],
+html[data-portal-theme]:not([data-portal-theme="default"]) .meta-special-btn.active {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+
+/* Usage / Street Box */
+html[data-portal-theme]:not([data-portal-theme="default"]) .usage-street-box {
+  background: var(--pt-street-bg) !important;
+  border-color: var(--pt-street-border) !important;
+  color: var(--pt-street-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .usage-pill {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-street-border) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .usage-context-note {
+  color: var(--pt-street-text) !important;
+}
+
+/* Synonym Chips, Match Quality (تركب هنا vs لسياق تاني), Alt Meanings */
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-chip {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border-strong) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-chip:hover {
+  background: var(--pt-surface-3) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-chip.syn-fit-ok {
+  background: var(--pt-ok-bg) !important;
+  border-color: var(--pt-ok-border) !important;
+  color: var(--pt-ok-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-chip.syn-fit-warn {
+  background: var(--pt-warn-bg) !important;
+  border-color: var(--pt-warn-border) !important;
+  color: var(--pt-warn-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-reg-formal {
+  background: var(--pt-der-bg) !important;
+  color: var(--pt-der-text) !important;
+  border-color: var(--pt-der-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-reg-street {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-reg-neutral {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text-2) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-pct-badge {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-swap-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-own-btn {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border-strong) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-diff-popover,
+html[data-portal-theme]:not([data-portal-theme="default"]) #word-jump-popover {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border-strong) !important;
+  color: var(--pt-text) !important;
+  box-shadow: var(--pt-shadow) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .alt-meanings-box {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .alt-syn-row {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .prep-guide-box {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border-strong) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .prep-chip {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .deep-explain-drawer,
+html[data-portal-theme]:not([data-portal-theme="default"]) .deep-explain-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .group-review-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .group-dialogue-box {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+
+/* Vocab Table Mode & Clipboard Drawers & Modals */
+html[data-portal-theme]:not([data-portal-theme="default"]) #table-container table,
+html[data-portal-theme]:not([data-portal-theme="default"]) #table-container thead,
+html[data-portal-theme]:not([data-portal-theme="default"]) #table-container th,
+html[data-portal-theme]:not([data-portal-theme="default"]) #table-container td {
+  background-color: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) #table-container thead th {
+  background-color: var(--pt-surface-3) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) #table-container tbody tr:hover td {
+  background-color: var(--pt-surface-2) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .clip-drawer-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .va-bubble-assistant,
+html[data-portal-theme]:not([data-portal-theme="default"]) #mp3-export-modal > div,
+html[data-portal-theme]:not([data-portal-theme="default"]) #b2-extractor-modal > div,
+html[data-portal-theme]:not([data-portal-theme="default"]) #upload-modal > div {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #selection-popup {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+  box-shadow: var(--pt-shadow) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) #selection-popup button {
+  color: var(--pt-text);
+}
+
+/* Inline hex safety overrides for dynamic Vocab/Trimmer/Reader elements */
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#0f172a"],
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color: #0f172a"] {
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#334155"],
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#475569"],
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color: #475569"],
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#1e1b4b"],
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color: #1e1b4b"] {
+  color: var(--pt-text-2) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#9a3412"],
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#92400e"] {
+  color: var(--pt-warn-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#f8fafc"],
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background: #f8fafc"] {
+  background: var(--pt-input-bg) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#ecfdf5"],
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#dcfce7"],
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#f0fdfa"] {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#ffe4e6"] {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#fef3c7"] {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. German Coach & English Coach (german_coach / english_coach) Overrides
+   -------------------------------------------------------------------------- */
+html[data-portal-theme]:not([data-portal-theme="default"]) body.coach-body,
+html[data-portal-theme="warm-paper"] {
+  --bg-page: var(--pt-bg);
+  --surface-white: var(--pt-surface);
+  --text-main: var(--pt-text);
+  --text-muted: var(--pt-muted);
+  --border-subtle: var(--pt-border);
+  --sec1-bg: #faf3e3;
+  --sec1-border: #d9c8aa;
+  --sec2-bg: #f6ebe3;
+  --sec2-border: #dec3b2;
+  --sec3-bg: #edf2e6;
+  --sec3-border: #bfd1b2;
+  --sec4-bg: #f6efde;
+  --sec4-border: #dfd0a8;
+  --sec5-bg: #ebf0ee;
+  --sec5-border: #bdd0cb;
+  --sec6-bg: #f2ece5;
+  --sec6-border: #d6c8b8;
+}
+
+html[data-portal-theme="soft-dark"] {
+  --bg-page: #151b26;
+  --surface-white: #1d2432;
+  --text-main: #e2e8f0;
+  --text-muted: #94a3b8;
+  --border-subtle: #334056;
+  --sec1-bg: #1d2432;
+  --sec1-border: #334155;
+  --sec2-bg: #261f28;
+  --sec2-border: #4e3446;
+  --sec3-bg: #192926;
+  --sec3-border: #2c5548;
+  --sec4-bg: #26231d;
+  --sec4-border: #4d422d;
+  --sec5-bg: #1a2730;
+  --sec5-border: #2f4b5c;
+  --sec6-bg: #202534;
+  --sec6-border: #39445e;
+}
+
+html[data-portal-theme="warm-night"] {
+  --bg-page: #191410;
+  --surface-white: #231c16;
+  --text-main: #efe2cf;
+  --text-muted: #aa947a;
+  --border-subtle: #46382c;
+  --sec1-bg: #231c16;
+  --sec1-border: #47392c;
+  --sec2-bg: #2b1f1b;
+  --sec2-border: #5a3b31;
+  --sec3-bg: #1d2720;
+  --sec3-border: #395240;
+  --sec4-bg: #292217;
+  --sec4-border: #57452b;
+  --sec5-bg: #1e2526;
+  --sec5-border: #3a4a4d;
+  --sec6-bg: #251e18;
+  --sec6-border: #4d3f32;
+}
+
+html[data-portal-theme="eink"] {
+  --bg-page: #e2e0d8;
+  --surface-white: #f0eee8;
+  --text-main: #242320;
+  --text-muted: #615e56;
+  --border-subtle: #c4bfb4;
+  --sec1-bg: #f0eee8;
+  --sec1-border: #beb9ad;
+  --sec2-bg: #ece8e2;
+  --sec2-border: #b8b2a6;
+  --sec3-bg: #eaece6;
+  --sec3-border: #b2b8aa;
+  --sec4-bg: #efece3;
+  --sec4-border: #bdb7a5;
+  --sec5-bg: #e8ebe9;
+  --sec5-border: #aeb6b1;
+  --sec6-bg: #eceae4;
+  --sec6-border: #b8b4aa;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .top-nav,
+html[data-portal-theme]:not([data-portal-theme="default"]) .coach-tools-drawer {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .coach-ver-badge,
+html[data-portal-theme]:not([data-portal-theme="default"]) .level-selector-wrap,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-header,
+html[data-portal-theme]:not([data-portal-theme="default"]) .status-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .notice-banner,
+html[data-portal-theme]:not([data-portal-theme="default"]) .session-stats-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .stat-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nav-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-secondary,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-sample,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-mode-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-filter-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .clip-filter-tab,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-icon-sm,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-direct-bridge,
+html[data-portal-theme]:not([data-portal-theme="default"]) .input-mode-tab,
+html[data-portal-theme]:not([data-portal-theme="default"]) .fast-word-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .starter-reset-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .usage-street-alt-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .prep-mini-ex-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-explain-deeper,
+html[data-portal-theme]:not([data-portal-theme="default"]) .deep-ask-btn {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-header:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .nav-pill:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-secondary:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-sample:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-mode-chip:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-filter-chip:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .clip-filter-tab:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-chip:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-icon-sm:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .fast-word-chip:hover {
+  background: var(--pt-surface-3) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-filter-chip.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .clip-filter-tab.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .sec3-tab-btn.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .input-mode-tab.active {
+  background: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .main-textarea,
+html[data-portal-theme]:not([data-portal-theme="default"]) .original-display-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .corrected-display-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .sec2-error-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .stream-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .stream-empty-placeholder,
+html[data-portal-theme]:not([data-portal-theme="default"]) .turn-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .replacement-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .rep-example-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .rule-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .rule-example-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .radar-stats-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .clip-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .assistant-panel,
+html[data-portal-theme]:not([data-portal-theme="default"]) .word-inspector-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .fast-words-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .sec3-tabs-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .gender-legend-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .deep-explain-meaning-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .deep-ask-answer,
+html[data-portal-theme]:not([data-portal-theme="default"]) .direct-translate-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .direct-trans-result,
+html[data-portal-theme]:not([data-portal-theme="default"]) .modal-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) #direct-translate-card {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .clip-card.clip-card-special {
+  background: var(--pt-special-bg) !important;
+  border-color: var(--pt-special-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .deep-explain-trap,
+html[data-portal-theme]:not([data-portal-theme="default"]) .usage-scope-warn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-other-ctx-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-clip-swap-preview {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-pct-high {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-pct-mid,
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-reg-both {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-pct-low,
+html[data-portal-theme]:not([data-portal-theme="default"]) .syn-reg-work,
+html[data-portal-theme]:not([data-portal-theme="default"]) .rule-level,
+html[data-portal-theme]:not([data-portal-theme="default"]) .badge-rule-tag,
+html[data-portal-theme]:not([data-portal-theme="default"]) .rep-category-badge {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .badge-cat-grammar {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .badge-cat-logic,
+html[data-portal-theme]:not([data-portal-theme="default"]) .badge-trap {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .badge-cat-style {
+  background: var(--pt-der-bg) !important;
+  color: var(--pt-der-text) !important;
+  border-color: var(--pt-der-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .stat-bar-track {
+  background: var(--pt-surface-3) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .chat-bubble.a,
+html[data-portal-theme]:not([data-portal-theme="default"]) .chat-bubble-assistant,
+html[data-portal-theme]:not([data-portal-theme="default"]) .chat-bubble {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .chat-bubble.q,
+html[data-portal-theme]:not([data-portal-theme="default"]) .chat-bubble-user {
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+
+/* Override German Coach dynamic inline styles in cards/help modal */
+html[data-portal-theme]:not([data-portal-theme="default"]) #replacements-container [style*="#FFFFFF"],
+html[data-portal-theme]:not([data-portal-theme="default"]) #radar-rules-container [style*="#FFFFFF"] {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .replacement-card [style*="#1E293B"],
+html[data-portal-theme]:not([data-portal-theme="default"]) #help-modal [style*="#111827"],
+html[data-portal-theme]:not([data-portal-theme="default"]) #help-modal [style*="#374151"] {
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .replacement-card [style*="#92400E"],
+html[data-portal-theme]:not([data-portal-theme="default"]) .replacement-card [style*="#B45309"],
+html[data-portal-theme]:not([data-portal-theme="default"]) .replacement-card [style*="#D97706"],
+html[data-portal-theme]:not([data-portal-theme="default"]) .assistant-panel [style*="#92400E"] {
+  color: var(--pt-warn-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #replacements-container [style*="#6B7280"] {
+  color: var(--pt-muted) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #replacements-container [style*="#059669"],
+html[data-portal-theme]:not([data-portal-theme="default"]) .replacement-card [style*="#059669"],
+html[data-portal-theme]:not([data-portal-theme="default"]) .assistant-panel [style*="#065F46"],
+html[data-portal-theme]:not([data-portal-theme="default"]) .rule-example-box [style*="#0F766E"],
+html[data-portal-theme]:not([data-portal-theme="default"]) .rule-example-box [style*="#115E59"] {
+  color: var(--pt-ok-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #radar-rules-container [style*="#0891B2"] {
+  color: var(--pt-text-2) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) #radar-stats-bars [style*="#FFFBEB"] {
+  background: var(--pt-warn-bg) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) #radar-stats-bars [style*="#92400E"] {
+  color: var(--pt-warn-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) #radar-stats-bars [style*="#CFFAFE"] {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border: 1px solid var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) #radar-stats-bars [style*="#0891B2"],
+html[data-portal-theme]:not([data-portal-theme="default"]) #radar-stats-bars [style*="#155E75"] {
+  color: var(--pt-text-2) !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. Sentence Memorizer (sentences.html) Overrides
+   -------------------------------------------------------------------------- */
+html[data-portal-theme]:not([data-portal-theme="default"]) {
+  --bg: var(--pt-bg);
+  --surface: var(--pt-surface);
+  --border: var(--pt-border);
+  --text: var(--pt-text);
+  --muted: var(--pt-muted);
+  --accent: var(--pt-accent);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .top-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .composer-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .sentence-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .inline-editor-box {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .full-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .chunk-row,
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossary-item {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-soft,
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossary-toggle {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border-strong) !important;
+  color: var(--pt-text) !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. Goethe Audio Trimmer (audio_trimmer.html) Overrides
+   -------------------------------------------------------------------------- */
+html[data-portal-theme]:not([data-portal-theme="default"]) .card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .dropzone,
+html[data-portal-theme]:not([data-portal-theme="default"]) .transcript-panel,
+html[data-portal-theme]:not([data-portal-theme="default"]) .playlist-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .reprocess-panel,
+html[data-portal-theme]:not([data-portal-theme="default"]) .job-banner,
+html[data-portal-theme]:not([data-portal-theme="default"]) .pending-resume-banner,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-modal,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-modal-head,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-modal-toolbar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-modal-foot {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .source-tabs,
+html[data-portal-theme]:not([data-portal-theme="default"]) .stats-strip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .stat-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .settings-grid,
+html[data-portal-theme]:not([data-portal-theme="default"]) .helper-note,
+html[data-portal-theme]:not([data-portal-theme="default"]) .selected-file-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .follow-toggle,
+html[data-portal-theme]:not([data-portal-theme="default"]) .preset-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .speed-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .util-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .playlist-row,
+html[data-portal-theme]:not([data-portal-theme="default"]) .playlist-item,
+html[data-portal-theme]:not([data-portal-theme="default"]) .job-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-b2-row,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-b2-mini-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-b2-speak,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-lvl-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-seg,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-seg-time,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-seg-btn {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .source-tab-btn.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .preset-btn.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .speed-pill.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-lvl-pill.active {
+  background: var(--pt-accent) !important;
+  border-color: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-seg.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-seg.seg-active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-b2-row.is-checked {
+  background: var(--pt-accent-soft) !important;
+  border-color: var(--pt-accent) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-word:hover {
+  background: var(--pt-surface-3) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-word.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-word.tw-selected {
+  background: var(--pt-mark-bg) !important;
+  color: var(--pt-mark-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-word.marked,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-word.saved,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-seg-btn.saved,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-b2-mini-btn.clip-saved {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .tw-seg-btn.star-saved,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-b2-mini-btn.star-saved,
+html[data-portal-theme]:not([data-portal-theme="default"]) .at-b2-banner {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+
+/* Audio Trimmer Word Translation Popover */
+html[data-portal-theme]:not([data-portal-theme="default"]) #word-popover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .word-popover {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border: 1px solid var(--pt-border-strong) !important;
+  box-shadow: var(--pt-shadow) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-word {
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-ar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-tr-tag {
+  color: var(--pt-ok-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-tr-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-ctx {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text-2) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-close {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-btn.wp-clip.saved {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-btn.wp-star.saved {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+
+/* --------------------------------------------------------------------------
+   8. PDF Document Reader (reader.html) Overrides
+   CRITICAL GUARDRAIL: NEVER apply invert() to .pdfViewer / canvas / highlights!
+   -------------------------------------------------------------------------- */
+html[data-portal-theme]:not([data-portal-theme="default"]) .reader-toolbar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .side-drawer,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-drawer,
+html[data-portal-theme]:not([data-portal-theme="default"]) .library-overlay,
+html[data-portal-theme]:not([data-portal-theme="default"]) .clean-toolbar {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .tb-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tb-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .draw-tb-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .draw-width-group,
+html[data-portal-theme]:not([data-portal-theme="default"]) .view-mode-switch,
+html[data-portal-theme]:not([data-portal-theme="default"]) .ink-mode-switch,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hl-count-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .drawer-close,
+html[data-portal-theme]:not([data-portal-theme="default"]) .drawer-tab,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hl-filter-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hl-drawer-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .bookmark-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .page-note-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .note-inline-editor,
+html[data-portal-theme]:not([data-portal-theme="default"]) .note-mini-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .note-row,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hl-row,
+html[data-portal-theme]:not([data-portal-theme="default"]) .scanned-notice,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-filter-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-mistake-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-draw-toolbar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-draw-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-toggle-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-pin-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-gemini-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-pinned-note-item,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-card-note-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-q-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-prompt-pre,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lib-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .book-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-close,
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-meaning-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .clean-source-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .inline-trig-card {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-trap-box {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-trick-box,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-inline-quote {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-bubble.is-assistant {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-qa-bubble.is-user {
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .drawer-tab.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .hl-filter-pill.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .lesen-filter-pill.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .ink-mode-btn.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tb-btn.active {
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .reader-popover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tb-dropdown-menu,
+html[data-portal-theme]:not([data-portal-theme="default"]) .color-picker-popover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .search-results-popover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .batch-popover {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+  box-shadow: var(--pt-shadow) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .tb-dd-item,
+html[data-portal-theme]:not([data-portal-theme="default"]) .dd-menu-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .search-match-item {
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .tb-dd-item:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .dd-menu-btn:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .search-match-item:hover {
+  background: var(--pt-surface-3) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .docx-paper th,
+html[data-portal-theme]:not([data-portal-theme="default"]) .docx-paper blockquote {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+
+/* Reader Lesen Highlights: keep readable in dark & monochrome modes */
+html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-q,
+html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-kw {
+  background: var(--pt-mark-bg) !important;
+  color: var(--pt-mark-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-ans {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-bottom: 1.5px solid var(--pt-ok-border);
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-trap {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-bottom: 1.5px dashed var(--pt-die-border);
+}
+
+/* Reader Clean Stage & DOCX View adapt gently to chosen eye-comfort paper/dark mode */
+html[data-portal-theme]:not([data-portal-theme="default"]) #clean-stage,
+html[data-portal-theme]:not([data-portal-theme="default"]) .reader-viewport {
+  background: var(--pt-bg) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .clean-page-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .clean-paper,
+html[data-portal-theme]:not([data-portal-theme="default"]) .docx-paper {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+
+/* PDF Canvas Safety: subtle glare softening only; NO invert(), highlights remain crisp */
+html[data-portal-theme="warm-paper"] #pdf-stage .pdfViewer .page canvas {
+  filter: sepia(0.14) brightness(0.96);
+}
+html[data-portal-theme="soft-dark"] #pdf-stage .pdfViewer .page canvas {
+  filter: brightness(0.92) contrast(0.98);
+}
+html[data-portal-theme="warm-night"] #pdf-stage .pdfViewer .page canvas {
+  filter: sepia(0.16) brightness(0.90) contrast(0.98);
+}
+html[data-portal-theme="eink"] #pdf-stage .pdfViewer .page canvas {
+  filter: saturate(0.28) sepia(0.06) brightness(0.95);
+}

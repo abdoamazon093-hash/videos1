@@ -281,6 +281,30 @@ app.add_middleware(
 # Static Files & Frontend Routing
 STATIC_DIR = BASE_DIR / "app" / "static"
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
+PORTAL_STATIC_DIR = BASE_DIR.parent / "static"
+_THEME_NO_CACHE_HEADERS = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
+
+
+@app.api_route("/portal-theme.css", methods=["GET", "HEAD"], include_in_schema=False)
+async def serve_portal_theme_css():
+    css_file = PORTAL_STATIC_DIR / "portal-theme.css"
+    if css_file.exists():
+        return FileResponse(str(css_file), media_type="text/css", headers=_THEME_NO_CACHE_HEADERS)
+    return StreamingResponse(iter([b""]), media_type="text/css", headers=_THEME_NO_CACHE_HEADERS)
+
+
+@app.api_route("/portal-theme.js", methods=["GET", "HEAD"], include_in_schema=False)
+async def serve_portal_theme_js():
+    js_file = PORTAL_STATIC_DIR / "portal-theme.js"
+    if js_file.exists():
+        return FileResponse(str(js_file), media_type="application/javascript", headers=_THEME_NO_CACHE_HEADERS)
+    return StreamingResponse(iter([b""]), media_type="application/javascript", headers=_THEME_NO_CACHE_HEADERS)
+
+
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
