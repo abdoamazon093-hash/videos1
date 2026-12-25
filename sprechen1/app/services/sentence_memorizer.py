@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.db import _ensure_memory_sentences_tables, get_db
+from app.services.reader_service import READER_COLOR_PALETTE, _validate_reader_color
 from app.services.review_generator import _call_gemini_json, _call_groq_json
 
 logger = logging.getLogger("sentence_memorizer")
@@ -304,9 +305,90 @@ def _save_cached_chunk_translations(
         )
 
 
+def _row_to_highlight_dict(row: Any) -> Dict[str, Any]:
+    return {
+        "id": int(row["id"]),
+        "sentence_id": int(row["sentence_id"]),
+        "target_scope": str(row["target_scope"] or "full"),
+        "chunk_index": int(row["chunk_index"]),
+        "start_offset": int(row["start_offset"]),
+        "end_offset": int(row["end_offset"]),
+        "selected_text": str(row["selected_text"] or ""),
+        "color": str(row["color"] or "yellow"),
+        "created_at": str(row["created_at"] or ""),
+        "updated_at": str(row["updated_at"] or row["created_at"] or ""),
+    }
+
+
+def _get_highlights_for_sentence(conn: Any, sentence_id: int) -> List[Dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT id, sentence_id, target_scope, chunk_index, start_offset, end_offset,
+               selected_text, color, created_at, updated_at
+        FROM memory_sentence_highlights
+        WHERE sentence_id = ?
+        ORDER BY start_offset ASC, id ASC
+        """,
+        (sentence_id,),
+    ).fetchall()
+    return [_row_to_highlight_dict(r) for r in rows]
+
+
+def _trim_span_whitespace(text: str, start: int, end: int) -> Optional[Tuple[int, int]]:
+    s = max(0, int(start))
+    e = min(len(text), int(end))
+    while s < e and text[s].isspace():
+        s += 1
+    while e > s and text[e - 1].isspace():
+        e -= 1
+    return (s, e) if s < e else None
+
+
+def _map_lines_into_full_text(lines: List[str], full_text: str) -> List[Tuple[int, int]]:
+    spans: List[Tuple[int, int]] = []
+    cursor = 0
+    for line in lines:
+        clean = str(line or "")
+        if not clean:
+            spans.append((cursor, cursor))
+            continue
+        pos = full_text.find(clean, cursor)
+        if pos >= 0:
+            spans.append((pos, pos + len(clean)))
+            cursor = pos + len(clean)
+        else:
+            pattern = r"\s*".join(re.escape(part) for part in clean.split())
+            m = re.search(pattern, full_text[cursor:]) if pattern else None
+            if m:
+                s = cursor + m.start()
+                e = cursor + m.end()
+                spans.append((s, e))
+                cursor = e
+            else:
+                spans.append((-1, -1))
+    return spans
+
+
+def _find_closest_substring(haystack: str, needle: str, prefer_pos: int) -> int:
+    if not haystack or not needle:
+        return -1
+    positions: List[int] = []
+    start = 0
+    while True:
+        idx = haystack.find(needle, start)
+        if idx < 0:
+            break
+        positions.append(idx)
+        start = idx + 1
+    if not positions:
+        return -1
+    return min(positions, key=lambda p: abs(p - prefer_pos))
+
+
 def _serialize_sentence_row(
     row: Any,
     splits_map: Dict[str, List[Dict[str, str]]],
+    highlights: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     default_mode = normalize_split_mode(row["default_split_mode"], default="manual")
     try:
@@ -344,6 +426,7 @@ def _serialize_sentence_row(
         "chunks": chunks,
         "splits": splits_map,
         "cached_modes": list(splits_map.keys()),
+        "highlights": list(highlights) if highlights is not None else [],
     }
 
 
@@ -364,6 +447,14 @@ def list_memory_sentences() -> List[Dict[str, Any]]:
             FROM memory_sentence_splits
             """
         ).fetchall()
+        hl_rows = conn.execute(
+            """
+            SELECT id, sentence_id, target_scope, chunk_index, start_offset, end_offset,
+                   selected_text, color, created_at, updated_at
+            FROM memory_sentence_highlights
+            ORDER BY sentence_id ASC, start_offset ASC, id ASC
+            """
+        ).fetchall()
 
     splits_by_sid: Dict[int, Dict[str, List[Dict[str, str]]]] = {}
     for sr in split_rows:
@@ -377,7 +468,19 @@ def list_memory_sentences() -> List[Dict[str, Any]]:
             parsed = []
         splits_by_sid.setdefault(sid, {})[mode] = parsed
 
-    return [_serialize_sentence_row(r, splits_by_sid.get(int(r["id"]), {})) for r in rows]
+    highlights_by_sid: Dict[int, List[Dict[str, Any]]] = {}
+    for hr in hl_rows:
+        sid = int(hr["sentence_id"])
+        highlights_by_sid.setdefault(sid, []).append(_row_to_highlight_dict(hr))
+
+    return [
+        _serialize_sentence_row(
+            r,
+            splits_by_sid.get(int(r["id"]), {}),
+            highlights_by_sid.get(int(r["id"]), []),
+        )
+        for r in rows
+    ]
 
 
 def _analyze_new_sentence_prompt(text_de: str, chunks: List[str]) -> Tuple[str, str]:
@@ -522,10 +625,114 @@ def create_memory_sentence(
         _save_cached_chunk_translations(conn, s_hash, aligned_chunks, now_iso)
         row = conn.execute("SELECT * FROM memory_sentences WHERE id = ?", (sid,)).fetchone()
 
-    item = _serialize_sentence_row(row, {mode: aligned_chunks})
+    item = _serialize_sentence_row(row, {mode: aligned_chunks}, [])
     item["provider"] = provider
     item["elapsed_ms"] = int((time.perf_counter() - t0) * 1000)
     return item
+
+
+def _remap_highlights_on_edit(
+    conn: Any,
+    sentence_id: int,
+    old_full_de: str,
+    old_lines: List[str],
+    new_full_de: str,
+    new_lines: List[str],
+    resplit_only: bool,
+    now_iso: str,
+) -> None:
+    """Keeps full and chunk highlights aligned after merge (`دمج`), manual re-split, or text edits."""
+    existing = conn.execute(
+        """
+        SELECT id, target_scope, chunk_index, start_offset, end_offset, selected_text, color, created_at
+        FROM memory_sentence_highlights
+        WHERE sentence_id = ?
+        ORDER BY id ASC
+        """,
+        (sentence_id,),
+    ).fetchall()
+    if not existing:
+        return
+
+    old_spans = _map_lines_into_full_text(old_lines, old_full_de)
+    new_spans = _map_lines_into_full_text(new_lines, new_full_de)
+
+    conn.execute("DELETE FROM memory_sentence_highlights WHERE sentence_id = ?", (sentence_id,))
+
+    remapped_rows: List[Tuple[int, str, int, int, int, str, str, str, str]] = []
+
+    for h in existing:
+        scope = str(h["target_scope"] or "full")
+        c_idx = int(h["chunk_index"])
+        h_start = int(h["start_offset"])
+        h_end = int(h["end_offset"])
+        sel_text = str(h["selected_text"] or "")
+        color = str(h["color"] or "yellow")
+        created_at = str(h["created_at"] or now_iso)
+
+        if scope == "full":
+            if 0 <= h_start < h_end <= len(new_full_de) and new_full_de[h_start:h_end] == sel_text:
+                remapped_rows.append((sentence_id, "full", -1, h_start, h_end, sel_text, color, created_at, now_iso))
+            else:
+                pos = _find_closest_substring(new_full_de, sel_text, h_start)
+                if pos >= 0:
+                    remapped_rows.append((sentence_id, "full", -1, pos, pos + len(sel_text), sel_text, color, created_at, now_iso))
+            continue
+
+        if resplit_only and 0 <= c_idx < len(old_spans) and old_spans[c_idx][0] >= 0:
+            old_line_s, _ = old_spans[c_idx]
+            abs_s = old_line_s + h_start
+            abs_e = old_line_s + h_end
+            matched_any = False
+            for new_idx, (ns, ne) in enumerate(new_spans):
+                if ns < 0 or ne <= ns:
+                    continue
+                inter_s = max(abs_s, ns)
+                inter_e = min(abs_e, ne)
+                if inter_s < inter_e:
+                    rel_s = inter_s - ns
+                    rel_e = inter_e - ns
+                    trimmed = _trim_span_whitespace(new_lines[new_idx], rel_s, rel_e)
+                    if trimmed:
+                        rs, re_ = trimmed
+                        remapped_rows.append(
+                            (
+                                sentence_id,
+                                "chunk",
+                                new_idx,
+                                rs,
+                                re_,
+                                new_lines[new_idx][rs:re_],
+                                color,
+                                created_at,
+                                now_iso,
+                            )
+                        )
+                        matched_any = True
+            if matched_any:
+                continue
+
+        # Fallback for edited text or unaligned line boundaries: match exact text in chunks
+        if 0 <= c_idx < len(new_lines) and 0 <= h_start < h_end <= len(new_lines[c_idx]) and new_lines[c_idx][h_start:h_end] == sel_text:
+            remapped_rows.append((sentence_id, "chunk", c_idx, h_start, h_end, sel_text, color, created_at, now_iso))
+            continue
+        if sel_text:
+            for new_idx, ln in enumerate(new_lines):
+                pos = _find_closest_substring(ln, sel_text, h_start if new_idx == c_idx else 0)
+                if pos >= 0:
+                    remapped_rows.append((sentence_id, "chunk", new_idx, pos, pos + len(sel_text), sel_text, color, created_at, now_iso))
+                    break
+
+    if remapped_rows:
+        conn.executemany(
+            """
+            INSERT INTO memory_sentence_highlights (
+                sentence_id, target_scope, chunk_index, start_offset, end_offset,
+                selected_text, color, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            remapped_rows,
+        )
 
 
 def edit_memory_sentence(
@@ -563,6 +770,22 @@ def edit_memory_sentence(
         old_hash = _sentence_hash(old_full_de)
         old_full_ar = str(sent_row["full_translation_ar"])
         old_glossary_json = str(sent_row["glossary_json"] or "[]")
+        old_default_mode = normalize_split_mode(sent_row["default_split_mode"], default="manual")
+        old_split_row = conn.execute(
+            "SELECT chunks_json FROM memory_sentence_splits WHERE sentence_id = ? AND split_mode = ?",
+            (sentence_id, old_default_mode),
+        ).fetchone()
+        old_lines: List[str] = []
+        if old_split_row:
+            try:
+                old_parsed = json.loads(old_split_row["chunks_json"] or "[]")
+                if isinstance(old_parsed, list):
+                    old_lines = [str(c.get("de") or "") for c in old_parsed if isinstance(c, dict) and c.get("de")]
+            except Exception:
+                old_lines = []
+        if not old_lines:
+            raw_old_manual = str(sent_row["manual_lines_text"] or old_full_de) if "manual_lines_text" in sent_row.keys() else old_full_de
+            old_lines = extract_manual_lines(raw_old_manual)
         new_tag = (
             " ".join(str(tag or "").split())[:80]
             if tag is not None
@@ -631,11 +854,22 @@ def edit_memory_sentence(
             (sentence_id, json.dumps(aligned_chunks, ensure_ascii=False), now_iso),
         )
         _save_cached_chunk_translations(conn, new_hash, aligned_chunks, now_iso)
+        _remap_highlights_on_edit(
+            conn=conn,
+            sentence_id=sentence_id,
+            old_full_de=old_full_de,
+            old_lines=old_lines,
+            new_full_de=new_full_de,
+            new_lines=new_lines,
+            resplit_only=resplit_only,
+            now_iso=now_iso,
+        )
         row = conn.execute("SELECT * FROM memory_sentences WHERE id = ?", (sentence_id,)).fetchone()
         split_rows = conn.execute(
             "SELECT split_mode, chunks_json FROM memory_sentence_splits WHERE sentence_id = ?",
             (sentence_id,),
         ).fetchall()
+        highlights = _get_highlights_for_sentence(conn, sentence_id)
 
     splits_map: Dict[str, List[Dict[str, str]]] = {}
     for sr in split_rows:
@@ -644,7 +878,7 @@ def edit_memory_sentence(
         except Exception:
             pass
 
-    item = _serialize_sentence_row(row, splits_map)
+    item = _serialize_sentence_row(row, splits_map, highlights)
     item["provider"] = provider
     item["resplit_only"] = resplit_only
     item["elapsed_ms"] = int((time.perf_counter() - t0) * 1000)
@@ -735,6 +969,230 @@ def split_or_get_cached_sentence(sentence_id: int, split_mode: str) -> Dict[str,
     }
 
 
+def list_sentence_highlights(sentence_id: int) -> Optional[List[Dict[str, Any]]]:
+    with get_db() as conn:
+        _ensure_memory_sentences_tables(conn)
+        sent = conn.execute("SELECT id FROM memory_sentences WHERE id = ?", (sentence_id,)).fetchone()
+        if not sent:
+            return None
+        return _get_highlights_for_sentence(conn, sentence_id)
+
+
+def _resolve_target_text_for_highlight(
+    conn: Any,
+    sent_row: Any,
+    target_scope: str,
+    chunk_index: int,
+) -> Tuple[str, int, str]:
+    scope = (target_scope or "full").strip().lower()
+    if scope not in ("full", "chunk"):
+        raise ValueError(f"Unsupported highlight target_scope: {target_scope!r}")
+    if scope == "full":
+        return str(sent_row["text_de"]), -1, "full"
+
+    default_mode = normalize_split_mode(sent_row["default_split_mode"], default="manual")
+    split_row = conn.execute(
+        "SELECT chunks_json FROM memory_sentence_splits WHERE sentence_id = ? AND split_mode = ?",
+        (int(sent_row["id"]), default_mode),
+    ).fetchone()
+    chunks: List[Dict[str, str]] = []
+    if split_row:
+        try:
+            parsed = json.loads(split_row["chunks_json"] or "[]")
+            if isinstance(parsed, list):
+                chunks = [c for c in parsed if isinstance(c, dict)]
+        except Exception:
+            chunks = []
+    if not chunks:
+        raw_src = str(sent_row["manual_lines_text"] or sent_row["text_de"]) if "manual_lines_text" in sent_row.keys() else str(sent_row["text_de"])
+        chunks = [{"de": c, "ar": ""} for c in split_german_sentence(raw_src, default_mode)]
+
+    if chunk_index < 0 or chunk_index >= len(chunks):
+        raise ValueError(f"Invalid chunk_index {chunk_index} for sentence {sent_row['id']}")
+    return str(chunks[chunk_index].get("de") or ""), chunk_index, "chunk"
+
+
+def create_or_update_sentence_highlight(
+    sentence_id: int,
+    target_scope: str,
+    chunk_index: int,
+    start_offset: int,
+    end_offset: int,
+    selected_text: str = "",
+    color: str = "yellow",
+) -> Dict[str, Any]:
+    clean_color = _validate_reader_color(color, default="yellow")
+    now_iso = _utc_now_iso()
+
+    with get_db() as conn:
+        _ensure_memory_sentences_tables(conn)
+        sent_row = conn.execute(
+            "SELECT * FROM memory_sentences WHERE id = ?",
+            (sentence_id,),
+        ).fetchone()
+        if not sent_row:
+            raise KeyError(f"Memory sentence {sentence_id} not found")
+
+        target_text, norm_chunk_idx, norm_scope = _resolve_target_text_for_highlight(
+            conn=conn,
+            sent_row=sent_row,
+            target_scope=target_scope,
+            chunk_index=chunk_index,
+        )
+        if start_offset < 0 or end_offset > len(target_text) or start_offset >= end_offset:
+            raise ValueError("Invalid highlight character offsets")
+
+        trimmed = _trim_span_whitespace(target_text, start_offset, end_offset)
+        if not trimmed:
+            raise ValueError("Highlight selection cannot be empty")
+        s_off, e_off = trimmed
+        exact_selected = target_text[s_off:e_off]
+
+        existing_rows = conn.execute(
+            """
+            SELECT id, start_offset, end_offset, color, created_at
+            FROM memory_sentence_highlights
+            WHERE sentence_id = ? AND target_scope = ? AND chunk_index = ?
+            ORDER BY start_offset ASC, id ASC
+            """,
+            (sentence_id, norm_scope, norm_chunk_idx),
+        ).fetchall()
+
+        exact_row = next(
+            (r for r in existing_rows if int(r["start_offset"]) == s_off and int(r["end_offset"]) == e_off),
+            None,
+        )
+        overlapping = [
+            r
+            for r in existing_rows
+            if int(r["start_offset"]) < e_off and int(r["end_offset"]) > s_off
+        ]
+
+        if exact_row is not None and len(overlapping) == 1:
+            hl_id = int(exact_row["id"])
+            conn.execute(
+                """
+                UPDATE memory_sentence_highlights
+                SET color = ?, selected_text = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (clean_color, exact_selected, now_iso, hl_id),
+            )
+        else:
+            split_remainders: List[Tuple[int, str, int, int, int, str, str, str, str]] = []
+            for r in overlapping:
+                r_s = int(r["start_offset"])
+                r_e = int(r["end_offset"])
+                r_color = str(r["color"] or "yellow")
+                r_created = str(r["created_at"] or now_iso)
+                if r_s < s_off:
+                    left_t = _trim_span_whitespace(target_text, r_s, s_off)
+                    if left_t:
+                        ls, le = left_t
+                        split_remainders.append(
+                            (sentence_id, norm_scope, norm_chunk_idx, ls, le, target_text[ls:le], r_color, r_created, now_iso)
+                        )
+                if r_e > e_off:
+                    right_t = _trim_span_whitespace(target_text, e_off, r_e)
+                    if right_t:
+                        rs, re_ = right_t
+                        split_remainders.append(
+                            (sentence_id, norm_scope, norm_chunk_idx, rs, re_, target_text[rs:re_], r_color, r_created, now_iso)
+                        )
+                conn.execute("DELETE FROM memory_sentence_highlights WHERE id = ?", (int(r["id"]),))
+
+            if split_remainders:
+                conn.executemany(
+                    """
+                    INSERT INTO memory_sentence_highlights (
+                        sentence_id, target_scope, chunk_index, start_offset, end_offset,
+                        selected_text, color, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    split_remainders,
+                )
+
+            cur = conn.execute(
+                """
+                INSERT INTO memory_sentence_highlights (
+                    sentence_id, target_scope, chunk_index, start_offset, end_offset,
+                    selected_text, color, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (sentence_id, norm_scope, norm_chunk_idx, s_off, e_off, exact_selected, clean_color, now_iso, now_iso),
+            )
+            hl_id = int(cur.lastrowid)
+
+        hl_row = conn.execute(
+            """
+            SELECT id, sentence_id, target_scope, chunk_index, start_offset, end_offset,
+                   selected_text, color, created_at, updated_at
+            FROM memory_sentence_highlights
+            WHERE id = ?
+            """,
+            (hl_id,),
+        ).fetchone()
+        all_hls = _get_highlights_for_sentence(conn, sentence_id)
+
+    return {
+        "highlight": _row_to_highlight_dict(hl_row),
+        "highlights": all_hls,
+    }
+
+
+def update_sentence_highlight_color(highlight_id: int, color: str) -> Optional[Dict[str, Any]]:
+    clean_color = _validate_reader_color(color, default="yellow")
+    now_iso = _utc_now_iso()
+    with get_db() as conn:
+        _ensure_memory_sentences_tables(conn)
+        row = conn.execute(
+            "SELECT id, sentence_id FROM memory_sentence_highlights WHERE id = ?",
+            (highlight_id,),
+        ).fetchone()
+        if not row:
+            return None
+        sid = int(row["sentence_id"])
+        conn.execute(
+            "UPDATE memory_sentence_highlights SET color = ?, updated_at = ? WHERE id = ?",
+            (clean_color, now_iso, highlight_id),
+        )
+        updated_row = conn.execute(
+            """
+            SELECT id, sentence_id, target_scope, chunk_index, start_offset, end_offset,
+                   selected_text, color, created_at, updated_at
+            FROM memory_sentence_highlights
+            WHERE id = ?
+            """,
+            (highlight_id,),
+        ).fetchone()
+        all_hls = _get_highlights_for_sentence(conn, sid)
+
+    return {
+        "highlight": _row_to_highlight_dict(updated_row),
+        "highlights": all_hls,
+    }
+
+
+def delete_sentence_highlight(highlight_id: int) -> Optional[Dict[str, Any]]:
+    with get_db() as conn:
+        _ensure_memory_sentences_tables(conn)
+        row = conn.execute(
+            "SELECT id, sentence_id FROM memory_sentence_highlights WHERE id = ?",
+            (highlight_id,),
+        ).fetchone()
+        if not row:
+            return None
+        sid = int(row["sentence_id"])
+        conn.execute("DELETE FROM memory_sentence_highlights WHERE id = ?", (highlight_id,))
+        all_hls = _get_highlights_for_sentence(conn, sid)
+    return {
+        "deleted": True,
+        "id": highlight_id,
+        "sentence_id": sid,
+        "highlights": all_hls,
+    }
+
+
 def delete_memory_sentence(sentence_id: int) -> bool:
     with get_db() as conn:
         _ensure_memory_sentences_tables(conn)
@@ -744,6 +1202,10 @@ def delete_memory_sentence(sentence_id: int) -> bool:
         ).fetchone()
         if not row:
             return False
+        conn.execute(
+            "DELETE FROM memory_sentence_highlights WHERE sentence_id = ?",
+            (sentence_id,),
+        )
         conn.execute(
             "DELETE FROM memory_sentence_splits WHERE sentence_id = ?",
             (sentence_id,),

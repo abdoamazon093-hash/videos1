@@ -1446,19 +1446,216 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .inline-editor-box {
   color: var(--pt-text) !important;
 }
 
+html[data-portal-theme]:not([data-portal-theme="default"]) .top-bar .search-input,
+html[data-portal-theme]:not([data-portal-theme="default"]) .top-bar .speed-select,
+html[data-portal-theme]:not([data-portal-theme="default"]) .top-bar .hl-tool-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .composer-textarea,
+html[data-portal-theme]:not([data-portal-theme="default"]) .tag-input,
+html[data-portal-theme]:not([data-portal-theme="default"]) .inline-editor-textarea {
+  background: var(--pt-input-bg) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .top-bar .hl-tool-btn.mode-highlight {
+  background: var(--pt-accent-soft) !important;
+  border-color: var(--pt-accent) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .top-bar .hl-tool-btn.mode-erase {
+  background: var(--pt-die-bg) !important;
+  border-color: var(--pt-die-border) !important;
+  color: var(--pt-die-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .top-bar .count-badge,
+html[data-portal-theme]:not([data-portal-theme="default"]) .live-lines-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .pill-badge.tag-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .composer-hint {
+  background: var(--pt-accent-soft) !important;
+  border-color: var(--pt-accent) !important;
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .composer-title,
+html[data-portal-theme]:not([data-portal-theme="default"]) .full-de,
+html[data-portal-theme]:not([data-portal-theme="default"]) .chunk-de,
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossary-word,
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossary-ar {
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .full-ar {
+  color: var(--pt-text-2) !important;
+  border-top-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .chunk-ar {
+  color: var(--pt-ok-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .chunk-num,
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossary-lemma,
+html[data-portal-theme]:not([data-portal-theme="default"]) .empty-state {
+  color: var(--pt-muted) !important;
+}
+
 html[data-portal-theme]:not([data-portal-theme="default"]) .full-box,
 html[data-portal-theme]:not([data-portal-theme="default"]) .chunk-row,
-html[data-portal-theme]:not([data-portal-theme="default"]) .glossary-item {
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossary-item,
+html[data-portal-theme]:not([data-portal-theme="default"]) .glossary-list,
+html[data-portal-theme]:not([data-portal-theme="default"]) .empty-state {
   background: var(--pt-surface-2) !important;
   border-color: var(--pt-border) !important;
   color: var(--pt-text) !important;
 }
 
+html[data-portal-theme]:not([data-portal-theme="default"]) .chunk-row.chunk-row-active {
+  background: var(--pt-accent-soft) !important;
+  border-color: var(--pt-accent) !important;
+  box-shadow: none !important;
+}
+
 html[data-portal-theme]:not([data-portal-theme="default"]) .btn-soft,
+html[data-portal-theme]:not([data-portal-theme="default"]) .preset-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .pill-badge,
+html[data-portal-theme]:not([data-portal-theme="default"]) .util-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .speak-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .merge-up-btn,
 html[data-portal-theme]:not([data-portal-theme="default"]) .glossary-toggle {
   background: var(--pt-surface-2) !important;
   border-color: var(--pt-border-strong) !important;
   color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .util-btn.btn-seq {
+  background: var(--pt-der-bg) !important;
+  border-color: var(--pt-der-border) !important;
+  color: var(--pt-der-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .util-btn.btn-seq.playing,
+html[data-portal-theme]:not([data-portal-theme="default"]) .util-btn.btn-del {
+  background: var(--pt-die-bg) !important;
+  border-color: var(--pt-die-border) !important;
+  color: var(--pt-die-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .util-btn.btn-edit {
+  background: var(--pt-warn-bg) !important;
+  border-color: var(--pt-warn-border) !important;
+  color: var(--pt-warn-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .inline-editor-header {
+  color: var(--pt-warn-text) !important;
+}
+
+/* Sentence Memorizer Highlighter Palette, Popover & Persistent Marks */
+html[data-portal-theme]:not([data-portal-theme="default"]) #hl-palette-popover,
+html[data-portal-theme]:not([data-portal-theme="default"]) #sv-word-popover {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+  box-shadow: var(--pt-shadow) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .hl-pal-head,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-word-de {
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .hl-pal-hint,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-tr-other,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-pronom-note {
+  color: var(--pt-muted) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .hl-mode-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-hl-row,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-all-colors-grid,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-mini-pill,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-lemma-pill {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .hl-mode-btn.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-mini-pill.active {
+  background: var(--pt-accent) !important;
+  border-color: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .hl-mode-btn.is-erase.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-mini-pill.is-remove {
+  background: var(--pt-die-bg) !important;
+  border-color: var(--pt-die-border) !important;
+  color: var(--pt-die-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-tr-main {
+  color: var(--pt-ok-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-save-preview {
+  color: var(--pt-ok-text) !important;
+  border-top-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-case-chip {
+  background: var(--pt-review-bg) !important;
+  border-color: var(--pt-review-border) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-hl-badge {
+  background: var(--pt-ok-bg) !important;
+  border-color: var(--pt-ok-border) !important;
+  color: var(--pt-ok-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-btn.wp-tts {
+  background: var(--pt-der-bg) !important;
+  border-color: var(--pt-der-border) !important;
+  color: var(--pt-der-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-btn.wp-clip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-btn.wp-clip.saved {
+  background: var(--pt-ok-bg) !important;
+  border-color: var(--pt-ok-border) !important;
+  color: var(--pt-ok-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-btn.wp-star,
+html[data-portal-theme]:not([data-portal-theme="default"]) .wp-btn.wp-star.saved {
+  background: var(--pt-warn-bg) !important;
+  border-color: var(--pt-warn-border) !important;
+  color: var(--pt-warn-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .sv-word:hover {
+  background: var(--pt-surface-3) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .sv-word.sv-selected {
+  background: var(--pt-mark-bg) !important;
+  color: var(--pt-mark-text) !important;
+  box-shadow: inset 0 0 0 1px var(--pt-mark-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .sv-word.sv-has-tr {
+  text-decoration-color: var(--pt-accent) !important;
+}
+html[data-portal-theme="soft-dark"] mark.sv-hl,
+html[data-portal-theme="warm-night"] mark.sv-hl {
+  background: rgba(250, 204, 21, 0.24);
+  background: color-mix(in srgb, var(--sv-hl-border, #eab308) 28%, transparent);
+  color: var(--pt-text) !important;
+  border-bottom: 2px solid var(--sv-hl-border, #eab308);
+}
+html[data-portal-theme="soft-dark"] mark.sv-hl[data-hl-color="black"],
+html[data-portal-theme="warm-night"] mark.sv-hl[data-hl-color="black"] {
+  background: rgba(148, 163, 184, 0.26);
+  border-bottom-color: #cbd5e1;
+}
+html[data-portal-theme="eink"] mark.sv-hl {
+  background: rgba(218, 212, 191, 0.52);
+  background: color-mix(in srgb, var(--sv-hl-border, #8f8264) 24%, var(--pt-surface-2));
+  color: var(--pt-text) !important;
+  border-bottom: 2px solid var(--sv-hl-border, #5c5749);
+}
+html[data-portal-theme="soft-dark"] .wp-color-dot,
+html[data-portal-theme="warm-night"] .wp-color-dot {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+html[data-portal-theme="soft-dark"] .wp-color-dot.active,
+html[data-portal-theme="warm-night"] .wp-color-dot.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--pt-accent);
 }
 
 /* --------------------------------------------------------------------------

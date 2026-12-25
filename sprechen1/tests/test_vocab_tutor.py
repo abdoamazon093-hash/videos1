@@ -6185,6 +6185,542 @@ vm.runInNewContext(inlineSrc, sandbox);
     assert "AUDIO_TRIMMER_POPOVER_ZOOM_SPLITSCREEN_OK" in res.stdout
 
 
+def test_sentence_memorizer_highlights_crud_merge_and_persistence(client, monkeypatch):
+    """Tests saving, loading, updating, overlapping, merge-remapping, and deleting persistent highlights on memory sentences."""
+    from app.services import sentence_memorizer as sm
+
+    sample = "Es gibt verschiedene Möglichkeiten.\nMan kann sie täglich nutzen."
+
+    def fake_groq(prompt, system_prompt):
+        if '"full_translation_ar"' in system_prompt:
+            return {
+                "full_translation_ar": "توجد إمكانيات مختلفة. يمكن للمرء استخدامها يومياً.",
+                "chunk_translations": [
+                    {"idx": 0, "ar": "توجد إمكانيات مختلفة."},
+                    {"idx": 1, "ar": "يمكن للمرء استخدامها يومياً."},
+                ],
+                "glossary": [
+                    {"word_de": "Möglichkeiten", "lemma_de": "die Möglichkeit", "meaning_ar": "إمكانيات"},
+                ],
+            }
+        return {
+            "chunk_translations": [
+                {"idx": 0, "ar": "توجد إمكانيات مختلفة. يمكن للمرء استخدامها يومياً."},
+            ]
+        }
+
+    monkeypatch.setattr(sm, "_call_groq_json", fake_groq)
+
+    sid = None
+    try:
+        r_create = client.post(
+            "/api/memory-sentences",
+            json={"text_de": sample, "split_mode": "manual", "tag": "قواعد"},
+        )
+        assert r_create.status_code == 200
+        created = r_create.json()
+        sid = created["id"]
+        assert created["highlights"] == []
+        full_de = created["text_de"]
+        chunk0 = created["chunks"][0]["de"]
+        chunk1 = created["chunks"][1]["de"]
+
+        # 1. Create full-text highlight on "verschiedene Möglichkeiten"
+        s_phrase = full_de.index("verschiedene Möglichkeiten")
+        e_phrase = s_phrase + len("verschiedene Möglichkeiten")
+        r_hl1 = client.post(
+            f"/api/memory-sentences/{sid}/highlights",
+            json={
+                "target_scope": "full",
+                "chunk_index": -1,
+                "start_offset": s_phrase,
+                "end_offset": e_phrase,
+                "selected_text": "verschiedene Möglichkeiten",
+                "color": "yellow",
+            },
+        )
+        assert r_hl1.status_code == 200
+        hl1 = r_hl1.json()["highlight"]
+        assert hl1["selected_text"] == "verschiedene Möglichkeiten"
+        assert hl1["color"] == "yellow"
+
+        # 2. Create chunk highlights on chunk 0 and chunk 1
+        s_c0 = chunk0.index("Möglichkeiten")
+        r_hl2 = client.post(
+            f"/api/memory-sentences/{sid}/highlights",
+            json={
+                "target_scope": "chunk",
+                "chunk_index": 0,
+                "start_offset": s_c0,
+                "end_offset": s_c0 + len("Möglichkeiten"),
+                "selected_text": "Möglichkeiten",
+                "color": "pink",
+            },
+        )
+        assert r_hl2.status_code == 200
+        hl2 = r_hl2.json()["highlight"]
+
+        s_c1 = chunk1.index("täglich")
+        r_hl3 = client.post(
+            f"/api/memory-sentences/{sid}/highlights",
+            json={
+                "target_scope": "chunk",
+                "chunk_index": 1,
+                "start_offset": s_c1,
+                "end_offset": s_c1 + len("täglich"),
+                "selected_text": "täglich",
+                "color": "green",
+            },
+        )
+        assert r_hl3.status_code == 200
+
+        # 3. Simulate reload via GET /api/memory-sentences: text_de & chunks untouched, highlights persisted
+        r_reload = client.get("/api/memory-sentences")
+        assert r_reload.status_code == 200
+        reloaded = next(it for it in r_reload.json()["items"] if it["id"] == sid)
+        assert reloaded["text_de"] == full_de
+        assert len(reloaded["highlights"]) == 3
+
+        # 4. Update highlight color via PATCH
+        r_patch = client.patch(
+            f"/api/memory-sentences/highlights/{hl2['id']}",
+            json={"color": "blue"},
+        )
+        assert r_patch.status_code == 200
+        assert r_patch.json()["highlight"]["color"] == "blue"
+
+        # Validation checks (bad color / bad offsets / missing highlight)
+        assert client.patch(
+            f"/api/memory-sentences/highlights/{hl2['id']}",
+            json={"color": "not-a-color"},
+        ).status_code == 400
+        assert client.post(
+            f"/api/memory-sentences/{sid}/highlights",
+            json={"target_scope": "full", "chunk_index": -1, "start_offset": 2, "end_offset": 9999, "color": "yellow"},
+        ).status_code == 400
+        assert client.delete("/api/memory-sentences/highlights/999999").status_code == 404
+
+        # 5. Overlapping highlight splits cleanly without corrupting sentence text
+        s_ov = full_de.index("gibt verschiedene")
+        e_ov = s_ov + len("gibt verschiedene")
+        r_ov = client.post(
+            f"/api/memory-sentences/{sid}/highlights",
+            json={
+                "target_scope": "full",
+                "chunk_index": -1,
+                "start_offset": s_ov,
+                "end_offset": e_ov,
+                "color": "orange",
+            },
+        )
+        assert r_ov.status_code == 200
+        full_hls = [h for h in r_ov.json()["highlights"] if h["target_scope"] == "full"]
+        assert [(h["selected_text"], h["color"]) for h in full_hls] == [
+            ("gibt verschiedene", "orange"),
+            ("Möglichkeiten", "yellow"),
+        ]
+
+        # 6. Merge chunks (simulating `دمج`): chunk highlights remap cleanly onto merged chunk
+        merged_raw = f"{chunk0} {chunk1}"
+        r_merge = client.put(
+            f"/api/memory-sentences/{sid}/edit",
+            json={"raw_text_de": merged_raw},
+        )
+        assert r_merge.status_code == 200
+        merged = r_merge.json()
+        assert merged["resplit_only"] is True
+        assert merged["text_de"] == full_de
+        assert len(merged["chunks"]) == 1
+        merged_chunk_text = merged["chunks"][0]["de"]
+        chunk_hls = [h for h in merged["highlights"] if h["target_scope"] == "chunk"]
+        assert len(chunk_hls) == 2
+        for h in chunk_hls:
+            assert h["chunk_index"] == 0
+            assert merged_chunk_text[h["start_offset"]:h["end_offset"]] == h["selected_text"]
+        assert {(h["selected_text"], h["color"]) for h in chunk_hls} == {
+            ("Möglichkeiten", "blue"),
+            ("täglich", "green"),
+        }
+
+        # 7. Delete one highlight and confirm remaining stay intact
+        del_target_id = chunk_hls[0]["id"]
+        r_del_hl = client.delete(f"/api/memory-sentences/highlights/{del_target_id}")
+        assert r_del_hl.status_code == 200
+        assert r_del_hl.json()["deleted"] is True
+        assert len(r_del_hl.json()["highlights"]) == 3
+
+        # 8. Delete sentence cascades cleanly
+        assert client.delete(f"/api/memory-sentences/{sid}").status_code == 200
+        assert client.get(f"/api/memory-sentences/{sid}/highlights").status_code == 404
+        sid = None
+    finally:
+        if sid is not None:
+            client.delete(f"/api/memory-sentences/{sid}")
+
+
+def test_sentences_page_popover_lookup_clips_and_viewport_clamping_js(client, tmp_path):
+    """Validates sentences.html JS syntax, tokenization, highlight rendering, lookup/clips handoff, and viewport clamping."""
+    import subprocess
+    from pathlib import Path
+
+    page_res = client.get("/sentences/")
+    assert page_res.status_code == 200
+    assert "no-store" in page_res.headers.get("cache-control", "")
+    html = page_res.text
+    for tok in (
+        "btn-hl-toolkit",
+        "hl-palette-popover",
+        "sv-word-popover",
+        "computeWordPopoverPosition",
+        "/api/translate/quick",
+        "/api/reader/translate-passage",
+        "/api/clips",
+        "de_coach_clips_updated",
+        "german_clips_updated",
+        "/api/tts",
+    ):
+        assert tok in html
+
+    sentences_path = Path(__file__).resolve().parent.parent / "app" / "static" / "sentences.html"
+    harness_path = tmp_path / "sentences_popover_test.js"
+    harness_js = r"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const html = fs.readFileSync(process.argv[2], 'utf8');
+const scriptMatch = html.match(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/i);
+assert(scriptMatch, 'Expected inline script in sentences.html');
+const inlineSrc = scriptMatch[1];
+
+// 1. Validate full inline script compiles cleanly
+new vm.Script(inlineSrc, { filename: 'sentences.inline.js' });
+
+// 2. Unit-test computeWordPopoverPosition, tokenizeGermanText, snapRangeToWordBoundaries, and highlight segmentation
+const fnPosStart = inlineSrc.indexOf('function computeWordPopoverPosition(');
+const fnPosEnd = inlineSrc.indexOf('function getLivePopoverAnchorRect(');
+assert(fnPosStart >= 0 && fnPosEnd > fnPosStart, 'Could not locate computeWordPopoverPosition');
+const fnTokStart = inlineSrc.indexOf('function escapeHTML(');
+const fnTokEnd = inlineSrc.indexOf('function getSentenceSourceText(');
+assert(fnTokStart >= 0 && fnTokEnd > fnTokStart, 'Could not locate tokenizer helpers');
+
+const unitSandbox = {
+  Math, Number, Object, Array, String, Boolean, Map, Set, RegExp,
+  GERMAN_LETTER_RE: /[A-Za-zÄÖÜäöüß]/,
+  WORD_TOKEN_RE: /[A-Za-zÄÖÜäöüß0-9]+(?:[-'’][A-Za-zÄÖÜäöüß0-9]+)*/g,
+  READER_COLORS: [{ key: 'yellow', hex: '#fde047', hlBg: 'rgba(254, 240, 138, 0.72)', border: '#eab308', label: 'أصفر' }],
+  READER_COLOR_MAP: new Map([['yellow', { key: 'yellow', hex: '#fde047', hlBg: 'rgba(254, 240, 138, 0.72)', border: '#eab308', label: 'أصفر' }]]),
+  lookupCache: new Map(),
+  popoverState: null,
+  localStorage: { getItem: () => null, setItem: () => {} },
+  WORD_TR_CACHE_KEY: 'test_cache',
+};
+vm.runInNewContext(
+  `${inlineSrc.slice(fnTokStart, fnTokEnd)}\n${inlineSrc.slice(fnPosStart, fnPosEnd)}\n` +
+  `this.computeWordPopoverPosition = computeWordPopoverPosition;\n` +
+  `this.tokenizeGermanText = tokenizeGermanText;\n` +
+  `this.snapRangeToWordBoundaries = snapRangeToWordBoundaries;\n` +
+  `this.renderInteractiveGermanHTML = renderInteractiveGermanHTML;`,
+  unitSandbox
+);
+
+const sample = 'Es gibt verschiedene Möglichkeiten.';
+const toks = unitSandbox.tokenizeGermanText(sample);
+assert.strictEqual(toks.map(t => t.text).join(''), sample, 'Tokenization must preserve text 1:1');
+assert.deepEqual(Array.from(toks.filter(t => t.isWord).map(t => t.text)), ['Es', 'gibt', 'verschiedene', 'Möglichkeiten']);
+
+const snapped = unitSandbox.snapRangeToWordBoundaries(sample, 10, 26);
+assert.strictEqual(snapped.text, 'verschiedene Möglichkeiten');
+assert.strictEqual(snapped.startOffset, sample.indexOf('verschiedene'));
+assert.strictEqual(snapped.endOffset, sample.indexOf('Möglichkeiten') + 'Möglichkeiten'.length);
+assert.strictEqual(snapped.isSingleWord, false);
+
+const hlHtml = unitSandbox.renderInteractiveGermanHTML(sample, 1, 'full', -1, [
+  { id: 7, target_scope: 'full', chunk_index: -1, start_offset: snapped.startOffset, end_offset: snapped.endOffset, color: 'yellow' }
+], sample);
+assert(hlHtml.includes('<mark class="sv-hl" data-hl-id="7"'), 'Must wrap highlighted phrase in mark.sv-hl');
+assert(hlHtml.includes('data-start="8"') && hlHtml.includes('data-start="21"'), 'Must preserve clickable sv-word spans inside highlighted mark');
+const stripped = hlHtml.replace(/<[^>]+>/g, '');
+assert.strictEqual(stripped, sample, 'Rendered interactive HTML must preserve exact German text');
+
+// Viewport clamping at 100%, 140%, 150% zoom and split-screen sizes
+for (const zoomScale of [1.0, 1.25, 1.4, 1.5]) {
+  for (const [vw, vh] of [[480, 700], [680, 760], [960, 380], [1280, 720]]) {
+    for (const [rx, ry] of [[8, 12], [vw * 0.45, vh * 0.55], [vw - 100, vh - 40]]) {
+      const res = unitSandbox.computeWordPopoverPosition({
+        anchorRect: { left: rx, top: ry, right: rx + 85, bottom: ry + 28, width: 85, height: 28 },
+        popoverWidth: 335,
+        popoverHeight: 255,
+        viewportWidth: vw,
+        viewportHeight: vh,
+        zoomScale,
+        margin: 12,
+        gap: 8,
+      });
+      assert(res.visualRect.left >= 0 && res.visualRect.right <= vw + 0.01, `X out of bounds at z=${zoomScale}`);
+      assert(res.visualRect.top >= 0 && res.visualRect.bottom <= vh + 0.01, `Y out of bounds at z=${zoomScale}`);
+    }
+  }
+}
+
+// 3. Full DOM integration harness running sentences.html inline script
+class ClassList {
+  constructor(el) { this.el = el; this.set = new Set(); }
+  add(...names) { names.forEach(n => n && this.set.add(n)); }
+  remove(...names) { names.forEach(n => this.set.delete(n)); }
+  toggle(n, force) {
+    const on = force === undefined ? !this.set.has(n) : Boolean(force);
+    if (on) this.set.add(n); else this.set.delete(n);
+    return on;
+  }
+  contains(n) { return this.set.has(n); }
+}
+
+class MockEl {
+  constructor(tag, id = '') {
+    this.tagName = String(tag || 'div').toUpperCase();
+    this.id = id;
+    this.nodeType = 1;
+    this.style = {};
+    this.dataset = {};
+    this.attributes = {};
+    this._html = '';
+    this.textContent = '';
+    this.value = '';
+    this.listeners = {};
+    this.classList = new ClassList(this);
+    this._rect = { left: 260, top: 420, right: 370, bottom: 448, width: 110, height: 28 };
+    this.offsetWidth = 335;
+    this.offsetHeight = 230;
+  }
+  set innerHTML(v) { this._html = String(v || ''); }
+  get innerHTML() { return this._html; }
+  setAttribute(k, v) { this.attributes[k] = String(v); }
+  getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null; }
+  addEventListener(type, fn) {
+    if (!this.listeners[type]) this.listeners[type] = [];
+    this.listeners[type].push(fn);
+  }
+  dispatchEvent(evt) {
+    evt.target = evt.target || this;
+    evt.preventDefault = evt.preventDefault || (() => {});
+    evt.stopPropagation = evt.stopPropagation || (() => {});
+    for (const fn of (this.listeners[evt.type] || [])) fn(evt);
+  }
+  closest(sel) {
+    let cur = this;
+    while (cur) {
+      if (sel.startsWith('.') && cur.classList && cur.classList.contains(sel.slice(1))) return cur;
+      if (sel.startsWith('[') && sel.endsWith(']') && cur.getAttribute && cur.getAttribute(sel.slice(1, -1)) !== null) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+  contains(other) {
+    let cur = other;
+    while (cur) {
+      if (cur === this) return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+  querySelector() { return null; }
+  querySelectorAll() { return []; }
+  getBoundingClientRect() { return this._rect; }
+}
+
+const idEls = new Map();
+const getEl = (id) => {
+  if (!idEls.has(id)) idEls.set(id, new MockEl('div', id));
+  return idEls.get(id);
+};
+const listEl = getEl('sentences-list');
+const popEl = getEl('sv-word-popover');
+popEl.classList.add('hidden');
+const hlPalEl = getEl('hl-palette-popover');
+hlPalEl.classList.add('hidden');
+
+const store = { videos1_zoom_pct_v1: '140' };
+const parentMessages = [];
+const apiCalls = [];
+
+const sandbox = {
+  document: {
+    documentElement: { style: {} },
+    body: new MockEl('body'),
+    getElementById: getEl,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    createElement: (t) => new MockEl(t),
+  },
+  window: {
+    innerWidth: 680,
+    innerHeight: 740,
+    addEventListener: () => {},
+    getSelection: () => null,
+    parent: { postMessage: (msg) => parentMessages.push(msg) },
+    location: { origin: 'http://127.0.0.1:8095' },
+    speechSynthesis: { cancel: () => {} },
+  },
+  localStorage: {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+  },
+  fetch: async (url, opts = {}) => {
+    const u = String(url);
+    apiCalls.push({ url: u, method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : null });
+    if (u === '/api/memory-sentences') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          items: [{
+            id: 42,
+            text_de: 'Es gibt verschiedene Möglichkeiten.',
+            full_translation_ar: 'توجد إمكانيات مختلفة.',
+            chunks: [{ de: 'Es gibt verschiedene Möglichkeiten.', ar: 'توجد إمكانيات مختلفة.' }],
+            glossary: [],
+            highlights: [],
+          }],
+        }),
+      };
+    }
+    if (u === '/api/clips' && (opts.method || 'GET') === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ items: [] }) };
+    }
+    if (u === '/api/translate/quick') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          meaning_in_context: 'إمكانيات',
+          other_meanings: ['فرص', 'احتمالات'],
+          display_lemma: 'die Möglichkeit',
+          save_word: 'die Möglichkeit',
+          provider: 'groq',
+        }),
+      };
+    }
+    if (u === '/api/clips' && opts.method === 'POST') {
+      return { ok: true, status: 200, json: async () => ({ id: 99, text: 'die Möglichkeit', is_special: false }) };
+    }
+    if (u === '/api/memory-sentences/42/highlights' && opts.method === 'POST') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          highlight: { id: 12, sentence_id: 42, target_scope: 'full', chunk_index: -1, start_offset: 21, end_offset: 34, selected_text: 'Möglichkeiten', color: 'green' },
+          highlights: [{ id: 12, sentence_id: 42, target_scope: 'full', chunk_index: -1, start_offset: 21, end_offset: 34, selected_text: 'Möglichkeiten', color: 'green' }],
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  },
+  requestAnimationFrame: (cb) => { cb(); return 1; },
+  NodeFilter: { SHOW_TEXT: 4 },
+  setTimeout,
+  clearTimeout,
+  URLSearchParams,
+  Math, Number, String, Boolean, Array, Object, Map, Set, JSON, Promise, Error, Date, RegExp,
+  encodeURIComponent, parseInt, parseFloat, console,
+};
+sandbox.window.document = sandbox.document;
+sandbox.window.localStorage = sandbox.localStorage;
+
+vm.runInNewContext(inlineSrc, sandbox);
+
+(async () => {
+  for (let i = 0; i < 15; i++) await new Promise(r => setTimeout(r, 10));
+  assert.strictEqual(sandbox.document.documentElement.style.zoom, '1.4', 'Zoom must restore to 1.4');
+  assert(listEl.innerHTML.includes('data-sv-word="1"'), 'Must render clickable sv-word spans');
+
+  // Simulate clicking word "Möglichkeiten"
+  const wordSpan = new MockEl('span');
+  wordSpan.classList.add('sv-word');
+  wordSpan.setAttribute('data-sv-word', '1');
+  wordSpan.setAttribute('data-sid', '42');
+  wordSpan.setAttribute('data-scope', 'full');
+  wordSpan.setAttribute('data-chunk-idx', '-1');
+  wordSpan.setAttribute('data-start', '21');
+  wordSpan.setAttribute('data-end', '34');
+  wordSpan._rect = { left: 260, top: 440, right: 370, bottom: 468, width: 110, height: 28 };
+  listEl.dispatchEvent({ type: 'click', target: wordSpan });
+
+  for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 10));
+  assert(!popEl.classList.contains('hidden'), 'Word popover must open on click');
+  assert(popEl.innerHTML.includes('إمكانيات'), 'Popover must render main Arabic meaning');
+  assert(popEl.innerHTML.includes('فرص'), 'Popover must render other meanings');
+  assert(popEl.innerHTML.includes('die Möglichkeit'), 'Popover must render lemma pill');
+  const leftVal = parseFloat(popEl.style.left);
+  const topVal = parseFloat(popEl.style.top);
+  assert(leftVal * 1.4 >= 0 && (leftVal + 335) * 1.4 <= 680 + 1, 'Popover X must stay inside split-screen viewport');
+  assert(topVal * 1.4 >= 0 && (topVal + 230) * 1.4 <= 740 + 1, 'Popover Y must stay inside split-screen viewport');
+
+  // Simulate clicking 📋 حافظة in popover
+  const clipBtn = new MockEl('button');
+  clipBtn.setAttribute('data-wp-save-clip', '0');
+  popEl.dispatchEvent({ type: 'click', target: clipBtn });
+  for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 10));
+
+  const postClip = apiCalls.find(c => c.url === '/api/clips' && c.method === 'POST');
+  assert(postClip, 'Must POST to /api/clips');
+  assert.strictEqual(postClip.body.text, 'die Möglichkeit');
+  assert.strictEqual(postClip.body.arabic_meaning, 'إمكانيات');
+  assert.strictEqual(postClip.body.context_sentence, 'Es gibt verschiedene Möglichkeiten.');
+  assert(parentMessages.some(m => m && m.type === 'de_coach_clips_updated'), 'Must notify parent portal to refresh 📌 الحافظة count');
+  assert(Boolean(store.german_clips_updated), 'Must update german_clips_updated localStorage timestamp');
+
+  // Simulate clicking green highlighter dot in popover
+  const hlDotBtn = new MockEl('button');
+  hlDotBtn.setAttribute('data-wp-hl-color', 'green');
+  popEl.dispatchEvent({ type: 'click', target: hlDotBtn });
+  for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 10));
+
+  const postHl = apiCalls.find(c => c.url === '/api/memory-sentences/42/highlights' && c.method === 'POST');
+  assert(postHl, 'Must POST new highlight to SQLite backend');
+  assert.strictEqual(postHl.body.color, 'green');
+  assert(listEl.innerHTML.includes('<mark class="sv-hl" data-hl-id="12"'), 'Must render persistent green mark after save');
+
+  // Simulate multi-word phrase drag selection ("verschiedene Möglichkeiten")
+  const svDeBox = new MockEl('div');
+  svDeBox.classList.add('sv-de-text');
+  svDeBox.setAttribute('data-sv-sid', '42');
+  svDeBox.setAttribute('data-sv-scope', 'full');
+  svDeBox.setAttribute('data-sv-chunk-idx', '-1');
+  svDeBox.parentElement = listEl;
+  const textNode = { nodeType: 3, nodeValue: 'Es gibt verschiedene Möglichkeiten.', parentElement: svDeBox };
+  sandbox.document.createTreeWalker = () => {
+    let yielded = false;
+    return { nextNode: () => { if (!yielded) { yielded = true; return textNode; } return null; } };
+  };
+  sandbox.window.getSelection = () => ({
+    isCollapsed: false,
+    rangeCount: 1,
+    toString: () => 'verschiedene Möglichkeiten',
+    getRangeAt: () => ({
+      startContainer: textNode,
+      startOffset: 8,
+      endContainer: textNode,
+      endOffset: 34,
+      getBoundingClientRect: () => ({ left: 180, top: 430, right: 360, bottom: 458, width: 180, height: 28 }),
+    }),
+  });
+  listEl.dispatchEvent({ type: 'mouseup', target: svDeBox });
+  for (let i = 0; i < 15; i++) await new Promise(r => setTimeout(r, 10));
+  assert(!popEl.classList.contains('hidden'), 'Phrase popover must open on multi-word drag selection');
+  assert(popEl.innerHTML.includes('verschiedene Möglichkeiten'), 'Popover must show selected multi-word phrase');
+
+  console.log('SENTENCES_POPOVER_AND_HIGHLIGHTER_OK');
+})().catch((err) => { console.error(err); process.exit(1); });
+"""
+    harness_path.write_text(harness_js, encoding="utf-8")
+    res = subprocess.run(["node", str(harness_path), str(sentences_path)], capture_output=True, text=True)
+    assert res.returncode == 0, f"Sentences popover Node test failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
+    assert "SENTENCES_POPOVER_AND_HIGHLIGHTER_OK" in res.stdout
+
+
+
 
 
 

@@ -3,17 +3,21 @@
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from app.services.gemini_keys import GeminiRateLimitError
 from app.services.sentence_memorizer import (
     ALLOWED_SPLIT_MODES,
     create_memory_sentence,
+    create_or_update_sentence_highlight,
     delete_memory_sentence,
+    delete_sentence_highlight,
     edit_memory_sentence,
     list_memory_sentences,
+    list_sentence_highlights,
     split_or_get_cached_sentence,
+    update_sentence_highlight_color,
 )
 
 router = APIRouter(prefix="/api", tags=["memory-sentences"])
@@ -33,6 +37,19 @@ class EditMemorySentenceRequest(BaseModel):
 
 class SwitchSplitModeRequest(BaseModel):
     split_mode: str
+
+
+class CreateMemoryHighlightRequest(BaseModel):
+    target_scope: str = "full"
+    chunk_index: int = -1
+    start_offset: int = Field(..., ge=0)
+    end_offset: int = Field(..., gt=0)
+    selected_text: str = Field(default="", max_length=3500)
+    color: str = Field(default="yellow", min_length=1, max_length=24)
+
+
+class UpdateMemoryHighlightRequest(BaseModel):
+    color: str = Field(..., min_length=1, max_length=24)
 
 
 @router.get("/memory-sentences")
@@ -107,3 +124,60 @@ def delete_memory_sentence_endpoint(sentence_id: int):
     if not deleted:
         raise HTTPException(status_code=404, detail="Memory sentence not found")
     return {"deleted": True, "id": sentence_id}
+
+
+@router.get("/memory-sentences/{sentence_id}/highlights")
+def list_memory_sentence_highlights_endpoint(sentence_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    items = list_sentence_highlights(sentence_id)
+    if items is None:
+        raise HTTPException(status_code=404, detail="Memory sentence not found")
+    return {"sentence_id": sentence_id, "items": items, "total": len(items)}
+
+
+@router.post("/memory-sentences/{sentence_id}/highlights")
+def create_memory_sentence_highlight_endpoint(
+    sentence_id: int,
+    req: CreateMemoryHighlightRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return create_or_update_sentence_highlight(
+            sentence_id=sentence_id,
+            target_scope=req.target_scope,
+            chunk_index=req.chunk_index,
+            start_offset=req.start_offset,
+            end_offset=req.end_offset,
+            selected_text=req.selected_text,
+            color=req.color,
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Memory sentence not found")
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@router.patch("/memory-sentences/highlights/{highlight_id}")
+def update_memory_sentence_highlight_endpoint(
+    highlight_id: int,
+    req: UpdateMemoryHighlightRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        updated = update_sentence_highlight_color(highlight_id=highlight_id, color=req.color)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    if not updated:
+        raise HTTPException(status_code=404, detail="Highlight not found")
+    return updated
+
+
+@router.delete("/memory-sentences/highlights/{highlight_id}")
+def delete_memory_sentence_highlight_endpoint(highlight_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    deleted = delete_sentence_highlight(highlight_id=highlight_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Highlight not found")
+    return deleted

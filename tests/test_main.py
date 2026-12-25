@@ -190,7 +190,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v102" in html
+    assert "v103" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -198,7 +198,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v102"
+    assert client.get("/api/version").json()["current_tag"] == "v103"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -214,13 +214,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v102"',
-        'data-src="/coach/?v=v102"',
-        'data-src="/sentences/?v=v102"',
-        'data-src="/audio-trimmer/?v=v102"',
-        'data-src="/reader/?v=v102"',
-        'data-src="/en/vocab/?v=v102"',
-        'data-src="/en/coach/?v=v102"',
+        'data-src="/vocab/?v=v103"',
+        'data-src="/coach/?v=v103"',
+        'data-src="/sentences/?v=v103"',
+        'data-src="/audio-trimmer/?v=v103"',
+        'data-src="/reader/?v=v103"',
+        'data-src="/en/vocab/?v=v103"',
+        'data-src="/en/coach/?v=v103"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -247,8 +247,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v102"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v102"
+    assert launch_app.get_current_version() == "v103"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v103"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -1039,8 +1039,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
 
     # Slim 28px portal top bar hosts the compact theme button without inflating height
     portal_html = client.get("/").text
-    assert 'href="/portal-theme.css?v=v102"' in portal_html
-    assert 'src="/portal-theme.js?v=v102"' in portal_html
+    assert 'href="/portal-theme.css?v=v103"' in portal_html
+    assert 'src="/portal-theme.js?v=v103"' in portal_html
     assert "height: 28px;" in portal_html
     assert "flex-wrap: nowrap;" in portal_html
 
@@ -1062,8 +1062,12 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
         Path("english_coach/app/static/index.html"),
     ):
         tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
-        assert '/portal-theme.css?v=v102' in tab_html, f"Missing portal-theme.css in {tab_path}"
-        assert '/portal-theme.js?v=v102' in tab_html, f"Missing portal-theme.js in {tab_path}"
+        assert '/portal-theme.css?v=v103' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v103' in tab_html, f"Missing portal-theme.js in {tab_path}"
+
+    # Verify Sentence Memorizer 5-theme highlight & popover parity in portal-theme.css
+    for tok in ("#hl-palette-popover", "#sv-word-popover", "mark.sv-hl", ".sv-word.sv-selected"):
+        assert tok in css_text, f"Missing Sentence Memorizer theme token {tok} in portal-theme.css"
 
     # Verify standalone sub-apps also expose /portal-theme.css and /portal-theme.js via isolated FastAPI clients
     for app_dir in (root_dir / "sprechen1", root_dir / "german_coach"):

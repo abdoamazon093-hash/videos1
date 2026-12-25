@@ -564,6 +564,25 @@ def _ensure_memory_sentences_tables(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS memory_sentence_highlights (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sentence_id INTEGER NOT NULL REFERENCES memory_sentences(id) ON DELETE CASCADE,
+            target_scope TEXT NOT NULL DEFAULT 'full',
+            chunk_index INTEGER NOT NULL DEFAULT -1,
+            start_offset INTEGER NOT NULL,
+            end_offset INTEGER NOT NULL,
+            selected_text TEXT NOT NULL,
+            color TEXT NOT NULL DEFAULT 'yellow',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_memory_sentence_highlights_sid ON memory_sentence_highlights(sentence_id, id ASC)"
+    )
 
 
 def _ensure_trimmed_audio_table(conn: sqlite3.Connection) -> None:
