@@ -91,7 +91,8 @@ def test_coach_view(client):
     assert "mode-tab-de-ar" in response.text
     assert "mode-tab-ar-de" in response.text
     assert "input-primary-row" in response.text
-    assert "input-stop-row" in response.text
+    assert "input-stop-row" not in response.text
+    assert "btn-icon-compact" in response.text
     assert "chk-auto-correct" in response.text
     assert "btn-stop-speech" in response.text
     for removed in ("btn-engine-whisper", "btn-engine-browser", "examples-quick-bar", "session-stats-bar", "live-modes-bar"):
@@ -189,7 +190,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v101" in html
+    assert "v102" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -197,7 +198,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v101"
+    assert client.get("/api/version").json()["current_tag"] == "v102"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -213,13 +214,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v101"',
-        'data-src="/coach/?v=v101"',
-        'data-src="/sentences/?v=v101"',
-        'data-src="/audio-trimmer/?v=v101"',
-        'data-src="/reader/?v=v101"',
-        'data-src="/en/vocab/?v=v101"',
-        'data-src="/en/coach/?v=v101"',
+        'data-src="/vocab/?v=v102"',
+        'data-src="/coach/?v=v102"',
+        'data-src="/sentences/?v=v102"',
+        'data-src="/audio-trimmer/?v=v102"',
+        'data-src="/reader/?v=v102"',
+        'data-src="/en/vocab/?v=v102"',
+        'data-src="/en/coach/?v=v102"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -246,8 +247,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v101"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v101"
+    assert launch_app.get_current_version() == "v102"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v102"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -1038,8 +1039,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
 
     # Slim 28px portal top bar hosts the compact theme button without inflating height
     portal_html = client.get("/").text
-    assert 'href="/portal-theme.css?v=v101"' in portal_html
-    assert 'src="/portal-theme.js?v=v101"' in portal_html
+    assert 'href="/portal-theme.css?v=v102"' in portal_html
+    assert 'src="/portal-theme.js?v=v102"' in portal_html
     assert "height: 28px;" in portal_html
     assert "flex-wrap: nowrap;" in portal_html
 
@@ -1061,8 +1062,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
         Path("english_coach/app/static/index.html"),
     ):
         tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
-        assert '/portal-theme.css?v=v101' in tab_html, f"Missing portal-theme.css in {tab_path}"
-        assert '/portal-theme.js?v=v101' in tab_html, f"Missing portal-theme.js in {tab_path}"
+        assert '/portal-theme.css?v=v102' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v102' in tab_html, f"Missing portal-theme.js in {tab_path}"
 
     # Verify standalone sub-apps also expose /portal-theme.css and /portal-theme.js via isolated FastAPI clients
     for app_dir in (root_dir / "sprechen1", root_dir / "german_coach"):
@@ -1164,6 +1165,116 @@ console.log('PORTAL_THEME_RUNTIME_OK');
     runtime_res = subprocess.run(["node", "-"], input=runtime_script, text=True, capture_output=True)
     assert runtime_res.returncode == 0, runtime_res.stderr + runtime_res.stdout
     assert "PORTAL_THEME_RUNTIME_OK" in runtime_res.stdout
+
+
+def test_portal_slim_daftr_shortcut_and_coach_card_upgrades(client):
+    """Verify slim top-bar Daftr shortcut + sync, compact Coach stop icons, collapsed Panel #2, and theme CSS."""
+    import re
+    import subprocess
+    from pathlib import Path
+
+    root_dir = Path(__file__).resolve().parent.parent
+
+    # 1. Slim 28px top bar hosts compact 📓 الدفتر pill with live count badge & zero wrapping
+    portal_html = client.get("/").text
+    mini_start = portal_html.index('<div id="collapsed-mini-bar"')
+    mini_end = portal_html.index("</div>", mini_start)
+    mini_block = portal_html[mini_start:mini_end]
+
+    assert "height: 28px;" in portal_html
+    assert "min-height: 28px;" in portal_html
+    assert "max-height: 28px;" in portal_html
+    assert "flex-wrap: nowrap;" in portal_html
+    assert 'id="mini-tab-notebook"' in mini_block
+    assert 'id="mini-notebook-badge"' in mini_block
+    assert "📓 الدفتر" in mini_block
+    assert mini_block.index('id="mini-tab-reader"') < mini_block.index('id="mini-tab-notebook"') < mini_block.index('id="mini-expand-btn"')
+
+    assert 'id="tab-btn-notebook"' in portal_html
+    assert 'id="badge-notebook"' in portal_html
+    for tok in (
+        "refreshPortalNotebookCount",
+        "/api/reader/notebook/summary",
+        "openPortalNotebookDrawer",
+        "openPortalReaderDocs",
+        "de_coach_open_notebook_drawer",
+        "de_coach_close_notebook_drawer",
+        "de_coach_open_notebook_on_load",
+        "de_coach_notebook_updated",
+        "de_coach_notebook_mode_state",
+    ):
+        assert tok in portal_html, f"Missing portal Daftr sync token: {tok}"
+
+    # Syntax-check portal inline script
+    portal_scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", portal_html, re.DOTALL)
+    assert portal_scripts
+    for s in portal_scripts:
+        chk = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert chk.returncode == 0, f"portal inline script syntax error:\n{chk.stderr}"
+
+    # 2. Reader iframe wiring for Daftr open & live count broadcast
+    reader_html = client.get("/reader/").text
+    for tok in (
+        "de_coach_open_notebook_drawer",
+        "de_coach_close_notebook_drawer",
+        "de_coach_open_notebook_on_load",
+        "de_coach_notebook_updated",
+        "de_coach_notebook_mode_state",
+        "notifyParentNotebookUpdated",
+    ):
+        assert tok in reader_html, f"Missing reader Daftr token: {tok}"
+
+    # 3. German Coach compact stop icons on left of Card 1 + default-collapsed Panel #2
+    coach_html = client.get("/coach/").text
+    assert 'class="input-stop-row"' not in coach_html
+    assert 'id="input-stop-row"' not in coach_html
+
+    row_start = coach_html.index('<div class="input-primary-row">')
+    row_end = coach_html.index('<div id="direct-translate-card"', row_start)
+    primary_row_html = coach_html[row_start:row_end]
+    actions_start = primary_row_html.index('<div class="actions-group">')
+    mics_block = primary_row_html[:actions_start]
+    actions_block = primary_row_html[actions_start:]
+
+    assert 'id="btn-mic-de"' in mics_block
+    assert 'id="btn-mic-ar"' in mics_block
+    assert 'id="btn-mic-stop"' not in mics_block
+    assert 'id="btn-stop-speech"' not in mics_block
+
+    assert 'id="btn-mic-stop"' in actions_block
+    assert 'id="btn-stop-speech"' in actions_block
+    assert 'btn-icon-compact btn-mic-stop' in actions_block
+    assert 'btn-icon-compact btn-stop-voice' in actions_block
+    assert 'id="btn-clear-input"' in actions_block
+    assert 'id="btn-copy-input"' in actions_block
+    assert 'id="btn-submit-correct"' in actions_block
+
+    assert '<section id="sec-2" class="section-card sec-2 is-collapsed">' in coach_html
+    assert 'id="sec2-toggle-header"' in coach_html
+    assert 'aria-expanded="false"' in coach_html
+    assert 'id="sec2-error-count-badge"' in coach_html
+    assert 'id="sec2-collapse-chevron"' in coach_html
+    assert 'id="sec2-collapsible-body"' in coach_html
+
+    # 4. German Coach JS syntax & theme parity CSS selectors
+    coach_js_chk = subprocess.run(
+        ["node", "--check", str(root_dir / "german_coach" / "app" / "static" / "app.js")],
+        text=True,
+        capture_output=True,
+    )
+    assert coach_js_chk.returncode == 0, coach_js_chk.stderr
+
+    theme_css = client.get("/portal-theme.css").text
+    for theme_sel in (
+        ".mini-notebook-badge",
+        ".btn-mic-stop",
+        ".btn-stop-voice",
+        ".sec2-toggle-header",
+        ".sec2-error-badge",
+        ".sec2-collapse-chevron",
+    ):
+        assert theme_sel in theme_css, f"Missing theme parity rule in portal-theme.css: {theme_sel}"
+
 
 
 

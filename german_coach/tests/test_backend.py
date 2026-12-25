@@ -668,8 +668,8 @@ class TestGermanCoachBackend(unittest.TestCase):
         for token in [".gender-der", ".gender-das", ".gender-die", "#dbeafe", "#bbf7d0", "#14532d", "#4ade80", "#ffe4e6", "#1e293b", ".starter-ex-box", ".usage-pos-shift-inline", ".usage-street-box", ".usage-street-ex-row", ".usage-street-why-sit", ".usage-work-label", ".usage-scope-warn", ".bidi-de", ".syn-chip", ".syn-meaning-ar", ".syn-swap-btn", ".syn-other-ctx-pill", ".syn-pct-high", ".syn-reg-street", ".syn-diff-popover", "flex-direction: column", "overflow-wrap: anywhere", ".assistant-retry-btn"]:
             self.assertIn(token, css_text)
         self.assertIn("(v57)", html_text)
-        self.assertIn("styles.css?v=62.0", html_text)
-        self.assertIn("app.js?v=62.0", html_text)
+        self.assertIn("styles.css?v=63.0", html_text)
+        self.assertIn("app.js?v=63.0", html_text)
         self.assertIn("DE Coach", html_text)
         self.assertIn("toggle-coach-menu-btn", html_text)
         self.assertIn("coach-tools-drawer", html_text)
@@ -680,7 +680,8 @@ class TestGermanCoachBackend(unittest.TestCase):
         self.assertIn("mode-tab-de-ar", html_text)
         self.assertIn("mode-tab-ar-de", html_text)
         self.assertIn("input-primary-row", html_text)
-        self.assertIn("input-stop-row", html_text)
+        self.assertNotIn("input-stop-row", html_text)
+        self.assertIn("btn-icon-compact", html_text)
         self.assertIn("btn-mic-stop", html_text)
         self.assertIn("btn-stop-speech", html_text)
         self.assertIn("chk-auto-correct", html_text)
@@ -763,6 +764,82 @@ class TestGermanCoachBackend(unittest.TestCase):
         self.assertIn("🗣️ الشارع:", js_text)
         self.assertIn("usage-street-box", js_text)
         self.assertIn("cleanSpokenStreetAlt", js_text)
+
+    def test_card1_compact_stop_icons_and_collapsed_sec2_behavior(self):
+        """Verify Card 1 compact stop buttons on left, default-collapsed Panel #2, click toggle, and JS syntax."""
+        import subprocess
+        from pathlib import Path
+
+        static_dir = Path(__file__).resolve().parent.parent / "app" / "static"
+        html_text = (static_dir / "index.html").read_text(encoding="utf-8")
+        css_text = (static_dir / "styles.css").read_text(encoding="utf-8")
+        js_text = (static_dir / "app.js").read_text(encoding="utf-8")
+
+        # 1. Node syntax check on app.js
+        chk = subprocess.run(["node", "--check", str(static_dir / "app.js")], text=True, capture_output=True)
+        self.assertEqual(chk.returncode, 0, chk.stderr)
+
+        # 2. Card 1 single action row: stop icons live inside .actions-group (not under mic buttons)
+        self.assertNotIn("input-stop-row", html_text)
+        row_start = html_text.index('<div class="input-primary-row">')
+        row_end = html_text.index('<div id="direct-translate-card"', row_start)
+        row_html = html_text[row_start:row_end]
+        act_idx = row_html.index('<div class="actions-group">')
+        mics_html = row_html[:act_idx]
+        actions_html = row_html[act_idx:]
+        self.assertIn('id="btn-mic-de"', mics_html)
+        self.assertIn('id="btn-mic-ar"', mics_html)
+        self.assertNotIn('id="btn-mic-stop"', mics_html)
+        self.assertNotIn('id="btn-stop-speech"', mics_html)
+        self.assertIn('id="btn-mic-stop"', actions_html)
+        self.assertIn('id="btn-stop-speech"', actions_html)
+        self.assertIn('btn-icon-compact btn-mic-stop', actions_html)
+        self.assertIn('btn-icon-compact btn-stop-voice', actions_html)
+
+        # 3. Panel #2 collapsed by default + collapsible CSS + toggle helper wired to click & correction finish
+        self.assertIn('<section id="sec-2" class="section-card sec-2 is-collapsed">', html_text)
+        self.assertIn('id="sec2-toggle-header"', html_text)
+        self.assertIn('aria-expanded="false"', html_text)
+        self.assertIn('id="sec2-error-count-badge"', html_text)
+        self.assertIn('id="sec2-collapse-chevron"', html_text)
+        self.assertIn('id="sec2-collapsible-body"', html_text)
+        self.assertIn('.sec-2.is-collapsed .sec2-collapsible-body', css_text)
+        self.assertIn('.btn-icon-compact', css_text)
+        self.assertIn('setSection2Expanded(false)', js_text)
+        self.assertIn('sec2ToggleHeader.addEventListener', js_text)
+
+        # 4. Runtime Node check exercising setSection2Expanded, header click toggle, and copy-original stopPropagation
+        fn_idx = js_text.index("function setSection2Expanded(")
+        fn_end = js_text.index("// Toast", fn_idx)
+        helper_src = js_text[fn_idx:fn_end]
+        node_test = f"""
+const assert = require('assert');
+const classes = new Set(['section-card', 'sec-2', 'is-collapsed']);
+const headerAttrs = {{ 'aria-expanded': 'false' }};
+const bodyAttrs = {{}};
+const chevAttrs = {{}};
+const state = {{ sec2Expanded: false }};
+const sec2Section = {{ classList: {{ toggle: (cls, force) => force ? classes.add(cls) : classes.delete(cls) }} }};
+const sec2ToggleHeader = {{ setAttribute: (k, v) => {{ headerAttrs[k] = String(v); }} }};
+const sec2CollapsibleBody = {{ setAttribute: (k, v) => {{ bodyAttrs[k] = String(v); }} }};
+const sec2CollapseChevron = {{ setAttribute: (k, v) => {{ chevAttrs[k] = String(v); }} }};
+{helper_src}
+setSection2Expanded(false);
+assert.strictEqual(classes.has('is-collapsed'), true);
+assert.strictEqual(headerAttrs['aria-expanded'], 'false');
+setSection2Expanded(true);
+assert.strictEqual(classes.has('is-collapsed'), false);
+assert.strictEqual(headerAttrs['aria-expanded'], 'true');
+assert.strictEqual(bodyAttrs['aria-hidden'], 'false');
+setSection2Expanded(false);
+assert.strictEqual(classes.has('is-collapsed'), true);
+assert.strictEqual(headerAttrs['aria-expanded'], 'false');
+assert.strictEqual(bodyAttrs['aria-hidden'], 'true');
+console.log('COACH_SEC2_COLLAPSE_OK');
+"""
+        node_res = subprocess.run(["node", "-"], input=node_test, text=True, capture_output=True)
+        self.assertEqual(node_res.returncode, 0, node_res.stderr)
+        self.assertIn("COACH_SEC2_COLLAPSE_OK", node_res.stdout)
         self.assertIn("renderPrepositionMetaHTML", js_text)
         self.assertIn("renderDeepExplainBodyHTML", js_text)
         self.assertIn("deep-ask-form", js_text)

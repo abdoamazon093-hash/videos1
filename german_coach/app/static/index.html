@@ -7,12 +7,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Lexend:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=62.0">
+  <link rel="stylesheet" href="/static/styles.css?v=63.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🇩🇪</text></svg>">
   <!-- JSZip for clean client-side Word (.docx) generation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <link rel="stylesheet" href="/portal-theme.css?v=v101">
-  <script src="/portal-theme.js?v=v101"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v102">
+  <script src="/portal-theme.js?v=v102"></script>
 </head>
 <body>
   <div class="app-container">
@@ -118,7 +118,7 @@
     </div>
 
     <!-- ====================================================================
-         SECTION 1: Voice & Text Input (#FFFFFF) — Decluttered 2-Row Layout
+         SECTION 1: Voice & Text Input (#FFFFFF) — Compact Single-Row Action Bar
          ==================================================================== -->
     <section id="sec-1" class="section-card sec-1">
       <div class="section-header">
@@ -126,6 +126,7 @@
           <span class="section-num">١</span>
           <h2>الإدخال الصوتي والكتابي</h2>
         </div>
+        <span id="mic-heard-pill" class="mic-heard-pill" style="display: none;" aria-live="polite"></span>
       </div>
 
       <!-- Input Mode Tabs (Correction vs Zero-Gemini Direct Translation) -->
@@ -152,7 +153,7 @@
         ></textarea>
       </div>
 
-      <!-- Row 1: Primary Input & Action Controls -->
+      <!-- Single Primary Input & Action Controls Row -->
       <div class="input-primary-row">
         <div class="mics-group">
           <button type="button" id="btn-mic-de" class="btn-mic" title="تحدث بالألماني (Browser Web Speech de-DE)">
@@ -167,6 +168,12 @@
         </div>
 
         <div class="actions-group">
+          <button type="button" id="btn-mic-stop" class="btn-icon-compact btn-mic-stop" title="إيقاف المايك فوراً وإنهاء التسجيل" aria-label="إيقاف المايك">
+            <span aria-hidden="true">⏹️</span>
+          </button>
+          <button type="button" id="btn-stop-speech" class="btn-icon-compact btn-stop-voice" title="إيقاف قراءة الكلام فوراً" aria-label="إيقاف الصوت">
+            <span aria-hidden="true">🔇</span>
+          </button>
           <button type="button" class="btn-secondary btn-clear-text" id="btn-clear-input" title="تفريغ ومسح النص بالكامل">
             <span>🗑️ تفريغ النص</span>
           </button>
@@ -178,17 +185,6 @@
             <span>⚡ صحّح</span>
           </button>
         </div>
-      </div>
-
-      <!-- Row 2: Separated Lower Stop Controls Row -->
-      <div class="input-stop-row">
-        <button type="button" id="btn-mic-stop" class="btn-mic-stop" title="إيقاف المايك فوراً وإنهاء التسجيل">
-          <span>⏹️ إيقاف المايك</span>
-        </button>
-        <button type="button" id="btn-stop-speech" class="btn-stop-voice" title="إيقاف قراءة الكلام فوراً">
-          <span>🔇 إيقاف الصوت</span>
-        </button>
-        <span id="mic-heard-pill" class="mic-heard-pill" style="display: none;" aria-live="polite"></span>
       </div>
 
       <!-- Crisp Direct Instant Translation Result Card (Shown in Mode 2 & Mode 3 — ZERO Gemini) -->
@@ -205,36 +201,42 @@
     </section>
 
     <!-- ====================================================================
-         SECTION 2: Text Before Correction (Red Box #FFF1F2)
+         SECTION 2: Text Before Correction (Red Box #FFF1F2) — Collapsed By Default
          ==================================================================== -->
-    <section id="sec-2" class="section-card sec-2">
-      <div class="section-header">
+    <section id="sec-2" class="section-card sec-2 is-collapsed">
+      <div id="sec2-toggle-header" class="section-header sec2-toggle-header" role="button" tabindex="0" aria-expanded="false" aria-controls="sec2-collapsible-body" title="اضغط لعرض أو إخفاء النص قبل التصحيح وتحليل الأخطاء">
         <div class="section-title">
           <span class="section-num">٢</span>
           <h2>النص قبل التصحيح وتحليل الأخطاء</h2>
+          <span id="sec2-error-count-badge" class="sec2-error-badge" style="display: none;"></span>
         </div>
-        <div style="display: flex; gap: 6px;">
+        <div class="sec2-header-actions">
           <button type="button" class="btn-icon-sm" id="btn-copy-original" title="نسخ النص الأصلي للقطعة">📋</button>
+          <span id="sec2-collapse-chevron" class="sec2-collapse-chevron" aria-hidden="true">▾</span>
         </div>
       </div>
 
-      <!-- Section 2 3-Color Legend -->
-      <div class="sec2-legend-bar">
-        <span class="legend-title">دليل الألوان:</span>
-        <span class="legend-item legend-grammar"><span class="legend-dot dot-grammar"></span> 🔴 قواعد ونحو</span>
-        <span class="legend-item legend-logic"><span class="legend-dot dot-logic"></span> 🟠 منطق وفخ عربي</span>
-        <span class="legend-item legend-style"><span class="legend-dot dot-style"></span> 🔵 أسلوب وتكرار</span>
-      </div>
+      <div id="sec2-collapsible-body" class="sec2-collapsible-body">
+        <div class="sec2-collapsible-inner">
+          <!-- Section 2 3-Color Legend -->
+          <div class="sec2-legend-bar">
+            <span class="legend-title">دليل الألوان:</span>
+            <span class="legend-item legend-grammar"><span class="legend-dot dot-grammar"></span> 🔴 قواعد ونحو</span>
+            <span class="legend-item legend-logic"><span class="legend-dot dot-logic"></span> 🟠 منطق وفخ عربي</span>
+            <span class="legend-item legend-style"><span class="legend-dot dot-style"></span> 🔵 أسلوب وتكرار</span>
+          </div>
 
-      <!-- Unified Passage Display Before Correction (قطعة متصلة) -->
-      <div id="original-diff-box" class="original-display-box de-text">
-        <span style="color: #9CA3AF;">النص الأصلي مع التظليل المشطوب على مواضع الخلل النحوي والسياقي سيظهر هنا كقطعة متصلة...</span>
-      </div>
+          <!-- Unified Passage Display Before Correction (قطعة متصلة) -->
+          <div id="original-diff-box" class="original-display-box de-text">
+            <span style="color: #9CA3AF;">النص الأصلي مع التظليل المشطوب على مواضع الخلل النحوي والسياقي سيظهر هنا كقطعة متصلة...</span>
+          </div>
 
-      <!-- One-line Summary / Notes -->
-      <div id="summary-ar-box" class="summary-box" style="display: none;">
-        <span>💡</span>
-        <span id="summary-ar-text"></span>
+          <!-- One-line Summary / Notes -->
+          <div id="summary-ar-box" class="summary-box" style="display: none;">
+            <span>💡</span>
+            <span id="summary-ar-text"></span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -473,6 +475,6 @@
   </div>
 
   <!-- Main Application Script -->
-  <script src="/static/app.js?v=62.0"></script>
+  <script src="/static/app.js?v=63.0"></script>
 </body>
 </html>

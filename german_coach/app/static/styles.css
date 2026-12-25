@@ -444,7 +444,7 @@ body {
   font-size: 0.95rem;
 }
 
-/* Input Primary Row + Separated Lower Stop Controls Row */
+/* Single Primary Input & Compact Action Controls Row */
 .input-primary-row {
   display: flex;
   align-items: center;
@@ -453,21 +453,11 @@ body {
   flex-wrap: wrap;
 }
 
-.input-stop-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed #E2E8F0;
-  flex-wrap: wrap;
-}
-
 .mic-heard-pill {
   display: inline-flex;
   align-items: center;
-  max-width: min(100%, 360px);
-  padding: 3px 10px;
+  max-width: min(100%, 340px);
+  padding: 2px 10px;
   border-radius: 999px;
   background: #F1F5F9;
   border: 1px solid #CBD5E1;
@@ -506,21 +496,22 @@ body {
 .mics-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .btn-mic {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: #F1F5F9;
   border: 1.5px solid #CBD5E1;
   color: #334155;
-  padding: 8px 14px;
+  padding: 6px 12px;
   border-radius: var(--radius-full);
-  font-size: 0.85rem;
+  font-size: 0.83rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -536,16 +527,31 @@ body {
   animation: pulse-mic 1.4s infinite;
 }
 
+.btn-icon-compact {
+  width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  border-radius: 9px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
 .btn-mic-stop {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
   background: #FFF1F2;
   border: 1.5px solid #FECDD3;
   color: #BE123C;
-  padding: 8px 14px;
+  padding: 6px 11px;
   border-radius: var(--radius-full);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -581,7 +587,20 @@ body {
 .actions-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.input-primary-row .btn-secondary {
+  padding: 6px 11px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.input-primary-row .btn-action-primary {
+  padding: 7px 15px;
+  font-size: 0.88rem;
+  white-space: nowrap;
 }
 
 .btn-action-primary {
@@ -761,13 +780,93 @@ body {
 }
 
 /* ==========================================================================
-   Section 2: Text Before Correction (#FFF1F2)
+   Section 2: Text Before Correction (#FFF1F2) — Sleek Collapsible Strip
    ========================================================================== */
 .sec-2 {
   background: var(--sec2-bg);
   border: 1.5px solid var(--sec2-border);
 }
+.sec-2.is-collapsed {
+  padding: 7px 14px;
+  margin-bottom: 10px;
+}
 .sec-2 .section-num { background: var(--sec2-accent); }
+
+.sec2-toggle-header {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 10px;
+  padding: 2px 4px;
+  margin-bottom: 0;
+  transition: background-color 0.15s ease;
+}
+.sec2-toggle-header:hover {
+  background: rgba(225, 29, 72, 0.05);
+}
+.sec-2:not(.is-collapsed) .sec2-toggle-header {
+  margin-bottom: 8px;
+}
+
+.sec2-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sec2-error-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  background: #FFE4E6;
+  color: #BE123C;
+  border: 1px solid #FECDD3;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.sec2-collapse-chevron {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--sec2-border);
+  color: #9F1239;
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+  transition: transform 0.2s ease, background-color 0.15s ease;
+  transform: rotate(180deg);
+}
+.sec-2.is-collapsed .sec2-collapse-chevron {
+  transform: rotate(0deg);
+}
+
+.sec2-collapsible-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 0.22s ease, opacity 0.18s ease, margin-top 0.18s ease;
+  margin-top: 4px;
+}
+.sec2-collapsible-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.sec-2.is-collapsed .sec2-collapsible-body {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 
 .original-display-box {
   background: #FFFFFF;
@@ -2602,9 +2701,7 @@ body {
   .mics-group, .actions-group {
     width: 100%;
     justify-content: space-between;
-  }
-  .input-stop-row {
-    justify-content: flex-start;
+    flex-wrap: wrap;
   }
   .clip-main-row {
     flex-direction: column;
@@ -3304,17 +3401,18 @@ body {
   box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3);
 }
 
-/* Tighten Direct Translate Card & Voice Stop Pill inside Lower Row */
+/* Compact Voice Stop Icon Button inside Actions Group */
 .btn-stop-voice {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   background: #FEF2F2;
   border: 1.5px solid #FECACA;
   color: #B91C1C;
-  padding: 7px 13px;
+  padding: 6px 11px;
   border-radius: var(--radius-full);
-  font-size: 0.83rem;
+  font-size: 0.84rem;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
@@ -3324,6 +3422,7 @@ body {
 .btn-stop-voice:hover {
   background: #FEE2E2;
   border-color: #FCA5A5;
+  transform: translateY(-1px);
 }
 
 .direct-translate-card {

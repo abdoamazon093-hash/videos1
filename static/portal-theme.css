@@ -360,6 +360,12 @@ html[data-portal-theme]:not([data-portal-theme="default"]) #collapsed-mini-bar .
   color: var(--pt-accent-text);
 }
 
+html[data-portal-theme]:not([data-portal-theme="default"]) #collapsed-mini-bar .mini-pill-btn.active .mini-clips-badge,
+html[data-portal-theme]:not([data-portal-theme="default"]) #collapsed-mini-bar .mini-pill-btn.active .mini-notebook-badge {
+  background: var(--pt-bar-btn-bg);
+  color: var(--pt-bar-text);
+}
+
 html[data-portal-theme]:not([data-portal-theme="default"]) .mini-zoom-group {
   border-inline-start-color: var(--pt-bar-border);
 }
@@ -1179,6 +1185,90 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .input-mode-tab.activ
   background: var(--pt-accent) !important;
   color: var(--pt-accent-text) !important;
   border-color: var(--pt-accent) !important;
+}
+
+/* Coach Compact Stop Buttons, Mic Pills & Collapsible Section 2 across all 5 Themes */
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-mic,
+html[data-portal-theme]:not([data-portal-theme="default"]) .mic-heard-pill {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-mic:hover {
+  background: var(--pt-surface-3) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-mic.active-recording {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-mic-stop,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-stop-voice,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-clear-text {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-mic-stop:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-stop-voice:hover,
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-clear-text:hover {
+  background: var(--pt-surface-3) !important;
+  border-color: var(--pt-die-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .btn-mic-stop.recording-active {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+}
+
+html[data-portal-theme="eink"] .btn-mic-stop.recording-active {
+  background: #242320 !important;
+  color: #f5f3ed !important;
+  border-color: #242320 !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .sec2-toggle-header:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .sec2-error-badge {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .sec2-collapse-chevron {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .sec2-legend-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .summary-box {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text-2) !important;
+  border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .legend-title {
+  color: var(--pt-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .legend-grammar {
+  color: var(--pt-die-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .legend-logic {
+  color: var(--pt-warn-text) !important;
+}
+
+html[data-portal-theme]:not([data-portal-theme="default"]) .legend-style {
+  color: var(--pt-der-text) !important;
 }
 
 html[data-portal-theme]:not([data-portal-theme="default"]) .main-textarea,

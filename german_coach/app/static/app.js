@@ -35,6 +35,7 @@
     sec4Filter: 'all', // 'all' | 'logic_l1' | 'grammar' | 'style'
     fastResult: null,
     fullLoadedKey: '',
+    sec2Expanded: false,
     speechRate: 1.0,
     isRecording: false,
     activeMicLang: null, // 'de-DE' | 'ar-EG'
@@ -115,6 +116,11 @@
   const chkAutoTts = document.getElementById('chk-auto-tts');
 
   // Section 2
+  const sec2Section = document.getElementById('sec-2');
+  const sec2ToggleHeader = document.getElementById('sec2-toggle-header');
+  const sec2CollapsibleBody = document.getElementById('sec2-collapsible-body');
+  const sec2ErrorCountBadge = document.getElementById('sec2-error-count-badge');
+  const sec2CollapseChevron = document.getElementById('sec2-collapse-chevron');
   const originalDiffBox = document.getElementById('original-diff-box');
   const summaryArBox = document.getElementById('summary-ar-box');
   const summaryArText = document.getElementById('summary-ar-text');
@@ -198,6 +204,22 @@
     const shouldOpen = Boolean(open);
     coachToolsDrawer.classList.toggle('open', shouldOpen);
     toggleCoachMenuBtn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+  }
+
+  function setSection2Expanded(expanded) {
+    state.sec2Expanded = Boolean(expanded);
+    if (sec2Section) {
+      sec2Section.classList.toggle('is-collapsed', !state.sec2Expanded);
+    }
+    if (sec2ToggleHeader) {
+      sec2ToggleHeader.setAttribute('aria-expanded', state.sec2Expanded ? 'true' : 'false');
+    }
+    if (sec2CollapsibleBody) {
+      sec2CollapsibleBody.setAttribute('aria-hidden', state.sec2Expanded ? 'false' : 'true');
+    }
+    if (sec2CollapseChevron) {
+      sec2CollapseChevron.setAttribute('aria-label', state.sec2Expanded ? 'طي تحليل الأخطاء' : 'عرض تحليل الأخطاء');
+    }
   }
 
   // Toast
@@ -645,6 +667,7 @@
     state.correctionRequestId++;
 
     renderSection2();
+    setSection2Expanded(false);
     renderSection3();
     renderSection4();
     renderSection5();
@@ -1292,6 +1315,7 @@
           const totalSec = ((ev.elapsed_ms || 0) / 1000).toFixed(2);
           updateLatencyBadge(`⚡ ${ttftLabel}ms / ${totalSec}s`);
         }
+        setSection2Expanded(false);
         renderSection3();
         if (state.fastResult.correct && state.autoTtsEnabled) {
           speakGerman(state.fastResult.correct);
@@ -1446,6 +1470,7 @@
     updateSessionStatsUI();
 
     renderSection2();
+    setSection2Expanded(false);
     renderSection3();
     renderSection4();
     renderSection5();
@@ -1871,6 +1896,21 @@
   // Render Section 2: Text Before Correction (Unified Passage - قطعة متصلة)
   function renderSection2() {
     if (!originalDiffBox) return;
+
+    const totalErrors = state.sessionPassages.reduce(
+      (sum, p) => sum + ((p && Array.isArray(p.errors) ? p.errors.length : 0)),
+      0
+    );
+    if (sec2ErrorCountBadge) {
+      if (state.sessionPassages.length > 0 && totalErrors > 0) {
+        const label = totalErrors === 1 ? 'خطأ واحد' : (totalErrors <= 10 ? `${totalErrors} أخطاء` : `${totalErrors} خطأ`);
+        sec2ErrorCountBadge.textContent = label;
+        sec2ErrorCountBadge.style.display = 'inline-flex';
+      } else {
+        sec2ErrorCountBadge.textContent = '';
+        sec2ErrorCountBadge.style.display = 'none';
+      }
+    }
 
     if (state.sessionPassages.length === 0) {
       originalDiffBox.innerHTML = '<span style="color: #9CA3AF;">النص الأصلي مع التظليل المشطوب على مواضع الخلل النحوي والسياقي سيظهر هنا كقطعة متصلة...</span>';
@@ -4646,9 +4686,28 @@
       });
     }
 
-    // Section 2 copy original
+    // Section 2 collapsible header & copy original
+    if (sec2ToggleHeader) {
+      sec2ToggleHeader.addEventListener('click', (e) => {
+        if (btnCopyOriginal && (e.target === btnCopyOriginal || btnCopyOriginal.contains(e.target))) {
+          return;
+        }
+        setSection2Expanded(!state.sec2Expanded);
+      });
+      sec2ToggleHeader.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (btnCopyOriginal && (e.target === btnCopyOriginal || btnCopyOriginal.contains(e.target))) {
+            return;
+          }
+          e.preventDefault();
+          setSection2Expanded(!state.sec2Expanded);
+        }
+      });
+    }
+
     if (btnCopyOriginal) {
-      btnCopyOriginal.addEventListener('click', () => {
+      btnCopyOriginal.addEventListener('click', (e) => {
+        e.stopPropagation();
         const fullOriginal = getFullOriginalText();
         if (fullOriginal) {
           copyToClipboard(fullOriginal, 'تم نسخ النص الأصلي للقطعة 📋');
@@ -4861,7 +4920,12 @@
         setCoachMenuOpen(!coachToolsDrawer.classList.contains('open'));
       });
       coachToolsDrawer.querySelectorAll('.nav-pill').forEach((link) => {
-        link.addEventListener('click', () => setCoachMenuOpen(false));
+        link.addEventListener('click', () => {
+          setCoachMenuOpen(false);
+          if (link.getAttribute('href') === '#sec-2') {
+            setSection2Expanded(true);
+          }
+        });
       });
       if (btnExportWord) {
         btnExportWord.addEventListener('click', () => setCoachMenuOpen(false));
@@ -4929,6 +4993,7 @@
     enforceBrowserMicLock();
     applyInputModeUI();
     applySec3TabsUI();
+    setSection2Expanded(false);
     setupEventListeners();
     setupSelectionPopup();
     checkServerHealth();

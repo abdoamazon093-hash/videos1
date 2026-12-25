@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v101)</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v102)</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -253,6 +253,18 @@
       border-color: #818cf8;
     }
 
+    /* Active Tab: Notebook Hub Shortcut */
+    .nav-tab-btn.active.tab-notebook {
+      background: #6d28d9;
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(109, 40, 217, 0.38);
+      border-color: #a78bfa;
+    }
+    .nav-tab-btn.active.tab-notebook .tab-badge {
+      background: #4c1d95;
+      color: #ede9fe;
+    }
+
     /* Action Controls */
     .header-controls {
       display: flex;
@@ -343,8 +355,8 @@
       flex-wrap: nowrap;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      padding: 2px 8px;
+      gap: 4px;
+      padding: 2px 6px;
       overflow-x: auto;
       scrollbar-width: none;
       z-index: 1000;
@@ -357,9 +369,9 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 3px;
       height: 22px;
-      padding: 1px 8px;
+      padding: 1px 7px;
       border-radius: 9999px;
       border: 1px solid #334155;
       background: #1e293b;
@@ -385,9 +397,10 @@
       color: #ffffff;
     }
 
-    .mini-pill-btn.mini-clips {
-      padding: 2px 8px;
-      gap: 4px;
+    .mini-pill-btn.mini-clips,
+    .mini-pill-btn.mini-notebook {
+      padding: 1px 6px;
+      gap: 3px;
       flex-shrink: 0;
       white-space: nowrap;
     }
@@ -396,13 +409,14 @@
       border-color: #2dd4bf;
       color: #ffffff;
     }
-    .mini-clips-badge {
+    .mini-clips-badge,
+    .mini-notebook-badge {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 16px;
+      min-width: 15px;
       height: 15px;
-      padding: 0 5px;
+      padding: 0 4px;
       border-radius: 9999px;
       background: rgba(99, 102, 241, 0.9);
       color: #ffffff;
@@ -411,9 +425,21 @@
       line-height: 1;
       font-family: 'JetBrains Mono', monospace;
     }
+    .mini-notebook-badge {
+      background: rgba(124, 58, 237, 0.92);
+    }
     .mini-pill-btn.active.mini-clips .mini-clips-badge {
       background: rgba(15, 23, 42, 0.45);
       color: #ccfbf1;
+    }
+    .mini-pill-btn.active.mini-notebook {
+      background: #6d28d9;
+      border-color: #a78bfa;
+      color: #ffffff;
+    }
+    .mini-pill-btn.active.mini-notebook .mini-notebook-badge {
+      background: rgba(15, 23, 42, 0.45);
+      color: #ede9fe;
     }
 
     .mini-pill-btn.active.mini-coach {
@@ -462,14 +488,14 @@
     .mini-zoom-group {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
-      margin-inline-start: 6px;
-      padding-inline-start: 6px;
+      gap: 2px;
+      margin-inline-start: 4px;
+      padding-inline-start: 4px;
       border-inline-start: 1px solid #334155;
     }
     .mini-pill-btn.mini-util {
-      min-width: 22px;
-      padding: 0 6px;
+      min-width: 21px;
+      padding: 0 5px;
       font-size: 11px;
       background: #0f172a;
       border-color: #334155;
@@ -536,8 +562,8 @@
       pointer-events: none !important;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v101">
-  <script src="/portal-theme.js?v=v101"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v102">
+  <script src="/portal-theme.js?v=v102"></script>
 </head>
 <body>
 
@@ -547,7 +573,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v101</span>
+        <span class="tab-badge" id="portal-version-badge">v102</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -583,6 +609,11 @@
 
       <button id="tab-btn-reader" class="nav-tab-btn tab-reader" title="قارئ الكتب والمستندات التفاعلي PDF و Word (Alt+5)">
         <span id="tab-label-reader">📖 القراءة والكتب</span>
+      </button>
+
+      <button id="tab-btn-notebook" class="nav-tab-btn tab-notebook" title="فتح دفتر القواعد وملاحظاتي مباشرة" style="padding: 2px 7px; white-space: nowrap; flex-shrink: 0;">
+        <span id="tab-label-notebook">📓 الدفتر</span>
+        <span class="tab-badge" id="badge-notebook">0</span>
       </button>
     </nav>
 
@@ -627,6 +658,7 @@
     <button id="mini-tab-sentences" type="button" class="mini-pill-btn mini-sentences" title="حفظ الجمل (Alt+3)">📝 حفظ الجمل</button>
     <button id="mini-tab-audio-trimmer" type="button" class="mini-pill-btn mini-audio" title="صوتيات جوتة (Alt+4)">🎧 صوتيات جوتة</button>
     <button id="mini-tab-reader" type="button" class="mini-pill-btn mini-reader" title="القراءة والكتب (Alt+5)">📖 القراءة والكتب</button>
+    <button id="mini-tab-notebook" type="button" class="mini-pill-btn mini-notebook" title="فتح دفتر القواعد وملاحظاتي مباشرة"><span>📓 الدفتر</span><span id="mini-notebook-badge" class="mini-notebook-badge">0</span></button>
     <button id="mini-expand-btn" type="button" class="mini-pill-btn mini-toggle" title="فتح شريط المنصة" aria-label="فتح شريط المنصة" aria-expanded="false">☰</button>
     <div class="mini-zoom-group" role="group" aria-label="التكبير والشاشة الكاملة">
       <button id="mini-zoom-out" type="button" class="mini-pill-btn mini-util" title="تصغير العرض">−</button>
@@ -658,7 +690,7 @@
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      data-src="/vocab/?v=v101"
+      data-src="/vocab/?v=v102"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Vocab Tutor Platform"
     ></iframe>
@@ -667,7 +699,7 @@
     <iframe
       id="frame-coach"
       class="app-frame"
-      data-src="/coach/?v=v101"
+      data-src="/coach/?v=v102"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Speaking Coach"
     ></iframe>
@@ -676,7 +708,7 @@
     <iframe
       id="frame-sentences"
       class="app-frame"
-      data-src="/sentences/?v=v101"
+      data-src="/sentences/?v=v102"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Sentence Memorizer"
     ></iframe>
@@ -685,7 +717,7 @@
     <iframe
       id="frame-audio-trimmer"
       class="app-frame"
-      data-src="/audio-trimmer/?v=v101"
+      data-src="/audio-trimmer/?v=v102"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="Goethe Audio Silence Trimmer"
     ></iframe>
@@ -694,7 +726,7 @@
     <iframe
       id="frame-reader"
       class="app-frame"
-      data-src="/reader/?v=v101"
+      data-src="/reader/?v=v102"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="Interactive PDF and Word Document Reader"
     ></iframe>
@@ -703,7 +735,7 @@
     <iframe
       id="frame-en-vocab"
       class="app-frame"
-      data-src="/en/vocab/?v=v101"
+      data-src="/en/vocab/?v=v102"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Vocab Tutor Platform"
     ></iframe>
@@ -712,7 +744,7 @@
     <iframe
       id="frame-en-coach"
       class="app-frame"
-      data-src="/en/coach/?v=v101"
+      data-src="/en/coach/?v=v102"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Speaking Coach"
     ></iframe>
@@ -738,6 +770,8 @@
       const tabBtnSentences = document.getElementById('tab-btn-sentences');
       const tabBtnAudioTrimmer = document.getElementById('tab-btn-audio-trimmer');
       const tabBtnReader = document.getElementById('tab-btn-reader');
+      const tabBtnNotebook = document.getElementById('tab-btn-notebook');
+      const badgeNotebook = document.getElementById('badge-notebook');
       const tabLabelVocab = document.getElementById('tab-label-vocab');
       const tabLabelCoach = document.getElementById('tab-label-coach');
       const badgeVocab = document.getElementById('badge-vocab');
@@ -761,6 +795,8 @@
       const miniTabSentences = document.getElementById('mini-tab-sentences');
       const miniTabAudioTrimmer = document.getElementById('mini-tab-audio-trimmer');
       const miniTabReader = document.getElementById('mini-tab-reader');
+      const miniTabNotebook = document.getElementById('mini-tab-notebook');
+      const miniNotebookBadge = document.getElementById('mini-notebook-badge');
       const miniExpandBtn = document.getElementById('mini-expand-btn');
 
       // Reset any stale expanded-header localStorage state so shell ALWAYS starts collapsed
@@ -770,7 +806,7 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v101',
+        current_tag: 'v102',
         vocab_tutor_version: 'v49',
         german_coach_version: 'v57',
         english_vocab_version: 'v51',
@@ -786,6 +822,9 @@
       let vocabFrameLoaded = false;
       let vocabInClipboardMode = false;
       let pendingOpenClipboardOnLoad = false;
+      let readerFrameLoaded = false;
+      let readerInNotebookMode = false;
+      let pendingOpenNotebookOnLoad = false;
 
       async function refreshPortalClipsCount() {
         try {
@@ -797,6 +836,24 @@
             : (Array.isArray(data && data.items) ? data.items.length : 0);
           if (miniClipsBadge) miniClipsBadge.textContent = String(count);
           if (badgeClips) badgeClips.textContent = String(count);
+        } catch (_) {}
+      }
+
+      function applyPortalNotebookCount(countVal) {
+        const count = Math.max(0, Number(countVal) || 0);
+        if (miniNotebookBadge) miniNotebookBadge.textContent = String(count);
+        if (badgeNotebook) badgeNotebook.textContent = String(count);
+      }
+
+      async function refreshPortalNotebookCount() {
+        try {
+          const res = await fetch('/api/reader/notebook/summary', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const total = typeof (data && data.total_count) === 'number'
+            ? data.total_count
+            : (Number((data && data.rules_count) || 0) + Number((data && data.notes_count) || 0));
+          applyPortalNotebookCount(total);
         } catch (_) {}
       }
 
@@ -813,7 +870,7 @@
 
       function buildVersionedFrameUrl(baseUrl) {
         const clean = String(baseUrl || '').split('?')[0];
-        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v101');
+        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v102');
         return `${clean}?v=${tag}`;
       }
 
@@ -844,10 +901,11 @@
           badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v101';
+          portalVersionBadge.textContent = versionData.current_tag || 'v102';
         }
         const showDeExtras = currentLang === 'de';
         const clipsModeActive = showDeExtras && currentTab === 'vocab' && vocabInClipboardMode;
+        const notebookModeActive = showDeExtras && currentTab === 'reader' && readerInNotebookMode;
         if (tabBtnClips) tabBtnClips.classList.toggle('hidden', !showDeExtras);
         if (miniTabClips) miniTabClips.classList.toggle('hidden', !showDeExtras);
         if (tabBtnSentences) tabBtnSentences.classList.toggle('hidden', !showDeExtras);
@@ -856,13 +914,16 @@
         if (miniTabAudioTrimmer) miniTabAudioTrimmer.classList.toggle('hidden', !showDeExtras);
         if (tabBtnReader) tabBtnReader.classList.toggle('hidden', !showDeExtras);
         if (miniTabReader) miniTabReader.classList.toggle('hidden', !showDeExtras);
+        if (tabBtnNotebook) tabBtnNotebook.classList.toggle('hidden', !showDeExtras);
+        if (miniTabNotebook) miniTabNotebook.classList.toggle('hidden', !showDeExtras);
         if (miniTabVocab && miniTabCoach) {
           miniTabVocab.classList.toggle('active', currentTab === 'vocab' && !clipsModeActive);
           if (miniTabClips) miniTabClips.classList.toggle('active', clipsModeActive);
           miniTabCoach.classList.toggle('active', currentTab === 'coach');
           if (miniTabSentences) miniTabSentences.classList.toggle('active', showDeExtras && currentTab === 'sentences');
           if (miniTabAudioTrimmer) miniTabAudioTrimmer.classList.toggle('active', showDeExtras && currentTab === 'audio_trimmer');
-          if (miniTabReader) miniTabReader.classList.toggle('active', showDeExtras && currentTab === 'reader');
+          if (miniTabReader) miniTabReader.classList.toggle('active', showDeExtras && currentTab === 'reader' && !notebookModeActive);
+          if (miniTabNotebook) miniTabNotebook.classList.toggle('active', notebookModeActive);
         }
         if (typeof updateFloatingSwitchLabel === 'function') {
           updateFloatingSwitchLabel();
@@ -888,12 +949,14 @@
         }
 
         const clipsModeActive = currentLang === 'de' && currentTab === 'vocab' && vocabInClipboardMode;
+        const notebookModeActive = currentLang === 'de' && currentTab === 'reader' && readerInNotebookMode;
         tabBtnVocab.classList.toggle('active', currentTab === 'vocab' && !clipsModeActive);
         if (tabBtnClips) tabBtnClips.classList.toggle('active', clipsModeActive);
         tabBtnCoach.classList.toggle('active', currentTab === 'coach');
         if (tabBtnSentences) tabBtnSentences.classList.toggle('active', currentLang === 'de' && currentTab === 'sentences');
         if (tabBtnAudioTrimmer) tabBtnAudioTrimmer.classList.toggle('active', currentLang === 'de' && currentTab === 'audio_trimmer');
-        if (tabBtnReader) tabBtnReader.classList.toggle('active', currentLang === 'de' && currentTab === 'reader');
+        if (tabBtnReader) tabBtnReader.classList.toggle('active', currentLang === 'de' && currentTab === 'reader' && !notebookModeActive);
+        if (tabBtnNotebook) tabBtnNotebook.classList.toggle('active', notebookModeActive);
 
         if (currentTab === 'vocab') {
           btnExternal.href = currentLang === 'en' ? '/en/vocab/' : '/vocab/';
@@ -982,6 +1045,44 @@
         }
       }
 
+      function openPortalReaderDocs() {
+        const wasNotebook = readerInNotebookMode;
+        readerInNotebookMode = false;
+        pendingOpenNotebookOnLoad = false;
+        try { sessionStorage.removeItem('de_coach_open_notebook_on_load'); } catch (_) {}
+        switchTab('reader');
+        if (wasNotebook && readerFrameLoaded && frameDeReader && frameDeReader.contentWindow) {
+          try {
+            frameDeReader.contentWindow.postMessage({ type: 'de_coach_close_notebook_drawer' }, window.location.origin);
+          } catch (_) {}
+        }
+      }
+
+      function openPortalNotebookDrawer() {
+        if (currentLang !== 'de') {
+          currentLang = 'de';
+          localStorage.setItem('active_platform_lang', 'de');
+        }
+        readerInNotebookMode = true;
+        currentTab = 'reader';
+        localStorage.setItem('active_tab_de', 'reader');
+        localStorage.setItem('active_deutsch_tab', 'reader');
+
+        const isReady = readerFrameLoaded && frameDeReader && frameDeReader.getAttribute('src') && frameDeReader.contentWindow;
+        if (isReady) {
+          pendingOpenNotebookOnLoad = false;
+          try { sessionStorage.removeItem('de_coach_open_notebook_on_load'); } catch (_) {}
+          renderActiveView();
+          try {
+            frameDeReader.contentWindow.postMessage({ type: 'de_coach_open_notebook_drawer' }, window.location.origin);
+          } catch (_) {}
+        } else {
+          pendingOpenNotebookOnLoad = true;
+          try { sessionStorage.setItem('de_coach_open_notebook_on_load', '1'); } catch (_) {}
+          renderActiveView();
+        }
+      }
+
       langBtnDe.addEventListener('click', () => switchLang('de'));
       langBtnEn.addEventListener('click', () => switchLang('en'));
       tabBtnVocab.addEventListener('click', openPortalVocabDocs);
@@ -989,13 +1090,15 @@
       tabBtnCoach.addEventListener('click', () => switchTab('coach'));
       if (tabBtnSentences) tabBtnSentences.addEventListener('click', () => switchTab('sentences'));
       if (tabBtnAudioTrimmer) tabBtnAudioTrimmer.addEventListener('click', () => switchTab('audio_trimmer'));
-      if (tabBtnReader) tabBtnReader.addEventListener('click', () => switchTab('reader'));
+      if (tabBtnReader) tabBtnReader.addEventListener('click', openPortalReaderDocs);
+      if (tabBtnNotebook) tabBtnNotebook.addEventListener('click', openPortalNotebookDrawer);
       if (miniTabVocab) miniTabVocab.addEventListener('click', openPortalVocabDocs);
       if (miniTabClips) miniTabClips.addEventListener('click', openPortalClipboardCards);
       if (miniTabCoach) miniTabCoach.addEventListener('click', () => switchTab('coach'));
       if (miniTabSentences) miniTabSentences.addEventListener('click', () => switchTab('sentences'));
       if (miniTabAudioTrimmer) miniTabAudioTrimmer.addEventListener('click', () => switchTab('audio_trimmer'));
-      if (miniTabReader) miniTabReader.addEventListener('click', () => switchTab('reader'));
+      if (miniTabReader) miniTabReader.addEventListener('click', openPortalReaderDocs);
+      if (miniTabNotebook) miniTabNotebook.addEventListener('click', openPortalNotebookDrawer);
 
       btnReload.addEventListener('click', () => {
         const activeFrame = getActiveFrame();
@@ -1404,6 +1507,12 @@
               pendingOpenClipboardOnLoad = false;
               try { f.contentWindow.postMessage({ type: 'de_coach_open_clipboard_cards' }, '*'); } catch (_) {}
             }
+          } else if (f === frameDeReader) {
+            readerFrameLoaded = true;
+            if (pendingOpenNotebookOnLoad && f.contentWindow) {
+              pendingOpenNotebookOnLoad = false;
+              try { f.contentWindow.postMessage({ type: 'de_coach_open_notebook_drawer' }, window.location.origin); } catch (_) {}
+            }
           }
         });
       });
@@ -1464,6 +1573,14 @@
         if (metaTheme) metaTheme.setAttribute('content', THEME_META_COLORS[initTheme] || '#0f172a');
       }
 
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'german_clips_updated') {
+          refreshPortalClipsCount();
+        } else if (e.key === 'de_coach_notebook_updated') {
+          refreshPortalNotebookCount();
+        }
+      });
+
       window.addEventListener('message', (e) => {
         if (e.origin !== window.location.origin || !e.data || !e.data.type) return;
         if (e.data.type === 'de_coach_clips_updated' || e.data.type === 'vocab_documents_updated') {
@@ -1477,6 +1594,15 @@
         } else if (e.data.type === 'de_coach_clipboard_mode_state') {
           vocabInClipboardMode = Boolean(e.data.active);
           updateBadgesAndHeader();
+        } else if (e.data.type === 'de_coach_notebook_updated') {
+          if (typeof e.data.total === 'number') {
+            applyPortalNotebookCount(e.data.total);
+          } else {
+            refreshPortalNotebookCount();
+          }
+        } else if (e.data.type === 'de_coach_notebook_mode_state') {
+          readerInNotebookMode = Boolean(e.data.active);
+          updateBadgesAndHeader();
         }
       });
 
@@ -1487,6 +1613,7 @@
       positionFabFromStorage();
       updateFloatingSwitchLabel();
       refreshPortalClipsCount();
+      refreshPortalNotebookCount();
       loadDynamicVersions();
       updateHealth();
       setInterval(updateHealth, 15000);

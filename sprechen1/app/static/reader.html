@@ -3799,8 +3799,8 @@
       transition: width 0.2s ease;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v101">
-  <script src="/portal-theme.js?v=v101"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v102">
+  <script src="/portal-theme.js?v=v102"></script>
 </head>
 <body>
   <div class="reader-shell">
@@ -15460,6 +15460,12 @@
           }
         } else if (e.data.type === 'de_coach_clips_updated') {
           preloadCoachClipsStatus();
+        } else if (e.data.type === 'de_coach_open_notebook_drawer') {
+          try { sessionStorage.removeItem('de_coach_open_notebook_on_load'); } catch (_) {}
+          openNotebookDrawer(true);
+        } else if (e.data.type === 'de_coach_close_notebook_drawer') {
+          try { sessionStorage.removeItem('de_coach_open_notebook_on_load'); } catch (_) {}
+          openNotebookDrawer(false);
         }
       });
 
@@ -15535,6 +15541,7 @@
       let nbWideMode = false;
       try { nbWideMode = localStorage.getItem(NB_WIDE_STORAGE_KEY) === '1'; } catch (_) {}
       let nbLoadedOnce = false;
+      let nbLoadInFlight = null;
       const nbEditingRuleIds = new Set();
       let nbConfirmDeleteRuleId = null;
       let nbConfirmDeleteNoteId = null;
@@ -15568,12 +15575,30 @@
         nbSaveStatus.textContent = isBusy ? '⏳ جاري الحفظ...' : '✓ تم الحفظ';
       }
 
+      function notifyParentNotebookUpdated(totalCount, rulesCount, notesCount, markStorage = false) {
+        if (markStorage) {
+          try { localStorage.setItem('de_coach_notebook_updated', String(Date.now())); } catch (_) {}
+        }
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({
+              type: 'de_coach_notebook_updated',
+              total: totalCount,
+              rules_count: rulesCount,
+              notes_count: notesCount,
+            }, window.location.origin);
+          }
+        } catch (_) {}
+      }
+
       function updateNotebookCountsUI() {
         const rCount = nbRulesList.length;
         const nCount = nbNotesList.length;
-        if (notebookHubCount) notebookHubCount.textContent = String(rCount + nCount);
+        const totalCount = rCount + nCount;
+        if (notebookHubCount) notebookHubCount.textContent = String(totalCount);
         if (nbRulesTabCount) nbRulesTabCount.textContent = String(rCount);
         if (nbNotesTabCount) nbNotesTabCount.textContent = String(nCount);
+        notifyParentNotebookUpdated(totalCount, rCount, nCount, false);
       }
 
       function syncNotebookWidthUI() {
@@ -15795,6 +15820,7 @@
             nbRulesList.push(data);
           }
           updateNotebookCountsUI();
+          notifyParentNotebookUpdated(nbRulesList.length + nbNotesList.length, nbRulesList.length, nbNotesList.length, true);
           if (notebookDrawer && !notebookDrawer.classList.contains('hidden') && nbActiveTab === 'rules') {
             renderNotebookRules();
           }
@@ -16624,37 +16650,44 @@
 
       async function loadNotebookAll(forceReload = false) {
         if (nbLoadedOnce && !forceReload) return;
-        try {
-          const [rulesRes, notesRes, drawRes] = await Promise.all([
-            fetch('/api/reader/notebook/rules', { cache: 'no-store' }),
-            fetch('/api/reader/notebook/notes', { cache: 'no-store' }),
-            fetch('/api/reader/notebook/drawings', { cache: 'no-store' }),
-          ]);
-          if (rulesRes.ok) {
-            const rd = await rulesRes.json();
-            nbRulesList = Array.isArray(rd.items) ? rd.items : [];
-          }
-          if (notesRes.ok) {
-            const nd = await notesRes.json();
-            nbNotesList = Array.isArray(nd.items) ? nd.items : [];
-          }
-          if (drawRes.ok) {
-            const dd = await drawRes.json();
-            nbDrawingsMap.clear();
-            for (const item of (Array.isArray(dd.items) ? dd.items : [])) {
-              const key = `${item.target_type}:${Number(item.target_id)}`;
-              if (!nbDrawingsMap.has(key)) nbDrawingsMap.set(key, []);
-              nbDrawingsMap.get(key).push(item);
+        if (nbLoadInFlight) return nbLoadInFlight;
+        nbLoadInFlight = (async () => {
+          try {
+            const [rulesRes, notesRes, drawRes] = await Promise.all([
+              fetch('/api/reader/notebook/rules', { cache: 'no-store' }),
+              fetch('/api/reader/notebook/notes', { cache: 'no-store' }),
+              fetch('/api/reader/notebook/drawings', { cache: 'no-store' }),
+            ]);
+            if (rulesRes.ok) {
+              const rd = await rulesRes.json();
+              nbRulesList = Array.isArray(rd.items) ? rd.items : [];
             }
+            if (notesRes.ok) {
+              const nd = await notesRes.json();
+              nbNotesList = Array.isArray(nd.items) ? nd.items : [];
+            }
+            if (drawRes.ok) {
+              const dd = await drawRes.json();
+              nbDrawingsMap.clear();
+              for (const item of (Array.isArray(dd.items) ? dd.items : [])) {
+                const key = `${item.target_type}:${Number(item.target_id)}`;
+                if (!nbDrawingsMap.has(key)) nbDrawingsMap.set(key, []);
+                nbDrawingsMap.get(key).push(item);
+              }
+            }
+            nbLoadedOnce = true;
+            updateNotebookCountsUI();
+            if (notebookDrawer && !notebookDrawer.classList.contains('hidden')) {
+              renderNotebookRules();
+              renderNotebookNotes();
+            }
+            if (lesenAnalysesList.length > 0) renderLesenCards();
+          } catch (_) {
+          } finally {
+            nbLoadInFlight = null;
           }
-          nbLoadedOnce = true;
-          updateNotebookCountsUI();
-          if (notebookDrawer && !notebookDrawer.classList.contains('hidden')) {
-            renderNotebookRules();
-            renderNotebookNotes();
-          }
-          if (lesenAnalysesList.length > 0) renderLesenCards();
-        } catch (_) {}
+        })();
+        return nbLoadInFlight;
       }
 
       function switchNotebookTab(tabName) {
@@ -16686,6 +16719,11 @@
         const willOpen = Boolean(show);
         notebookDrawer.classList.toggle('hidden', !willOpen);
         if (btnNotebookHub) btnNotebookHub.classList.toggle('active', willOpen);
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'de_coach_notebook_mode_state', active: willOpen }, window.location.origin);
+          }
+        } catch (_) {}
         if (willOpen) {
           if (highlightsDrawer && !highlightsDrawer.classList.contains('hidden')) {
             highlightsDrawer.classList.add('hidden');
@@ -17008,6 +17046,7 @@
             if (!res.ok) throw new Error(created.detail || `HTTP ${res.status}`);
             nbNotesList.push(created);
             updateNotebookCountsUI();
+            notifyParentNotebookUpdated(nbRulesList.length + nbNotesList.length, nbRulesList.length, nbNotesList.length, true);
             renderNotebookNotes();
             const cardEl = nbNotesListEl && nbNotesListEl.querySelector(`.nb-card[data-nb-target-id="${created.id}"]`);
             if (cardEl) {
@@ -17397,6 +17436,7 @@
                 }
                 nbConfirmDeleteRuleId = null;
                 updateNotebookCountsUI();
+                notifyParentNotebookUpdated(nbRulesList.length + nbNotesList.length, nbRulesList.length, nbNotesList.length, true);
                 renderNotebookRules();
                 renderLesenCards();
                 showToast('🗑 تم حذف القاعدة');
@@ -17465,6 +17505,7 @@
                 }
                 nbConfirmDeleteNoteId = null;
                 updateNotebookCountsUI();
+                notifyParentNotebookUpdated(nbRulesList.length + nbNotesList.length, nbRulesList.length, nbNotesList.length, true);
                 renderNotebookNotes();
                 showToast('🗑 تم حذف الملاحظة');
               }
@@ -17810,6 +17851,11 @@
 
       // Startup
       (async function init() {
+        let _openNotebookOnLoad = false;
+        try {
+          _openNotebookOnLoad = sessionStorage.getItem('de_coach_open_notebook_on_load') === '1';
+          if (_openNotebookOnLoad) sessionStorage.removeItem('de_coach_open_notebook_on_load');
+        } catch (_) {}
         await Promise.all([loadDocumentsList(), preloadCoachClipsStatus(), loadNotebookAll(true)]);
         let lastDocId = null;
         try {
@@ -17820,6 +17866,9 @@
           await openDocument(lastDocId);
         } else {
           showLibraryOverlay(true);
+        }
+        if (_openNotebookOnLoad) {
+          openNotebookDrawer(true);
         }
       })();
     })();

@@ -4730,6 +4730,18 @@ console.log('NB_STYLE_SAN_OK');
     assert node_run.returncode == 0, f"Node sanitizer test failed:\n{node_run.stderr}"
     assert "NB_STYLE_SAN_OK" in node_run.stdout
 
+    # Portal Daftr shortcut hooks & count sync
+    for sync_tok in (
+        "de_coach_open_notebook_drawer",
+        "de_coach_close_notebook_drawer",
+        "de_coach_open_notebook_on_load",
+        "de_coach_notebook_updated",
+        "de_coach_notebook_mode_state",
+        "notifyParentNotebookUpdated",
+    ):
+        assert sync_tok in html, f"Missing portal Daftr sync hook in reader.html: {sync_tok}"
+
+
 
 
 
