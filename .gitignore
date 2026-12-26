@@ -61,6 +61,8 @@ htmlcov/
 *.log
 *.zip
 logs/
+.runtime_ports.json
+.runtime_ports.*.json
 .DS_Store
 .idea/
 .vscode/

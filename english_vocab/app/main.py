@@ -153,4 +153,4 @@ def get_version():
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "app": "english_vocab_tutor"}
+    return {"status": "ok", "app": "english_vocab_tutor", "service": "english_vocab_tutor"}

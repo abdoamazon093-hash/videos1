@@ -20,6 +20,15 @@ mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("application/wasm", ".wasm")
 
 from app.config import settings
+from app.runtime_ports import (
+    CORE_SERVICE_ORDER,
+    SERVICE_SPECS,
+    allocate_service_ports,
+    get_runtime_ports_file,
+    load_runtime_state,
+    resolve_initial_service_url,
+    save_runtime_state,
+)
 
 logger = logging.getLogger("unified_platform")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -31,32 +40,40 @@ COACH_DIR = BASE_DIR / "german_coach"
 EN_VOCAB_DIR = BASE_DIR / "english_vocab"
 EN_COACH_DIR = BASE_DIR / "english_coach"
 
-VOCAB_URL = os.getenv("VOCAB_TUTOR_URL", "http://127.0.0.1:8085")
-COACH_URL = os.getenv("GERMAN_COACH_URL", "http://127.0.0.1:8000")
-EN_VOCAB_URL = os.getenv("EN_VOCAB_URL", "http://127.0.0.1:8086")
-EN_COACH_URL = os.getenv("EN_COACH_URL", "http://127.0.0.1:8001")
+VOCAB_URL = resolve_initial_service_url("sprechen1", "VOCAB_TUTOR_URL", 8096)
+COACH_URL = resolve_initial_service_url("german_coach", "GERMAN_COACH_URL", 8085)
+EN_VOCAB_URL = resolve_initial_service_url("english_vocab", "EN_VOCAB_URL", 8086)
+EN_COACH_URL = resolve_initial_service_url("english_coach", "EN_COACH_URL", 8001)
 
 http_client: Optional[httpx.AsyncClient] = None
 _ORIG_HTTPX_ASYNC_CLIENT = httpx.AsyncClient
 child_processes: List[asyncio.subprocess.Process] = []
 
 
-async def check_service(url: str, path: str = "/health") -> bool:
+async def check_service(url: str, path: str = "/health", expected_service: Optional[str] = None) -> bool:
     try:
         async with httpx.AsyncClient(timeout=0.45) as client:
             res = await client.get(f"{url}{path}")
-            return res.status_code == 200
+            if res.status_code != 200:
+                return False
+            if expected_service:
+                data = res.json()
+                return isinstance(data, dict) and data.get("service") == expected_service
+            return True
     except Exception:
         return False
 
 
-def _child_service_env(work_dir: Path) -> Dict[str, str]:
+def _child_service_env(work_dir: Path, extra_env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     env = os.environ.copy()
     for stale_key in ("DB_PATH", "HOST", "PORT", "VIDEOS1_EXTERNAL_SERVICES"):
         env.pop(stale_key, None)
     env_file = (work_dir / ".env").resolve()
     if env_file.is_file():
         env["APP_ENV_FILE"] = str(env_file)
+    env["VIDEOS1_RUNTIME_PORTS_FILE"] = str(get_runtime_ports_file(BASE_DIR))
+    if extra_env:
+        env.update({k: str(v) for k, v in extra_env.items() if v is not None})
     return env
 
 
@@ -78,45 +95,191 @@ def _hidden_subprocess_kwargs() -> Dict[str, Any]:
     return kwargs
 
 
-async def ensure_service_running(name: str, port: int, work_dir: Path, check_path: str = "/"):
+async def ensure_service_running(
+    name: str,
+    port: int,
+    work_dir: Path,
+    check_path: str = "/",
+    expected_service: Optional[str] = None,
+    extra_env: Optional[Dict[str, str]] = None,
+) -> Optional[int]:
     if not work_dir.exists():
-        return
+        return None
     url = f"http://127.0.0.1:{port}"
-    if await check_service(url, check_path):
+    if await check_service(url, check_path, expected_service=expected_service):
         logger.info(f"Service {name} is already running on {url}")
-        return
+        return None
 
     logger.info(f"Service {name} not detected on port {port}. Spawning internal worker...")
     venv_py = BASE_DIR / ".venv" / "Scripts" / "python.exe"
     py_bin = str(venv_py if venv_py.is_file() else Path(sys.executable))
     resolved_dir = work_dir.resolve()
+    child_env = _child_service_env(
+        resolved_dir,
+        extra_env={"HOST": "127.0.0.1", "PORT": str(port), **(extra_env or {})},
+    )
     proc = await asyncio.create_subprocess_exec(
-        py_bin, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port),
+        py_bin, "-m", "uvicorn", "app.main:app", "--app-dir", str(resolved_dir), "--host", "127.0.0.1", "--port", str(port),
         cwd=str(resolved_dir),
-        env=_child_service_env(resolved_dir),
+        env=child_env,
         **_hidden_subprocess_kwargs(),
     )
     child_processes.append(proc)
 
     for _ in range(30):
         await asyncio.sleep(0.25)
-        if await check_service(url, check_path):
+        if await check_service(url, check_path, expected_service=expected_service):
             logger.info(f"Service {name} successfully started and ready on {url}")
-            return
+            return proc.pid
     logger.warning(f"Service {name} process started (PID {proc.pid}) but did not respond to health check in time.")
+    return proc.pid
+
+
+def _current_portal_port() -> int:
+    try:
+        return int(os.getenv("PORT", str(settings.port)))
+    except Exception:
+        return int(settings.port)
+
+
+def _port_from_url(url: str) -> Optional[int]:
+    try:
+        from urllib.parse import urlparse
+        parsed = urlparse(url)
+        return int(parsed.port) if parsed.port else None
+    except Exception:
+        return None
+
+
+def _active_reserved_ports() -> set[int]:
+    reserved = {_current_portal_port()}
+    for u in (VOCAB_URL, COACH_URL, EN_VOCAB_URL, EN_COACH_URL):
+        p = _port_from_url(u)
+        if p:
+            reserved.add(p)
+    return reserved
+
+
+async def _ensure_english_service_dynamic(service_key: str) -> str:
+    global EN_VOCAB_URL, EN_COACH_URL
+    reserved = _active_reserved_ports()
+    current_port = _port_from_url(EN_VOCAB_URL if service_key == "english_vocab" else EN_COACH_URL)
+    if current_port in reserved:
+        reserved.discard(current_port)
+    state = load_runtime_state(get_runtime_ports_file(BASE_DIR))
+    alloc = allocate_service_ports(
+        (service_key,),
+        reserved_ports=reserved,
+        runtime_state=state,
+    )[service_key]
+    port = int(alloc["port"])
+    url = str(alloc["url"])
+    work_dir = EN_VOCAB_DIR if service_key == "english_vocab" else EN_COACH_DIR
+    extra_env = {"COACH_URL": EN_COACH_URL} if service_key == "english_vocab" else {"VOCAB_URL": EN_VOCAB_URL}
+    pid = await ensure_service_running(
+        service_key,
+        port,
+        work_dir,
+        alloc["health_path"],
+        expected_service=alloc["service_id"],
+        extra_env=extra_env,
+    )
+    if service_key == "english_vocab":
+        EN_VOCAB_URL = url
+    else:
+        EN_COACH_URL = url
+    if pid:
+        services_map = dict(state.get("services") or {})
+        services_map[service_key] = {
+            "service_id": alloc["service_id"],
+            "host": "127.0.0.1",
+            "port": port,
+            "url": url,
+            "health_path": alloc["health_path"],
+            "pid": pid,
+            "cwd": str(work_dir.resolve()),
+            "cmd_marker": "uvicorn app.main:app",
+        }
+        save_runtime_state({**state, "base_dir": str(BASE_DIR.resolve()), "services": services_map}, get_runtime_ports_file(BASE_DIR))
+    return url
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global http_client
+    global http_client, VOCAB_URL, COACH_URL, EN_VOCAB_URL, EN_COACH_URL
     http_client = httpx.AsyncClient(timeout=90.0, limits=httpx.Limits(max_keepalive_connections=50, max_connections=100))
 
     if os.getenv("VIDEOS1_EXTERNAL_SERVICES") != "1":
-        await asyncio.gather(
-            ensure_service_running("sprechen1_vocab_tutor", 8085, SPRECHEN_DIR, "/health"),
-            ensure_service_running("german_coach", 8000, COACH_DIR, "/api/health"),
-            ensure_service_running("english_vocab", 8086, EN_VOCAB_DIR, "/health"),
-            ensure_service_running("english_coach", 8001, EN_COACH_DIR, "/api/health"),
+        rt_file = get_runtime_ports_file(BASE_DIR)
+        state = load_runtime_state(rt_file)
+        allocs = allocate_service_ports(
+            ("german_coach", "sprechen1", "english_vocab", "english_coach"),
+            reserved_ports={_current_portal_port()},
+            runtime_state=state,
+        )
+        COACH_URL = str(allocs["german_coach"]["url"])
+        VOCAB_URL = str(allocs["sprechen1"]["url"])
+        EN_VOCAB_URL = str(allocs["english_vocab"]["url"])
+        EN_COACH_URL = str(allocs["english_coach"]["url"])
+
+        pids = await asyncio.gather(
+            ensure_service_running(
+                "sprechen1_vocab_tutor",
+                allocs["sprechen1"]["port"],
+                SPRECHEN_DIR,
+                allocs["sprechen1"]["health_path"],
+                expected_service=allocs["sprechen1"]["service_id"],
+                extra_env={"COACH_URL": COACH_URL},
+            ),
+            ensure_service_running(
+                "german_coach",
+                allocs["german_coach"]["port"],
+                COACH_DIR,
+                allocs["german_coach"]["health_path"],
+                expected_service=allocs["german_coach"]["service_id"],
+                extra_env={"VOCAB_URL": VOCAB_URL, "VOCAB_TUTOR_URL": VOCAB_URL},
+            ),
+            ensure_service_running(
+                "english_vocab",
+                allocs["english_vocab"]["port"],
+                EN_VOCAB_DIR,
+                allocs["english_vocab"]["health_path"],
+                expected_service=allocs["english_vocab"]["service_id"],
+                extra_env={"COACH_URL": EN_COACH_URL},
+            ),
+            ensure_service_running(
+                "english_coach",
+                allocs["english_coach"]["port"],
+                EN_COACH_DIR,
+                allocs["english_coach"]["health_path"],
+                expected_service=allocs["english_coach"]["service_id"],
+                extra_env={"VOCAB_URL": EN_VOCAB_URL},
+            ),
+        )
+        dir_map = {
+            "sprechen1": SPRECHEN_DIR,
+            "german_coach": COACH_DIR,
+            "english_vocab": EN_VOCAB_DIR,
+            "english_coach": EN_COACH_DIR,
+        }
+        pid_map = dict(zip(("sprechen1", "german_coach", "english_vocab", "english_coach"), pids))
+        services_map = dict(state.get("services") or {})
+        for svc_key, pid_val in pid_map.items():
+            a = allocs[svc_key]
+            existing_pid = (services_map.get(svc_key) or {}).get("pid") if isinstance(services_map.get(svc_key), dict) else None
+            services_map[svc_key] = {
+                "service_id": a["service_id"],
+                "host": "127.0.0.1",
+                "port": a["port"],
+                "url": a["url"],
+                "health_path": a["health_path"],
+                "pid": pid_val or existing_pid,
+                "cwd": str(dir_map[svc_key].resolve()),
+                "cmd_marker": "uvicorn app.main:app",
+            }
+        save_runtime_state(
+            {**state, "base_dir": str(BASE_DIR.resolve()), "services": services_map},
+            rt_file,
         )
 
     yield
@@ -212,10 +375,12 @@ async def forward_request(
             resp = await http_client.request(**req_kwargs)
         except httpx.ConnectError:
             if target_base == EN_VOCAB_URL:
-                await ensure_service_running("english_vocab", 8086, EN_VOCAB_DIR, "/health")
+                new_base = await _ensure_english_service_dynamic("english_vocab")
+                req_kwargs["url"] = f"{new_base}{path}" + (f"?{request.url.query}" if request.url.query else "")
                 resp = await http_client.request(**req_kwargs)
             elif target_base == EN_COACH_URL:
-                await ensure_service_running("english_coach", 8001, EN_COACH_DIR, "/api/health")
+                new_base = await _ensure_english_service_dynamic("english_coach")
+                req_kwargs["url"] = f"{new_base}{path}" + (f"?{request.url.query}" if request.url.query else "")
                 resp = await http_client.request(**req_kwargs)
             else:
                 raise
@@ -548,7 +713,7 @@ async def get_version(request: Request):
 
 
 # ============================================================================
-# German API Routing (Untouched German Services on :8085 and :8000)
+# German API Routing (Dynamic German Services; preferred :8096 and :8085)
 # ============================================================================
 
 def _strip_vocab_prefix(request: Request) -> str:
@@ -814,7 +979,7 @@ async def proxy_vocab_prefixed_tts_export_download(job_id: str, request: Request
 
 
 # ============================================================================
-# English API Routing (Isolated English Services on :8086 and :8001)
+# English API Routing (Dynamic Isolated English Services; preferred :8086 and :8001)
 # ============================================================================
 
 def _strip_en_prefix(request: Request) -> str:
@@ -913,6 +1078,7 @@ async def proxy_en_health(request: Request):
 def simple_health():
     return {
         "status": "ok",
+        "service": "videos1_portal",
         "platform": "Unified Dual-Language Platform",
         "integrated_apps": [
             "Vocab Tutor (DE)",
@@ -926,16 +1092,17 @@ def simple_health():
 @app.get("/api/health")
 async def comprehensive_health():
     de_vocab_ok, de_coach_ok, en_vocab_ok, en_coach_ok = await asyncio.gather(
-        check_service(VOCAB_URL, "/health"),
-        check_service(COACH_URL, "/api/health"),
-        check_service(EN_VOCAB_URL, "/health"),
-        check_service(EN_COACH_URL, "/api/health"),
+        check_service(VOCAB_URL, "/health", expected_service="sprechen1_vocab_tutor"),
+        check_service(COACH_URL, "/api/health", expected_service="german_coach"),
+        check_service(EN_VOCAB_URL, "/health", expected_service="english_vocab_tutor"),
+        check_service(EN_COACH_URL, "/api/health", expected_service="english_coach"),
     )
     all_ok = de_vocab_ok and de_coach_ok and en_vocab_ok and en_coach_ok
     return {
         "status": "healthy" if all_ok else "degraded",
+        "service": "videos1_portal",
         "platform": "Unified Dual-Language Platform",
-        "port": settings.port,
+        "port": _current_portal_port(),
         "vocab_tutor": {
             "name": "Vocab Tutor (DE)",
             "url": VOCAB_URL,

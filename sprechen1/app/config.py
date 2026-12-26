@@ -47,8 +47,8 @@ if not GROQ_API_KEY:
             except Exception:
                 continue
 
-HOST = os.getenv("HOST", "0.0.0.0")
-PORT = int(os.getenv("PORT", "8085"))
+HOST = os.getenv("HOST", "127.0.0.1")
+PORT = int(os.getenv("PORT", "8096"))
 ENVIRONMENT = os.getenv("ENVIRONMENT", "production")
-COACH_URL = os.getenv("COACH_URL", "http://127.0.0.1:8000")
+COACH_URL = os.getenv("COACH_URL", "http://127.0.0.1:8085")
 

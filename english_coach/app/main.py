@@ -178,6 +178,7 @@ class ClipImportRequest(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str
+    service: str = "english_coach"
     database: str
     environment: Dict[str, Any]
 
@@ -194,6 +195,7 @@ async def health_check():
 
     return {
         "status": "healthy" if db_ok else "degraded",
+        "service": "english_coach",
         "database": "connected" if db_ok else "unreachable",
         "environment": env_info,
     }

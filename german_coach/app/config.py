@@ -47,6 +47,11 @@ else:
 # Backups Directory
 BACKUPS_DIR = BASE_DIR / "backups"
 
+# Dynamic Runtime Host/Port & Vocab Tutor Upstream
+HOST: str = os.getenv("HOST", "127.0.0.1").strip()
+PORT: int = int(os.getenv("PORT", "8085"))
+VOCAB_URL: str = (os.getenv("VOCAB_URL") or os.getenv("VOCAB_TUTOR_URL") or "http://127.0.0.1:8096").strip()
+
 
 def get_env_status() -> dict:
     """Returns the presence status of sensitive configurations without exposing values."""

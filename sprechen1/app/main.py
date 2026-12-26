@@ -1,5 +1,6 @@
 import logging
 import mimetypes
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request, Response
@@ -210,9 +211,27 @@ async def forward_to_coach(request: Request, url: str):
         )
 
 
+def _resolve_coach_url() -> str:
+    env_url = os.getenv("COACH_URL", "").strip()
+    if env_url:
+        return env_url.rstrip("/")
+    rt_override = os.getenv("VIDEOS1_RUNTIME_PORTS_FILE", "").strip()
+    rt_file = Path(rt_override) if rt_override else (BASE_DIR.parent / ".runtime_ports.json")
+    if rt_file.is_file():
+        try:
+            import json as _json
+            data = _json.loads(rt_file.read_text(encoding="utf-8"))
+            svc = (data.get("services") or {}).get("german_coach")
+            if isinstance(svc, dict) and svc.get("url"):
+                return str(svc["url"]).rstrip("/")
+        except Exception:
+            pass
+    return COACH_URL.rstrip("/")
+
+
 @app.api_route("/api/clips{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
 async def proxy_clips(path: str, request: Request):
-    url = f"{COACH_URL}/api/clips{path}"
+    url = f"{_resolve_coach_url()}/api/clips{path}"
     if request.url.query:
         url += f"?{request.url.query}"
     resp = await forward_to_coach(request, url)
@@ -224,7 +243,7 @@ async def proxy_clips(path: str, request: Request):
 
 @app.api_route("/api/ask{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"])
 async def proxy_ask(path: str, request: Request):
-    url = f"{COACH_URL}/api/ask{path}"
+    url = f"{_resolve_coach_url()}/api/ask{path}"
     if request.url.query:
         url += f"?{request.url.query}"
     return await forward_to_coach(request, url)
@@ -247,4 +266,4 @@ def get_version():
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "app": "vocab_tutor"}
+    return {"status": "ok", "app": "vocab_tutor", "service": "sprechen1_vocab_tutor"}

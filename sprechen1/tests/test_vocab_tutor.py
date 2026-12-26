@@ -118,7 +118,10 @@ def test_safe_sqlite_backup():
 def test_api_health(client):
     res = client.get("/health")
     assert res.status_code == 200
-    assert res.json() == {"status": "ok", "app": "vocab_tutor"}
+    data = res.json()
+    assert data["status"] == "ok"
+    assert data["app"] == "vocab_tutor"
+    assert data["service"] == "sprechen1_vocab_tutor"
 
 
 def test_api_documents(client):

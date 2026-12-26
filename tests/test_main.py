@@ -114,6 +114,7 @@ def test_health_endpoints(client):
     res_simple = client.get("/health")
     assert res_simple.status_code == 200
     assert res_simple.json()["status"] == "ok"
+    assert res_simple.json()["service"] == "videos1_portal"
 
     res_version = client.get("/api/version")
     assert res_version.status_code == 200
@@ -190,7 +191,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v103" in html
+    assert "v104" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -198,7 +199,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v103"
+    assert client.get("/api/version").json()["current_tag"] == "v104"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -214,13 +215,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v103"',
-        'data-src="/coach/?v=v103"',
-        'data-src="/sentences/?v=v103"',
-        'data-src="/audio-trimmer/?v=v103"',
-        'data-src="/reader/?v=v103"',
-        'data-src="/en/vocab/?v=v103"',
-        'data-src="/en/coach/?v=v103"',
+        'data-src="/vocab/?v=v104"',
+        'data-src="/coach/?v=v104"',
+        'data-src="/sentences/?v=v104"',
+        'data-src="/audio-trimmer/?v=v104"',
+        'data-src="/reader/?v=v104"',
+        'data-src="/en/vocab/?v=v104"',
+        'data-src="/en/coach/?v=v104"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -247,8 +248,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v103"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v103"
+    assert launch_app.get_current_version() == "v104"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v104"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -787,7 +788,9 @@ def test_portal_ask_proxy_forwarding_and_silent_launcher(client, monkeypatch):
     # 2. Launcher health URLs use fast /health endpoints and skip spawning when already healthy
     assert all(url.endswith("/health") for *_rest, url in launch_app.SERVICES)
     spawned = []
-    with patch.object(launch_app, "is_url_healthy", return_value=True), patch.object(
+    with patch.object(launch_app, "is_port_truly_free", return_value=False), patch.object(
+        launch_app, "is_url_healthy", return_value=True
+    ), patch.object(
         launch_app, "start_service_silently", side_effect=lambda *a, **kw: spawned.append((a, kw))
     ):
         assert launch_app.ensure_all_services_running(wait_timeout_sec=1.0) is True
@@ -809,7 +812,9 @@ def test_portal_ask_proxy_forwarding_and_silent_launcher(client, monkeypatch):
         popen_calls.append((cmd, kwargs))
         return _DummyProc()
 
-    with patch.object(launch_app, "is_url_healthy", side_effect=simulated_health), patch.object(
+    with patch.object(launch_app, "is_port_truly_free", return_value=True), patch.object(
+        launch_app, "is_url_healthy", side_effect=simulated_health
+    ), patch.object(
         launch_app.subprocess, "Popen", side_effect=fake_popen
     ):
         assert launch_app.ensure_all_services_running(wait_timeout_sec=2.0) is True
@@ -824,6 +829,8 @@ def test_portal_ask_proxy_forwarding_and_silent_launcher(client, monkeypatch):
             assert kw["creationflags"] & launch_app.subprocess.CREATE_NO_WINDOW
     portal_kw = next(kw for _cmd, kw in popen_calls if Path(kw["cwd"]) == launch_app.BASE_DIR.resolve())
     assert portal_kw["env"].get("VIDEOS1_EXTERNAL_SERVICES") == "1"
+    assert "VOCAB_TUTOR_URL" in portal_kw["env"]
+    assert "GERMAN_COACH_URL" in portal_kw["env"]
 
     # 4. Batch wrapper launches pythonw.exe detached and exits immediately (no pause)
     bat_text = (launch_app.BASE_DIR / "2_start_deutsch.bat").read_text(encoding="utf-8")
@@ -1039,8 +1046,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
 
     # Slim 28px portal top bar hosts the compact theme button without inflating height
     portal_html = client.get("/").text
-    assert 'href="/portal-theme.css?v=v103"' in portal_html
-    assert 'src="/portal-theme.js?v=v103"' in portal_html
+    assert 'href="/portal-theme.css?v=v104"' in portal_html
+    assert 'src="/portal-theme.js?v=v104"' in portal_html
     assert "height: 28px;" in portal_html
     assert "flex-wrap: nowrap;" in portal_html
 
@@ -1062,8 +1069,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
         Path("english_coach/app/static/index.html"),
     ):
         tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
-        assert '/portal-theme.css?v=v103' in tab_html, f"Missing portal-theme.css in {tab_path}"
-        assert '/portal-theme.js?v=v103' in tab_html, f"Missing portal-theme.js in {tab_path}"
+        assert '/portal-theme.css?v=v104' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v104' in tab_html, f"Missing portal-theme.js in {tab_path}"
 
     # Verify Sentence Memorizer 5-theme highlight & popover parity in portal-theme.css
     for tok in ("#hl-palette-popover", "#sv-word-popover", "mark.sv-hl", ".sv-word.sv-selected"):
@@ -1278,6 +1285,187 @@ def test_portal_slim_daftr_shortcut_and_coach_card_upgrades(client):
         ".sec2-collapse-chevron",
     ):
         assert theme_sel in theme_css, f"Missing theme parity rule in portal-theme.css: {theme_sel}"
+
+
+def test_dynamic_free_port_discovery_identity_and_surgical_stop(client, tmp_path, monkeypatch):
+    """Verifies foreign HTTP listeners are rejected & untouched, dynamic wiring works end-to-end, and stop is surgical."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import json
+    import socket
+    import subprocess
+    import threading
+    from unittest.mock import patch
+
+    import app.main as portal_main
+    from app import runtime_ports
+    from scripts import launch_app
+
+    def _pick_consecutive_block(count: int = 6) -> int:
+        # Find an unused contiguous port block in ephemeral range for deterministic collision simulation
+        for base in range(47100, 49000, 10):
+            if all(runtime_ports.is_port_truly_free(base + i) for i in range(count)):
+                return base
+        raise RuntimeError("No free contiguous test port block found")
+
+    base_port = _pick_consecutive_block(6)
+    p_foreign_404 = base_port
+    p_foreign_fake_ok = base_port + 1
+    p_sprechen_live = base_port + 2
+    p_coach_preferred = base_port + 3
+    p_portal_preferred = base_port + 4
+
+    foreign_hits = []
+
+    class _Foreign404Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_a):
+            pass
+
+        def do_GET(self):
+            foreign_hits.append(("404", self.path))
+            self.send_response(404)
+            self.end_headers()
+            self.wfile.write(b'{"detail":"Foreign Not Found"}')
+
+    class _ForeignFake200Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_a):
+            pass
+
+        def do_GET(self):
+            foreign_hits.append(("fake200", self.path))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            # Returns HTTP 200 ok WITHOUT videos1/sprechen1 service identity -> must be rejected!
+            self.wfile.write(b'{"status":"ok","app":"unrelated_project"}')
+
+    class _FakeSprechenHandler(BaseHTTPRequestHandler):
+        def log_message(self, *_a):
+            pass
+
+        def do_GET(self):
+            if self.path == "/health":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"status": "ok", "app": "vocab_tutor", "service": "sprechen1_vocab_tutor"}).encode("utf-8"))
+                return
+            if self.path == "/api/reader/documents":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"items": [{"id": 99, "title": "DynamicPortTest.pdf"}]}).encode("utf-8"))
+                return
+            if self.path == "/api/reader/notebook/summary":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps({"rules_count": 2, "notes_count": 1, "total_count": 3}).encode("utf-8"))
+                return
+            self.send_response(404)
+            self.end_headers()
+
+    srv_404 = ThreadingHTTPServer(("127.0.0.1", p_foreign_404), _Foreign404Handler)
+    srv_fake = ThreadingHTTPServer(("127.0.0.1", p_foreign_fake_ok), _ForeignFake200Handler)
+    srv_sprechen = ThreadingHTTPServer(("127.0.0.1", p_sprechen_live), _FakeSprechenHandler)
+    threads = [
+        threading.Thread(target=srv_404.serve_forever, daemon=True),
+        threading.Thread(target=srv_fake.serve_forever, daemon=True),
+        threading.Thread(target=srv_sprechen.serve_forever, daemon=True),
+    ]
+    for t in threads:
+        t.start()
+
+    try:
+        # 1. Port availability & identity verification strictly reject 404 and wrong-identity HTTP 200 servers
+        assert runtime_ports.is_port_truly_free(p_foreign_404) is False
+        assert runtime_ports.is_port_truly_free(p_foreign_fake_ok) is False
+        assert runtime_ports.probe_service_identity("sprechen1", p_foreign_404) is False
+        assert runtime_ports.probe_service_identity("sprechen1", p_foreign_fake_ok) is False
+        assert runtime_ports.probe_service_identity("sprechen1", p_sprechen_live) is True
+
+        # 2. Simulate preferred ports occupied by foreign 404 & foreign fake-200 listeners
+        test_specs = {
+            **runtime_ports.SERVICE_SPECS,
+            "sprechen1": runtime_ports.ServiceSpec("sprechen1", "sprechen1_vocab_tutor", p_foreign_404, "127.0.0.1", "/health", "sprechen1"),
+            "german_coach": runtime_ports.ServiceSpec("german_coach", "german_coach", p_coach_preferred, "127.0.0.1", "/api/health", "german_coach"),
+            "videos1": runtime_ports.ServiceSpec("videos1", "videos1_portal", p_portal_preferred, "0.0.0.0", "/health", "."),
+        }
+        with patch.object(runtime_ports, "SERVICE_SPECS", test_specs), patch.object(
+            runtime_ports, "ALL_PREFERRED_PORTS", {s.preferred_port for s in test_specs.values()}
+        ):
+            allocs = runtime_ports.allocate_service_ports(("german_coach", "sprechen1", "videos1"))
+
+        # Must skip p_foreign_404 and p_foreign_fake_ok, reuse verified live sprechen1 on p_sprechen_live, and keep distinct free ports
+        assert allocs["sprechen1"]["port"] == p_sprechen_live
+        assert allocs["sprechen1"]["already_running"] is True
+        assert allocs["german_coach"]["port"] == p_coach_preferred
+        assert allocs["videos1"]["port"] == p_portal_preferred
+        assert len({a["port"] for a in allocs.values()}) == 3
+
+        # 3. Wire Portal dynamically to p_sprechen_live and verify real HTTP 200 responses through TestClient
+        orig_vocab_url = portal_main.VOCAB_URL
+        try:
+            portal_main.VOCAB_URL = allocs["sprechen1"]["url"]
+            res_docs = client.get("/api/reader/documents")
+            assert res_docs.status_code == 200
+            assert res_docs.json()["items"][0]["title"] == "DynamicPortTest.pdf"
+
+            res_nb = client.get("/api/reader/notebook/summary")
+            assert res_nb.status_code == 200
+            assert res_nb.json()["total_count"] == 3
+        finally:
+            portal_main.VOCAB_URL = orig_vocab_url
+
+        # Foreign servers remained 100% untouched & responsive
+        assert runtime_ports.fetch_http_json(f"http://127.0.0.1:{p_foreign_fake_ok}/health")[0] == 200
+
+        # 4. Surgical stop ONLY terminates verified videos1 uvicorn PIDs, never recycled/foreign PIDs
+        rt_file = tmp_path / ".runtime_ports.json"
+        runtime_ports.save_runtime_state(
+            {
+                "base_dir": str(runtime_ports.BASE_DIR),
+                "services": {
+                    "sprechen1": {"pid": 9001, "port": p_sprechen_live, "service_id": "sprechen1_vocab_tutor"},
+                    "german_coach": {"pid": 9002, "port": p_coach_preferred, "service_id": "german_coach"},
+                    "videos1": {"pid": 9003, "port": p_portal_preferred, "service_id": "videos1_portal"},
+                    "recycled_foreign": {"pid": 9004, "port": p_foreign_404, "service_id": "german_coach"},
+                },
+            },
+            rt_file,
+        )
+        fake_procs = {
+            9001: {"pid": 9001, "command_line": r"D:\DeutschApp\deutsch_windows_bundle\videos1\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8096", "executable": ""},
+            9002: {"pid": 9002, "command_line": r"D:\DeutschApp\deutsch_windows_bundle\videos1\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8085", "executable": ""},
+            9003: {"pid": 9003, "command_line": r"D:\DeutschApp\deutsch_windows_bundle\videos1\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8095", "executable": ""},
+            9004: {"pid": 9004, "command_line": r"C:\Python312\python.exe server.py", "executable": r"C:\Python312\python.exe"},
+        }
+        killed_pids = []
+        stop_summary = runtime_ports.surgical_stop_services(
+            base_dir=runtime_ports.BASE_DIR,
+            runtime_file=rt_file,
+            inspect_pids_fn=lambda pids: {p: fake_procs[p] for p in pids if p in fake_procs},
+            find_port_pids_fn=lambda _ports: {p_foreign_404: [9004], p_foreign_fake_ok: [9005]},
+            identity_probe_fn=lambda svc, port: port == p_sprechen_live and svc == "sprechen1",
+            terminate_pid_fn=lambda pid: (killed_pids.append(pid) or True),
+        )
+        assert sorted(killed_pids) == [9001, 9002, 9003]
+        assert 9004 not in killed_pids
+        assert 9005 not in killed_pids
+        assert not rt_file.exists()
+        assert len(stop_summary["stopped"]) == 3
+
+        # 5. Verify .runtime_ports.json is gitignored & launch_app build_portal_launch_url handles dynamic ports
+        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v104"
+        gi = subprocess.run(["git", "check-ignore", "-q", ".runtime_ports.json"], cwd=str(runtime_ports.BASE_DIR))
+        assert gi.returncode == 0
+    finally:
+        srv_404.shutdown()
+        srv_fake.shutdown()
+        srv_sprechen.shutdown()
+        srv_404.server_close()
+        srv_fake.server_close()
+        srv_sprechen.server_close()
+
 
 
 

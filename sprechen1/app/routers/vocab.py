@@ -849,7 +849,7 @@ class WordLookupRequest(BaseModel):
 async def api_word_lookup(payload: WordLookupRequest):
     """
     Looks up a German word or phrase meaning in the local vocabulary database,
-    or falls back to the coach dictionary API on port 8000.
+    or falls back to the dynamic German Coach dictionary API.
     """
     clean_word = payload.word.strip()
     if not clean_word:
@@ -895,13 +895,14 @@ async def api_word_lookup(payload: WordLookupRequest):
     except Exception as fe:
         logger.warning(f"Fast word lookup fallback error for {clean_word}: {fe}")
 
-    # 3. Last-resort fallback to Coach dictionary on port 8000 if available
+    # 3. Last-resort fallback to dynamic German Coach dictionary if available
     from app.services.gemini_keys import RATE_LIMIT_ARABIC_MSG, live_request_guard
     try:
         import httpx
+        from app.main import _resolve_coach_url
         with live_request_guard():
             async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.post(f"{COACH_URL.rstrip('/')}/api/word", json={"word": clean_word})
+                resp = await client.post(f"{_resolve_coach_url()}/api/word", json={"word": clean_word})
                 if resp.status_code == 200:
                     return resp.json()
                 if resp.status_code == 429:

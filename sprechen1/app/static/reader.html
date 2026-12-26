@@ -3799,8 +3799,8 @@
       transition: width 0.2s ease;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v103">
-  <script src="/portal-theme.js?v=v103"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v104">
+  <script src="/portal-theme.js?v=v104"></script>
 </head>
 <body>
   <div class="reader-shell">
@@ -11190,7 +11190,7 @@
         }
         if (statusCode) {
           if (!detail) {
-            if (statusCode === 502) detail = 'تعذر الوصول لخادم القارئ المحلي (8085).';
+            if (statusCode === 502) detail = 'تعذر الوصول لخادم القارئ المحلي.';
             else if (statusCode === 429) detail = 'تم الوصول للحد المؤقت لطلبات Groq.';
             else if (statusCode === 503) detail = 'خدمة المدرب غير متاحة حالياً (تحقق من GROQ_API_KEY).';
             else if (statusCode === 504) detail = 'انتهت مهلة الاتصال بخدمة Groq.';

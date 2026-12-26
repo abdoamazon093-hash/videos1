@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.config import BASE_DIR, GROQ_API_KEY, GROQ_WHISPER_MODEL, MYMEMORY_EMAIL, get_env_status
+from app.config import BASE_DIR, GROQ_API_KEY, GROQ_WHISPER_MODEL, MYMEMORY_EMAIL, VOCAB_URL, get_env_status
 from app.fast_media import (
     get_or_create_tts_audio,
     quick_translate_de_to_ar,
@@ -412,6 +412,7 @@ class ClipImportRequest(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str
+    service: str
     database: str
     environment: Dict[str, Any]
 
@@ -442,6 +443,12 @@ async def get_safe_config():
     }
 
 
+@app.get("/health", tags=["System"])
+async def lightweight_health_check():
+    """Lightweight health + service identity endpoint."""
+    return {"status": "ok", "service": "german_coach"}
+
+
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])
 async def health_check():
     """Returns server and database health, along with configuration status without leaking secret values."""
@@ -450,6 +457,7 @@ async def health_check():
 
     return {
         "status": "healthy" if db_ok else "degraded",
+        "service": "german_coach",
         "database": "connected" if db_ok else "unreachable",
         "environment": env_info,
     }
@@ -1166,22 +1174,38 @@ def _normalize_clip_with_groq_bg(clip_id: int) -> None:
         logger.debug("Background clip normalization failed for id=%s: %s", clip_id, exc)
 
 
+def _resolve_vocab_sync_base_url() -> str:
+    env_url = (os.getenv("VOCAB_URL") or os.getenv("VOCAB_TUTOR_URL") or "").strip()
+    if env_url:
+        return env_url.rstrip("/")
+    rt_override = os.getenv("VIDEOS1_RUNTIME_PORTS_FILE", "").strip()
+    rt_file = Path(rt_override) if rt_override else (BASE_DIR.parent / ".runtime_ports.json")
+    if rt_file.is_file():
+        try:
+            data = json.loads(rt_file.read_text(encoding="utf-8"))
+            svc = (data.get("services") or {}).get("sprechen1")
+            if isinstance(svc, dict) and svc.get("url"):
+                return str(svc["url"]).rstrip("/")
+        except Exception:
+            pass
+    return VOCAB_URL.rstrip("/")
+
+
 def _sync_vocab_special_sync(text: str = "", is_special: bool = False, clear_all: bool = False) -> None:
-    """Propagates clip is_special changes back to Vocab Tutor (:8085) when running outside /tmp tests."""
-    import json
-    import os
+    """Propagates clip is_special changes back to Vocab Tutor dynamically when running outside /tmp tests."""
     import urllib.request
 
     if os.environ.get("DB_PATH", "").startswith("/tmp"):
         return
     try:
+        base_url = _resolve_vocab_sync_base_url()
         payload = json.dumps({
             "text": text,
             "is_special": bool(is_special),
             "clear_all": bool(clear_all),
         }).encode("utf-8")
         req = urllib.request.Request(
-            "http://127.0.0.1:8085/api/vocab/sync-special",
+            f"{base_url}/api/vocab/sync-special",
             data=payload,
             headers={"Content-Type": "application/json"},
             method="POST",

@@ -2925,6 +2925,57 @@ console.log('COACH_SEC2_COLLAPSE_OK');
                 self.assertFalse(d2["rate_limited"])
                 self.assertEqual(d2["items"][0]["text"], "dennoch")
 
+    def test_service_identity_and_dynamic_vocab_sync_url(self):
+        """Verifies /health and /api/health expose german_coach identity and _sync_vocab_special_sync uses dynamic URL."""
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        import json as _json
+        import socket
+        import threading
+        from unittest.mock import patch
+
+        client = TestClient(app)
+        r1 = client.get("/health")
+        self.assertEqual(r1.status_code, 200)
+        self.assertEqual(r1.json().get("service"), "german_coach")
+
+        r2 = client.get("/api/health")
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(r2.json().get("service"), "german_coach")
+
+        received = []
+
+        class _SyncHandler(BaseHTTPRequestHandler):
+            def log_message(self, *_a):
+                pass
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(length).decode("utf-8")
+                received.append((self.path, _json.loads(body)))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"status":"ok"}')
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            dyn_port = int(s.getsockname()[1])
+
+        srv = ThreadingHTTPServer(("127.0.0.1", dyn_port), _SyncHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            from app.main import _sync_vocab_special_sync
+            with patch.dict(os.environ, {"DB_PATH": "data/non_tmp_guard.db", "VOCAB_URL": f"http://127.0.0.1:{dyn_port}"}):
+                _sync_vocab_special_sync("aufmerksam", True)
+            self.assertEqual(len(received), 1)
+            self.assertEqual(received[0][0], "/api/vocab/sync-special")
+            self.assertEqual(received[0][1]["text"], "aufmerksam")
+            self.assertTrue(received[0][1]["is_special"])
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

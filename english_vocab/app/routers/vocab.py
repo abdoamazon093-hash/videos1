@@ -492,11 +492,12 @@ async def api_word_lookup(payload: WordLookupRequest):
     except Exception as dbe:
         logger.warning(f"Local vocab db lookup failed for {clean_word}: {dbe}")
 
-    # 2. Try querying Coach dictionary on port 8000 if available
+    # 2. Try querying English Coach dictionary dynamically if available
     try:
         import httpx
+        from app.config import COACH_URL
         async with httpx.AsyncClient(timeout=3.0) as client:
-            resp = await client.post("http://localhost:8000/api/word", json={"word": clean_word})
+            resp = await client.post(f"{COACH_URL.rstrip('/')}/api/word", json={"word": clean_word})
             if resp.status_code == 200:
                 return resp.json()
     except Exception:
