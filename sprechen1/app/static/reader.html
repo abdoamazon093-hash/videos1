@@ -4190,11 +4190,34 @@
     .b2-expander-drawer {
       width: 470px;
       min-width: 340px;
-      max-width: 920px;
+      max-width: min(920px, 85vw);
       position: relative;
-      z-index: 62;
+      z-index: 75;
       background: #f8fafc;
       transition: width 0.14s ease;
+    }
+    .b2-loading-box {
+      padding: 26px 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: #334155;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .b2-spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid #cbd5e1;
+      border-top-color: #0284c7;
+      border-radius: 50%;
+      animation: b2Spin 0.78s linear infinite;
+    }
+    @keyframes b2Spin {
+      to { transform: rotate(360deg); }
     }
     .b2-expander-drawer.is-wide {
       width: min(62vw, 900px) !important;
@@ -4592,6 +4615,10 @@
         max-width: 100% !important;
         z-index: 80;
       }
+      body.reader-toolbar-collapsed .b2-expander-drawer,
+      body.reader-toolbar-collapsed .b2-expander-drawer.is-wide {
+        top: 0;
+      }
     }
 
     /* Toast */
@@ -4935,8 +4962,8 @@
       transition: width 0.2s ease;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v109">
-  <script src="/portal-theme.js?v=v109"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v110">
+  <script src="/portal-theme.js?v=v110"></script>
 </head>
 <body>
   <div class="reader-shell">
@@ -6069,6 +6096,7 @@
         data: null,
         selectedIds: new Set(),
         busySections: new Set(),
+        lastForceRefresh: false,
       };
       const wordTranslationCache = new Map();
       const passageTranslationCache = new Map();
@@ -10446,9 +10474,12 @@
         `;
       }
 
+      let popoverSnapSeq = 0;
+
       function renderPopover() {
         const st = popoverState;
         if (!st) return;
+        if (!st._popSnapId) st._popSnapId = ++popoverSnapSeq;
 
         const lookupText = st.mode === 'word'
           ? st.word
@@ -10469,7 +10500,27 @@
         const copySvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
         const copyBtnHtml = `<button type="button" class="pop-btn btn-copy ${st.copyFeedback ? 'is-copied' : ''}" data-pop-copy="1" title="${st.copyFeedback ? 'تم النسخ' : 'نسخ النص المحدد'}" aria-label="${st.copyFeedback ? 'تم النسخ' : 'نسخ'}">${st.copyFeedback ? '✓' : copySvg}${st.copyFeedback ? '<span class="pop-copy-tip">تم النسخ</span>' : ''}</button>`;
 
+        const structKey = [
+          st.mode,
+          st.altsStatus || 'idle',
+          Boolean(st.noteInputOpen),
+          Boolean(st.colorsExpanded),
+          Boolean(st.copyFeedback),
+          Boolean(st.ttsPlaying),
+          Boolean(st.clipBusy),
+          Boolean(st.deleteBusy),
+          Boolean(st.justHighlighted),
+          Boolean(st.justLesenHighlighted),
+          Boolean(clipInfo.saved),
+          Boolean(clipInfo.isSpecial),
+          st.mode === 'passage' ? (st.trStatus === 'idle' || st.trStatus === 'error' ? 'btn' : 'nobtn') : '',
+          st.mode === 'highlight' ? `${String((st.hl && st.hl.color) || '')}:${st.trStatus === 'error' ? 'err' : 'ok'}` : '',
+        ].join('|');
+
         let bodyHtml = '';
+        let meaningSlotHtml = '';
+        let lemmaPillHtml = '';
+        let wordClipTitle = 'حفظ في الحافظة (وتظليل أصفر تلقائي)';
 
         if (st.mode === 'word') {
           let trHtml = '<div style="color:#94a3b8; font-size:11.5px;">⏳ جاري الترجمة...</div>';
@@ -10509,6 +10560,9 @@
           } else if (st.trStatus === 'error') {
             trHtml = '<div style="color:#fda4af; font-size:11.5px;">تعذر جلب الترجمة الآن.</div>';
           }
+          meaningSlotHtml = `<div class="pop-meaning-box">${trHtml}</div>`;
+          lemmaPillHtml = lemmaPill;
+          wordClipTitle = clipSaveBtnTitle;
 
           const popWordNoteInputHtml = st.noteInputOpen
             ? `
@@ -10533,12 +10587,12 @@
             <div class="pop-head">
               <div class="pop-head-main">
                 <span class="pop-word font-ltr">${escHtml(st.word)}</span>
-                ${lemmaPill}
+                <span class="pop-head-lemma-slot">${lemmaPill}</span>
                 ${hlBadge}
               </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
             </div>
-            <div class="pop-meaning-box">${trHtml}</div>
+            <div class="pop-meaning-slot">${meaningSlotHtml}</div>
             ${canLesenHl ? _buildCompactQuickHlRowHtml(hlActiveColor, st.colorsExpanded, false) : ''}
             ${isSideDrawerSrc ? '' : popWordNoteInputHtml}
             <div class="pop-actions">
@@ -10569,6 +10623,7 @@
           } else if (st.trStatus === 'error') {
             trBox = `<div class="pop-meaning-box" style="color:#fda4af; font-size:11.5px;">⚠️ ${escHtml(st.trError || 'تعذر ترجمة القطعة حالياً.')}</div>`;
           }
+          meaningSlotHtml = trBox;
 
           const showTranslateBtn = st.trStatus === 'idle' || st.trStatus === 'error';
           const translateBtnLabel = st.trStatus === 'error' ? '🔄 ترجمة' : '🌐 ترجمة';
@@ -10600,7 +10655,7 @@
               </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
             </div>
-            ${trBox}
+            <div class="pop-meaning-slot">${trBox}</div>
             ${canLesenHl ? _buildCompactQuickHlRowHtml(hlActiveColor, st.colorsExpanded, false) : ''}
             ${isSideDrawerSrc ? '' : popPassageNoteInputHtml}
             <div class="pop-actions">
@@ -10645,6 +10700,9 @@
           } else if (st.trStatus === 'error') {
             trBox = `<div class="pop-meaning-box" style="color:#fda4af; font-size:11.5px;">⚠️ ${escHtml(st.trError || 'تعذر جلب الترجمة الآن.')} <button type="button" class="pop-btn btn-translate" style="margin-top:4px; width:100%;" data-pop-translate-passage="1">🔄 إعادة المحاولة</button></div>`;
           }
+          meaningSlotHtml = trBox;
+          lemmaPillHtml = hlLemmaPill;
+
           const wordChip = (st.clickedWordInfo && st.clickedWordInfo.word.toLowerCase() !== String(hl.selected_text || '').trim().toLowerCase())
             ? `<button type="button" class="pop-btn" style="background:#334155; flex:0 0 auto; max-width:74px; overflow:hidden; text-overflow:ellipsis;" data-pop-inspect-word="1" title="كلمة: ${escHtml(st.clickedWordInfo.word)}">🔍 <span class="font-ltr">${escHtml(st.clickedWordInfo.word)}</span></button>`
             : '';
@@ -10657,12 +10715,12 @@
               <div class="pop-head-main">
                 <span style="font-size:11.5px;" title="تظليل محفوظ">🖍️</span>
                 <div class="pop-snippet font-ltr">${escHtml(hl.selected_text)}</div>
-                ${hlLemmaPill}
+                <span class="pop-head-lemma-slot">${hlLemmaPill}</span>
                 ${hlBadge}
               </div>
               <button type="button" class="pop-close" data-pop-close="1" aria-label="إغلاق">✕</button>
             </div>
-            ${trBox}
+            <div class="pop-meaning-slot">${trBox}</div>
             ${_buildCompactQuickHlRowHtml(activeColorEntry.key, st.colorsExpanded, true)}
             <div class="pop-note-row">
               <input type="text" class="pop-note-input" data-pop-note-input="1" value="${escHtml(hlNoteVal)}" placeholder="ملاحظة سريعة (اختياري)..." maxlength="240" />
@@ -10684,7 +10742,35 @@
         const hasAltsOpen = Boolean(st.altsStatus && st.altsStatus !== 'idle');
         readerPopover.classList.toggle('is-wide', st.mode !== 'word' || hasAltsOpen);
         readerPopover.classList.toggle('has-alts', hasAltsOpen);
+
+        const canPatchInPlace = Boolean(
+          typeof readerPopover.querySelector === 'function' &&
+          readerPopover.dataset &&
+          !readerPopover.classList.contains('hidden') &&
+          readerPopover.dataset.popSnapId === String(st._popSnapId) &&
+          readerPopover.dataset.popStructKey === structKey
+        );
+        if (canPatchInPlace) {
+          const meaningSlot = readerPopover.querySelector('.pop-meaning-slot');
+          if (meaningSlot) {
+            meaningSlot.innerHTML = meaningSlotHtml;
+            const lemmaSlot = readerPopover.querySelector('.pop-head-lemma-slot');
+            if (lemmaSlot) lemmaSlot.innerHTML = lemmaPillHtml;
+            if (st.mode === 'word') {
+              readerPopover.querySelectorAll('[data-pop-clip]').forEach((btn) => {
+                btn.title = wordClipTitle;
+              });
+            }
+            positionPopover(st.anchorRect);
+            return;
+          }
+        }
+
         readerPopover.innerHTML = bodyHtml;
+        if (readerPopover.dataset) {
+          readerPopover.dataset.popSnapId = String(st._popSnapId);
+          readerPopover.dataset.popStructKey = structKey;
+        }
         readerPopover.classList.remove('hidden');
         positionPopover(st.anchorRect);
       }
@@ -11582,6 +11668,9 @@
               ? wordInfo.rectsObj
               : computeWordRectsObj(wordInfo.wordRange, wordInfo.word, wordInfo.pageNum || currentPage, wordInfo.anchorRect, wordInfo.wordBoxRects));
         const exactSelected = String(wordInfo.selectedText || wordInfo.word || '').trim();
+        const frozenBlockIdx = (rectsObj && !Array.isArray(rectsObj) && Number.isFinite(Number(rectsObj.block_index)))
+          ? Number(rectsObj.block_index)
+          : (Number.isFinite(Number(wordInfo.docxBlockIdx)) ? Number(wordInfo.docxBlockIdx) : null);
         const snap = {
           mode: 'word',
           sourceType: wordInfo.sourceType || 'document',
@@ -11599,6 +11688,7 @@
           page_num: wordInfo.pageNum || currentPage,
           wordRange: wordInfo.wordRange || null,
           activeLiveTextEditId: wordInfo.activeLiveTextEditId || null,
+          docxBlockIdx: frozenBlockIdx,
           rectsObj,
           rects: Array.isArray(rectsObj) ? rectsObj : [],
           anchor: !Array.isArray(rectsObj) ? rectsObj : null,
@@ -11657,6 +11747,10 @@
 
       function openHighlightPopover(hl, anchorRect, clickedWordInfo = null) {
         const contextSentence = resolveHighlightContextSentence(hl, clickedWordInfo);
+        const hlAnchorObj = hl && hl.rects && !Array.isArray(hl.rects) ? hl.rects : null;
+        const frozenBlockIdx = (hlAnchorObj && Number.isFinite(Number(hlAnchorObj.block_index)))
+          ? Number(hlAnchorObj.block_index)
+          : null;
         const snap = {
           mode: 'highlight',
           hl,
@@ -11668,6 +11762,7 @@
           clickedWordInfo,
           wordRange: (clickedWordInfo && clickedWordInfo.wordRange) || null,
           activeLiveTextEditId: (clickedWordInfo && clickedWordInfo.activeLiveTextEditId) || null,
+          docxBlockIdx: frozenBlockIdx,
           contextSentence,
           trStatus: 'loading',
           trData: null,
@@ -12158,6 +12253,9 @@
             page_num: targetPageNum,
             selectionRange: range.cloneRange(),
             activeLiveTextEditId: selActiveLiveEditId,
+            docxBlockIdx: (rectsObj && !Array.isArray(rectsObj) && Number.isFinite(Number(rectsObj.block_index)))
+              ? Number(rectsObj.block_index)
+              : null,
             rectsObj,
             rects: Array.isArray(rectsObj) ? rectsObj : [],
             anchor: !Array.isArray(rectsObj) ? rectsObj : null,
@@ -17741,23 +17839,25 @@
       readerPopover.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (!popoverState) return;
-        const snap = activeSelection || popoverState;
+        const snap = popoverState || activeSelection;
+        const tgtEl = (e.target && e.target.nodeType === 3) ? e.target.parentElement : e.target;
+        if (!tgtEl || typeof tgtEl.closest !== 'function') return;
 
-        if (e.target.closest('[data-pop-close]')) {
+        if (tgtEl.closest('[data-pop-close]')) {
           closePopover();
           return;
         }
-        if (e.target.closest('[data-pop-delete-text]')) {
+        if (tgtEl.closest('[data-pop-delete-text]')) {
           if (typeof quickDeleteFromPopover === 'function') {
             await quickDeleteFromPopover(snap);
           }
           return;
         }
-        if (e.target.closest('[data-pop-save-rule]') && typeof saveSelectedRuleToNotebook === 'function') {
+        if (tgtEl.closest('[data-pop-save-rule]') && typeof saveSelectedRuleToNotebook === 'function') {
           await saveSelectedRuleToNotebook(snap);
           return;
         }
-        if (e.target.closest('[data-pop-copy]')) {
+        if (tgtEl.closest('[data-pop-copy]')) {
           const copyVal = getPopoverSelectedText(snap);
           if (!copyVal) return;
           try {
@@ -17775,7 +17875,7 @@
           }
           return;
         }
-        if (e.target.closest('[data-pop-toggle-word-note]')) {
+        if (tgtEl.closest('[data-pop-toggle-word-note]')) {
           snap.noteInputOpen = !snap.noteInputOpen;
           renderPopover();
           if (snap.noteInputOpen) {
@@ -17784,16 +17884,16 @@
           }
           return;
         }
-        if (e.target.closest('[data-pop-word-note-save]')) {
+        if (tgtEl.closest('[data-pop-word-note-save]')) {
           await saveWordOrPassageNoteFromPopover(snap);
           return;
         }
-        if (e.target.closest('[data-pop-toggle-colors]')) {
+        if (tgtEl.closest('[data-pop-toggle-colors]')) {
           snap.colorsExpanded = !snap.colorsExpanded;
           renderPopover();
           return;
         }
-        if (e.target.closest('[data-pop-tts]')) {
+        if (tgtEl.closest('[data-pop-tts]')) {
           if (snap.ttsPlaying) {
             stopAllAudio();
           } else {
@@ -17810,51 +17910,53 @@
           }
           return;
         }
-        if (e.target.closest('[data-pop-translate-passage]')) {
+        if (tgtEl.closest('[data-pop-translate-passage]')) {
           const textToTr = snap.mode === 'highlight' ? snap.hl.selected_text : (snap.text_de || snap.selectedText);
           fetchPassageTranslationForPopover(snap, textToTr, snap.contextSentence || snap.context_de);
           return;
         }
-        if (e.target.closest('[data-pop-inspect-word]') && snap.clickedWordInfo) {
+        if (tgtEl.closest('[data-pop-inspect-word]') && snap.clickedWordInfo) {
           openWordPopover(snap.clickedWordInfo);
           return;
         }
-        if (e.target.closest('[data-pop-b2-expand]')) {
+        if (tgtEl.closest('[data-pop-b2-expand]')) {
           if (typeof openB2ExpanderForSelection === 'function') {
-            openB2ExpanderForSelection(snap);
+            await openB2ExpanderForSelection(snap);
+          } else {
+            showToast('⚠️ ميزة تفصيل B2 غير جاهزة بعد — أعد تحميل الصفحة.', 3500);
           }
           return;
         }
-        if (e.target.closest('[data-pop-fetch-alts]')) {
+        if (tgtEl.closest('[data-pop-fetch-alts]')) {
           fetchContextAlternativesForPopover(snap, { force: false });
           return;
         }
-        if (e.target.closest('[data-pop-refresh-alts]')) {
+        if (tgtEl.closest('[data-pop-refresh-alts]')) {
           fetchContextAlternativesForPopover(snap, { force: true });
           return;
         }
-        const altTtsBtn = e.target.closest('[data-pop-alt-tts]');
+        const altTtsBtn = tgtEl.closest('[data-pop-alt-tts]');
         if (altTtsBtn) {
           const idx = parseInt(altTtsBtn.getAttribute('data-pop-alt-tts'), 10);
           const item = snap.altsData && Array.isArray(snap.altsData.items) ? snap.altsData.items[idx] : null;
           if (item && item.replacement) speakGermanText(item.replacement, snap);
           return;
         }
-        const altReplaceBtn = e.target.closest('[data-pop-alt-replace]');
+        const altReplaceBtn = tgtEl.closest('[data-pop-alt-replace]');
         if (altReplaceBtn) {
           const idx = parseInt(altReplaceBtn.getAttribute('data-pop-alt-replace'), 10);
           const item = snap.altsData && Array.isArray(snap.altsData.items) ? snap.altsData.items[idx] : null;
           if (item) await applyAlternativeToDocument(snap, item, 'replace');
           return;
         }
-        const altAppendBtn = e.target.closest('[data-pop-alt-append]');
+        const altAppendBtn = tgtEl.closest('[data-pop-alt-append]');
         if (altAppendBtn) {
           const idx = parseInt(altAppendBtn.getAttribute('data-pop-alt-append'), 10);
           const item = snap.altsData && Array.isArray(snap.altsData.items) ? snap.altsData.items[idx] : null;
           if (item) await applyAlternativeToDocument(snap, item, 'append');
           return;
         }
-        const altClipBtn = e.target.closest('[data-pop-alt-clip]');
+        const altClipBtn = tgtEl.closest('[data-pop-alt-clip]');
         if (altClipBtn) {
           const idx = parseInt(altClipBtn.getAttribute('data-pop-alt-clip'), 10);
           const item = snap.altsData && Array.isArray(snap.altsData.items) ? snap.altsData.items[idx] : null;
@@ -17884,7 +17986,7 @@
           return;
         }
 
-        const hlDot = e.target.closest('[data-pop-hl]');
+        const hlDot = tgtEl.closest('[data-pop-hl]');
         if (hlDot) {
           const color = hlDot.getAttribute('data-pop-hl') || 'yellow';
           try {
@@ -17904,14 +18006,14 @@
           return;
         }
 
-        const recolorBtn = e.target.closest('[data-pop-recolor]');
+        const recolorBtn = tgtEl.closest('[data-pop-recolor]');
         if (recolorBtn && snap.mode === 'highlight') {
           const c = recolorBtn.getAttribute('data-pop-recolor');
           if (c) changeHighlightColor(snap.hl.id, c);
           return;
         }
 
-        const saveNoteBtn = e.target.closest('[data-pop-save-note]');
+        const saveNoteBtn = tgtEl.closest('[data-pop-save-note]');
         if (saveNoteBtn && snap.mode === 'highlight') {
           const noteInput = readerPopover.querySelector('[data-pop-note-input]');
           const noteVal = noteInput ? noteInput.value : '';
@@ -17924,14 +18026,14 @@
           return;
         }
 
-        const delHlBtn = e.target.closest('[data-pop-del-hl]');
+        const delHlBtn = tgtEl.closest('[data-pop-del-hl]');
         if (delHlBtn) {
           const id = parseInt(delHlBtn.getAttribute('data-pop-del-hl'), 10);
           if (Number.isFinite(id)) removeHighlight(id);
           return;
         }
 
-        const clipBtn = e.target.closest('[data-pop-clip]');
+        const clipBtn = tgtEl.closest('[data-pop-clip]');
         if (clipBtn) {
           const isSpecial = clipBtn.getAttribute('data-pop-clip') === '1';
           const textVal = snap.mode === 'word'
@@ -20744,6 +20846,7 @@
           docId: Number(currentDoc.id),
           action: entry.action,
           editId: entry.editId != null ? Number(entry.editId) : null,
+          editIds: Array.isArray(entry.editIds) ? entry.editIds.map((id) => Number(id)) : null,
           prev: entry.prev ? cloneTextEditSnapshot(entry.prev) : null,
           snapshot: entry.snapshot ? cloneTextEditSnapshot(entry.snapshot) : null,
           label: entry.label || '',
@@ -22472,25 +22575,7 @@
         teCustomBgColor.addEventListener('input', () => _mutateActiveEditStyle((o) => { o.bg_mode = 'custom'; o.bg_color = teCustomBgColor.value || '#ffffff'; }));
       }
 
-      // Startup
-      (async function init() {
-        let _openNotebookOnLoad = false;
-        try {
-          _openNotebookOnLoad = sessionStorage.getItem('de_coach_open_notebook_on_load') === '1';
-          if (_openNotebookOnLoad) sessionStorage.removeItem('de_coach_open_notebook_on_load');
-        } catch (_) {}
-        await Promise.all([loadDocumentsList(), preloadCoachClipsStatus(), loadNotebookAll(true)]);
-        let lastDocId = null;
-        try {
-          const raw = localStorage.getItem(LAST_DOC_STORAGE_KEY);
-          if (raw) lastDocId = parseInt(raw, 10);
-        } catch (_) {}
-        if (lastDocId && booksList.some((b) => Number(b.id) === lastDocId)) {
-          await openDocument(lastDocId);
-        } else {
-          showLibraryOverlay(true);
-        }
-        // ======================================================================
+      // ======================================================================
       // Goethe-Zertifikat B2 Sprechen Option Expander (4-Tab Drawer + DOCX Insert)
       // ======================================================================
 
@@ -22598,7 +22683,9 @@
         if (B2_OPTION_LINE_RE.test(txt)) return false;
         const tag = el && el.tagName ? el.tagName.toUpperCase() : '';
         if (tag === 'H1' || tag === 'H2' || tag === 'H3') return true;
-        if (/^(?:Thema\s*\d+[:.\-]?\s*\S|\d{1,2}\.\s+[A-ZÄÖÜ])/i.test(txt)) return true;
+        if (!/[.!?]$/.test(txt) && (/^Thema\s*\d+[:.\-]?\s*\S/i.test(txt) || /^\d{1,2}\.\s+[A-ZÄÖÜ]/.test(txt))) {
+          return true;
+        }
         if (el && el.querySelector) {
           const strongEl = el.querySelector('strong, b');
           if (strongEl) {
@@ -22612,7 +22699,7 @@
       }
 
       function extractB2ContextFromDocx(snap) {
-        const selText = String((snap && (snap.selectedText || snap.text_de)) || '').replace(/\s+/g, ' ').trim();
+        const selText = String((snap && (snap.text_de || snap.selectedText || snap.word)) || '').replace(/\s+/g, ' ').trim();
         const result = {
           topicTitle: '',
           optionTitle: '',
@@ -22660,6 +22747,12 @@
         }
 
         let blkIdx = blkEl ? parseInt(blkEl.getAttribute('data-block-idx'), 10) : NaN;
+        if (!Number.isFinite(blkIdx) && snap && Number.isFinite(Number(snap.docxBlockIdx)) && baseBlocks[Number(snap.docxBlockIdx)]) {
+          blkIdx = Number(snap.docxBlockIdx);
+          blkEl = baseBlocks[blkIdx];
+          tblEl = blkEl && blkEl.closest ? blkEl.closest('table') : null;
+          if (tblEl && tblEl.closest('.b2-docx-group-box')) tblEl = null;
+        }
         if (!Number.isFinite(blkIdx) && selText) {
           const needle = selText.toLowerCase().slice(0, 48);
           for (let i = 0; i < baseBlocks.length; i++) {
@@ -22894,7 +22987,13 @@
         renderB2ExpanderTabsBar();
 
         if (b2ExpanderState.loading) {
-          b2DrawerBody.innerHTML = '<div style="padding:18px; text-align:center; color:#64748b; font-size:0.84rem;">⏳ جاري تجهيز تفاصيل B2 المخصصة لهذه الإمكانية في 4 تبويبات...</div>';
+          b2DrawerBody.innerHTML = `
+            <div class="b2-loading-box" role="status" aria-live="polite">
+              <div class="b2-spinner" aria-hidden="true"></div>
+              <div>⏳ جاري توليد تفصيل B2...</div>
+              <div style="font-size:0.74rem; color:#64748b; font-weight:600;">جاري تجهيز الشرح والمثال، المميزات، العيوب والتقييم، وأسئلة بعد العرض</div>
+            </div>
+          `;
           syncB2BatchBarUI();
           return;
         }
@@ -22907,7 +23006,7 @@
           `;
           const retryBtn = document.getElementById('btn-b2-retry-load');
           if (retryBtn) {
-            retryBtn.addEventListener('click', () => loadB2ExpanderData({ forceRefresh: false }));
+            retryBtn.addEventListener('click', () => loadB2ExpanderData({ forceRefresh: Boolean(b2ExpanderState.lastForceRefresh) }));
           }
           syncB2BatchBarUI();
           return;
@@ -23029,8 +23128,27 @@
         renderB2ExpanderBody(true);
       }
 
+      function formatB2ApiErrorDetail(data, status) {
+        const d = data && data.detail;
+        if (typeof d === 'string' && d.trim()) return d.trim();
+        if (Array.isArray(d) && d.length > 0) {
+          const parts = d.map((item) => (item && typeof item === 'object' ? (item.msg || item.detail || '') : String(item || ''))).filter(Boolean);
+          if (parts.length > 0) return parts.join(' — ');
+        }
+        if (data && typeof data.error === 'string' && data.error.trim()) return data.error.trim();
+        return `تعذر تحميل تفصيل B2 (HTTP ${status || 'خطأ في الاتصال'})`;
+      }
+
       async function loadB2ExpanderData({ forceRefresh = false } = {}) {
-        const key = `${b2ExpanderState.topicTitle}|||${b2ExpanderState.optionTitle}|||${b2ExpanderState.selectedText}`;
+        b2ExpanderState.lastForceRefresh = Boolean(forceRefresh);
+        const cleanSel = String(b2ExpanderState.selectedText || '').replace(/\s+/g, ' ').trim();
+        if (!cleanSel) {
+          b2ExpanderState.loading = false;
+          b2ExpanderState.error = 'يرجى تحديد جملة أو عبارة ألمانية أولاً قبل توليد تفصيل B2.';
+          renderB2ExpanderBody(false);
+          return;
+        }
+        const key = `${b2ExpanderState.topicTitle}|||${b2ExpanderState.optionTitle}|||${cleanSel}`;
         if (!forceRefresh && b2ExpanderCache.has(key)) {
           b2ExpanderState.data = b2ExpanderCache.get(key);
           b2ExpanderState.cacheKey = b2ExpanderState.data.cache_key || '';
@@ -23047,7 +23165,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              selected_text: b2ExpanderState.selectedText,
+              selected_text: cleanSel,
               topic_title: b2ExpanderState.topicTitle,
               option_title: b2ExpanderState.optionTitle,
               doc_title: b2ExpanderState.docTitle,
@@ -23056,7 +23174,7 @@
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
-            throw new Error(data.detail || `HTTP ${res.status}`);
+            throw new Error(formatB2ApiErrorDetail(data, res.status));
           }
           b2ExpanderCache.set(key, data);
           b2ExpanderState.data = data;
@@ -23071,9 +23189,10 @@
       }
 
       async function openB2ExpanderForSelection(snap) {
-        if (!snap || !currentDoc) return;
-        const ctx = extractB2ContextForPopover(snap);
-        if (!ctx.selectedText) return;
+        const rawFrozen = snap
+          ? (snap.text_de || snap.selectedText || snap.word || (snap.hl && snap.hl.selected_text) || '')
+          : '';
+        const frozenText = String(rawFrozen).replace(/\s+/g, ' ').trim();
         closePopover();
         if (highlightsDrawer && !highlightsDrawer.classList.contains('hidden')) {
           highlightsDrawer.classList.add('hidden');
@@ -23085,21 +23204,58 @@
         if (notebookDrawer && !notebookDrawer.classList.contains('hidden') && typeof openNotebookDrawer === 'function') {
           openNotebookDrawer(false);
         }
+
+        const docTitle = (typeof currentDoc !== 'undefined' && currentDoc && currentDoc.title) ? currentDoc.title : '';
+        b2ExpanderState.open = true;
+        b2ExpanderState.activeTab = 'genauer';
+        b2ExpanderState.topicTitle = docTitle || 'Goethe B2 Sprechen Teil 1';
+        b2ExpanderState.optionTitle = frozenText
+          ? (frozenText.length > 90 ? `${frozenText.slice(0, 86)}…` : frozenText)
+          : '—';
+        b2ExpanderState.selectedText = frozenText;
+        b2ExpanderState.docTitle = docTitle;
+        b2ExpanderState.docId = (typeof currentDoc !== 'undefined' && currentDoc) ? currentDoc.id : null;
+        b2ExpanderState.docFileType = (typeof currentDoc !== 'undefined' && currentDoc) ? currentDoc.file_type : '';
+        b2ExpanderState.anchorInfo = null;
+        b2ExpanderState.data = null;
+        b2ExpanderState.selectedIds.clear();
+        b2ExpanderState.busySections.clear();
+        b2ExpanderState.lastForceRefresh = false;
+        b2ExpanderState.error = '';
+        b2ExpanderState.loading = Boolean(currentDoc && frozenText);
+
         if (b2ExpanderDrawer) {
           syncB2DrawerWidthUI();
           b2ExpanderDrawer.classList.remove('hidden');
         }
-        b2ExpanderState.open = true;
-        b2ExpanderState.activeTab = 'genauer';
-        b2ExpanderState.topicTitle = ctx.topicTitle;
-        b2ExpanderState.optionTitle = ctx.optionTitle;
-        b2ExpanderState.selectedText = ctx.selectedText;
-        b2ExpanderState.docTitle = ctx.docTitle;
-        b2ExpanderState.docId = currentDoc.id;
-        b2ExpanderState.docFileType = currentDoc.file_type;
-        b2ExpanderState.anchorInfo = ctx.anchorInfo;
-        b2ExpanderState.selectedIds.clear();
-        b2ExpanderState.busySections.clear();
+        renderB2ExpanderBody(false);
+
+        if (typeof currentDoc === 'undefined' || !currentDoc) {
+          b2ExpanderState.loading = false;
+          b2ExpanderState.error = 'يرجى فتح مستند أولاً قبل استخدام تفصيل B2.';
+          renderB2ExpanderBody(false);
+          return;
+        }
+        if (!frozenText) {
+          b2ExpanderState.loading = false;
+          b2ExpanderState.error = 'تعذر قراءة النص المحدد لتفصيل B2. حدد الجملة مرة أخرى وحاول مجدداً.';
+          renderB2ExpanderBody(false);
+          return;
+        }
+
+        try {
+          const ctx = extractB2ContextForPopover(snap);
+          if (ctx) {
+            b2ExpanderState.topicTitle = ctx.topicTitle || b2ExpanderState.topicTitle;
+            b2ExpanderState.optionTitle = ctx.optionTitle || b2ExpanderState.optionTitle;
+            b2ExpanderState.selectedText = ctx.selectedText || frozenText;
+            b2ExpanderState.docTitle = ctx.docTitle || docTitle;
+            b2ExpanderState.anchorInfo = ctx.anchorInfo || null;
+          }
+        } catch (ctxErr) {
+          console.warn('B2 context extraction fallback:', ctxErr);
+        }
+
         await loadB2ExpanderData({ forceRefresh: false });
       }
 
@@ -23261,12 +23417,23 @@
         if (!built) return;
         try {
           const created = await createTextEditApi(built.payload);
-          if (created && created.id && typeof pushTextEditUndoEntry === 'function') {
-            pushTextEditUndoEntry({ action: 'create', editId: created.id, snapshot: created, label: 'b2_insert' });
-          }
+          const undoOp = (created && created.id && typeof pushTextEditUndoEntry === 'function')
+            ? pushTextEditUndoEntry({ action: 'create', editId: created.id, snapshot: created, label: 'b2_insert' })
+            : null;
           b2ExpanderState.selectedIds.delete(itemId);
           renderAllTextEdits();
-          showToast('✓ تم إدراج السطر داخل المستند', 2000);
+          showToast(
+            '✓ تم إدراج السطر داخل المستند',
+            4000,
+            undoOp && typeof undoSpecificTextEditEntry === 'function'
+              ? {
+                  label: '↩ تراجع',
+                  onAction: async () => {
+                    await undoSpecificTextEditEntry(undoOp);
+                  },
+                }
+              : null
+          );
         } catch (err) {
           showToast(`⚠️ ${(err && err.message) || 'تعذر إدراج السطر'}`, 3500);
         }
@@ -23757,7 +23924,25 @@
         });
       }
 
-      if (_openNotebookOnLoad) {
+      // Startup
+      (async function init() {
+        let _openNotebookOnLoad = false;
+        try {
+          _openNotebookOnLoad = sessionStorage.getItem('de_coach_open_notebook_on_load') === '1';
+          if (_openNotebookOnLoad) sessionStorage.removeItem('de_coach_open_notebook_on_load');
+        } catch (_) {}
+        await Promise.all([loadDocumentsList(), preloadCoachClipsStatus(), loadNotebookAll(true)]);
+        let lastDocId = null;
+        try {
+          const raw = localStorage.getItem(LAST_DOC_STORAGE_KEY);
+          if (raw) lastDocId = parseInt(raw, 10);
+        } catch (_) {}
+        if (lastDocId && booksList.some((b) => Number(b.id) === lastDocId)) {
+          await openDocument(lastDocId);
+        } else {
+          showLibraryOverlay(true);
+        }
+        if (_openNotebookOnLoad) {
           openNotebookDrawer(true);
         }
       })();

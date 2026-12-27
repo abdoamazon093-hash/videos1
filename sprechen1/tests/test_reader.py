@@ -6986,6 +6986,834 @@ function renderAllTextEdits() {{
     assert "B2_EXPANDER_UI_JS_HARNESS_OK" in res.stdout
 
 
+def test_reader_b2_expander_full_script_dom_click_e2e(client, tmp_path):
+    """Executes the ENTIRE reader.html <script> in Node VM with real DOM event dispatch & click lifecycle."""
+    import json
+    import re
+    import subprocess
+
+    c, _reader_dir = client
+    html = c.get("/reader/").text
+    scripts = [s for s in re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S) if s.strip()]
+    assert len(scripts) >= 1
+    main_script = scripts[-1]
+
+    script_file = tmp_path / "reader_full_main.js"
+    script_file.write_text(main_script, encoding="utf-8")
+
+    # Collect every id="..." declared in reader.html so getElementById matches the live HTML DOM
+    all_ids = sorted(set(re.findall(r'\bid="([^"]+)"', html)))
+    ids_json = json.dumps(all_ids)
+    script_path_json = json.dumps(str(script_file))
+
+    node_runner = f"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const KNOWN_IDS = {ids_json};
+const SCRIPT_SRC = fs.readFileSync({script_path_json}, 'utf8');
+
+const consoleErrors = [];
+const consoleWarns = [];
+
+const STORAGE = {{
+  reader_last_doc_id_v1: '77',
+  videos1_zoom_pct_v1: '110',
+  reader_docx_zoom_v1: '1.04',
+}};
+const localStorage = {{
+  getItem: (k) => (k in STORAGE ? STORAGE[k] : null),
+  setItem: (k, v) => {{ STORAGE[k] = String(v); }},
+  removeItem: (k) => {{ delete STORAGE[k]; }},
+}};
+const SESSION = {{}};
+const sessionStorage = {{
+  getItem: (k) => (k in SESSION ? SESSION[k] : null),
+  setItem: (k, v) => {{ SESSION[k] = String(v); }},
+  removeItem: (k) => {{ delete SESSION[k]; }},
+}};
+
+function mkStyle() {{
+  const props = {{}};
+  return new Proxy(props, {{
+    get(target, prop) {{
+      if (prop === 'setProperty') return (k, v) => {{ target[k] = String(v); }};
+      if (prop === 'getPropertyValue') return (k) => target[k] || '';
+      return target[prop] || '';
+    }},
+    set(target, prop, val) {{
+      target[prop] = String(val);
+      return true;
+    }},
+  }});
+}}
+
+function matchSimpleSelector(el, sel) {{
+  if (!el || el.nodeType !== 1) return false;
+  sel = sel.trim();
+  if (!sel) return false;
+  // Support basic compound selectors like button[data-b2-tab], p.b2-docx-line[data-b2-insert="1"], #id, .cls, [attr="v"]
+  let rest = sel;
+  const idM = rest.match(/#([A-Za-z0-9_-]+)/g);
+  if (idM) {{
+    for (const tok of idM) {{
+      if ((el.id || '') !== tok.slice(1)) return false;
+      rest = rest.replace(tok, '');
+    }}
+  }}
+  const attrMs = [...rest.matchAll(/\\[([^\\]=]+)(?:="([^"]*)")?\\]/g)];
+  for (const am of attrMs) {{
+    const k = am[1].trim();
+    const v = am[2];
+    if (!(k in el.attrs)) return false;
+    if (v !== undefined && String(el.attrs[k]) !== v) return false;
+  }}
+  rest = rest.replace(/\\[[^\\]]+\\]/g, '');
+  const clsMs = [...rest.matchAll(/\\.([A-Za-z0-9_-]+)/g)];
+  for (const cm of clsMs) {{
+    if (!el.classList.contains(cm[1])) return false;
+  }}
+  rest = rest.replace(/\\.[A-Za-z0-9_-]+/g, '').trim();
+  if (rest && rest !== '*') {{
+    if (el.tagName.toLowerCase() !== rest.toLowerCase()) return false;
+  }}
+  return true;
+}}
+
+function matchesSelector(el, selectorList) {{
+  if (!el || el.nodeType !== 1) return false;
+  const parts = selectorList.split(',').map((s) => s.trim()).filter(Boolean);
+  for (const part of parts) {{
+    const tokens = part.split(/\\s+/).filter(Boolean);
+    if (tokens.length === 1) {{
+      if (matchSimpleSelector(el, tokens[0])) return true;
+    }} else if (tokens.length > 1) {{
+      if (!matchSimpleSelector(el, tokens[tokens.length - 1])) continue;
+      let cur = el.parentElement;
+      let idx = tokens.length - 2;
+      while (cur && idx >= 0) {{
+        if (matchSimpleSelector(cur, tokens[idx])) idx -= 1;
+        cur = cur.parentElement;
+      }}
+      if (idx < 0) return true;
+    }}
+  }}
+  return false;
+}}
+
+function parseAttrs(attrStr) {{
+  const attrs = {{}};
+  const re = /([A-Za-z0-9_:-]+)(?:\\s*=\\s*"([^"]*)")?/g;
+  let m;
+  while ((m = re.exec(attrStr)) !== null) {{
+    attrs[m[1]] = m[2] !== undefined ? m[2] : '';
+  }}
+  return attrs;
+}}
+
+const VOID_TAGS = new Set(['br', 'hr', 'img', 'input', 'col', 'meta', 'link']);
+
+function decodeEntities(s) {{
+  return String(s || '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+}}
+
+function setElementInnerHTML(root, html) {{
+  root.children = [];
+  root._rawHtml = String(html || '');
+  const stack = [root];
+  const tokenRe = /<(\\/?)([A-Za-z0-9]+)([^>]*)>|([^<]+)/g;
+  let m;
+  while ((m = tokenRe.exec(root._rawHtml)) !== null) {{
+    const parent = stack[stack.length - 1] || root;
+    if (m[4] !== undefined) {{
+      const txt = decodeEntities(m[4]);
+      if (txt) parent.appendChild(mkTextNode(txt));
+    }} else if (m[1] === '/') {{
+      const closeTag = m[2].toUpperCase();
+      for (let i = stack.length - 1; i >= 1; i--) {{
+        if (stack[i].tagName === closeTag) {{
+          stack.length = i;
+          break;
+        }}
+      }}
+    }} else {{
+      const tag = m[2].toLowerCase();
+      const el = mkEl(tag);
+      const attrs = parseAttrs(m[3] || '');
+      for (const [k, v] of Object.entries(attrs)) {{
+        if (k === 'class') {{
+          v.split(/\\s+/).filter(Boolean).forEach((c) => el.classList.add(c));
+        }} else if (k === 'id') {{
+          el.id = v;
+          el.attrs.id = v;
+          ID_MAP.set(v, el);
+        }} else {{
+          el.setAttribute(k, v);
+        }}
+      }}
+      parent.appendChild(el);
+      if (!VOID_TAGS.has(tag) && !String(m[3] || '').trim().endsWith('/')) {{
+        stack.push(el);
+      }}
+    }}
+  }}
+}}
+
+function serializeInnerHtml(el) {{
+  return el.children.map((ch) => {{
+    if (ch.nodeType === 3) return ch.nodeValue || '';
+    const attrStr = Object.entries(ch.attrs).map(([k, v]) => ` ${{k}}="${{String(v)}}" `).join('');
+    const cls = ch.className ? ` class="${{ch.className}}"` : '';
+    return `<${{ch.tagName.toLowerCase()}}${{cls}}${{attrStr}}>${{serializeInnerHtml(ch)}}</${{ch.tagName.toLowerCase()}}>`;
+  }}).join('');
+}}
+
+function mkTextNode(val) {{
+  const tn = {{
+    nodeType: 3,
+    nodeValue: String(val || ''),
+    parentElement: null,
+    parentNode: null,
+    get textContent() {{ return tn.nodeValue; }},
+    set textContent(v) {{ tn.nodeValue = String(v || ''); }},
+    get childNodes() {{ return []; }},
+  }};
+  return tn;
+}}
+
+const ID_MAP = new Map();
+const docListeners = {{ cap: {{}}, bub: {{}} }};
+const winListeners = {{}};
+
+function mkEl(tag, idVal = '') {{
+  const el = {{
+    nodeType: 1,
+    tagName: String(tag || 'div').toUpperCase(),
+    id: idVal || '',
+    attrs: {{}},
+    className: '',
+    style: mkStyle(),
+    dataset: {{}},
+    children: [],
+    parentElement: null,
+    parentNode: null,
+    _listeners: {{ cap: {{}}, bub: {{}} }},
+    scrollTop: 0,
+    clientWidth: 1100,
+    clientHeight: 760,
+    offsetWidth: 320,
+    offsetHeight: 160,
+    disabled: false,
+    checked: false,
+    value: '',
+    isConnected: true,
+    classList: {{
+      add(...cs) {{
+        const cur = new Set(el.className.split(/\\s+/).filter(Boolean));
+        cs.forEach((c) => {{ if (c) cur.add(c); }});
+        el.className = Array.from(cur).join(' ');
+      }},
+      remove(...cs) {{
+        const rm = new Set(cs);
+        el.className = el.className.split(/\\s+/).filter((x) => x && !rm.has(x)).join(' ');
+      }},
+      toggle(c, f) {{
+        if (f === undefined) f = !el.classList.contains(c);
+        f ? el.classList.add(c) : el.classList.remove(c);
+        return f;
+      }},
+      contains(c) {{ return el.className.split(/\\s+/).filter(Boolean).includes(c); }},
+    }},
+    setAttribute(k, v) {{
+      if (k === 'id') {{ el.id = String(v); ID_MAP.set(el.id, el); }}
+      if (k === 'class') {{ el.className = String(v); return; }}
+      el.attrs[k] = String(v);
+    }},
+    getAttribute(k) {{
+      if (k === 'id') return el.id || null;
+      if (k === 'class') return el.className;
+      return k in el.attrs ? el.attrs[k] : null;
+    }},
+    hasAttribute(k) {{ return k in el.attrs || (k === 'id' && Boolean(el.id)); }},
+    removeAttribute(k) {{ delete el.attrs[k]; }},
+    get childNodes() {{ return el.children; }},
+    get firstChild() {{ return el.children[0] || null; }},
+    get lastElementChild() {{
+      const els = el.children.filter((c) => c.nodeType === 1);
+      return els[els.length - 1] || null;
+    }},
+    get nextSibling() {{
+      if (!el.parentNode) return null;
+      const idx = el.parentNode.children.indexOf(el);
+      return idx >= 0 ? (el.parentNode.children[idx + 1] || null) : null;
+    }},
+    get previousSibling() {{
+      if (!el.parentNode) return null;
+      const idx = el.parentNode.children.indexOf(el);
+      return idx > 0 ? el.parentNode.children[idx - 1] : null;
+    }},
+    appendChild(child) {{
+      if (child.parentNode && Array.isArray(child.parentNode.children)) {{
+        const oi = child.parentNode.children.indexOf(child);
+        if (oi >= 0) child.parentNode.children.splice(oi, 1);
+      }}
+      child.parentElement = el;
+      child.parentNode = el;
+      el.children.push(child);
+      return child;
+    }},
+    insertBefore(newNode, refNode) {{
+      if (!refNode) return el.appendChild(newNode);
+      const idx = el.children.indexOf(refNode);
+      if (idx < 0) return el.appendChild(newNode);
+      newNode.parentElement = el;
+      newNode.parentNode = el;
+      el.children.splice(idx, 0, newNode);
+      return newNode;
+    }},
+    replaceChild(newChild, oldChild) {{
+      const idx = el.children.indexOf(oldChild);
+      if (idx >= 0) {{
+        newChild.parentElement = el;
+        newChild.parentNode = el;
+        oldChild.parentElement = null;
+        oldChild.parentNode = null;
+        el.children.splice(idx, 1, newChild);
+      }}
+      return oldChild;
+    }},
+    remove() {{
+      if (el.parentNode && Array.isArray(el.parentNode.children)) {{
+        const i = el.parentNode.children.indexOf(el);
+        if (i >= 0) el.parentNode.children.splice(i, 1);
+      }}
+      el.parentNode = null;
+      el.parentElement = null;
+    }},
+    insertAdjacentElement(pos, newEl) {{
+      if (pos === 'afterend' && el.parentNode) {{
+        const p = el.parentNode;
+        const idx = p.children.indexOf(el);
+        newEl.parentNode = p;
+        newEl.parentElement = p;
+        p.children.splice(idx + 1, 0, newEl);
+      }}
+      return newEl;
+    }},
+    contains(target) {{
+      let cur = target;
+      while (cur) {{
+        if (cur === el) return true;
+        cur = cur.parentNode || cur.parentElement;
+      }}
+      return false;
+    }},
+    closest(sel) {{
+      let cur = el;
+      while (cur && cur.nodeType === 1) {{
+        if (matchesSelector(cur, sel)) return cur;
+        cur = cur.parentElement;
+      }}
+      return null;
+    }},
+    querySelectorAll(sel) {{
+      const out = [];
+      function walk(node) {{
+        for (const ch of node.children) {{
+          if (ch.nodeType === 1) {{
+            if (matchesSelector(ch, sel)) out.push(ch);
+            walk(ch);
+          }}
+        }}
+      }}
+      walk(el);
+      return out;
+    }},
+    querySelector(sel) {{ return el.querySelectorAll(sel)[0] || null; }},
+    get innerHTML() {{ return serializeInnerHtml(el); }},
+    set innerHTML(v) {{ setElementInnerHTML(el, v); }},
+    get textContent() {{
+      return el.children.map((c) => c.textContent).join('');
+    }},
+    set textContent(v) {{
+      el.children = [];
+      if (v !== '' && v != null) el.appendChild(mkTextNode(String(v)));
+    }},
+    getBoundingClientRect() {{
+      return {{ left: 120, top: 140, right: 420, bottom: 165, width: 300, height: 25 }};
+    }},
+    focus() {{}},
+    select() {{}},
+    normalize() {{}},
+    addEventListener(type, fn, useCap = false) {{
+      const bag = useCap ? el._listeners.cap : el._listeners.bub;
+      if (!bag[type]) bag[type] = [];
+      bag[type].push(fn);
+    }},
+    removeEventListener(type, fn, useCap = false) {{
+      const bag = useCap ? el._listeners.cap : el._listeners.bub;
+      if (bag[type]) bag[type] = bag[type].filter((x) => x !== fn);
+    }},
+  }};
+  if (idVal) {{
+    el.attrs.id = idVal;
+    ID_MAP.set(idVal, el);
+  }}
+  return el;
+}}
+
+const bodyEl = mkEl('body');
+const docEl = mkEl('html');
+docEl.appendChild(bodyEl);
+
+for (const id of KNOWN_IDS) {{
+  const tag = id.startsWith('btn-') ? 'button' : (id.includes('drawer') ? 'aside' : 'div');
+  const node = mkEl(tag, id);
+  if (id.includes('drawer') || id === 'reader-popover' || id === 'reader-toast' || id === 'b2-batch-bar') {{
+    node.classList.add('hidden');
+  }}
+  bodyEl.appendChild(node);
+}}
+
+// Wire key DOM hierarchy relationships matching reader.html
+const readerViewport = ID_MAP.get('reader-viewport');
+const docxStage = ID_MAP.get('docx-stage');
+const docxContent = ID_MAP.get('docx-content');
+const docxEditsOverlay = ID_MAP.get('docx-edits-overlay');
+docxStage.appendChild(docxContent);
+docxStage.appendChild(docxEditsOverlay);
+readerViewport.appendChild(docxStage);
+
+const b2Drawer = ID_MAP.get('b2-expander-drawer');
+const b2TabsBar = ID_MAP.get('b2-tabs-bar');
+for (const t of ['genauer', 'vorteile', 'nachteile', 'nachfragen']) {{
+  const b = mkEl('button');
+  b.classList.add('b2-tab-btn');
+  if (t === 'genauer') b.classList.add('active');
+  b.setAttribute('data-b2-tab', t);
+  b.textContent = t;
+  b2TabsBar.appendChild(b);
+}}
+b2Drawer.appendChild(b2TabsBar);
+b2Drawer.appendChild(ID_MAP.get('b2-expander-body'));
+
+const readerPopover = ID_MAP.get('reader-popover');
+const b2DrawerBody = ID_MAP.get('b2-expander-body');
+const btnTextEditUndo = ID_MAP.get('btn-text-edit-undo');
+
+function dispatchDomEvent(target, type, extra = {{}}) {{
+  const chain = [];
+  let cur = target && target.nodeType === 3 ? target.parentElement : target;
+  while (cur) {{
+    chain.push(cur);
+    cur = cur.parentElement;
+  }}
+  let stopped = false;
+  let defaultPrevented = false;
+  const ev = {{
+    type,
+    target,
+    currentTarget: null,
+    clientX: extra.clientX ?? 200,
+    clientY: extra.clientY ?? 150,
+    button: extra.button ?? 0,
+    detail: extra.detail ?? 1,
+    ctrlKey: Boolean(extra.ctrlKey),
+    metaKey: Boolean(extra.metaKey),
+    shiftKey: Boolean(extra.shiftKey),
+    altKey: Boolean(extra.altKey),
+    key: extra.key || '',
+    stopPropagation() {{ stopped = true; }},
+    preventDefault() {{ defaultPrevented = true; }},
+    get defaultPrevented() {{ return defaultPrevented; }},
+    composedPath() {{ return [...chain, document, window]; }},
+  }};
+  // Capture phase: document -> ancestors -> target
+  for (const fn of (docListeners.cap[type] || [])) {{
+    ev.currentTarget = document;
+    fn(ev);
+    if (stopped) return ev;
+  }}
+  for (let i = chain.length - 1; i >= 0; i--) {{
+    const node = chain[i];
+    for (const fn of (node._listeners.cap[type] || [])) {{
+      ev.currentTarget = node;
+      fn(ev);
+      if (stopped) return ev;
+    }}
+  }}
+  // Bubble phase: target -> ancestors -> document
+  for (let i = 0; i < chain.length; i++) {{
+    const node = chain[i];
+    for (const fn of (node._listeners.bub[type] || [])) {{
+      ev.currentTarget = node;
+      fn(ev);
+      if (stopped) return ev;
+    }}
+  }}
+  for (const fn of (docListeners.bub[type] || [])) {{
+    ev.currentTarget = document;
+    fn(ev);
+    if (stopped) return ev;
+  }}
+  return ev;
+}}
+
+let activeSelectionObj = {{
+  ranges: [],
+  get rangeCount() {{ return this.ranges.length; }},
+  get isCollapsed() {{ return this.ranges.length === 0 || (this.ranges[0].startContainer === this.ranges[0].endContainer && this.ranges[0].startOffset === this.ranges[0].endOffset); }},
+  get anchorNode() {{ return this.ranges[0] ? this.ranges[0].startContainer : null; }},
+  get focusNode() {{ return this.ranges[0] ? this.ranges[0].endContainer : null; }},
+  get anchorOffset() {{ return this.ranges[0] ? this.ranges[0].startOffset : 0; }},
+  get focusOffset() {{ return this.ranges[0] ? this.ranges[0].endOffset : 0; }},
+  getRangeAt(i) {{ return this.ranges[i]; }},
+  removeAllRanges() {{ this.ranges = []; }},
+  addRange(r) {{ this.ranges = [r]; }},
+  toString() {{ return this.ranges[0] ? this.ranges[0].toString() : ''; }},
+}};
+
+function mkRange(sc = null, so = 0, ec = null, eo = 0) {{
+  const r = {{
+    startContainer: sc,
+    startOffset: so,
+    endContainer: ec || sc,
+    endOffset: eo,
+    setStart(n, o) {{ r.startContainer = n; r.startOffset = o; }},
+    setEnd(n, o) {{ r.endContainer = n; r.endOffset = o; }},
+    cloneRange() {{ return mkRange(r.startContainer, r.startOffset, r.endContainer, r.endOffset); }},
+    getBoundingClientRect() {{ return {{ left: 100, top: 180, right: 420, bottom: 204, width: 320, height: 24 }}; }},
+    getClientRects() {{ return [r.getBoundingClientRect()]; }},
+    toString() {{
+      if (!r.startContainer) return '';
+      if (r.startContainer === r.endContainer && r.startContainer.nodeType === 3) {{
+        return (r.startContainer.nodeValue || '').slice(r.startOffset, r.endOffset);
+      }}
+      return r.startContainer.textContent || '';
+    }},
+  }};
+  return r;
+}}
+
+let caretOverride = null;
+const document = {{
+  documentElement: docEl,
+  body: bodyEl,
+  activeElement: null,
+  getElementById: (id) => ID_MAP.get(id) || null,
+  querySelectorAll: (sel) => bodyEl.querySelectorAll(sel),
+  querySelector: (sel) => bodyEl.querySelector(sel),
+  createElement: (tag) => mkEl(tag),
+  createTextNode: (t) => mkTextNode(t),
+  createRange: () => mkRange(),
+  createTreeWalker(root, what) {{
+    const list = [];
+    function walk(n) {{
+      for (const ch of n.children) {{
+        if (ch.nodeType === 3 && (what & 4)) list.push(ch);
+        if (ch.nodeType === 1) walk(ch);
+      }}
+    }}
+    walk(root);
+    let idx = -1;
+    return {{
+      nextNode() {{
+        idx += 1;
+        return idx < list.length ? list[idx] : null;
+      }},
+    }};
+  }},
+  caretRangeFromPoint(x, y) {{
+    return caretOverride ? caretOverride(x, y) : null;
+  }},
+  addEventListener(type, fn, useCap = false) {{
+    const bag = useCap ? docListeners.cap : docListeners.bub;
+    if (!bag[type]) bag[type] = [];
+    bag[type].push(fn);
+  }},
+  removeEventListener(type, fn, useCap = false) {{
+    const bag = useCap ? docListeners.cap : docListeners.bub;
+    if (bag[type]) bag[type] = bag[type].filter((x) => x !== fn);
+  }},
+}};
+
+const window = {{
+  innerWidth: 1280,
+  innerHeight: 820,
+  location: {{ origin: 'http://127.0.0.1:8095' }},
+  parent: null,
+  getSelection: () => activeSelectionObj,
+  getComputedStyle: () => ({{ fontSize: '16px', fontWeight: '400' }}),
+  addEventListener(type, fn) {{
+    if (!winListeners[type]) winListeners[type] = [];
+    winListeners[type].push(fn);
+  }},
+  removeEventListener(type, fn) {{
+    if (winListeners[type]) winListeners[type] = winListeners[type].filter((x) => x !== fn);
+  }},
+}};
+window.parent = window;
+
+// Controllable async fetch mock (so we can verify immediate spinner BEFORE b2-expand resolves AND mid-click translation!)
+const SENTENCE_1 = '1. der eigene / persönliche / wiederverwendbare Thermobecher, den man morgens mit zum Bäcker nimmt, statt jeden Tag einen Pappbecher wegzuwerfen.';
+const DOCX_HTML = `
+  <div data-docx-render="v2">
+    <p>THEMA 1 VON 5</p>
+    <h2>1. Umweltschutz &amp; Müll vermeiden</h2>
+    <p>2. VERSCHIEDENE MÖGLICHKEITEN</p>
+    <table><tbody><tr><td>
+      <p>1) Mehrweg statt Einweg | إعادة الاستخدام</p>
+      <p>${{SENTENCE_1}}</p>
+    </td></tr></tbody></table>
+  </div>
+`;
+
+let pendingPassageResolvers = [];
+let pendingB2Resolvers = [];
+let b2MoreCalls = [];
+let b2NextMode = 'ok'; // 'ok' | '429'
+let textEditsDb = [];
+let nextEditId = 500;
+const fetchCalls = [];
+
+function makeB2Payload(body) {{
+  return {{
+    cache_key: 'v1::mockhash',
+    topic_title: body.topic_title,
+    option_title: body.option_title,
+    selected_text: body.selected_text,
+    provider: 'groq',
+    model: 'openai/gpt-oss-120b',
+    cached: false,
+    sections: {{
+      clarification: [{{ id: 'clar_1', de: 'Damit meine ich, dass man seinen eigenen Thermobecher mitbringt.', ar: 'أقصد بذلك إحضار الكوب الخاص بك.' }}],
+      everyday: [{{ id: 'ev_1', de: 'Im Alltag stecke ich morgens meinen Becher einfach in die Tasche.', ar: 'في اليوم العادي أضع الكوب في الحقيبة صباحاً.' }}],
+      example: [{{ id: 'ex_1', de: 'Ein gutes Beispiel ist der Kaffee auf dem Weg zur Arbeit, weil man keinen Pappbecher braucht.', ar: 'مثال جيد هو القهوة في الطريق للعمل.' }}],
+      advantages: [{{ id: 'adv_1', angle: 'ميزة 1: تقليل القمامة', de: 'Ein großer Vorteil ist, dass viel weniger Müll entsteht.', ar: 'الميزة الكبرى هي تقليل النفايات.' }}],
+      disadvantages: [{{ id: 'dis_1', angle: 'عيب 1: الغسيل اليومي', de: 'Ein Problem ist, dass man den Becher jeden Abend abwaschen muss.', ar: 'المشكلة أنك تحتاج لغسل الكوب يومياً.' }}],
+      evaluation: [{{ id: 'eval_1', de: 'Trotzdem überwiegen die Vorteile, weil man die Umwelt schont.', ar: 'مع ذلك تغلب المميزات لأننا نحمي البيئة.' }}],
+      questions: [{{ id: 'q_1', question_de: 'Wie oft nutzen Sie Ihren Thermobecher?', question_ar: 'كم مرة تستخدم كوبك؟', answer_de: 'Ich nutze ihn fast jeden Tag auf dem Weg zur Arbeit.', answer_ar: 'أستخدمه كل يوم تقريباً.' }}],
+    }},
+  }};
+}}
+
+async function fetch(url, opts = {{}}) {{
+  const method = String((opts && opts.method) || 'GET').toUpperCase();
+  const body = opts && opts.body ? JSON.parse(opts.body) : null;
+  fetchCalls.push({{ url, method, body }});
+
+  if (url === '/api/reader/documents') {{
+    return {{ ok: true, status: 200, json: async () => ({{ items: [{{ id: 77, title: 'Sprechen B2', file_type: 'docx', page_count: 1, last_page: 1, last_zoom: 1.04, updated_at: '2026-12-28' }}] }}) }};
+  }}
+  if (url === '/api/reader/documents/77') {{
+    return {{ ok: true, status: 200, json: async () => ({{ id: 77, title: 'Sprechen B2', file_type: 'docx', page_count: 1, last_page: 1, last_zoom: 1.04, html_content: DOCX_HTML, highlights: [] }}) }};
+  }}
+  if (url === '/api/reader/documents/77/text-edits' && method === 'GET') {{
+    return {{ ok: true, status: 200, json: async () => ({{ items: textEditsDb.map((x) => ({{ ...x }})) }}) }};
+  }}
+  if (url === '/api/reader/documents/77/text-edits' && method === 'POST') {{
+    const created = {{ id: nextEditId++, doc_id: 77, ...body }};
+    textEditsDb.push(created);
+    return {{ ok: true, status: 200, json: async () => ({{ ...created }}) }};
+  }}
+  if (url.startsWith('/api/reader/text-edits/') && method === 'DELETE') {{
+    const delId = parseInt(url.split('/').pop(), 10);
+    textEditsDb = textEditsDb.filter((x) => Number(x.id) !== delId);
+    return {{ ok: true, status: 200, json: async () => ({{ deleted: true }}) }};
+  }}
+  if (url === '/api/clips' || url === '/api/reader/notebook/rules' || url === '/api/reader/notebook/notes' || url === '/api/reader/notebook/drawings') {{
+    return {{ ok: true, status: 200, json: async () => ({{ items: [] }}) }};
+  }}
+  if (url === '/api/translate/quick') {{
+    return {{ ok: true, status: 200, json: async () => ({{ meaning_ar: 'كوب حراري', meaning_in_context: 'كوب حراري', provider: 'groq', cached: false }}) }};
+  }}
+  if (url === '/api/reader/translate-passage') {{
+    return await new Promise((resolve) => {{
+      pendingPassageResolvers.push(() => resolve({{
+        ok: true,
+        status: 200,
+        json: async () => ({{ translation_ar: '1. الكوب الحراري الشخصي القابل لإعادة الاستخدام...', provider: 'groq', cached: false }}),
+      }}));
+    }});
+  }}
+  if (url === '/api/reader/b2-expand') {{
+    return await new Promise((resolve) => {{
+      pendingB2Resolvers.push(() => {{
+        if (b2NextMode === '429') {{
+          resolve({{ ok: false, status: 429, json: async () => ({{ detail: 'تم الوصول للحد المؤقت لطلبات Groq (HTTP 429).' }}) }});
+        }} else {{
+          resolve({{ ok: true, status: 200, json: async () => makeB2Payload(body) }});
+        }}
+      }});
+    }});
+  }}
+  if (url === '/api/reader/b2-expand/more') {{
+    b2MoreCalls.push(body);
+    return {{
+      ok: true,
+      status: 200,
+      json: async () => ({{
+        section: body.section,
+        new_items: [{{ id: 'clar_more_1', de: 'Genauer gesagt spart man damit pro Woche mehrere Becher.', ar: 'بشكل أدق نوفر بذلك عدة أكواب أسبوعياً.' }}],
+        cache_updated: true,
+      }}),
+    }};
+  }}
+  return {{ ok: true, status: 200, json: async () => ({{}}) }};
+}}
+
+const sandbox = {{
+  window,
+  document,
+  localStorage,
+  sessionStorage,
+  fetch,
+  Node: {{ TEXT_NODE: 3, ELEMENT_NODE: 1, DOCUMENT_POSITION_FOLLOWING: 4, DOCUMENT_POSITION_PRECEDING: 2 }},
+  NodeFilter: {{ SHOW_TEXT: 4 }},
+  navigator: {{ clipboard: {{ writeText: async () => {{}} }} }},
+  ResizeObserver: class {{ observe() {{}} disconnect() {{}} }},
+  IntersectionObserver: class {{ observe() {{}} disconnect() {{}} }},
+  requestAnimationFrame: (fn) => setTimeout(fn, 0),
+  setTimeout,
+  clearTimeout,
+  setInterval,
+  clearInterval,
+  console: {{
+    log: (...a) => {{}},
+    warn: (...a) => consoleWarns.push(a.join(' ')),
+    error: (...a) => consoleErrors.push(a.join(' ')),
+  }},
+}};
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(SCRIPT_SRC, sandbox, {{ filename: 'reader.html' }});
+
+(async () => {{
+  // Wait for startup init() to load document #77
+  for (let i = 0; i < 15; i++) {{
+    await new Promise((r) => setTimeout(r, 5));
+    if (docxContent.querySelectorAll('p').length >= 4) break;
+  }}
+  const sentP = docxContent.querySelectorAll('p').find((p) => p.textContent.includes('Thermobecher'));
+  assert.ok(sentP && sentP.firstChild, 'Sentence #1 paragraph must be rendered in DOCX');
+  const txtNode = sentP.firstChild;
+
+  // Scenario A: Drag-select sentence #1 -> Popover opens in loading state ->
+  // Click 🎯 تفصيل B2 WHILE translation is loading AND resolve translation MID-CLICK!
+  const selRange = mkRange(txtNode, 0, txtNode, txtNode.nodeValue.length);
+  activeSelectionObj.addRange(selRange);
+  dispatchDomEvent(docxContent, 'mouseup');
+
+  assert.strictEqual(readerPopover.classList.contains('hidden'), false, 'Popover must open on drag-selection');
+  const b2Btn1 = readerPopover.querySelector('[data-pop-b2-expand="1"]');
+  assert.ok(b2Btn1, '🎯 تفصيل B2 button must be rendered while translation is loading');
+
+  // Simulate mousedown clearing live selection + translation resolving mid-click before click event fires
+  dispatchDomEvent(b2Btn1, 'pointerdown');
+  dispatchDomEvent(b2Btn1, 'mousedown');
+  activeSelectionObj.removeAllRanges();
+  assert.strictEqual(pendingPassageResolvers.length, 1);
+  pendingPassageResolvers.shift()();
+  await new Promise((r) => setTimeout(r, 5));
+
+  // Verify the button element is STILL the same connected node inside readerPopover!
+  assert.strictEqual(readerPopover.querySelector('[data-pop-b2-expand="1"]'), b2Btn1, 'In-place translation update must NOT destroy 🎯 تفصيل B2 mid-click');
+
+  dispatchDomEvent(b2Btn1, 'click');
+  // Synchronously BEFORE /api/reader/b2-expand resolves, drawer MUST ALREADY be visible with spinner!
+  assert.strictEqual(b2Drawer.classList.contains('hidden'), false, 'Drawer must open IMMEDIATELY on click');
+  assert.ok(b2DrawerBody.textContent.includes('جاري توليد تفصيل B2'), 'Drawer must immediately show loading spinner');
+  assert.strictEqual(readerPopover.classList.contains('hidden'), true, 'Popover closes when drawer opens');
+
+  // Wait for /api/reader/b2-expand call to be issued, then resolve it
+  await new Promise((r) => setTimeout(r, 5));
+  assert.strictEqual(pendingB2Resolvers.length, 1);
+  const expandCall1 = fetchCalls.find((c) => c.url === '/api/reader/b2-expand');
+  assert.strictEqual(expandCall1.body.selected_text, SENTENCE_1);
+  assert.strictEqual(expandCall1.body.topic_title, '1. Umweltschutz & Müll vermeiden');
+  assert.strictEqual(expandCall1.body.option_title, '1) Mehrweg statt Einweg');
+
+  pendingB2Resolvers.shift()();
+  await new Promise((r) => setTimeout(r, 10));
+
+  // Verify Tab 1 rendered
+  assert.ok(b2DrawerBody.textContent.includes('Thermobecher mitbringt'));
+
+  // Verify all 4 tabs switch cleanly
+  for (const tabName of ['vorteile', 'nachteile', 'nachfragen', 'genauer']) {{
+    const tabBtn = b2TabsBar.querySelector(`[data-b2-tab="${{tabName}}"]`);
+    assert.ok(tabBtn);
+    dispatchDomEvent(tabBtn, 'click');
+  }}
+  assert.ok(b2DrawerBody.textContent.includes('Thermobecher mitbringt'));
+
+  // Verify per-section ➕ توليد أفكار أخرى
+  const moreBtn = b2DrawerBody.querySelector('[data-b2-more-section="clarification"]');
+  assert.ok(moreBtn);
+  dispatchDomEvent(moreBtn, 'click');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(b2MoreCalls.length, 1);
+  assert.ok(b2DrawerBody.textContent.includes('mehrere Becher'));
+
+  // Verify clicking a German word inside a suggestion card opens standard popover above drawer
+  const cardDe = b2DrawerBody.querySelector('.b2-card-de-text');
+  assert.ok(cardDe);
+  const wWalker = document.createTreeWalker(cardDe, 4);
+  const cardTxtNode = wWalker.nextNode();
+  assert.ok(cardTxtNode && cardTxtNode.nodeType === 3 && (cardTxtNode.nodeValue || '').trim().length > 0);
+  caretOverride = () => mkRange(cardTxtNode, 2, cardTxtNode, 2);
+  dispatchDomEvent(cardDe, 'click', {{ clientX: 150, clientY: 190 }});
+  await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(readerPopover.classList.contains('hidden'), false, 'Word popover must open when clicking a German word inside B2 card');
+  assert.ok(readerPopover.textContent.includes('كوب حراري'));
+
+  // Verify 1-click ➕ إضافة inserts live line into .docx AND ↩ تراجع removes it
+  const addBtn = b2DrawerBody.querySelector('[data-b2-toggle-insert="1"]');
+  assert.ok(addBtn);
+  dispatchDomEvent(addBtn, 'click');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(docxContent.querySelector('.b2-docx-group-box'), '1-click ➕ إضافة must insert live group into .docx');
+  assert.strictEqual(textEditsDb.length, 1, 'Expected 1 inserted text edit, got: ' + JSON.stringify(textEditsDb));
+  assert.strictEqual(btnTextEditUndo.disabled, false, 'Toolbar ↩ تراجع must be enabled');
+  dispatchDomEvent(btnTextEditUndo, 'click');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(textEditsDb.length, 0, '↩ تراجع must remove inserted B2 line');
+  assert.strictEqual(docxContent.querySelector('.b2-docx-group-box'), null);
+
+  // Verify error state + Retry button inside drawer (429 -> Retry -> OK)
+  b2NextMode = '429';
+  const refreshBtn = ID_MAP.get('btn-b2-refresh');
+  dispatchDomEvent(refreshBtn, 'click');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.strictEqual(pendingB2Resolvers.length, 1);
+  pendingB2Resolvers.shift()();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(b2DrawerBody.textContent.includes('HTTP 429'), 'Error message must appear inside drawer');
+  const retryBtn = ID_MAP.get('btn-b2-retry-load');
+  assert.ok(retryBtn, 'Retry button must appear on error');
+  b2NextMode = 'ok';
+  dispatchDomEvent(retryBtn, 'click');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.strictEqual(pendingB2Resolvers.length, 1);
+  pendingB2Resolvers.shift()();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(b2DrawerBody.textContent.includes('Thermobecher mitbringt'));
+
+  assert.strictEqual(consoleErrors.length, 0, 'Zero console errors allowed: ' + consoleErrors.join('; '));
+  console.log('READER_B2_FULL_SCRIPT_DOM_E2E_OK');
+}})().catch((err) => {{
+  console.error(err && err.stack ? err.stack : String(err));
+  process.exit(1);
+}});
+"""
+    res = subprocess.run(["node", "-"], input=node_runner, text=True, encoding="utf-8", capture_output=True)
+    assert res.returncode == 0, f"Full-script B2 DOM E2E failed:\n{res.stderr}\n{res.stdout}"
+    assert "READER_B2_FULL_SCRIPT_DOM_E2E_OK" in res.stdout
+
+
+
 
 
 
