@@ -2272,3 +2272,146 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .toast-action-btn {
   color: var(--pt-warn-text) !important;
   border: 1px solid var(--pt-warn-border) !important;
 }
+
+/* Goethe B2 Option Expander Drawer & DOCX Subsections (5 Eye-Comfort Themes) */
+html[data-portal-theme]:not([data-portal-theme="default"]) .reader-popover .pop-btn.btn-b2-expand {
+  background: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .reader-popover .pop-btn.btn-b2-expand:hover:not(:disabled) {
+  background: var(--pt-accent-hover) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-expander-drawer {
+  background: var(--pt-bg) !important;
+  color: var(--pt-text) !important;
+  border-right-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-expander-drawer .drawer-header,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-tabs-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-batch-bar {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-context-bar {
+  background: var(--pt-surface-2) !important;
+  border-bottom-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-ctx-pill {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-ctx-pill.is-topic {
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-ctx-quote {
+  background: var(--pt-input-bg) !important;
+  color: var(--pt-text-2) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-tab-btn {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text-2) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-tab-btn.active {
+  background: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-section-card {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-section-title {
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-starter-pill {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text-2) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-timing-pill {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-angle-title {
+  color: var(--pt-accent) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-item-card,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-qa-card {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-item-card.is-added,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-qa-card.is-added {
+  background: var(--pt-ok-bg) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-card-de-text,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-card-qa-q-de,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-card-qa-a-de {
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-conn {
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-card-ar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-card-qa-ar {
+  color: var(--pt-muted) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-tts-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-mini-act-btn {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-add-btn {
+  background: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-add-btn.is-added {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-more-btn {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-docx-group-box {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border-strong) !important;
+  border-right-color: var(--pt-accent) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-docx-group-head,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-docx-subsec-title {
+  color: var(--pt-text) !important;
+  border-bottom-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-docx-line-row {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-docx-line,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-docx-line .docx-inline-new {
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-docx-line-ar {
+  color: var(--pt-muted) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-docx-mini-btn {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}

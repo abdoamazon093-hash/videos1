@@ -191,7 +191,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v108" in html
+    assert "v109" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -199,7 +199,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v108"
+    assert client.get("/api/version").json()["current_tag"] == "v109"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -215,13 +215,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v108"',
-        'data-src="/coach/?v=v108"',
-        'data-src="/sentences/?v=v108"',
-        'data-src="/audio-trimmer/?v=v108"',
-        'data-src="/reader/?v=v108"',
-        'data-src="/en/vocab/?v=v108"',
-        'data-src="/en/coach/?v=v108"',
+        'data-src="/vocab/?v=v109"',
+        'data-src="/coach/?v=v109"',
+        'data-src="/sentences/?v=v109"',
+        'data-src="/audio-trimmer/?v=v109"',
+        'data-src="/reader/?v=v109"',
+        'data-src="/en/vocab/?v=v109"',
+        'data-src="/en/coach/?v=v109"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -248,8 +248,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v108"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v108"
+    assert launch_app.get_current_version() == "v109"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v109"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -1046,8 +1046,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
 
     # Slim 28px portal top bar hosts the compact theme button without inflating height
     portal_html = client.get("/").text
-    assert 'href="/portal-theme.css?v=v108"' in portal_html
-    assert 'src="/portal-theme.js?v=v108"' in portal_html
+    assert 'href="/portal-theme.css?v=v109"' in portal_html
+    assert 'src="/portal-theme.js?v=v109"' in portal_html
     assert "height: 28px;" in portal_html
     assert "flex-wrap: nowrap;" in portal_html
 
@@ -1069,8 +1069,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
         Path("english_coach/app/static/index.html"),
     ):
         tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
-        assert '/portal-theme.css?v=v108' in tab_html, f"Missing portal-theme.css in {tab_path}"
-        assert '/portal-theme.js?v=v108' in tab_html, f"Missing portal-theme.js in {tab_path}"
+        assert '/portal-theme.css?v=v109' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v109' in tab_html, f"Missing portal-theme.js in {tab_path}"
 
     # Verify Sentence Memorizer 5-theme highlight & popover parity in portal-theme.css
     for tok in ("#hl-palette-popover", "#sv-word-popover", "mark.sv-hl", ".sv-word.sv-selected"):
@@ -1455,7 +1455,7 @@ def test_dynamic_free_port_discovery_identity_and_surgical_stop(client, tmp_path
         assert len(stop_summary["stopped"]) == 3
 
         # 5. Verify .runtime_ports.json is gitignored & launch_app build_portal_launch_url handles dynamic ports
-        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v108"
+        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v109"
         gi = subprocess.run(["git", "check-ignore", "-q", ".runtime_ports.json"], cwd=str(runtime_ports.BASE_DIR))
         assert gi.returncode == 0
     finally:
@@ -1713,6 +1713,126 @@ console.log('PORTAL_ZOOM_220_OK');
     run_res = _sub.run(["node", "-e", harness], text=True, capture_output=True)
     assert run_res.returncode == 0, f"Portal zoom harness failed:\n{run_res.stderr}\n{run_res.stdout}"
     assert "PORTAL_ZOOM_220_OK" in run_res.stdout
+
+
+def test_portal_reader_b2_expander_proxy_and_429_forwarding(client):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import json as _json
+    import threading as _threading
+    import app.main as portal_main
+
+    observed_calls = []
+
+    class _MockB2Handler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def _reply_json(self, code, data, extra_headers=None):
+            raw = _json.dumps(data).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            if extra_headers:
+                for k, v in extra_headers.items():
+                    self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_POST(self):
+            ln = int(self.headers.get("Content-Length") or 0)
+            body = _json.loads(self.rfile.read(ln).decode("utf-8")) if ln > 0 else {}
+            observed_calls.append((self.path, body))
+            if self.path == "/api/reader/b2-expand":
+                if "rate_limit_case" in str(body.get("selected_text") or ""):
+                    return self._reply_json(429, {"detail": "Rate limit (429)"}, {"Retry-After": "14"})
+                return self._reply_json(
+                    200,
+                    {
+                        "cache_key": "v1::abc",
+                        "topic_title": body.get("topic_title", ""),
+                        "option_title": body.get("option_title", ""),
+                        "selected_text": body.get("selected_text", ""),
+                        "sections": {"clarification": [{"id": "c1", "de": "Test.", "ar": "اختبار"}]},
+                        "provider": "groq",
+                        "cached": False,
+                    },
+                )
+            if self.path == "/api/reader/b2-expand/more":
+                return self._reply_json(
+                    200,
+                    {
+                        "section": body.get("section"),
+                        "new_items": [{"id": "c2", "de": "Neu.", "ar": "جديد"}],
+                        "cache_updated": True,
+                    },
+                )
+            if self.path == "/api/reader/b2-expand/update-item":
+                return self._reply_json(200, {"updated": True})
+            return self._reply_json(404, {"detail": "not found"})
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _MockB2Handler)
+    port = srv.server_address[1]
+    t = _threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    orig_vocab_url = portal_main.VOCAB_URL
+    portal_main.VOCAB_URL = f"http://127.0.0.1:{port}"
+    try:
+        for prefix in ("/api/reader", "/vocab/api/reader"):
+            ok_exp = client.post(
+                f"{prefix}/b2-expand",
+                json={"selected_text": "Papier sparen", "topic_title": "1. Umweltschutz", "option_title": "4) Papier sparen"},
+            )
+            assert ok_exp.status_code == 200
+            assert "no-store" in (ok_exp.headers.get("cache-control") or "").lower()
+            assert ok_exp.json()["sections"]["clarification"][0]["de"] == "Test."
+
+            ok_more = client.post(
+                f"{prefix}/b2-expand/more",
+                json={
+                    "selected_text": "Papier sparen",
+                    "section": "clarification",
+                    "exclude_sentences": ["Test."],
+                },
+            )
+            assert ok_more.status_code == 200
+            assert "no-store" in (ok_more.headers.get("cache-control") or "").lower()
+            assert ok_more.json()["cache_updated"] is True
+
+            ok_upd = client.post(
+                f"{prefix}/b2-expand/update-item",
+                json={
+                    "selected_text": "Papier sparen",
+                    "section": "clarification",
+                    "item_index": 0,
+                    "new_text": "Aktualisiert.",
+                },
+            )
+            assert ok_upd.status_code == 200
+            assert "no-store" in (ok_upd.headers.get("cache-control") or "").lower()
+            assert ok_upd.json()["updated"] is True
+
+            lim = client.post(
+                f"{prefix}/b2-expand",
+                json={"selected_text": "rate_limit_case"},
+            )
+            assert lim.status_code == 429
+            assert "no-store" in (lim.headers.get("cache-control") or "").lower()
+            assert lim.headers.get("retry-after") == "14"
+
+        assert [p for p, _ in observed_calls] == [
+            "/api/reader/b2-expand",
+            "/api/reader/b2-expand/more",
+            "/api/reader/b2-expand/update-item",
+            "/api/reader/b2-expand",
+            "/api/reader/b2-expand",
+            "/api/reader/b2-expand/more",
+            "/api/reader/b2-expand/update-item",
+            "/api/reader/b2-expand",
+        ]
+    finally:
+        portal_main.VOCAB_URL = orig_vocab_url
+        srv.shutdown()
+        srv.server_close()
 
 
 

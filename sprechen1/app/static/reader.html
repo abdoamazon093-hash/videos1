@@ -4176,6 +4176,424 @@
       padding: 0;
     }
 
+    /* Goethe B2 Option Expander Trigger & Drawer */
+    .reader-popover .pop-btn.btn-b2-expand {
+      background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
+      border-color: #38bdf8;
+      color: #f0f9ff;
+      font-weight: 700;
+    }
+    .reader-popover .pop-btn.btn-b2-expand:hover:not(:disabled) {
+      background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+    }
+
+    .b2-expander-drawer {
+      width: 470px;
+      min-width: 340px;
+      max-width: 920px;
+      position: relative;
+      z-index: 62;
+      background: #f8fafc;
+      transition: width 0.14s ease;
+    }
+    .b2-expander-drawer.is-wide {
+      width: min(62vw, 900px) !important;
+      min-width: 460px;
+      max-width: 94vw;
+    }
+    .b2-context-bar {
+      padding: 8px 12px;
+      background: #eff6ff;
+      border-bottom: 1px solid #dbeafe;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .b2-ctx-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+    .b2-ctx-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: #ffffff;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+      max-width: 100%;
+    }
+    .b2-ctx-pill.is-topic {
+      background: #dbeafe;
+      color: #1e3a8a;
+      border-color: #93c5fd;
+    }
+    .b2-ctx-quote {
+      font-size: 0.78rem;
+      color: #334155;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 5px 8px;
+      direction: ltr;
+      text-align: left;
+      line-height: 1.45;
+      max-height: 54px;
+      overflow-y: auto;
+    }
+    .b2-tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      padding: 6px 8px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+    .b2-tab-btn {
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.71rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.25;
+      transition: all 0.14s ease;
+    }
+    .b2-tab-btn:hover {
+      background: #e2e8f0;
+    }
+    .b2-tab-btn.active {
+      background: #0284c7;
+      border-color: #0369a1;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+    }
+    .b2-batch-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.74rem;
+      flex-shrink: 0;
+    }
+    .b2-batch-btn {
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid #0284c7;
+      background: #0284c7;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .b2-batch-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .b2-expander-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 11px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .b2-section-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .b2-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .b2-section-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .b2-starter-pill {
+      font-size: 0.71rem;
+      color: #0369a1;
+      background: #e0f2fe;
+      border: 1px solid #bae6fd;
+      border-radius: 999px;
+      padding: 2px 8px;
+      direction: ltr;
+      font-weight: 700;
+    }
+    .b2-timing-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #92400e;
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      border-radius: 8px;
+      padding: 4px 9px;
+    }
+    .b2-angle-title {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #0284c7;
+      margin-top: 2px;
+    }
+    .b2-item-card,
+    .b2-qa-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .b2-item-card.is-added,
+    .b2-qa-card.is-added {
+      background: #ecfdf5;
+      border-color: #34d399;
+    }
+    .b2-item-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+    .b2-item-check {
+      margin-top: 4px;
+      cursor: pointer;
+      accent-color: #0284c7;
+      flex-shrink: 0;
+    }
+    .b2-card-de-text,
+    .b2-card-qa-q-de,
+    .b2-card-qa-a-de {
+      flex: 1;
+      min-width: 0;
+      direction: ltr;
+      text-align: left;
+      font-size: 0.87rem;
+      line-height: 1.56;
+      color: #0f172a;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+      word-break: break-word;
+    }
+    .b2-conn {
+      font-weight: 800;
+      color: #0369a1;
+      background: rgba(14, 165, 233, 0.11);
+      border-radius: 3px;
+      padding: 0 2px;
+    }
+    .b2-card-ar,
+    .b2-card-qa-ar {
+      font-size: 0.76rem;
+      color: #475569;
+      line-height: 1.45;
+      user-select: none;
+      padding-right: 2px;
+    }
+    .b2-item-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      flex-wrap: wrap;
+      user-select: none;
+      margin-top: 2px;
+    }
+    .b2-tts-btn,
+    .b2-mini-act-btn {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .b2-add-btn {
+      padding: 3px 10px;
+      border-radius: 6px;
+      border: 1px solid #0284c7;
+      background: #0284c7;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .b2-add-btn.is-added {
+      background: #d1fae5;
+      color: #065f46;
+      border-color: #10b981;
+    }
+    .b2-more-btn {
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px dashed #94a3b8;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 2px;
+    }
+    .b2-more-btn:hover:not(:disabled) {
+      background: #e2e8f0;
+    }
+    .b2-more-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    /* Grouped B2 Insertions inside open .docx document (scale cleanly with --docx-zoom) */
+    .b2-docx-group-box {
+      font-size: 1em;
+      margin: 0.65em 0 1em 0;
+      padding: 0.7em 0.85em;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      border-right: 4px solid #0284c7;
+      background: #f0f9ff;
+      color: #0f172a;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55em;
+    }
+    .b2-docx-group-head {
+      font-size: 0.78em;
+      font-weight: 800;
+      color: #0369a1;
+      padding-bottom: 0.35em;
+      border-bottom: 1px solid #bae6fd;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+    .b2-docx-subsec {
+      display: flex;
+      flex-direction: column;
+      gap: 0.38em;
+    }
+    .b2-docx-subsec-title {
+      font-size: 0.76em;
+      font-weight: 800;
+      color: #1e293b;
+      user-select: none;
+    }
+    .b2-docx-line-row {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 0.45em 0.65em;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25em;
+    }
+    .b2-docx-line,
+    .b2-docx-line.docx-inline-replaced {
+      display: block !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: transparent !important;
+      border: none;
+      outline: none;
+      font-size: 0.96em;
+      line-height: 1.58;
+      color: #0f172a;
+      direction: ltr;
+      text-align: left;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
+    body.text-edit-mode-active .b2-docx-line.docx-inline-replaced {
+      outline: 1.5px dashed rgba(37, 99, 235, 0.55);
+      padding: 2px 4px !important;
+      cursor: pointer;
+    }
+    .b2-docx-line-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+    .b2-docx-line-ar {
+      font-size: 0.75em;
+      color: #475569;
+      line-height: 1.4;
+      flex: 1;
+      min-width: 0;
+    }
+    .b2-docx-line-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .b2-docx-mini-btn {
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+    .b2-docx-mini-btn.is-remove:hover {
+      background: #fee2e2;
+      color: #b91c1c;
+      border-color: #fca5a5;
+    }
+    @media (max-width: 900px) {
+      .b2-expander-drawer,
+      .b2-expander-drawer.is-wide {
+        position: fixed;
+        top: 38px;
+        bottom: 0;
+        left: 0;
+        right: auto;
+        width: 100% !important;
+        max-width: 100% !important;
+        z-index: 80;
+      }
+    }
+
     /* Toast */
     .reader-toast {
       position: fixed;
@@ -4517,8 +4935,8 @@
       transition: width 0.2s ease;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v108">
-  <script src="/portal-theme.js?v=v108"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v109">
+  <script src="/portal-theme.js?v=v109"></script>
 </head>
 <body>
   <div class="reader-shell">
@@ -4912,6 +5330,43 @@
           </div>
           <div id="nb-notes-list" class="nb-cards-scroll"></div>
         </div>
+      </aside>
+
+      <!-- Goethe B2 Option Expander Side Drawer -->
+      <aside id="b2-expander-drawer" class="side-drawer drawer-left b2-expander-drawer hidden" aria-label="تفصيل الإمكانية B2">
+        <div id="b2-resize-handle" class="lesen-resize-handle" title="اسحب لتغيير عرض نافذة B2"></div>
+        <div class="drawer-header">
+          <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+            <span>🎯 تفصيل الإمكانية — B2</span>
+            <span id="b2-drawer-source-pill" class="nb-save-pill">جاهز</span>
+          </div>
+          <div class="nb-header-actions">
+            <button id="btn-b2-wide-toggle" type="button" class="mini-icon-btn" title="توسيع أو تصغير النافذة بجانب المستند">⤢ توسيع</button>
+            <button id="btn-b2-refresh" type="button" class="mini-icon-btn" title="توليد أفكار جديدة عبر Groq">↻ توليد جديد</button>
+            <button id="btn-b2-close" type="button" class="drawer-close" aria-label="إغلاق نافذة B2">×</button>
+          </div>
+        </div>
+        <div id="b2-context-bar" class="b2-context-bar">
+          <div class="b2-ctx-pills">
+            <span id="b2-topic-pill" class="b2-ctx-pill is-topic">الموضوع: —</span>
+            <span id="b2-option-pill" class="b2-ctx-pill">الإمكانية: —</span>
+          </div>
+          <div id="b2-selected-quote" class="b2-ctx-quote">—</div>
+        </div>
+        <div id="b2-tabs-bar" class="b2-tabs-bar" role="tablist" aria-label="تبويبات تفصيل B2">
+          <button type="button" class="b2-tab-btn active" role="tab" data-b2-tab="genauer">الشرح والمثال</button>
+          <button type="button" class="b2-tab-btn" role="tab" data-b2-tab="vorteile">المميزات</button>
+          <button type="button" class="b2-tab-btn" role="tab" data-b2-tab="nachteile">العيوب والتقييم</button>
+          <button type="button" class="b2-tab-btn" role="tab" data-b2-tab="nachfragen">أسئلة بعد العرض</button>
+        </div>
+        <div id="b2-batch-bar" class="b2-batch-bar hidden">
+          <span id="b2-batch-count">المحدد: 0</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <button id="btn-b2-clear-selected" type="button" class="b2-mini-act-btn">مسح التحديد</button>
+            <button id="btn-b2-insert-selected" type="button" class="b2-batch-btn" disabled>📥 إدراج المحدد</button>
+          </div>
+        </div>
+        <div id="b2-expander-body" class="b2-expander-body"></div>
       </aside>
 
       <!-- Library & Upload Start Screen / Overlay -->
@@ -5581,6 +6036,40 @@
 
       let popoverState = null;
       let activeSelection = null;
+      const b2ExpanderDrawer = document.getElementById('b2-expander-drawer');
+      const b2ResizeHandle = document.getElementById('b2-resize-handle');
+      const b2DrawerBody = document.getElementById('b2-expander-body');
+      const b2SourcePill = document.getElementById('b2-drawer-source-pill');
+      const b2TopicPill = document.getElementById('b2-topic-pill');
+      const b2OptionPill = document.getElementById('b2-option-pill');
+      const b2SelectedQuoteEl = document.getElementById('b2-selected-quote');
+      const b2BatchBar = document.getElementById('b2-batch-bar');
+      const b2BatchCountEl = document.getElementById('b2-batch-count');
+      const btnB2InsertSelected = document.getElementById('btn-b2-insert-selected');
+      const btnB2ClearSelected = document.getElementById('btn-b2-clear-selected');
+      const btnB2WideToggle = document.getElementById('btn-b2-wide-toggle');
+      const btnB2Refresh = document.getElementById('btn-b2-refresh');
+      const btnB2Close = document.getElementById('btn-b2-close');
+      const B2_WIDE_STORAGE_KEY = 'de_coach_reader_b2_wide_v1';
+      const B2_WIDTH_STORAGE_KEY = 'de_coach_reader_b2_width_v1';
+      const b2ExpanderCache = new Map();
+      let b2ExpanderState = {
+        open: false,
+        loading: false,
+        error: '',
+        activeTab: 'genauer',
+        topicTitle: '',
+        optionTitle: '',
+        selectedText: '',
+        docTitle: '',
+        docId: null,
+        docFileType: '',
+        cacheKey: '',
+        anchorInfo: null,
+        data: null,
+        selectedIds: new Set(),
+        busySections: new Set(),
+      };
       const wordTranslationCache = new Map();
       const passageTranslationCache = new Map();
       const contextAlternativesCache = new Map();
@@ -6407,6 +6896,7 @@
       async function openDocument(docId) {
         closePopover();
         stopAllAudio();
+        if (typeof resetB2ExpanderForDocSwitch === 'function') resetB2ExpanderForDocSwitch();
         try {
           const res = await fetch(`/api/reader/documents/${docId}`, { cache: 'no-store' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -7967,7 +8457,7 @@
         if (!containerEl) return [];
         const selector = 'p, h1, h2, h3, h4, h5, h6, li, td, th, blockquote, pre';
         const candidates = Array.from(containerEl.querySelectorAll(selector));
-        const leafBlocks = candidates.filter((el) => !el.querySelector(selector));
+        const leafBlocks = candidates.filter((el) => !el.closest('.b2-docx-group-box') && !el.querySelector(selector));
         leafBlocks.forEach((el, idx) => {
           el.setAttribute('data-block-idx', String(idx));
         });
@@ -8039,6 +8529,30 @@
               }
             }
             applied = anyOk;
+          } else if (anchor && !Array.isArray(anchor) && Number.isFinite(Number(anchor.b2_edit_id)) && Number(anchor.b2_edit_id) > 0) {
+            if (Array.isArray(outUnapplied)) {
+              outUnapplied.push(hl);
+              continue;
+            }
+            const b2Root = (typeof docxContent !== 'undefined' && docxContent) ? docxContent : document;
+            const b2Blk = b2Root.querySelector(`p.b2-docx-line[data-b2-insert="1"][data-text-edit-id="${Number(anchor.b2_edit_id)}"]`);
+            if (b2Blk) {
+              const st = Number(anchor.start_offset || 0);
+              const en = Number(anchor.end_offset || 0);
+              const blkText = b2Blk.textContent || '';
+              const sliceNorm = blkText.slice(st, en).replace(/\s+/g, ' ').trim();
+              const quoteNorm = String(anchor.quote || hl.selected_text || '').replace(/\s+/g, ' ').trim();
+              if (en > st && (!quoteNorm || sliceNorm === quoteNorm || sliceNorm.includes(quoteNorm.slice(0, 12)))) {
+                applied = wrapBlockRangeWithMark(b2Blk, st, en, hl);
+              }
+              if (!applied && quoteNorm) {
+                const pos = blkText.toLowerCase().indexOf(quoteNorm.toLowerCase());
+                if (pos >= 0) {
+                  applied = wrapBlockRangeWithMark(b2Blk, pos, pos + quoteNorm.length, hl);
+                }
+              }
+            }
+            if (!b2Blk || applied) continue;
           } else if (anchor && !Array.isArray(anchor) && Number.isFinite(Number(anchor.block_index))) {
             const blk = blocks[Number(anchor.block_index)];
             if (blk) {
@@ -8473,10 +8987,20 @@
           if (pageRects && pageRects.length > 0) res.page_rects = pageRects;
           return res;
         }
-        const sIdx = parseInt(startBlk.getAttribute('data-block-idx'), 10);
-        const eIdx = parseInt(endBlk.getAttribute('data-block-idx'), 10);
         const sOff = getOffsetInsideBlock(startBlk, range.startContainer, range.startOffset);
         const eOff = getOffsetInsideBlock(endBlk, range.endContainer, range.endOffset);
+        if (startBlk === endBlk && startBlk.hasAttribute('data-b2-insert')) {
+          const b2EditId = parseInt(startBlk.getAttribute('data-text-edit-id'), 10);
+          return {
+            type: anchorType,
+            b2_edit_id: Number.isFinite(b2EditId) ? b2EditId : 0,
+            start_offset: Math.min(sOff, eOff),
+            end_offset: Math.max(sOff, eOff),
+            quote: selectedText,
+          };
+        }
+        const sIdx = parseInt(startBlk.getAttribute('data-block-idx'), 10);
+        const eIdx = parseInt(endBlk.getAttribute('data-block-idx'), 10);
         if (sIdx === eIdx) {
           const res = {
             type: anchorType,
@@ -9421,6 +9945,12 @@
               }
             }
           }
+        } else if (typeof b2DrawerBody !== 'undefined' && b2DrawerBody && rootEl === b2DrawerBody) {
+          const b2Root = caret.node.parentElement && caret.node.parentElement.closest('.b2-card-de-text, .b2-card-qa-q-de, .b2-card-qa-a-de');
+          const ctxRoot = b2Root || rootEl;
+          contextSentence = (typeof extractRangeSentenceContext === 'function')
+            ? extractRangeSentenceContext(ctxRoot, wordRange, mergedWord, { isPdfTextLayer: false, fallbackPageNum: inferredPage })
+            : extractSentenceFromText(ctxRoot.textContent, mergedWord);
         } else if (rootEl === docxContent || rootEl === docxStage || rootEl === cleanContent) {
           const blk = caret.node.parentElement && caret.node.parentElement.closest('[data-block-idx]');
           const ctxRoot = blk || rootEl;
@@ -9990,8 +10520,12 @@
             : '';
 
           const isLesenSrc = st.sourceType === 'lesen_drawer';
-          const canLesenHl = !isLesenSrc || (Array.isArray(st.lesenDrawSegments) && st.lesenDrawSegments.length > 0);
-          const canQuickDeleteText = typeof currentDoc !== 'undefined' && Boolean(currentDoc) && !isLesenSrc;
+          const isB2DrawerSrc = st.sourceType === 'b2_drawer';
+          const isSideDrawerSrc = isLesenSrc || isB2DrawerSrc;
+          const canLesenHl = !isB2DrawerSrc && (!isLesenSrc || (Array.isArray(st.lesenDrawSegments) && st.lesenDrawSegments.length > 0));
+          const canQuickDeleteText = typeof currentDoc !== 'undefined' && Boolean(currentDoc) && !isSideDrawerSrc;
+          const _b2DeWord = String(st.selectedText || st.word || '').trim();
+          const canB2ExpandWord = typeof currentDoc !== 'undefined' && Boolean(currentDoc) && !isSideDrawerSrc && Boolean(st.fromDragSelection) && /[A-Za-zÄÖÜäöüß]/.test(_b2DeWord);
           const hlActiveColor = (st.autoCreatedHl && st.autoCreatedHl.color) || ((st.justHighlighted || st.justLesenHighlighted) ? 'yellow' : '');
           const hlBadge = (st.justHighlighted || st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ مظلّل</span>' : '';
 
@@ -10006,12 +10540,13 @@
             </div>
             <div class="pop-meaning-box">${trHtml}</div>
             ${canLesenHl ? _buildCompactQuickHlRowHtml(hlActiveColor, st.colorsExpanded, false) : ''}
-            ${isLesenSrc ? '' : popWordNoteInputHtml}
+            ${isSideDrawerSrc ? '' : popWordNoteInputHtml}
             <div class="pop-actions">
               <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" title="${escHtml(clipSaveBtnTitle)}" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
               <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="${escHtml(clipSaveBtnTitle)}" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
-              ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
+              ${isSideDrawerSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="نطق">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
+              ${canB2ExpandWord ? '<button type="button" class="pop-btn btn-b2-expand" data-pop-b2-expand="1" title="تفصيل هذه الإمكانية لـ Goethe B2">🎯 تفصيل B2</button>' : ''}
               ${canQuickDeleteText ? `<button type="button" class="pop-btn btn-delete-text" data-pop-delete-text="1" title="حذف النص المحدد فوراً (مع إمكانية التراجع)" ${st.deleteBusy ? 'disabled' : ''}>🗑 حذف</button>` : ''}
               ${copyBtnHtml}
             </div>
@@ -10048,8 +10583,12 @@
             : '';
 
           const isLesenSrc = st.sourceType === 'lesen_drawer';
-          const canLesenHl = !isLesenSrc || (Array.isArray(st.lesenDrawSegments) && st.lesenDrawSegments.length > 0);
-          const canQuickDeleteText = typeof currentDoc !== 'undefined' && Boolean(currentDoc) && !isLesenSrc;
+          const isB2DrawerSrc = st.sourceType === 'b2_drawer';
+          const isSideDrawerSrc = isLesenSrc || isB2DrawerSrc;
+          const canLesenHl = !isB2DrawerSrc && (!isLesenSrc || (Array.isArray(st.lesenDrawSegments) && st.lesenDrawSegments.length > 0));
+          const canQuickDeleteText = typeof currentDoc !== 'undefined' && Boolean(currentDoc) && !isSideDrawerSrc;
+          const _b2DePass = String(st.text_de || st.selectedText || '').trim();
+          const canB2ExpandPassage = typeof currentDoc !== 'undefined' && Boolean(currentDoc) && !isSideDrawerSrc && /[A-Za-zÄÖÜäöüß]/.test(_b2DePass);
           const hlActiveColor = (st.autoCreatedHl && st.autoCreatedHl.color) || ((st.justHighlighted || st.justLesenHighlighted) ? 'yellow' : '');
           const hlBadge = (st.justHighlighted || st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ مظلّل</span>' : '';
 
@@ -10063,13 +10602,14 @@
             </div>
             ${trBox}
             ${canLesenHl ? _buildCompactQuickHlRowHtml(hlActiveColor, st.colorsExpanded, false) : ''}
-            ${isLesenSrc ? '' : popPassageNoteInputHtml}
+            ${isSideDrawerSrc ? '' : popPassageNoteInputHtml}
             <div class="pop-actions">
               ${showTranslateBtn ? `<button type="button" class="pop-btn btn-translate" data-pop-translate-passage="1" title="ترجمة القطعة في السياق">${translateBtnLabel}</button>` : ''}
+              ${canB2ExpandPassage ? '<button type="button" class="pop-btn btn-b2-expand" data-pop-b2-expand="1" title="تفصيل هذه الإمكانية لـ Goethe B2 (الشرح، المميزات، العيوب والتقييم، والأسئلة)">🎯 تفصيل B2</button>' : ''}
               <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" title="حفظ في الحافظة (وتظليل أصفر تلقائي)" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
               <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="حفظ في مميز جداً" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
-              ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
-              ${(typeof saveSelectedRuleToNotebook === 'function') ? `<button type="button" class="pop-btn" style="background:#5b21b6; border-color:#8b5cf6;" data-pop-save-rule="1" title="حفظ النص المحدد كقاعدة في دفتر القواعد">📌 قاعدة</button>` : ''}
+              ${isSideDrawerSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
+              ${(!isB2DrawerSrc && typeof saveSelectedRuleToNotebook === 'function') ? `<button type="button" class="pop-btn" style="background:#5b21b6; border-color:#8b5cf6;" data-pop-save-rule="1" title="حفظ النص المحدد كقاعدة في دفتر القواعد">📌 قاعدة</button>` : ''}
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="استماع للقطعة">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
               ${canQuickDeleteText ? `<button type="button" class="pop-btn btn-delete-text" data-pop-delete-text="1" title="حذف النص المحدد فوراً (مع إمكانية التراجع)" ${st.deleteBusy ? 'disabled' : ''}>🗑 حذف</button>` : ''}
               ${copyBtnHtml}
@@ -10133,6 +10673,7 @@
               <button type="button" class="pop-btn btn-clip ${clipInfo.saved ? 'is-saved' : ''}" data-pop-clip="0" title="حفظ في الحافظة" ${st.clipBusy ? 'disabled' : ''}>${clipBtnText}</button>
               <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="حفظ في مميز جداً" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="استماع">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
+              ${(typeof currentDoc !== 'undefined' && currentDoc && /[A-Za-zÄÖÜäöüß]/.test(String((hl && hl.selected_text) || ''))) ? '<button type="button" class="pop-btn btn-b2-expand" data-pop-b2-expand="1" title="تفصيل هذه الإمكانية لـ Goethe B2">🎯 تفصيل B2</button>' : ''}
               ${copyBtnHtml}
               <button type="button" class="pop-btn btn-delete" data-pop-del-hl="${hl.id}" title="إزالة التظليل">🗑</button>
             </div>
@@ -10611,6 +11152,18 @@
         snap.altsApplying = true;
         if (popoverState === snap) renderPopover();
 
+        if (snap.sourceType === 'b2_drawer' && snap.b2CardMeta && typeof applyB2CardAlternativeLive === 'function') {
+          try {
+            return await applyB2CardAlternativeLive(snap, altItem, altMode, updatedSentence);
+          } catch (err) {
+            showToast(`⚠️ ${(err && err.message) || 'تعذر تحديث الجملة داخل البطاقة'}`, 3500);
+          } finally {
+            snap.altsApplying = false;
+            if (popoverState === snap) renderPopover();
+          }
+          return;
+        }
+
         const removeCleanTempNodeIfAny = (editId) => {
           if (!cleanContent) return;
           const el = cleanContent.querySelector(`.docx-inline-replaced[data-text-edit-id="${editId}"]`);
@@ -11021,7 +11574,9 @@
 
       function openWordPopover(wordInfo) {
         const isLesenSrc = wordInfo.sourceType === 'lesen_drawer';
-        const rectsObj = isLesenSrc
+        const isB2DrawerSrc = wordInfo.sourceType === 'b2_drawer';
+        const isSideDrawerSrc = isLesenSrc || isB2DrawerSrc;
+        const rectsObj = isSideDrawerSrc
           ? []
           : (wordInfo.rectsObj !== undefined
               ? wordInfo.rectsObj
@@ -11030,6 +11585,8 @@
         const snap = {
           mode: 'word',
           sourceType: wordInfo.sourceType || 'document',
+          b2CardMeta: wordInfo.b2CardMeta || null,
+          fromDragSelection: Boolean(wordInfo.fromDragSelection),
           lesenAnalysisId: wordInfo.lesenAnalysisId || null,
           lesenSectionKey: wordInfo.lesenSectionKey || '',
           lesenDrawSegments: Array.isArray(wordInfo.lesenDrawSegments) ? wordInfo.lesenDrawSegments : [],
@@ -11587,6 +12144,7 @@
               contextSentence: wordContext,
               rectsObj,
               activeLiveTextEditId: selActiveLiveEditId,
+              fromDragSelection: true,
             });
             return;
           }
@@ -11632,6 +12190,23 @@
       function handleDocumentClick(e) {
         if (drawModeActive || activeNoteTool) return;
         if (!currentDoc) return;
+        const b2TtsBtn = e.target && e.target.closest ? e.target.closest('[data-b2-docx-tts]') : null;
+        if (b2TtsBtn) {
+          e.stopPropagation();
+          const eid = parseInt(b2TtsBtn.getAttribute('data-b2-docx-tts'), 10);
+          if (typeof speakInsertedB2DocxLine === 'function') speakInsertedB2DocxLine(eid);
+          return;
+        }
+        const b2RmBtn = e.target && e.target.closest ? e.target.closest('[data-b2-docx-remove]') : null;
+        if (b2RmBtn) {
+          e.stopPropagation();
+          const eid = parseInt(b2RmBtn.getAttribute('data-b2-docx-remove'), 10);
+          if (typeof removeInsertedB2DocxLineByEditId === 'function') removeInsertedB2DocxLineByEditId(eid);
+          return;
+        }
+        if (e.target && e.target.closest && e.target.closest('.b2-docx-line-tools, .b2-docx-subsec-title, .b2-docx-group-head, .b2-docx-line-ar')) {
+          return;
+        }
         if (textEditModeActive) {
           if (typeof handleTextEditDocumentClick === 'function') {
             handleTextEditDocumentClick(e);
@@ -11829,6 +12404,9 @@
         if (willOpen && typeof openNotebookDrawer === 'function') {
           openNotebookDrawer(false);
         }
+        if (willOpen && typeof closeB2ExpanderDrawer === 'function') {
+          closeB2ExpanderDrawer();
+        }
         if (willOpen && hlDrawerDirty) {
           hlDrawerDirty = false;
           renderHighlightsDrawer();
@@ -11944,6 +12522,9 @@
           }
           if (typeof openNotebookDrawer === 'function') {
             openNotebookDrawer(false);
+          }
+          if (typeof closeB2ExpanderDrawer === 'function') {
+            closeB2ExpanderDrawer();
           }
           if (!activeLesenAnalysis && !lesenPageRangeEdited) {
             syncDefaultLesenPageRange(currentPage);
@@ -17238,6 +17819,12 @@
           openWordPopover(snap.clickedWordInfo);
           return;
         }
+        if (e.target.closest('[data-pop-b2-expand]')) {
+          if (typeof openB2ExpanderForSelection === 'function') {
+            openB2ExpanderForSelection(snap);
+          }
+          return;
+        }
         if (e.target.closest('[data-pop-fetch-alts]')) {
           fetchContextAlternativesForPopover(snap, { force: false });
           return;
@@ -17377,7 +17964,7 @@
 
           // 1. Instant 0ms optimistic yellow highlight (runs synchronously before first await)
           let hlPromise = Promise.resolve(null);
-          const shouldAutoYellow = !isSpecial && (snap.mode === 'word' || snap.mode === 'passage');
+          const shouldAutoYellow = !isSpecial && snap.sourceType !== 'b2_drawer' && (snap.mode === 'word' || snap.mode === 'passage');
           if (shouldAutoYellow) {
             hlPromise = applyPopoverHighlight(snap, 'yellow', {
               skipIfAlreadyColor: true,
@@ -17471,6 +18058,7 @@
         if (Date.now() - lastSelectionHandledAt < 250) return;
         if (isEventInsidePopover(e)) return;
         if (readerViewport.contains(e.target)) return;
+        if (typeof b2DrawerBody !== 'undefined' && b2DrawerBody && b2DrawerBody.contains(e.target)) return;
         if (lesenResultsArea && lesenResultsArea.contains(e.target)) return;
         closePopover();
       });
@@ -18866,6 +19454,9 @@
           if (lesenDrawer && !lesenDrawer.classList.contains('hidden')) {
             openLesenDrawer(false);
           }
+          if (typeof closeB2ExpanderDrawer === 'function') {
+            closeB2ExpanderDrawer();
+          }
           if (!nbLoadedOnce) {
             loadNotebookAll(true);
           } else {
@@ -20173,6 +20764,13 @@
       async function executeTextEditUndoOp(op) {
         if (!op || !currentDoc || Number(op.docId) !== Number(currentDoc.id)) return false;
         closePopover();
+        if (op.action === 'b2_batch_create' && Array.isArray(op.editIds)) {
+          for (const eid of op.editIds) {
+            if (eid != null) await deleteTextEditApi(eid);
+          }
+          renderAllTextEdits();
+          return true;
+        }
         if (op.action === 'create' && op.editId != null) {
           await deleteTextEditApi(op.editId);
           if (activeTextEditId != null && Number(activeTextEditId) === Number(op.editId)) {
@@ -20370,7 +20968,7 @@
               || curText.split(/\s+/).filter(Boolean).length <= 1;
 
             if (isWholeEdit) {
-              if (existingLiveEdit.edit_type === 'add' && !String(existingLiveEdit.original_text || '').trim()) {
+              if ((existingLiveEdit.edit_type === 'add' && !String(existingLiveEdit.original_text || '').trim()) || (existingLiveEdit.docx_anchor && existingLiveEdit.docx_anchor.mode === 'b2_insert')) {
                 await deleteTextEditApi(existingLiveEdit.id);
                 const op = pushTextEditUndoEntry({ action: 'delete', editId: existingLiveEdit.id, snapshot: prevSnapshot, label: 'delete' });
                 renderAllTextEdits();
@@ -20390,7 +20988,7 @@
 
             const nextText = removeSubstringCleanly(curText, origTargetText);
             if (!nextText.trim()) {
-              if (existingLiveEdit.edit_type === 'add' && !String(existingLiveEdit.original_text || '').trim()) {
+              if ((existingLiveEdit.edit_type === 'add' && !String(existingLiveEdit.original_text || '').trim()) || (existingLiveEdit.docx_anchor && existingLiveEdit.docx_anchor.mode === 'b2_insert')) {
                 await deleteTextEditApi(existingLiveEdit.id);
                 const op = pushTextEditUndoEntry({ action: 'delete', editId: existingLiveEdit.id, snapshot: prevSnapshot, label: 'delete' });
                 renderAllTextEdits();
@@ -21010,6 +21608,9 @@
             applySingleDocxInlineEdit(blocks, edit);
           }
         }
+        if (typeof renderB2DocxInsertedGroups === 'function') {
+          renderB2DocxInsertedGroups(blocks);
+        }
         renderDocxFloatingTextEdits();
       }
 
@@ -21196,10 +21797,10 @@
         docxEditsOverlay.innerHTML = '';
         for (const ed of textEditsList) {
           const anc = ed.docx_anchor && typeof ed.docx_anchor === 'object' ? ed.docx_anchor : null;
-          if (anc && anc.mode === 'inline') continue;
+          if (anc && (anc.mode === 'inline' || anc.mode === 'b2_insert')) continue;
           docxEditsOverlay.appendChild(buildTextEditItemElement(ed, null, false));
         }
-        if (draftTextEdit && !(draftTextEdit.docx_anchor && draftTextEdit.docx_anchor.mode === 'inline')) {
+        if (draftTextEdit && !(draftTextEdit.docx_anchor && (draftTextEdit.docx_anchor.mode === 'inline' || draftTextEdit.docx_anchor.mode === 'b2_insert'))) {
           docxEditsOverlay.appendChild(buildTextEditItemElement(draftTextEdit, null, true));
         }
       }
@@ -21219,6 +21820,9 @@
           // Re-render base DOCX HTML + highlights + inline edits cleanly so restorations/updates stay 100% synced
           applyDocxHighlights();
           renderDocxFloatingTextEdits();
+        }
+        if (typeof syncB2DrawerInsertedUI === 'function') {
+          syncB2DrawerInsertedUI();
         }
       }
 
@@ -21886,7 +22490,1274 @@
         } else {
           showLibraryOverlay(true);
         }
-        if (_openNotebookOnLoad) {
+        // ======================================================================
+      // Goethe-Zertifikat B2 Sprechen Option Expander (4-Tab Drawer + DOCX Insert)
+      // ======================================================================
+
+      const B2_CANONICAL_SECTION_ORDER = [
+        'clarification',
+        'everyday',
+        'example',
+        'advantages',
+        'disadvantages',
+        'evaluation',
+        'questions',
+      ];
+
+      const B2_SECTION_CONFIG = {
+        clarification: {
+          titleAr: 'A) التوضيح (Was bedeutet das?)',
+          docxLabelAr: 'التوضيح',
+          starter: 'Damit meine ich, dass ... / Konkret bedeutet das, dass ...',
+        },
+        everyday: {
+          titleAr: 'B) في اليوم العادي (Im Alltag)',
+          docxLabelAr: 'في اليوم العادي',
+          starter: 'Im Alltag funktioniert das ganz einfach: ...',
+        },
+        example: {
+          titleAr: 'C) مثال واقعي (Alltagsbeispiel)',
+          docxLabelAr: 'مثال واقعي',
+          starter: 'Ein gutes Beispiel aus dem Alltag ist ...',
+        },
+        advantages: {
+          titleAr: 'المميزات (Vorteile)',
+          docxLabelAr: 'المميزات',
+          starter: 'Ein großer Vorteil ist, dass ... / Außerdem ... / Ein weiterer Pluspunkt ist, dass ...',
+        },
+        disadvantages: {
+          titleAr: 'العيوب (Nachteile)',
+          docxLabelAr: 'العيوب',
+          starter: 'Ein Problem ist, dass ... / Hinzu kommt, dass ...',
+        },
+        evaluation: {
+          titleAr: '⚖️ التقييم (Bewertung)',
+          docxLabelAr: 'التقييم',
+          starter: 'Trotzdem überwiegen die Vorteile, weil ...',
+        },
+        questions: {
+          titleAr: '❓ أسئلة بعد العرض (Nachfragen)',
+          docxLabelAr: 'أسئلة بعد العرض',
+          starter: 'Mögliche Rückfragen im Prüfungsgespräch',
+        },
+      };
+
+      const B2_TABS_CONFIG = {
+        genauer: { label: 'الشرح والمثال', sections: ['clarification', 'everyday', 'example'] },
+        vorteile: {
+          label: 'المميزات',
+          timingHint: '⏱ للتوقيت المثالي: اختار ميزتين فقط في العرض',
+          sections: ['advantages'],
+        },
+        nachteile: {
+          label: 'العيوب والتقييم',
+          timingHint: '⏱ للتوقيت المثالي: اختار عيبين + جملة التقييم',
+          sections: ['disadvantages', 'evaluation'],
+        },
+        nachfragen: { label: 'أسئلة بعد العرض', sections: ['questions'] },
+      };
+
+      const B2_TEMPLATE_BOILERPLATE_RE = /^(?:THEMA\s+\d+\s+VON\s+\d+|\d+\s*\.\s*(?:EINLEITUNG(?:\s*&\s*AUFBAU)?|VERSCHIEDENE\s+MÖGLICHKEITEN|MÖGLICHKEITEN|GENAUER|VOR-\s*UND\s*NACHTEILE(?:\s*\+\s*BEWERTUNG)?|ABSCHLUSS(?:\s*&\s*BEWERTUNG)?|SCHLUSS)\b|VOR-\s*UND\s*NACHTEILE\b|VORTEILE\b|NACHTEILE\b|BEWERTUNG\b|NACHFRAGEN\b|SPRACHE\s*:|SATZANFÄNGE\b|BEISPIEL\b)/i;
+      const B2_OPTION_LINE_RE = /^(?:\d{1,2}\)\s+|\(?[a-h]\)\s+|(?:Möglichkeit|Option|Punkt|Idee)\s*\d*\s*[:.\-)]?\s+)/i;
+      const B2_CONNECTORS_RE = /\b(statt|anstatt|weil|damit|sodass|so dass|obwohl|da|indem|deshalb|trotzdem|außerdem|allerdings|einerseits|andererseits|jedoch|während|bevor|nachdem)\b/gi;
+
+      function stripB2GermanSlashes(text) {
+        let txt = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!txt) return '';
+        txt = txt.replace(/\b(?:und|bzw\.?)\s*\/\s*oder\b/gi, 'oder');
+        for (let i = 0; i < 6; i++) {
+          const nxt = txt.replace(/([A-Za-zÄÖÜäöüß0-9-]+)\s*\/\s*([A-Za-zÄÖÜäöüß0-9-]+)/g, '$1');
+          if (nxt === txt) break;
+          txt = nxt;
+        }
+        return txt.replace(/\s+([.,;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
+      }
+
+      function renderB2ConnectorsHtml(rawText) {
+        const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return '';
+        const escaped = escHtml(clean);
+        return escaped.replace(B2_CONNECTORS_RE, '<b class="b2-conn">$1</b>');
+      }
+
+      function cleanB2HeadingCandidate(rawTxt) {
+        const collapsed = String(rawTxt || '').replace(/\s+/g, ' ').trim();
+        if (!collapsed) return '';
+        if (collapsed.includes('|')) {
+          const left = collapsed.split('|')[0].trim();
+          if (left.length >= 3 && /[A-Za-zÄÖÜäöüß]/.test(left)) return left;
+        }
+        return collapsed;
+      }
+
+      function isB2TopicHeadingCandidate(el, rawTxt) {
+        const txt = cleanB2HeadingCandidate(rawTxt);
+        if (!txt || txt.length < 4 || txt.length > 140) return false;
+        if (!/[A-Za-zÄÖÜäöüß]/.test(txt)) return false;
+        if (B2_TEMPLATE_BOILERPLATE_RE.test(txt)) return false;
+        if (B2_OPTION_LINE_RE.test(txt)) return false;
+        const tag = el && el.tagName ? el.tagName.toUpperCase() : '';
+        if (tag === 'H1' || tag === 'H2' || tag === 'H3') return true;
+        if (/^(?:Thema\s*\d+[:.\-]?\s*\S|\d{1,2}\.\s+[A-ZÄÖÜ])/i.test(txt)) return true;
+        if (el && el.querySelector) {
+          const strongEl = el.querySelector('strong, b');
+          if (strongEl) {
+            const strongLen = String(strongEl.textContent || '').replace(/\s+/g, ' ').trim().length;
+            if (strongLen >= Math.max(4, String(rawTxt || '').trim().length * 0.7) && !/[.!?]$/.test(txt)) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      function extractB2ContextFromDocx(snap) {
+        const selText = String((snap && (snap.selectedText || snap.text_de)) || '').replace(/\s+/g, ' ').trim();
+        const result = {
+          topicTitle: '',
+          optionTitle: '',
+          selectedText: selText,
+          docTitle: (currentDoc && currentDoc.title) || '',
+          anchorInfo: { anchorKind: 'after_block', tableIndex: null, blockIndex: 0, quoteSnippet: selText.slice(0, 140) },
+        };
+        if (!docxContent) return result;
+
+        const baseBlocks = indexDocxBlocks();
+        const baseTables = Array.from(docxContent.querySelectorAll('table')).filter((t) => !t.closest('.b2-docx-group-box'));
+
+        let startNode = null;
+        if (snap && snap.selectionRange && snap.selectionRange.startContainer) {
+          startNode = snap.selectionRange.startContainer;
+        } else if (snap && snap.wordRange && snap.wordRange.startContainer) {
+          startNode = snap.wordRange.startContainer;
+        } else if (snap && snap.mode === 'highlight' && snap.hl && snap.hl.id != null) {
+          startNode = docxContent.querySelector(`mark.docx-hl[data-hl-id="${Number(snap.hl.id)}"]`);
+        }
+
+        const startEl = startNode ? (startNode.nodeType === 3 ? startNode.parentElement : startNode) : null;
+        let blkEl = null;
+        let tblEl = null;
+        if (startEl && docxContent.contains(startEl)) {
+          const existingGroup = startEl.closest('.b2-docx-group-box');
+          if (existingGroup) {
+            const gEditId = parseInt(startEl.closest('[data-text-edit-id]')?.getAttribute('data-text-edit-id') || '', 10);
+            const gEdit = Number.isFinite(gEditId) ? textEditsList.find((x) => Number(x.id) === gEditId) : null;
+            if (gEdit && gEdit.docx_anchor) {
+              result.topicTitle = gEdit.docx_anchor.topic_title || existingGroup.getAttribute('data-b2-topic') || '';
+              result.optionTitle = gEdit.docx_anchor.option_title || existingGroup.getAttribute('data-b2-option') || '';
+              result.anchorInfo = {
+                anchorKind: gEdit.docx_anchor.anchor_kind || 'after_block',
+                tableIndex: gEdit.docx_anchor.table_index != null ? Number(gEdit.docx_anchor.table_index) : null,
+                blockIndex: Number(gEdit.docx_anchor.block_index || 0),
+                quoteSnippet: selText.slice(0, 140),
+              };
+              if (result.topicTitle && result.optionTitle) return result;
+            }
+          }
+          blkEl = startEl.closest('[data-block-idx]');
+          tblEl = startEl.closest('table');
+          if (tblEl && tblEl.closest('.b2-docx-group-box')) tblEl = null;
+        }
+
+        let blkIdx = blkEl ? parseInt(blkEl.getAttribute('data-block-idx'), 10) : NaN;
+        if (!Number.isFinite(blkIdx) && selText) {
+          const needle = selText.toLowerCase().slice(0, 48);
+          for (let i = 0; i < baseBlocks.length; i++) {
+            const bt = String(baseBlocks[i].textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            if (bt && needle && bt.includes(needle)) {
+              blkIdx = i;
+              blkEl = baseBlocks[i];
+              tblEl = blkEl.closest('table');
+              break;
+            }
+          }
+        }
+        if (!Number.isFinite(blkIdx)) blkIdx = Math.max(0, baseBlocks.length - 1);
+
+        result.anchorInfo.blockIndex = blkIdx;
+
+        // 1. Anchor & Option extraction from enclosing table or preceding blocks
+        if (tblEl && docxContent.contains(tblEl)) {
+          const rows = Array.from(tblEl.querySelectorAll('tr'));
+          const tableIndex = baseTables.indexOf(tblEl);
+          if (rows.length <= 2 && tableIndex >= 0) {
+            result.anchorInfo.anchorKind = 'after_table';
+            result.anchorInfo.tableIndex = tableIndex;
+            const innerBlocks = Array.from(tblEl.querySelectorAll('p, h1, h2, h3, h4, li'));
+            for (const ib of innerBlocks) {
+              const rawT = String(ib.textContent || '').replace(/\s+/g, ' ').trim();
+              const cleanT = cleanB2HeadingCandidate(rawT);
+              if (!cleanT || B2_TEMPLATE_BOILERPLATE_RE.test(cleanT)) continue;
+              if (B2_OPTION_LINE_RE.test(cleanT)) {
+                result.optionTitle = cleanT;
+                break;
+              }
+              if (!result.optionTitle && cleanT.length <= 105 && !/[.!?]$/.test(cleanT)) {
+                result.optionTitle = cleanT;
+              }
+            }
+          } else {
+            const trEl = startEl ? startEl.closest('tr') : null;
+            const rowScope = trEl || tblEl;
+            const rowBlocks = Array.from(rowScope.querySelectorAll('[data-block-idx]'));
+            if (rowBlocks.length > 0) {
+              const lastIdx = parseInt(rowBlocks[rowBlocks.length - 1].getAttribute('data-block-idx'), 10);
+              if (Number.isFinite(lastIdx)) result.anchorInfo.blockIndex = lastIdx;
+              for (const rb of rowBlocks) {
+                const cleanT = cleanB2HeadingCandidate(rb.textContent || '');
+                if (cleanT && B2_OPTION_LINE_RE.test(cleanT)) {
+                  result.optionTitle = cleanT;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        // 2. Walk backwards through baseBlocks for Option subheading (if unset) and Parent Topic heading
+        for (let i = Math.min(blkIdx, baseBlocks.length - 1); i >= 0; i--) {
+          const b = baseBlocks[i];
+          const rawT = String(b.textContent || '').replace(/\s+/g, ' ').trim();
+          const cleanT = cleanB2HeadingCandidate(rawT);
+          if (!cleanT || !/[A-Za-zÄÖÜäöüß]/.test(cleanT)) continue;
+          if (B2_TEMPLATE_BOILERPLATE_RE.test(cleanT)) continue;
+
+          if (!result.optionTitle && B2_OPTION_LINE_RE.test(cleanT)) {
+            result.optionTitle = cleanT;
+            continue;
+          }
+          if (isB2TopicHeadingCandidate(b, rawT)) {
+            result.topicTitle = cleanT;
+            break;
+          }
+          // Stop if we encounter a THEMA divider directly above a topic block we just missed
+          if (/^THEMA\s+\d+\s+VON\s+\d+/i.test(rawT) && !result.topicTitle && i + 1 < baseBlocks.length) {
+            const nextTxt = cleanB2HeadingCandidate(baseBlocks[i + 1].textContent || '');
+            if (nextTxt && !B2_TEMPLATE_BOILERPLATE_RE.test(nextTxt)) {
+              result.topicTitle = nextTxt;
+              break;
+            }
+          }
+        }
+
+        if (!result.optionTitle) {
+          const shortSel = cleanB2HeadingCandidate(selText);
+          result.optionTitle = shortSel.length > 90 ? `${shortSel.slice(0, 86)}…` : shortSel;
+        }
+        if (!result.topicTitle) {
+          result.topicTitle = result.docTitle || 'Goethe B2 Sprechen Teil 1';
+        }
+        return result;
+      }
+
+      function extractB2ContextForPopover(snap) {
+        if (currentDoc && currentDoc.file_type === 'docx') {
+          return extractB2ContextFromDocx(snap);
+        }
+        const selText = String((snap && (snap.selectedText || snap.text_de)) || '').replace(/\s+/g, ' ').trim();
+        const pg = Number((snap && (snap.pageNum || snap.page_num)) || currentPage || 1);
+        const pageTxt = typeof getPagePlainText === 'function' ? String(getPagePlainText(pg) || '') : '';
+        let topicTitle = (currentDoc && currentDoc.title) || '';
+        let optionTitle = '';
+        if (pageTxt) {
+          const lines = pageTxt.split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+          const needle = selText.slice(0, 32).toLowerCase();
+          let hitLine = lines.length - 1;
+          if (needle) {
+            const foundIdx = lines.findIndex((l) => l.toLowerCase().includes(needle));
+            if (foundIdx >= 0) hitLine = foundIdx;
+          }
+          for (let i = hitLine; i >= 0; i--) {
+            const ln = cleanB2HeadingCandidate(lines[i]);
+            if (!ln || B2_TEMPLATE_BOILERPLATE_RE.test(ln)) continue;
+            if (!optionTitle && B2_OPTION_LINE_RE.test(ln)) {
+              optionTitle = ln;
+              continue;
+            }
+            if (/^(?:Thema\s*\d+|\d{1,2}\.\s+[A-ZÄÖÜ])/i.test(ln) && !B2_OPTION_LINE_RE.test(ln)) {
+              topicTitle = ln;
+              break;
+            }
+          }
+        }
+        return {
+          topicTitle: topicTitle || 'Goethe B2 Sprechen',
+          optionTitle: optionTitle || (selText.length > 90 ? `${selText.slice(0, 86)}…` : selText),
+          selectedText: selText,
+          docTitle: (currentDoc && currentDoc.title) || '',
+          anchorInfo: { anchorKind: 'pdf', pageNum: pg },
+        };
+      }
+
+      function closeB2ExpanderDrawer() {
+        if (!b2ExpanderDrawer) return;
+        b2ExpanderDrawer.classList.add('hidden');
+        b2ExpanderState.open = false;
+      }
+
+      function resetB2ExpanderForDocSwitch() {
+        closeB2ExpanderDrawer();
+        b2ExpanderState.loading = false;
+        b2ExpanderState.error = '';
+        b2ExpanderState.data = null;
+        b2ExpanderState.selectedIds.clear();
+        b2ExpanderState.busySections.clear();
+      }
+
+      function syncB2DrawerWidthUI() {
+        if (!b2ExpanderDrawer) return;
+        let isWide = false;
+        let customW = 470;
+        try {
+          isWide = localStorage.getItem(B2_WIDE_STORAGE_KEY) === '1';
+          const savedW = parseInt(localStorage.getItem(B2_WIDTH_STORAGE_KEY) || '', 10);
+          if (Number.isFinite(savedW) && savedW >= 340 && savedW <= 920) customW = savedW;
+        } catch (_) {}
+        b2ExpanderDrawer.classList.toggle('is-wide', isWide);
+        if (!isWide) {
+          b2ExpanderDrawer.style.width = `${customW}px`;
+        }
+        if (btnB2WideToggle) {
+          btnB2WideToggle.textContent = isWide ? '⤡ مدمج' : '⤢ توسيع';
+          btnB2WideToggle.classList.toggle('active', isWide);
+        }
+      }
+
+      function findInsertedEditForB2Item(itemId, groupKey = b2ExpanderState.cacheKey) {
+        if (!itemId) return null;
+        return textEditsList.find((ed) => {
+          const anc = ed && ed.docx_anchor && typeof ed.docx_anchor === 'object' ? ed.docx_anchor : null;
+          if (!anc || anc.mode !== 'b2_insert') return false;
+          if (String(anc.b2_item_id || '') !== String(itemId)) return false;
+          if (groupKey && anc.group_key && String(anc.group_key) !== String(groupKey)) return false;
+          return true;
+        }) || null;
+      }
+
+      function getB2ItemInsertGermanText(secKey, item) {
+        if (!item) return '';
+        if (secKey === 'questions') {
+          const q = stripB2GermanSlashes(item.question_de || '');
+          const a = stripB2GermanSlashes(item.answer_de || '');
+          return q && a ? `Frage: ${q} — Antwort: ${a}` : (q || a);
+        }
+        return String(item.de || '').replace(/\s+/g, ' ').trim();
+      }
+
+      function getB2ItemArabicMeaning(secKey, item) {
+        if (!item) return '';
+        if (secKey === 'questions') {
+          const qar = String(item.question_ar || '').trim();
+          const aar = String(item.answer_ar || '').trim();
+          return qar && aar ? `${qar} ← ${aar}` : (qar || aar);
+        }
+        return String(item.ar || '').trim();
+      }
+
+      function syncB2BatchBarUI() {
+        if (!b2BatchBar || !b2BatchCountEl || !btnB2InsertSelected) return;
+        const count = b2ExpanderState.selectedIds.size;
+        const isDocx = Boolean(currentDoc && currentDoc.file_type === 'docx');
+        b2BatchBar.classList.toggle('hidden', !b2ExpanderState.data || b2ExpanderState.loading);
+        b2BatchCountEl.textContent = `المحدد: ${count}`;
+        btnB2InsertSelected.disabled = count === 0;
+        btnB2InsertSelected.textContent = isDocx
+          ? `📥 إدراج المحدد (${count})`
+          : `📓 حفظ المحدد في الدفتر (${count})`;
+      }
+
+      function renderB2ExpanderTabsBar() {
+        const tabs = document.querySelectorAll('#b2-tabs-bar [data-b2-tab]');
+        tabs.forEach((btn) => {
+          const tabId = btn.getAttribute('data-b2-tab');
+          const active = tabId === b2ExpanderState.activeTab;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+      }
+
+      function renderB2ExpanderBody(preserveScroll = false) {
+        if (!b2DrawerBody) return;
+        const prevScrollTop = preserveScroll ? b2DrawerBody.scrollTop : 0;
+        if (b2TopicPill) b2TopicPill.textContent = `الموضوع: ${b2ExpanderState.topicTitle || '—'}`;
+        if (b2OptionPill) b2OptionPill.textContent = `الإمكانية: ${b2ExpanderState.optionTitle || '—'}`;
+        if (b2SelectedQuoteEl) b2SelectedQuoteEl.textContent = b2ExpanderState.selectedText || '—';
+        if (b2SourcePill) {
+          if (b2ExpanderState.loading) {
+            b2SourcePill.textContent = '⏳ Groq...';
+          } else if (b2ExpanderState.data) {
+            b2SourcePill.textContent = b2ExpanderState.data.cached ? 'SQLite محفوظ' : 'Groq';
+          } else {
+            b2SourcePill.textContent = 'جاهز';
+          }
+        }
+        renderB2ExpanderTabsBar();
+
+        if (b2ExpanderState.loading) {
+          b2DrawerBody.innerHTML = '<div style="padding:18px; text-align:center; color:#64748b; font-size:0.84rem;">⏳ جاري تجهيز تفاصيل B2 المخصصة لهذه الإمكانية في 4 تبويبات...</div>';
+          syncB2BatchBarUI();
+          return;
+        }
+        if (b2ExpanderState.error) {
+          b2DrawerBody.innerHTML = `
+            <div class="b2-section-card" style="border-color:#fca5a5;">
+              <div style="color:#b91c1c; font-weight:700; font-size:0.83rem;">⚠️ ${escHtml(b2ExpanderState.error)}</div>
+              <button type="button" class="b2-more-btn" id="btn-b2-retry-load">🔄 إعادة المحاولة</button>
+            </div>
+          `;
+          const retryBtn = document.getElementById('btn-b2-retry-load');
+          if (retryBtn) {
+            retryBtn.addEventListener('click', () => loadB2ExpanderData({ forceRefresh: false }));
+          }
+          syncB2BatchBarUI();
+          return;
+        }
+        const data = b2ExpanderState.data;
+        const sections = data && data.sections ? data.sections : null;
+        if (!sections) {
+          b2DrawerBody.innerHTML = '<div style="padding:18px; text-align:center; color:#64748b; font-size:0.82rem;">اختر جملة أو إمكانية واضغط «🎯 تفصيل B2».</div>';
+          syncB2BatchBarUI();
+          return;
+        }
+
+        const tabCfg = B2_TABS_CONFIG[b2ExpanderState.activeTab] || B2_TABS_CONFIG.genauer;
+        const isDocx = Boolean(currentDoc && currentDoc.file_type === 'docx');
+        let html = '';
+        if (tabCfg.timingHint) {
+          html += `<div class="b2-timing-pill">${escHtml(tabCfg.timingHint)}</div>`;
+        }
+
+        for (const secKey of tabCfg.sections) {
+          const secMeta = B2_SECTION_CONFIG[secKey];
+          const arr = Array.isArray(sections[secKey]) ? sections[secKey] : [];
+          const isMoreBusy = b2ExpanderState.busySections.has(secKey);
+
+          let cardsHtml = '';
+          if (secKey === 'questions') {
+            cardsHtml = arr.map((it, idx) => {
+              const itemId = String(it.id || `${secKey}_${idx}`);
+              const inserted = isDocx ? findInsertedEditForB2Item(itemId) : null;
+              const checked = b2ExpanderState.selectedIds.has(itemId);
+              const qDe = String(it.question_de || '').trim();
+              const aDe = String(it.answer_de || '').trim();
+              return `
+                <div class="b2-qa-card ${inserted ? 'is-added' : ''}" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-item-id="${escHtml(itemId)}">
+                  <div class="b2-item-top">
+                    <input type="checkbox" class="b2-item-check" data-b2-select-id="${escHtml(itemId)}" ${checked ? 'checked' : ''} title="تحديد للإدراج المجمع" />
+                    <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:5px;">
+                      <div style="display:flex; align-items:flex-start; gap:5px;">
+                        <span style="font-size:0.75rem; font-weight:800; color:#0284c7; flex-shrink:0;">❓</span>
+                        <div class="b2-card-qa-q-de font-ltr" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-field="question_de" data-b2-item-id="${escHtml(itemId)}">${renderB2ConnectorsHtml(qDe)}</div>
+                        <button type="button" class="b2-tts-btn" data-b2-card-tts="${escHtml(qDe)}" title="نطق السؤال">🔊</button>
+                      </div>
+                      ${it.question_ar ? `<div class="b2-card-qa-ar">${escHtml(it.question_ar)}</div>` : ''}
+                      <div style="display:flex; align-items:flex-start; gap:5px;">
+                        <span style="font-size:0.75rem; font-weight:800; color:#059669; flex-shrink:0;">💬</span>
+                        <div class="b2-card-qa-a-de font-ltr" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-field="answer_de" data-b2-item-id="${escHtml(itemId)}">${renderB2ConnectorsHtml(aDe)}</div>
+                        <button type="button" class="b2-tts-btn" data-b2-card-tts="${escHtml(aDe)}" title="نطق الإجابة">🔊</button>
+                      </div>
+                      ${it.answer_ar ? `<div class="b2-card-qa-ar">${escHtml(it.answer_ar)}</div>` : ''}
+                    </div>
+                  </div>
+                  <div class="b2-item-actions">
+                    <button type="button" class="b2-mini-act-btn" data-b2-copy-item="${escHtml(getB2ItemInsertGermanText(secKey, it))}" title="نسخ">📋 نسخ</button>
+                    ${isDocx
+                      ? `<button type="button" class="b2-add-btn ${inserted ? 'is-added' : ''}" data-b2-toggle-insert="1" data-b2-sec="${secKey}" data-b2-idx="${idx}">${inserted ? '✓ أُضيف' : '➕ إضافة'}</button>`
+                      : `<button type="button" class="b2-add-btn" data-b2-save-daftr="1" data-b2-sec="${secKey}" data-b2-idx="${idx}">📓 للدفتر</button>`}
+                  </div>
+                </div>
+              `;
+            }).join('');
+          } else {
+            let lastAngle = '';
+            cardsHtml = arr.map((it, idx) => {
+              const itemId = String(it.id || `${secKey}_${idx}`);
+              const inserted = isDocx ? findInsertedEditForB2Item(itemId) : null;
+              const checked = b2ExpanderState.selectedIds.has(itemId);
+              const deTxt = String(it.de || '').trim();
+              const angleStr = String(it.angle || '').trim();
+              let angleHtml = '';
+              if (angleStr && angleStr !== lastAngle) {
+                lastAngle = angleStr;
+                angleHtml = `<div class="b2-angle-title">${escHtml(angleStr)}</div>`;
+              }
+              return `
+                ${angleHtml}
+                <div class="b2-item-card ${inserted ? 'is-added' : ''}" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-item-id="${escHtml(itemId)}">
+                  <div class="b2-item-top">
+                    <input type="checkbox" class="b2-item-check" data-b2-select-id="${escHtml(itemId)}" ${checked ? 'checked' : ''} title="تحديد للإدراج المجمع" />
+                    <div class="b2-card-de-text font-ltr" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-field="de" data-b2-item-id="${escHtml(itemId)}">${renderB2ConnectorsHtml(deTxt)}</div>
+                  </div>
+                  ${it.ar ? `<div class="b2-card-ar">${escHtml(it.ar)}</div>` : ''}
+                  <div class="b2-item-actions">
+                    <button type="button" class="b2-tts-btn" data-b2-card-tts="${escHtml(deTxt)}" title="نطق بالصوت الألماني">🔊</button>
+                    <button type="button" class="b2-mini-act-btn" data-b2-copy-item="${escHtml(deTxt)}" title="نسخ الجملة">📋 نسخ</button>
+                    ${isDocx
+                      ? `<button type="button" class="b2-add-btn ${inserted ? 'is-added' : ''}" data-b2-toggle-insert="1" data-b2-sec="${secKey}" data-b2-idx="${idx}">${inserted ? '✓ أُضيف' : '➕ إضافة'}</button>`
+                      : `<button type="button" class="b2-add-btn" data-b2-save-daftr="1" data-b2-sec="${secKey}" data-b2-idx="${idx}">📓 للدفتر</button>`}
+                  </div>
+                </div>
+              `;
+            }).join('');
+          }
+
+          if (!cardsHtml) {
+            cardsHtml = '<div style="font-size:0.78rem; color:#64748b;">لا توجد جمل في هذا القسم بعد — اضغط «➕ توليد أفكار أخرى».</div>';
+          }
+
+          html += `
+            <div class="b2-section-card" data-b2-section-box="${secKey}">
+              <div class="b2-section-head">
+                <div class="b2-section-title">${escHtml(secMeta.titleAr)}</div>
+                <span class="b2-starter-pill">${escHtml(secMeta.starter)}</span>
+              </div>
+              ${cardsHtml}
+              <button type="button" class="b2-more-btn" data-b2-more-section="${secKey}" ${isMoreBusy ? 'disabled' : ''}>
+                ${isMoreBusy ? '⏳ جاري توليد أفكار جديدة بدون تكرار...' : '➕ توليد أفكار أخرى'}
+              </button>
+            </div>
+          `;
+        }
+
+        b2DrawerBody.innerHTML = html;
+        if (preserveScroll) b2DrawerBody.scrollTop = prevScrollTop;
+        syncB2BatchBarUI();
+      }
+
+      function syncB2DrawerInsertedUI() {
+        if (!b2ExpanderState.open || !b2ExpanderState.data) return;
+        renderB2ExpanderBody(true);
+      }
+
+      async function loadB2ExpanderData({ forceRefresh = false } = {}) {
+        const key = `${b2ExpanderState.topicTitle}|||${b2ExpanderState.optionTitle}|||${b2ExpanderState.selectedText}`;
+        if (!forceRefresh && b2ExpanderCache.has(key)) {
+          b2ExpanderState.data = b2ExpanderCache.get(key);
+          b2ExpanderState.cacheKey = b2ExpanderState.data.cache_key || '';
+          b2ExpanderState.loading = false;
+          b2ExpanderState.error = '';
+          renderB2ExpanderBody(false);
+          return;
+        }
+        b2ExpanderState.loading = true;
+        b2ExpanderState.error = '';
+        renderB2ExpanderBody(false);
+        try {
+          const res = await fetch('/api/reader/b2-expand', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              selected_text: b2ExpanderState.selectedText,
+              topic_title: b2ExpanderState.topicTitle,
+              option_title: b2ExpanderState.optionTitle,
+              doc_title: b2ExpanderState.docTitle,
+              force_refresh: Boolean(forceRefresh),
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.detail || `HTTP ${res.status}`);
+          }
+          b2ExpanderCache.set(key, data);
+          b2ExpanderState.data = data;
+          b2ExpanderState.cacheKey = data.cache_key || '';
+          b2ExpanderState.error = '';
+        } catch (err) {
+          b2ExpanderState.error = (err && err.message) || 'تعذر توليد تفاصيل B2 حالياً.';
+        } finally {
+          b2ExpanderState.loading = false;
+          renderB2ExpanderBody(false);
+        }
+      }
+
+      async function openB2ExpanderForSelection(snap) {
+        if (!snap || !currentDoc) return;
+        const ctx = extractB2ContextForPopover(snap);
+        if (!ctx.selectedText) return;
+        closePopover();
+        if (highlightsDrawer && !highlightsDrawer.classList.contains('hidden')) {
+          highlightsDrawer.classList.add('hidden');
+          if (btnToggleHighlights) btnToggleHighlights.classList.remove('active');
+        }
+        if (lesenDrawer && !lesenDrawer.classList.contains('hidden') && typeof openLesenDrawer === 'function') {
+          openLesenDrawer(false);
+        }
+        if (notebookDrawer && !notebookDrawer.classList.contains('hidden') && typeof openNotebookDrawer === 'function') {
+          openNotebookDrawer(false);
+        }
+        if (b2ExpanderDrawer) {
+          syncB2DrawerWidthUI();
+          b2ExpanderDrawer.classList.remove('hidden');
+        }
+        b2ExpanderState.open = true;
+        b2ExpanderState.activeTab = 'genauer';
+        b2ExpanderState.topicTitle = ctx.topicTitle;
+        b2ExpanderState.optionTitle = ctx.optionTitle;
+        b2ExpanderState.selectedText = ctx.selectedText;
+        b2ExpanderState.docTitle = ctx.docTitle;
+        b2ExpanderState.docId = currentDoc.id;
+        b2ExpanderState.docFileType = currentDoc.file_type;
+        b2ExpanderState.anchorInfo = ctx.anchorInfo;
+        b2ExpanderState.selectedIds.clear();
+        b2ExpanderState.busySections.clear();
+        await loadB2ExpanderData({ forceRefresh: false });
+      }
+
+      async function requestMoreB2IdeasForSection(secKey) {
+        if (!b2ExpanderState.data || !b2ExpanderState.data.sections) return;
+        if (b2ExpanderState.busySections.has(secKey)) return;
+        const existingArr = Array.isArray(b2ExpanderState.data.sections[secKey])
+          ? b2ExpanderState.data.sections[secKey]
+          : [];
+        const excludeSentences = [];
+        for (const it of existingArr) {
+          if (!it) continue;
+          if (secKey === 'questions' && it.question_de) excludeSentences.push(String(it.question_de));
+          else if (it.de) excludeSentences.push(String(it.de));
+        }
+
+        b2ExpanderState.busySections.add(secKey);
+        renderB2ExpanderBody(true);
+        try {
+          const res = await fetch('/api/reader/b2-expand/more', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              selected_text: b2ExpanderState.selectedText,
+              topic_title: b2ExpanderState.topicTitle,
+              option_title: b2ExpanderState.optionTitle,
+              doc_title: b2ExpanderState.docTitle,
+              section: secKey,
+              exclude_sentences: excludeSentences,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          const newItems = Array.isArray(data.new_items) ? data.new_items : [];
+          if (!Array.isArray(b2ExpanderState.data.sections[secKey])) {
+            b2ExpanderState.data.sections[secKey] = [];
+          }
+          b2ExpanderState.data.sections[secKey].push(...newItems);
+          const key = `${b2ExpanderState.topicTitle}|||${b2ExpanderState.optionTitle}|||${b2ExpanderState.selectedText}`;
+          b2ExpanderCache.set(key, b2ExpanderState.data);
+          showToast(`➕ تمت إضافة ${newItems.length} أفكار جديدة بدون تكرار`);
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر توليد أفكار أخرى حالياً'}`, 3500);
+        } finally {
+          b2ExpanderState.busySections.delete(secKey);
+          renderB2ExpanderBody(true);
+        }
+      }
+
+      async function applyB2CardAlternativeLive(snap, altItem, altMode, updatedSentence) {
+        const meta = snap && snap.b2CardMeta ? snap.b2CardMeta : null;
+        if (!meta || !b2ExpanderState.data || !b2ExpanderState.data.sections) return;
+        const arr = b2ExpanderState.data.sections[meta.section];
+        const idx = Number(meta.itemIndex);
+        if (!Array.isArray(arr) || !arr[idx]) return;
+        const field = meta.field || 'de';
+        const item = arr[idx];
+        const nextLine = String(updatedSentence || '').replace(/\s+/g, ' ').trim();
+        if (!nextLine) return;
+
+        item[field] = nextLine;
+        const memKey = `${b2ExpanderState.topicTitle}|||${b2ExpanderState.optionTitle}|||${b2ExpanderState.selectedText}`;
+        b2ExpanderCache.set(memKey, b2ExpanderState.data);
+
+        // Sync SQLite expansion cache
+        try {
+          await fetch('/api/reader/b2-expand/update-item', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              selected_text: b2ExpanderState.selectedText,
+              topic_title: b2ExpanderState.topicTitle,
+              option_title: b2ExpanderState.optionTitle,
+              section: meta.section,
+              item_index: idx,
+              field,
+              new_text: nextLine,
+            }),
+          });
+        } catch (_) {}
+
+        // If this item is already inserted into the open .docx document, update it in SQLite too!
+        const insertedEdit = currentDoc && currentDoc.file_type === 'docx'
+          ? findInsertedEditForB2Item(meta.itemId || item.id)
+          : null;
+        if (insertedEdit) {
+          try {
+            const fullDe = getB2ItemInsertGermanText(meta.section, item);
+            const prevSnap = typeof cloneTextEditSnapshot === 'function' ? cloneTextEditSnapshot(insertedEdit) : null;
+            await patchTextEditApi(insertedEdit.id, { new_text: fullDe });
+            if (prevSnap && typeof pushTextEditUndoEntry === 'function') {
+              pushTextEditUndoEntry({ action: 'update', editId: insertedEdit.id, prev: prevSnap, label: 'b2_alt_sync' });
+            }
+            renderAllTextEdits();
+          } catch (_) {}
+        }
+
+        renderB2ExpanderBody(true);
+        closePopover();
+        showToast(altMode === 'replace' ? '⇄ تم تحديث الجملة داخل البطاقة' : '➕ تم إضافة البديل داخل البطاقة');
+      }
+
+      function buildB2InsertPayload(secKey, idx) {
+        const sections = b2ExpanderState.data && b2ExpanderState.data.sections;
+        const arr = sections && Array.isArray(sections[secKey]) ? sections[secKey] : null;
+        const item = arr && arr[idx] ? arr[idx] : null;
+        if (!item) return null;
+        const itemId = String(item.id || `${secKey}_${idx}`);
+        const textDe = getB2ItemInsertGermanText(secKey, item);
+        if (!textDe) return null;
+        const anchor = b2ExpanderState.anchorInfo || { anchorKind: 'after_block', tableIndex: null, blockIndex: 0 };
+        return {
+          itemId,
+          payload: {
+            page_num: 1,
+            edit_type: 'add',
+            x_norm: 0,
+            y_norm: 0,
+            w_norm: 0.9,
+            h_norm: 0.05,
+            original_text: '',
+            new_text: textDe,
+            font_size: 16,
+            font_weight: 'normal',
+            text_color: '#0f172a',
+            bg_mode: 'transparent',
+            bg_color: '#ffffff',
+            text_dir: 'ltr',
+            docx_anchor: {
+              mode: 'b2_insert',
+              group_key: b2ExpanderState.cacheKey || `${b2ExpanderState.topicTitle}::${b2ExpanderState.optionTitle}`,
+              topic_title: (b2ExpanderState.topicTitle || '').slice(0, 180),
+              option_title: (b2ExpanderState.optionTitle || '').slice(0, 180),
+              anchor_kind: anchor.anchorKind || 'after_block',
+              table_index: anchor.tableIndex != null ? Number(anchor.tableIndex) : null,
+              block_index: Number(anchor.blockIndex || 0),
+              quote_snippet: (b2ExpanderState.selectedText || '').slice(0, 150),
+              section: secKey,
+              b2_item_id: itemId,
+              ar_text: getB2ItemArabicMeaning(secKey, item).slice(0, 600),
+              angle: String(item.angle || '').slice(0, 120),
+            },
+          },
+        };
+      }
+
+      async function toggleB2ItemInsertIntoDocx(secKey, idx) {
+        if (!currentDoc || currentDoc.file_type !== 'docx') return;
+        const sections = b2ExpanderState.data && b2ExpanderState.data.sections;
+        const item = sections && Array.isArray(sections[secKey]) ? sections[secKey][idx] : null;
+        if (!item) return;
+        const itemId = String(item.id || `${secKey}_${idx}`);
+        const existing = findInsertedEditForB2Item(itemId);
+        if (existing) {
+          await removeInsertedB2DocxLineByEditId(existing.id);
+          return;
+        }
+        const built = buildB2InsertPayload(secKey, idx);
+        if (!built) return;
+        try {
+          const created = await createTextEditApi(built.payload);
+          if (created && created.id && typeof pushTextEditUndoEntry === 'function') {
+            pushTextEditUndoEntry({ action: 'create', editId: created.id, snapshot: created, label: 'b2_insert' });
+          }
+          b2ExpanderState.selectedIds.delete(itemId);
+          renderAllTextEdits();
+          showToast('✓ تم إدراج السطر داخل المستند', 2000);
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر إدراج السطر'}`, 3500);
+        }
+      }
+
+      async function insertOrSaveSelectedB2Items() {
+        if (!b2ExpanderState.data || !b2ExpanderState.data.sections || b2ExpanderState.selectedIds.size === 0) return;
+        const isDocx = Boolean(currentDoc && currentDoc.file_type === 'docx');
+        const ordered = [];
+        for (const secKey of B2_CANONICAL_SECTION_ORDER) {
+          const arr = Array.isArray(b2ExpanderState.data.sections[secKey]) ? b2ExpanderState.data.sections[secKey] : [];
+          for (let i = 0; i < arr.length; i++) {
+            const item = arr[i];
+            const id = String(item.id || `${secKey}_${i}`);
+            if (!b2ExpanderState.selectedIds.has(id)) continue;
+            ordered.push({ secKey, idx: i, item, id });
+          }
+        }
+        if (ordered.length === 0) return;
+
+        if (!isDocx) {
+          await saveB2ItemsToDaftr(ordered);
+          b2ExpanderState.selectedIds.clear();
+          renderB2ExpanderBody(true);
+          return;
+        }
+
+        const createdIds = [];
+        let skippedExisting = 0;
+        for (const entry of ordered) {
+          if (findInsertedEditForB2Item(entry.id)) {
+            skippedExisting += 1;
+            b2ExpanderState.selectedIds.delete(entry.id);
+            continue;
+          }
+          const built = buildB2InsertPayload(entry.secKey, entry.idx);
+          if (!built) continue;
+          const created = await createTextEditApi(built.payload);
+          if (created && created.id) {
+            createdIds.push(created.id);
+          }
+          b2ExpanderState.selectedIds.delete(entry.id);
+        }
+        if (createdIds.length === 1 && typeof pushTextEditUndoEntry === 'function') {
+          const edObj = textEditsList.find((x) => Number(x.id) === Number(createdIds[0]));
+          pushTextEditUndoEntry({ action: 'create', editId: createdIds[0], snapshot: edObj || null, label: 'b2_insert' });
+        } else if (createdIds.length > 1 && typeof pushTextEditUndoEntry === 'function') {
+          pushTextEditUndoEntry({ action: 'b2_batch_create', editIds: createdIds, label: 'b2_batch_create' });
+        }
+        renderAllTextEdits();
+        if (createdIds.length > 0) {
+          showToast(`📥 تم إدراج ${createdIds.length} سطر/أسطر داخل المستند`);
+        } else if (skippedExisting > 0) {
+          showToast('الأسطر المحددة مدرجة بالفعل');
+        }
+      }
+
+      async function saveB2ItemsToDaftr(entries) {
+        if (!Array.isArray(entries) || entries.length === 0) return;
+        const linesHtml = entries.map((e) => {
+          const secLabel = (B2_SECTION_CONFIG[e.secKey] && B2_SECTION_CONFIG[e.secKey].docxLabelAr) || e.secKey;
+          const deTxt = getB2ItemInsertGermanText(e.secKey, e.item);
+          const arTxt = getB2ItemArabicMeaning(e.secKey, e.item);
+          return `<p><strong>[${escHtml(secLabel)}]</strong> <span dir="ltr">${escHtml(deTxt)}</span>${arTxt ? `<br><span style="color:#64748b;">${escHtml(arTxt)}</span>` : ''}</p>`;
+        }).join('');
+        const noteTitle = `${b2ExpanderState.optionTitle || 'Sprechen B2'} (${b2ExpanderState.topicTitle || ''})`.slice(0, 120);
+        try {
+          const res = await fetch('/api/reader/notebook/notes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: noteTitle,
+              category_tag: 'Sprechen B2',
+              body_html: linesHtml,
+            }),
+          });
+          const created = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(created.detail || `HTTP ${res.status}`);
+          if (typeof nbNotesList !== 'undefined' && Array.isArray(nbNotesList)) {
+            nbNotesList.push(created);
+            if (typeof updateNotebookCountsUI === 'function') updateNotebookCountsUI();
+            if (typeof notifyParentNotebookUpdated === 'function') {
+              notifyParentNotebookUpdated(
+                (typeof nbRulesList !== 'undefined' ? nbRulesList.length : 0) + nbNotesList.length,
+                typeof nbRulesList !== 'undefined' ? nbRulesList.length : 0,
+                nbNotesList.length,
+                true,
+              );
+            }
+          }
+          showToast('📓 تم الحفظ في الدفتر');
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر الحفظ في الدفتر'}`, 3500);
+        }
+      }
+
+      async function removeInsertedB2DocxLineByEditId(editId) {
+        const edit = textEditsList.find((x) => Number(x.id) === Number(editId));
+        if (!edit) return;
+        const prevSnapshot = typeof cloneTextEditSnapshot === 'function' ? cloneTextEditSnapshot(edit) : null;
+        try {
+          await deleteTextEditApi(edit.id);
+          if (prevSnapshot && typeof pushTextEditUndoEntry === 'function') {
+            pushTextEditUndoEntry({ action: 'delete', editId: edit.id, snapshot: prevSnapshot, label: 'b2_remove' });
+          }
+          renderAllTextEdits();
+          showToast('🗑 تمت إزالة السطر (اضغط ↩ تراجع للاسترجاع)', 2400);
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر إزالة السطر'}`, 3500);
+        }
+      }
+
+      function speakInsertedB2DocxLine(editId) {
+        const edit = textEditsList.find((x) => Number(x.id) === Number(editId));
+        if (!edit || !edit.new_text) return;
+        if (typeof speakGermanText === 'function') {
+          speakGermanText(String(edit.new_text), null);
+        }
+      }
+
+      function resolveB2GroupHostElement(groupInfo, baseBlocks, baseTables) {
+        if (!docxContent) return null;
+        if (groupInfo.anchorKind === 'after_table' && Number.isFinite(Number(groupInfo.tableIndex))) {
+          const tbl = baseTables[Number(groupInfo.tableIndex)];
+          if (tbl && docxContent.contains(tbl)) return tbl;
+        }
+        if (Number.isFinite(Number(groupInfo.blockIndex)) && baseBlocks[Number(groupInfo.blockIndex)]) {
+          const blk = baseBlocks[Number(groupInfo.blockIndex)];
+          const parentTbl = blk.closest('table');
+          if (parentTbl && !parentTbl.closest('.b2-docx-group-box') && parentTbl.querySelectorAll('tr').length <= 2) {
+            return parentTbl;
+          }
+          return blk;
+        }
+        const needle = String(groupInfo.quoteSnippet || '').toLowerCase().slice(0, 42).trim();
+        if (needle) {
+          for (const b of baseBlocks) {
+            if (String(b.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase().includes(needle)) {
+              const parentTbl = b.closest('table');
+              if (parentTbl && !parentTbl.closest('.b2-docx-group-box') && parentTbl.querySelectorAll('tr').length <= 2) {
+                return parentTbl;
+              }
+              return b;
+            }
+          }
+        }
+        return baseBlocks[baseBlocks.length - 1] || null;
+      }
+
+      function renderB2DocxInsertedGroups(blocksArg = null) {
+        if (!currentDoc || currentDoc.file_type !== 'docx' || !docxContent) return;
+        docxContent.querySelectorAll('.b2-docx-group-box').forEach((n) => n.remove());
+
+        const b2Edits = textEditsList.filter((ed) => {
+          const anc = ed && ed.docx_anchor && typeof ed.docx_anchor === 'object' ? ed.docx_anchor : null;
+          return Boolean(anc && anc.mode === 'b2_insert' && String(ed.new_text || '').trim());
+        });
+        if (b2Edits.length === 0) return;
+
+        const baseBlocks = blocksArg || indexDocxBlocks();
+        const baseTables = Array.from(docxContent.querySelectorAll('table')).filter((t) => !t.closest('.b2-docx-group-box'));
+
+        const groupsMap = new Map();
+        for (const ed of b2Edits) {
+          const anc = ed.docx_anchor || {};
+          const gKey = String(anc.group_key || `anchor_${anc.anchor_kind}_${anc.table_index}_${anc.block_index}`);
+          if (!groupsMap.has(gKey)) {
+            groupsMap.set(gKey, {
+              groupKey: gKey,
+              topicTitle: anc.topic_title || '',
+              optionTitle: anc.option_title || '',
+              anchorKind: anc.anchor_kind || 'after_block',
+              tableIndex: anc.table_index,
+              blockIndex: anc.block_index,
+              quoteSnippet: anc.quote_snippet || '',
+              bySection: new Map(),
+            });
+          }
+          const grp = groupsMap.get(gKey);
+          const sec = B2_SECTION_CONFIG[anc.section] ? anc.section : 'clarification';
+          if (!grp.bySection.has(sec)) grp.bySection.set(sec, []);
+          grp.bySection.get(sec).push(ed);
+        }
+
+        // Insert groups (preserving stable order per host using reverse stack for adjacent siblings)
+        const hostPlacements = [];
+        for (const grp of groupsMap.values()) {
+          const hostEl = resolveB2GroupHostElement(grp, baseBlocks, baseTables);
+          if (!hostEl) continue;
+
+          const box = document.createElement('div');
+          box.className = 'b2-docx-group-box';
+          box.setAttribute('dir', 'rtl');
+          box.setAttribute('data-b2-group-key', grp.groupKey);
+          box.setAttribute('data-b2-topic', grp.topicTitle);
+          box.setAttribute('data-b2-option', grp.optionTitle);
+
+          const head = document.createElement('div');
+          head.className = 'b2-docx-group-head';
+          const titleLabel = grp.optionTitle ? `🎯 إضافات B2 — ${grp.optionTitle}` : '🎯 إضافات B2';
+          head.innerHTML = `<span>${escHtml(titleLabel)}</span>`;
+          box.appendChild(head);
+
+          for (const secKey of B2_CANONICAL_SECTION_ORDER) {
+            const editsInSec = grp.bySection.get(secKey);
+            if (!editsInSec || editsInSec.length === 0) continue;
+            const subWrap = document.createElement('div');
+            subWrap.className = 'b2-docx-subsec';
+            subWrap.setAttribute('data-b2-docx-section', secKey);
+
+            const secTitle = document.createElement('div');
+            secTitle.className = 'b2-docx-subsec-title';
+            secTitle.textContent = (B2_SECTION_CONFIG[secKey] && B2_SECTION_CONFIG[secKey].docxLabelAr) || secKey;
+            subWrap.appendChild(secTitle);
+
+            for (const ed of editsInSec) {
+              const anc = ed.docx_anchor || {};
+              const row = document.createElement('div');
+              row.className = 'b2-docx-line-row';
+              row.setAttribute('data-b2-line-edit-id', String(ed.id));
+
+              const lineP = document.createElement('p');
+              lineP.className = 'b2-docx-line docx-inline-replaced font-ltr';
+              lineP.setAttribute('data-text-edit-id', String(ed.id));
+              lineP.setAttribute('data-b2-insert', '1');
+              lineP.setAttribute('data-block-idx', `b2_${ed.id}`);
+              lineP.setAttribute('dir', 'ltr');
+
+              const txtSpan = document.createElement('span');
+              txtSpan.className = 'docx-inline-new';
+              txtSpan.innerHTML = renderB2ConnectorsHtml(ed.new_text || '');
+              lineP.appendChild(txtSpan);
+              row.appendChild(lineP);
+
+              const metaRow = document.createElement('div');
+              metaRow.className = 'b2-docx-line-meta';
+              metaRow.setAttribute('dir', 'rtl');
+              const arSpan = document.createElement('span');
+              arSpan.className = 'b2-docx-line-ar';
+              arSpan.textContent = anc.ar_text || '';
+              metaRow.appendChild(arSpan);
+
+              const tools = document.createElement('div');
+              tools.className = 'b2-docx-line-tools';
+              tools.innerHTML = `
+                <button type="button" class="b2-docx-mini-btn" data-b2-docx-tts="${Number(ed.id)}" title="استماع للجملة">🔊</button>
+                <button type="button" class="b2-docx-mini-btn is-remove" data-b2-docx-remove="${Number(ed.id)}" title="إزالة هذا السطر من المستند">×</button>
+              `;
+              metaRow.appendChild(tools);
+              row.appendChild(metaRow);
+              subWrap.appendChild(row);
+            }
+            box.appendChild(subWrap);
+          }
+          hostPlacements.push({ hostEl, box });
+        }
+
+        // Insert sequentially while preserving multiple boxes cleanly on the same host
+        const lastInsertedAfterHost = new Map();
+        for (const { hostEl, box } of hostPlacements) {
+          const anchorEl = lastInsertedAfterHost.get(hostEl) || hostEl;
+          anchorEl.insertAdjacentElement('afterend', box);
+          lastInsertedAfterHost.set(hostEl, box);
+        }
+      }
+
+      // Wire B2 Expander Drawer Controls & Live Word/Selection Popover Inside Cards
+      if (btnB2Close) btnB2Close.addEventListener('click', closeB2ExpanderDrawer);
+      if (btnB2Refresh) {
+        btnB2Refresh.addEventListener('click', () => {
+          if (!b2ExpanderState.selectedText) return;
+          loadB2ExpanderData({ forceRefresh: true });
+        });
+      }
+      if (btnB2WideToggle) {
+        btnB2WideToggle.addEventListener('click', () => {
+          let curWide = false;
+          try { curWide = localStorage.getItem(B2_WIDE_STORAGE_KEY) === '1'; } catch (_) {}
+          try { localStorage.setItem(B2_WIDE_STORAGE_KEY, curWide ? '0' : '1'); } catch (_) {}
+          syncB2DrawerWidthUI();
+        });
+      }
+      if (b2ResizeHandle && b2ExpanderDrawer) {
+        b2ResizeHandle.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          b2ResizeHandle.classList.add('dragging');
+          const startX = e.clientX;
+          const startW = b2ExpanderDrawer.getBoundingClientRect().width || 470;
+          const onMove = (ev) => {
+            const nextW = Math.max(340, Math.min(920, Math.round(startW + (ev.clientX - startX))));
+            b2ExpanderDrawer.classList.remove('is-wide');
+            b2ExpanderDrawer.style.width = `${nextW}px`;
+            if (btnB2WideToggle) {
+              btnB2WideToggle.textContent = '⤢ توسيع';
+              btnB2WideToggle.classList.remove('active');
+            }
+          };
+          const onUp = () => {
+            b2ResizeHandle.classList.remove('dragging');
+            const finalW = Math.round(b2ExpanderDrawer.getBoundingClientRect().width || 470);
+            try {
+              localStorage.setItem(B2_WIDE_STORAGE_KEY, '0');
+              localStorage.setItem(B2_WIDTH_STORAGE_KEY, String(finalW));
+            } catch (_) {}
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      }
+
+      document.querySelectorAll('#b2-tabs-bar [data-b2-tab]').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          const t = tabBtn.getAttribute('data-b2-tab') || 'genauer';
+          b2ExpanderState.activeTab = t;
+          renderB2ExpanderBody(false);
+        });
+      });
+
+      if (btnB2InsertSelected) {
+        btnB2InsertSelected.addEventListener('click', () => insertOrSaveSelectedB2Items());
+      }
+      if (btnB2ClearSelected) {
+        btnB2ClearSelected.addEventListener('click', () => {
+          b2ExpanderState.selectedIds.clear();
+          renderB2ExpanderBody(true);
+        });
+      }
+
+      if (b2DrawerBody) {
+        let lastB2SelectionAt = 0;
+
+        b2DrawerBody.addEventListener('change', (e) => {
+          const cb = e.target && e.target.closest ? e.target.closest('[data-b2-select-id]') : null;
+          if (!cb) return;
+          const sid = cb.getAttribute('data-b2-select-id');
+          if (!sid) return;
+          if (cb.checked) b2ExpanderState.selectedIds.add(sid);
+          else b2ExpanderState.selectedIds.delete(sid);
+          syncB2BatchBarUI();
+        });
+
+        const handleB2CardMouseUp = () => {
+          const sel = window.getSelection();
+          if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+          const rawSel = sel.toString();
+          const selectedText = String(rawSel || '').replace(/\s+/g, ' ').trim();
+          if (!selectedText || selectedText.length > 900 || !GERMAN_LETTER_RE.test(selectedText)) return;
+          const range = sel.getRangeAt(0);
+          if (!b2DrawerBody.contains(range.startContainer) || !b2DrawerBody.contains(range.endContainer)) return;
+
+          const startEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+          const textEl = startEl && startEl.closest ? startEl.closest('.b2-card-de-text, .b2-card-qa-q-de, .b2-card-qa-a-de') : null;
+          if (!textEl) return;
+
+          const rect = range.getBoundingClientRect();
+          const anchorRect = (rect && (rect.width > 0 || rect.height > 0)) ? rect : textEl.getBoundingClientRect();
+          const b2CardMeta = {
+            section: textEl.getAttribute('data-b2-section') || '',
+            itemIndex: parseInt(textEl.getAttribute('data-b2-idx') || '0', 10),
+            field: textEl.getAttribute('data-b2-field') || 'de',
+            itemId: textEl.getAttribute('data-b2-item-id') || '',
+          };
+          const fullCardSentence = String(textEl.textContent || selectedText).replace(/\s+/g, ' ').trim();
+          lastB2SelectionAt = Date.now();
+          lastSelectionHandledAt = lastB2SelectionAt;
+
+          const singleWord = isSingleGermanWord(selectedText);
+          if (singleWord) {
+            openWordPopover({
+              word: singleWord,
+              selectedText,
+              wordRange: range.cloneRange(),
+              anchorRect,
+              contextSentence: fullCardSentence,
+              sourceType: 'b2_drawer',
+              b2CardMeta,
+            });
+            return;
+          }
+
+          const snap = {
+            mode: 'passage',
+            sourceType: 'b2_drawer',
+            b2CardMeta,
+            selectedText,
+            text_de: selectedText,
+            context_de: fullCardSentence,
+            pageNum: currentPage || 1,
+            page_num: currentPage || 1,
+            selectionRange: range.cloneRange(),
+            rects: [],
+            anchor: null,
+            is_single_word: false,
+            anchorRect,
+            contextSentence: fullCardSentence,
+            trStatus: 'loading',
+            trData: null,
+            trPromise: null,
+            trError: '',
+            altsStatus: 'idle',
+            altsData: null,
+            altsError: '',
+            altsApplying: false,
+            ttsPlaying: false,
+            clipBusy: false,
+            copyFeedback: false,
+            copyFeedbackTimer: null,
+          };
+          activeSelection = snap;
+          popoverState = snap;
+          renderPopover();
+          fetchPassageTranslationForPopover(snap, selectedText, fullCardSentence);
+        };
+
+        b2DrawerBody.addEventListener('mouseup', handleB2CardMouseUp);
+        b2DrawerBody.addEventListener('touchend', () => setTimeout(handleB2CardMouseUp, 40));
+
+        b2DrawerBody.addEventListener('click', async (e) => {
+          const ttsBtn = e.target.closest('[data-b2-card-tts]');
+          if (ttsBtn) {
+            e.stopPropagation();
+            const txt = ttsBtn.getAttribute('data-b2-card-tts') || '';
+            if (txt && typeof speakGermanText === 'function') speakGermanText(txt, null);
+            return;
+          }
+          const copyBtn = e.target.closest('[data-b2-copy-item]');
+          if (copyBtn) {
+            e.stopPropagation();
+            const txt = copyBtn.getAttribute('data-b2-copy-item') || '';
+            if (txt && typeof copyTextToClipboardSafe === 'function') {
+              await copyTextToClipboardSafe(txt);
+              showToast('📋 تم نسخ الجملة');
+            }
+            return;
+          }
+          const addBtn = e.target.closest('[data-b2-toggle-insert]');
+          if (addBtn) {
+            e.stopPropagation();
+            const sec = addBtn.getAttribute('data-b2-sec') || '';
+            const idx = parseInt(addBtn.getAttribute('data-b2-idx') || '-1', 10);
+            if (sec && idx >= 0) await toggleB2ItemInsertIntoDocx(sec, idx);
+            return;
+          }
+          const daftrBtn = e.target.closest('[data-b2-save-daftr]');
+          if (daftrBtn) {
+            e.stopPropagation();
+            const sec = daftrBtn.getAttribute('data-b2-sec') || '';
+            const idx = parseInt(daftrBtn.getAttribute('data-b2-idx') || '-1', 10);
+            const arr = b2ExpanderState.data && b2ExpanderState.data.sections ? b2ExpanderState.data.sections[sec] : null;
+            if (arr && arr[idx]) {
+              const item = arr[idx];
+              await saveB2ItemsToDaftr([{ secKey: sec, idx, item, id: String(item.id || `${sec}_${idx}`) }]);
+            }
+            return;
+          }
+          const moreBtn = e.target.closest('[data-b2-more-section]');
+          if (moreBtn) {
+            e.stopPropagation();
+            const sec = moreBtn.getAttribute('data-b2-more-section') || '';
+            if (sec) await requestMoreB2IdeasForSection(sec);
+            return;
+          }
+          if (e.target.closest('button, input, label, .b2-card-ar, .b2-card-qa-ar')) return;
+          if (Date.now() - lastB2SelectionAt < 260) return;
+          const sel = window.getSelection();
+          if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+
+          const textEl = e.target.closest('.b2-card-de-text, .b2-card-qa-q-de, .b2-card-qa-a-de');
+          if (!textEl) return;
+          const wordInfo = detectClickedWordInfo(e.clientX, e.clientY, b2DrawerBody);
+          if (!wordInfo || !GERMAN_LETTER_RE.test(wordInfo.word)) {
+            closePopover();
+            return;
+          }
+          lastSelectionHandledAt = Date.now();
+          openWordPopover({
+            ...wordInfo,
+            sourceType: 'b2_drawer',
+            b2CardMeta: {
+              section: textEl.getAttribute('data-b2-section') || '',
+              itemIndex: parseInt(textEl.getAttribute('data-b2-idx') || '0', 10),
+              field: textEl.getAttribute('data-b2-field') || 'de',
+              itemId: textEl.getAttribute('data-b2-item-id') || '',
+            },
+          });
+        });
+      }
+
+      if (_openNotebookOnLoad) {
           openNotebookDrawer(true);
         }
       })();

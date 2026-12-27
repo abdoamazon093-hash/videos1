@@ -6361,6 +6361,632 @@ console.log('READER_ZOOM_DOCX_PDF_300_OK');
     assert "READER_ZOOM_DOCX_PDF_300_OK" in run_res.stdout
 
 
+def test_reader_b2_expander_endpoint_cache_more_zero_slash_and_429(client, monkeypatch):
+    import inspect
+    from app.db import _ensure_reader_tables, get_db
+    from app.services import reader_b2_expander
+
+    c, _reader_dir = client
+
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        conn.execute("DELETE FROM reader_b2_expansion_cache")
+
+    # Zero Gemini guarantee in B2 Expander backend
+    src = inspect.getsource(reader_b2_expander).lower()
+    for forbidden in ("generativelanguage", "google.generativeai", "google.genai", "google_api_key", "gemini-"):
+        assert forbidden not in src
+
+    # Empty / missing Groq key -> 503
+    monkeypatch.setattr(reader_b2_expander, "_resolve_groq_api_key", lambda: "")
+    no_key_res = c.post(
+        "/api/reader/b2-expand",
+        json={
+            "selected_text": "Man kann doppelseitig drucken.",
+            "topic_title": "1. Umweltschutz & Müll vermeiden",
+            "option_title": "4) Papier sparen",
+        },
+    )
+    assert no_key_res.status_code == 503
+    assert "no-store" in (no_key_res.headers.get("cache-control") or "").lower()
+
+    # Whitespace-only input -> 400
+    monkeypatch.setattr(reader_b2_expander, "_resolve_groq_api_key", lambda: "test-groq-key")
+    bad_inp = c.post(
+        "/api/reader/b2-expand",
+        json={"selected_text": "   ", "topic_title": "1. Umweltschutz"},
+    )
+    assert bad_inp.status_code == 400
+
+    # Mock Groq unified 4-tab generation + per-section generate-more + 429
+    calls = []
+
+    def _fake_groq(api_key, messages, **kwargs):
+        calls.append({"messages": messages, "kwargs": kwargs})
+        user_msg = "\n".join(str(m.get("content") or "") for m in messages)
+        if "rate_limit_case" in user_msg:
+            raise reader_b2_expander._GROQ_MOD.GroqCallError(
+                "rate limit reached",
+                status_code=429,
+                retry_after_sec=11.0,
+                limit_type="tpm",
+            )
+        if "Target Section:" in user_msg:
+            return {
+                "_model": "openai/gpt-oss-120b",
+                "items": [
+                    {
+                        "de": "Man kann im Büro oder zu Hause doppelseitig drucken.",
+                        "ar": "يمكن الطباعة على الوجهين في المكتب أو البيت.",
+                    },
+                    {
+                        "de": "Außerdem lassen sich digitale Notizen und / oder Belege direkt speichern, damit man weniger Papier verbraucht.",
+                        "ar": "كما يمكن حفظ الملاحظات والإيصالات رقمياً لتقليل استهلاك الورق.",
+                    },
+                    {
+                        "de": "Dadurch schont man den Wald / die Umwelt, weil weniger Bäume gefällt werden.",
+                        "ar": "وبذلك نحافظ على الغابات لأن عدداً أقل من الأشجار يُقطع.",
+                    },
+                ],
+            }
+        return {
+            "_model": "openai/gpt-oss-120b",
+            "sections": {
+                "clarification": [
+                    {
+                        "de": "Damit meine ich, dass wir im Büro / Zuhause beide Seiten eines Blattes nutzen.",
+                        "ar": "أقصد بذلك أن نستخدم وجهي الورقة.",
+                    },
+                    {
+                        "de": "Konkret bedeutet das, dass man Rechnungen lieber digital statt gedruckt liest.",
+                        "ar": "عملياً يعني هذا قراءة الفواتير رقمياً بدل طباعتها.",
+                    },
+                ],
+                "everyday": [
+                    {
+                        "de": "Im Alltag funktioniert das ganz einfach, indem man den Drucker standardmäßig auf Duplexdruck stellt.",
+                        "ar": "في الحياة اليومية يتم ذلك بضبط الطابعة على الوجهين.",
+                    }
+                ],
+                "example": [
+                    {
+                        "de": "Ein gutes Beispiel aus dem Alltag ist der Kauf eines Bahntickets über das Smartphone, weil man kein Papierticket mehr braucht.",
+                        "ar": "مثال جيد هو شراء تذكرة القطار عبر الهاتف.",
+                    }
+                ],
+                "advantages": [
+                    {
+                        "angle": "ميزة 1: حماية البيئة",
+                        "sentences": [
+                            {
+                                "de": "Ein großer Vorteil ist, dass weniger Bäume gefällt werden und weniger Müll entsteht.",
+                                "ar": "الميزة الكبرى هي تقليل قطع الأشجار والنفايات.",
+                            }
+                        ],
+                    }
+                ],
+                "disadvantages": [
+                    {
+                        "angle": "عيب 1: الاعتماد على الشاشات",
+                        "sentences": [
+                            {
+                                "de": "Ein Problem ist, dass manche Menschen lange Texte ungern auf dem Bildschirm lesen.",
+                                "ar": "المشكلة أن البعض لا يفضل قراءة النصوص الطويلة على الشاشة.",
+                            }
+                        ],
+                    }
+                ],
+                "evaluation": [
+                    {
+                        "de": "Trotzdem überwiegen die Vorteile, weil man mit wenig Aufwand viel Papier sparen kann.",
+                        "ar": "مع ذلك تغلب المميزات لأن توفير الورق سهل وبجهد بسيط.",
+                    }
+                ],
+                "questions": [
+                    {
+                        "question_de": "Wie könnte man ältere Menschen beim digitalen Sparen unterstützen?",
+                        "question_ar": "كيف نساعد كبار السن في التوفير الرقمي؟",
+                        "answer_de": "Man könnte kurze Kurse anbieten, damit ältere Menschen digitale Alternativen sicher nutzen können.",
+                        "answer_ar": "يمكن تقديم دورات قصيرة لتمكينهم من استخدام البدائل الرقمية بأمان.",
+                    }
+                ],
+            },
+        }
+
+    monkeypatch.setattr(reader_b2_expander._GROQ_MOD, "post_groq_chat_json", _fake_groq)
+
+    # 1. Initial call: generates via Groq + removes '/' clutter + saves in SQLite
+    res1 = c.post(
+        "/api/reader/b2-expand",
+        json={
+            "selected_text": "Man kann im Büro doppelseitig drucken.",
+            "topic_title": "1. Umweltschutz & Müll vermeiden",
+            "option_title": "4) Papier sparen",
+            "doc_title": "B2 Sprechen Thema 1",
+        },
+    )
+    assert res1.status_code == 200
+    assert "no-store" in (res1.headers.get("cache-control") or "").lower()
+    d1 = res1.json()
+    assert d1["cached"] is False
+    assert d1["provider"] == "groq"
+    assert d1["topic_title"] == "1. Umweltschutz & Müll vermeiden"
+    assert d1["option_title"] == "4) Papier sparen"
+    assert len(calls) == 1
+    sec = d1["sections"]
+    for req_sec in ("clarification", "everyday", "example", "advantages", "disadvantages", "evaluation", "questions"):
+        assert len(sec[req_sec]) >= 1
+    # Verify deterministic '/' sanitization across every generated German line
+    for s_name in ("clarification", "everyday", "example", "advantages", "disadvantages", "evaluation"):
+        for item in sec[s_name]:
+            assert "/" not in item["de"], f"Unexpected '/' in {s_name}: {item['de']}"
+            assert item["id"]
+    for q_item in sec["questions"]:
+        assert "/" not in q_item["question_de"]
+        assert "/" not in q_item["answer_de"]
+    assert "im Büro beide Seiten" in sec["clarification"][0]["de"]
+
+    # 2. Second identical call: loads instantaneously offline from SQLite cache (0 Groq calls!)
+    monkeypatch.setattr(reader_b2_expander, "_resolve_groq_api_key", lambda: "")
+    res2 = c.post(
+        "/api/reader/b2-expand",
+        json={
+            "selected_text": "Man kann im Büro doppelseitig drucken.",
+            "topic_title": "1. Umweltschutz & Müll vermeiden",
+            "option_title": "4) Papier sparen",
+        },
+    )
+    assert res2.status_code == 200
+    assert res2.json()["cached"] is True
+    assert len(calls) == 1
+
+    # 3. force_refresh=True bypasses cache and calls Groq again
+    monkeypatch.setattr(reader_b2_expander, "_resolve_groq_api_key", lambda: "test-groq-key")
+    res_refresh = c.post(
+        "/api/reader/b2-expand",
+        json={
+            "selected_text": "Man kann im Büro doppelseitig drucken.",
+            "topic_title": "1. Umweltschutz & Müll vermeiden",
+            "option_title": "4) Papier sparen",
+            "force_refresh": True,
+        },
+    )
+    assert res_refresh.status_code == 200
+    assert res_refresh.json()["cached"] is False
+    assert len(calls) == 2
+
+    # 4. Per-section generate-more passes exclude_sentences, deduplicates, appends, updates cache
+    existing_dup = "Man kann im Büro oder zu Hause doppelseitig drucken."
+    more_res = c.post(
+        "/api/reader/b2-expand/more",
+        json={
+            "selected_text": "Man kann im Büro doppelseitig drucken.",
+            "topic_title": "1. Umweltschutz & Müll vermeiden",
+            "option_title": "4) Papier sparen",
+            "section": "clarification",
+            "exclude_sentences": [existing_dup, sec["clarification"][0]["de"]],
+        },
+    )
+    assert more_res.status_code == 200
+    assert "no-store" in (more_res.headers.get("cache-control") or "").lower()
+    more_data = more_res.json()
+    assert more_data["cache_updated"] is True
+    assert len(calls) == 3
+    sent_prompt = "\n".join(str(m.get("content") or "") for m in calls[-1]["messages"])
+    assert existing_dup in sent_prompt
+    new_des = [x["de"] for x in more_data["new_items"]]
+    assert existing_dup not in new_des
+    assert len(new_des) == 2
+    for nd in new_des:
+        assert "/" not in nd
+
+    # Reopening from SQLite cache preserves appended items
+    reopen = c.post(
+        "/api/reader/b2-expand",
+        json={
+            "selected_text": "Man kann im Büro doppelseitig drucken.",
+            "topic_title": "1. Umweltschutz & Müll vermeiden",
+            "option_title": "4) Papier sparen",
+        },
+    )
+    assert reopen.status_code == 200
+    assert reopen.json()["cached"] is True
+    assert len(reopen.json()["sections"]["clarification"]) == 4
+
+    # 5. Invalid section in /more -> 400
+    bad_sec = c.post(
+        "/api/reader/b2-expand/more",
+        json={
+            "selected_text": "Man kann im Büro doppelseitig drucken.",
+            "section": "invalid_sec",
+        },
+    )
+    assert bad_sec.status_code == 400
+
+    # 6. Live in-card item update syncs SQLite cache before insertion
+    upd_res = c.post(
+        "/api/reader/b2-expand/update-item",
+        json={
+            "selected_text": "Man kann im Büro doppelseitig drucken.",
+            "topic_title": "1. Umweltschutz & Müll vermeiden",
+            "option_title": "4) Papier sparen",
+            "section": "clarification",
+            "item_index": 0,
+            "field": "de",
+            "new_text": "Damit meine ich, dass wir konsequent beide Seiten nutzen.",
+        },
+    )
+    assert upd_res.status_code == 200
+    assert upd_res.json()["updated"] is True
+    recheck = c.post(
+        "/api/reader/b2-expand",
+        json={
+            "selected_text": "Man kann im Büro doppelseitig drucken.",
+            "topic_title": "1. Umweltschutz & Müll vermeiden",
+            "option_title": "4) Papier sparen",
+        },
+    )
+    assert recheck.json()["sections"]["clarification"][0]["de"] == "Damit meine ich, dass wir konsequent beide Seiten nutzen."
+
+    # 7. Clean 429 + Retry-After handling
+    rl_res = c.post(
+        "/api/reader/b2-expand",
+        json={
+            "selected_text": "rate_limit_case sentence",
+            "topic_title": "2. Energie sparen",
+            "option_title": "1) Licht ausschalten",
+        },
+    )
+    assert rl_res.status_code == 429
+    assert rl_res.headers.get("retry-after") == "11"
+    assert "no-store" in (rl_res.headers.get("cache-control") or "").lower()
+
+
+def test_reader_b2_expander_ui_js_docx_insertion_and_live_card_edit(client):
+    import re
+    import subprocess
+    from pathlib import Path
+
+    c, _reader_dir = client
+    html = c.get("/reader/").text
+    assert 'id="b2-expander-drawer"' in html
+    assert 'id="b2-resize-handle"' in html
+    assert 'id="btn-b2-wide-toggle"' in html
+    assert 'id="btn-b2-refresh"' in html
+    assert 'data-pop-b2-expand="1"' in html
+    assert "🎯 تفصيل B2" in html
+    for tab_label in ("الشرح والمثال", "المميزات", "العيوب والتقييم", "أسئلة بعد العرض"):
+        assert tab_label in html
+    assert "➕ توليد أفكار أخرى" in html
+
+    # Zero toolbar bloat: reader-toolbar header must NOT contain B2 trigger button
+    tb_html = html[html.index('<header id="reader-toolbar"') : html.index("</header>")]
+    assert "btn-b2" not in tb_html and "تفصيل B2" not in tb_html
+
+    # Popover z-index (950) strictly above B2 drawer z-index (62 / 80)
+    pop_z = int(re.search(r"\.reader-popover\s*\{[^}]*z-index:\s*(\d+)", html).group(1))
+    b2_z = int(re.search(r"\.b2-expander-drawer\s*\{[^}]*z-index:\s*(\d+)", html).group(1))
+    assert pop_z > b2_z
+
+    # Portal theme CSS overrides present cleanly
+    theme_css = (Path(__file__).resolve().parents[2] / "static" / "portal-theme.css").read_text(encoding="utf-8")
+    for sel in (".pop-btn.btn-b2-expand", ".b2-expander-drawer", ".b2-docx-group-box", ".b2-docx-line", ".b2-add-btn.is-added"):
+        assert sel in theme_css
+
+    scripts = [s for s in re.findall(r"<script(?:\s+[^>]*)?>(.*?)</script>", html, re.S) if s.strip()]
+    assert len(scripts) >= 1
+    for i, s in enumerate(scripts):
+        chk = subprocess.run(["node", "--check", "-"], input=s, text=True, encoding="utf-8", capture_output=True)
+        assert chk.returncode == 0, f"reader.html script #{i} syntax error:\n{chk.stderr}"
+
+    main_script = scripts[-1]
+
+    # Slice self-contained pure B2 helpers + DOCX insertion + context detection
+    b2_start = main_script.index("// Goethe-Zertifikat B2 Sprechen Option Expander")
+    b2_end = main_script.index("// Wire B2 Expander Drawer Controls", b2_start)
+    b2_module_code = main_script[b2_start:b2_end]
+
+    undo_start = main_script.index("async function executeTextEditUndoOp(")
+    undo_end = main_script.index("async function undoLastTextEdit(", undo_start)
+    undo_code = main_script[undo_start:undo_end]
+
+    node_harness = f"""
+const assert = require('assert');
+const STORAGE = {{}};
+const localStorage = {{
+  getItem: (k) => (k in STORAGE ? STORAGE[k] : null),
+  setItem: (k, v) => {{ STORAGE[k] = String(v); }},
+}};
+function escHtml(s) {{
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}}
+let toastMsgs = [];
+function showToast(m) {{ toastMsgs.push(String(m)); }}
+function closePopover() {{ popoverState = null; }}
+let currentDoc = {{ id: 42, file_type: 'docx', title: 'Sprechen_B2.docx' }};
+let currentPage = 1;
+let popoverState = null;
+let textEditsList = [];
+let activeTextEditId = null;
+let textEditUndoStack = [];
+let fetchCalls = [];
+function cloneTextEditSnapshot(o) {{ return JSON.parse(JSON.stringify(o)); }}
+function pushTextEditUndoEntry(op) {{ const full = {{ docId: currentDoc ? Number(currentDoc.id) : null, ...op }}; textEditUndoStack.push(full); return full; }}
+function closeTextEditInspector() {{}}
+function syncTextEditUndoUI() {{}}
+function syncTextEditToolbarUI() {{}}
+function renderDocxFloatingTextEdits() {{}}
+function applyHighlightsToLeafBlocks() {{}}
+function wrapBlockRangeWithMark() {{ return true; }}
+function getOffsetInsideBlock() {{ return 0; }}
+function matchOcrPageRectsForPhrase() {{ return []; }}
+
+function mkEl(tag, text = '') {{
+  const el = {{
+    tagName: tag.toUpperCase(),
+    _text: text,
+    className: '',
+    style: {{}},
+    attrs: {{}},
+    children: [],
+    parentElement: null,
+    parentNode: null,
+    innerHTML: '',
+    scrollTop: 0,
+    classList: {{
+      add(c) {{ el.className = Array.from(new Set([...el.className.split(/\\s+/).filter(Boolean), c])).join(' '); }},
+      remove(c) {{ el.className = el.className.split(/\\s+/).filter((x) => x && x !== c).join(' '); }},
+      toggle(c, f) {{ if (f === undefined) f = !el.classList.contains(c); f ? el.classList.add(c) : el.classList.remove(c); }},
+      contains(c) {{ return el.className.split(/\\s+/).includes(c); }},
+    }},
+    setAttribute(k, v) {{ el.attrs[k] = String(v); }},
+    getAttribute(k) {{ return k in el.attrs ? el.attrs[k] : null; }},
+    hasAttribute(k) {{ return k in el.attrs; }},
+    removeAttribute(k) {{ delete el.attrs[k]; }},
+    appendChild(child) {{ child.parentElement = el; child.parentNode = el; el.children.push(child); return child; }},
+    remove() {{
+      if (el.parentNode && Array.isArray(el.parentNode.children)) {{
+        const i = el.parentNode.children.indexOf(el);
+        if (i >= 0) el.parentNode.children.splice(i, 1);
+      }}
+      el.parentNode = null;
+      el.parentElement = null;
+    }},
+    insertAdjacentElement(pos, newEl) {{
+      if (pos === 'afterend' && el.parentNode) {{
+        const p = el.parentNode;
+        const idx = p.children.indexOf(el);
+        newEl.parentNode = p;
+        newEl.parentElement = p;
+        p.children.splice(idx + 1, 0, newEl);
+      }}
+      return newEl;
+    }},
+    contains(target) {{
+      let cur = target;
+      while (cur) {{ if (cur === el) return true; cur = cur.parentElement; }}
+      return false;
+    }},
+    closest(sel) {{
+      const parts = sel.split(',').map((s) => s.trim());
+      let cur = el;
+      while (cur) {{
+        for (const p of parts) {{
+          if (p === 'table' && cur.tagName === 'TABLE') return cur;
+          if (p === 'tr' && cur.tagName === 'TR') return cur;
+          if (p === '[data-block-idx]' && cur.hasAttribute('data-block-idx')) return cur;
+          if (p === '.b2-docx-group-box' && cur.classList.contains('b2-docx-group-box')) return cur;
+          if (p.startsWith('.') && cur.classList.contains(p.slice(1).split('[')[0])) return cur;
+        }}
+        cur = cur.parentElement;
+      }}
+      return null;
+    }},
+    querySelectorAll(sel) {{
+      const out = [];
+      const parts = sel.split(',').map((s) => s.trim());
+      function matchOne(n, p) {{
+        if (!n) return false;
+        if (p === '.b2-docx-group-box') return n.classList.contains('b2-docx-group-box');
+        if (p === 'table') return n.tagName === 'TABLE';
+        if (p === 'tr') return n.tagName === 'TR';
+        if (p === '[data-block-idx]') return n.hasAttribute('data-block-idx');
+        if (['p','h1','h2','h3','h4','h5','h6','li','td','th','blockquote','pre'].includes(p)) {{
+          return n.tagName === p.toUpperCase();
+        }}
+        return false;
+      }}
+      function walk(n) {{
+        for (const ch of n.children) {{
+          if (parts.some((p) => matchOne(ch, p))) out.push(ch);
+          walk(ch);
+        }}
+      }}
+      walk(el);
+      return out;
+    }},
+    querySelector(sel) {{ return el.querySelectorAll(sel)[0] || null; }},
+    get textContent() {{
+      if (el._text) return el._text;
+      return el.children.map((c) => c.textContent).join(' ');
+    }},
+    set textContent(v) {{ el._text = String(v); }},
+  }};
+  return el;
+}}
+
+const document = {{
+  createElement: (tag) => mkEl(tag),
+  querySelectorAll: () => [],
+  querySelector: () => null,
+}};
+
+const docxContent = mkEl('div');
+const pThema = mkEl('p', 'THEMA 1 VON 5');
+const hTopic = mkEl('h2', '1. Umweltschutz & Müll vermeiden');
+const pBoilerplate = mkEl('p', '2. VERSCHIEDENE MÖGLICHKEITEN');
+const tbl = mkEl('table');
+const tbody = mkEl('tbody');
+const tr = mkEl('tr');
+const td = mkEl('td');
+const pOpt = mkEl('p', '4) Papier sparen | توفير الورق');
+const pSent = mkEl('p', 'Man kann doppelseitig drucken, damit man weniger Papier verbraucht.');
+td.appendChild(pOpt);
+td.appendChild(pSent);
+tr.appendChild(td);
+tbody.appendChild(tr);
+tbl.appendChild(tbody);
+docxContent.appendChild(pThema);
+docxContent.appendChild(hTopic);
+docxContent.appendChild(pBoilerplate);
+docxContent.appendChild(tbl);
+
+function indexDocxBlocks() {{
+  const sel = 'p, h1, h2, h3, h4, h5, h6, li, td, th, blockquote, pre';
+  const cands = docxContent.querySelectorAll(sel);
+  const leaves = cands.filter((el) => !el.closest('.b2-docx-group-box') && !el.querySelector(sel));
+  leaves.forEach((el, i) => el.setAttribute('data-block-idx', String(i)));
+  return leaves;
+}}
+const b2ExpanderDrawer = mkEl('aside');
+const b2DrawerBody = mkEl('div');
+const b2SourcePill = mkEl('span');
+const b2TopicPill = mkEl('span');
+const b2OptionPill = mkEl('span');
+const b2SelectedQuoteEl = mkEl('div');
+const b2BatchBar = mkEl('div');
+const b2BatchCountEl = mkEl('span');
+const btnB2InsertSelected = mkEl('button');
+const btnB2WideToggle = mkEl('button');
+const btnToggleHighlights = mkEl('button');
+const highlightsDrawer = mkEl('aside');
+highlightsDrawer.classList.add('hidden');
+const lesenDrawer = null, notebookDrawer = null;
+const B2_WIDE_STORAGE_KEY = 'w', B2_WIDTH_STORAGE_KEY = 'x';
+const b2ExpanderCache = new Map();
+let b2ExpanderState = {{
+  open: true, loading: false, error: '', activeTab: 'genauer',
+  topicTitle: '', optionTitle: '', selectedText: '', docTitle: '',
+  docId: 42, docFileType: 'docx', cacheKey: 'k1',
+  anchorInfo: null, data: null, selectedIds: new Set(), busySections: new Set(),
+}};
+let nextEditId = 100;
+async function fetch(url, opts) {{
+  fetchCalls.push({{ url, opts }});
+  if (url === '/api/reader/b2-expand/update-item') {{
+    return {{ ok: true, json: async () => ({{ updated: true }}) }};
+  }}
+  return {{ ok: true, json: async () => ({{}}) }};
+}}
+async function createTextEditApi(payload) {{
+  const ed = {{ id: nextEditId++, ...payload }};
+  textEditsList.push(ed);
+  return ed;
+}}
+async function patchTextEditApi(id, patch) {{
+  const ed = textEditsList.find((x) => Number(x.id) === Number(id));
+  if (ed) Object.assign(ed, patch);
+  return ed;
+}}
+async function deleteTextEditApi(id) {{
+  textEditsList = textEditsList.filter((x) => Number(x.id) !== Number(id));
+}}
+function renderAllTextEdits() {{
+  renderB2DocxInsertedGroups(indexDocxBlocks());
+  syncB2DrawerInsertedUI();
+}}
+
+{b2_module_code}
+{undo_code}
+
+(async () => {{
+  // 1. Verify B2 connectors bolding and zero slash stripping
+  const htmlConn = renderB2ConnectorsHtml('Man spart Papier, weil man weniger ausdruckt.');
+  assert.ok(htmlConn.includes('<b class="b2-conn">weil</b>'));
+  assert.strictEqual(stripB2GermanSlashes('im Büro / Zuhause oder schnell / sicher'), 'im Büro oder schnell');
+
+  // 2. Verify automatic parent-topic & option subheading extraction (ignoring exam template boilerplate)
+  const ctx = extractB2ContextFromDocx({{
+    selectedText: 'Man kann doppelseitig drucken.',
+    selectionRange: {{ startContainer: pSent }},
+  }});
+  assert.strictEqual(ctx.topicTitle, '1. Umweltschutz & Müll vermeiden');
+  assert.strictEqual(ctx.optionTitle, '4) Papier sparen');
+  assert.strictEqual(ctx.anchorInfo.anchorKind, 'after_table');
+  assert.strictEqual(ctx.anchorInfo.tableIndex, 0);
+
+  // 3. Verify live in-card word replacement BEFORE adding -> updates card + syncs SQLite cache
+  b2ExpanderState.topicTitle = ctx.topicTitle;
+  b2ExpanderState.optionTitle = ctx.optionTitle;
+  b2ExpanderState.selectedText = ctx.selectedText;
+  b2ExpanderState.anchorInfo = ctx.anchorInfo;
+  b2ExpanderState.data = {{
+    cache_key: 'k1',
+    sections: {{
+      clarification: [{{ id: 'clar_1', de: 'Damit meine ich doppelseitig drucken.', ar: 'أعني الطباعة على الوجهين.' }}],
+      everyday: [],
+      example: [],
+      advantages: [{{ id: 'adv_1', de: 'Ein großer Vorteil ist, dass man Kosten senkt.', ar: 'ميزة كبيرة هي خفض التكاليف.' }}],
+      disadvantages: [],
+      evaluation: [{{ id: 'eval_1', de: 'Trotzdem lohnt sich Papier sparen sehr.', ar: 'ومع ذلك يستحق توفير الورق جداً.' }}],
+      questions: [],
+    }},
+  }};
+
+  await applyB2CardAlternativeLive(
+    {{ sourceType: 'b2_drawer', b2CardMeta: {{ section: 'clarification', itemIndex: 0, field: 'de', itemId: 'clar_1' }} }},
+    {{ replacement: 'beidseitig' }},
+    'replace',
+    'Damit meine ich beidseitig drucken.'
+  );
+  assert.strictEqual(b2ExpanderState.data.sections.clarification[0].de, 'Damit meine ich beidseitig drucken.');
+  assert.ok(fetchCalls.some((c) => c.url === '/api/reader/b2-expand/update-item'));
+
+  // 4. Verify 1-click insertion out-of-order -> automatically grouped canonically below <table>
+  await toggleB2ItemInsertIntoDocx('advantages', 0);
+  await toggleB2ItemInsertIntoDocx('clarification', 0);
+  await toggleB2ItemInsertIntoDocx('evaluation', 0);
+  assert.strictEqual(textEditsList.length, 3);
+  assert.strictEqual(textEditsList[1].new_text, 'Damit meine ich beidseitig drucken.');
+
+  // Group box sits directly after <table> and keeps canonical section order
+  const tblPos = docxContent.children.indexOf(tbl);
+  const boxEl = docxContent.children[tblPos + 1];
+  assert.ok(boxEl && boxEl.classList.contains('b2-docx-group-box'));
+  const subSecs = boxEl.children.filter((ch) => ch.classList.contains('b2-docx-subsec'));
+  assert.deepStrictEqual(subSecs.map((s) => s.getAttribute('data-b2-docx-section')), ['clarification', 'advantages', 'evaluation']);
+
+  // Base leaf block indices must remain intact (unchanged inside <table>)
+  const leavesAfter = indexDocxBlocks();
+  assert.strictEqual(leavesAfter.length, 5); // pThema, hTopic, pBoilerplate, pOpt, pSent
+
+  // Duplicate prevention: clicking toggle on already-added item removes it
+  await toggleB2ItemInsertIntoDocx('advantages', 0);
+  assert.strictEqual(textEditsList.length, 2);
+
+  // Batch multi-select insertion + undo (b2_batch_create)
+  b2ExpanderState.selectedIds.add('adv_1');
+  textEditsList = [];
+  b2ExpanderState.selectedIds.add('clar_1');
+  b2ExpanderState.selectedIds.add('adv_1');
+  await insertOrSaveSelectedB2Items();
+  assert.strictEqual(textEditsList.length, 2);
+  const batchUndo = textEditUndoStack[textEditUndoStack.length - 1];
+  assert.strictEqual(batchUndo.action, 'b2_batch_create');
+  const undone = await executeTextEditUndoOp(batchUndo);
+  assert.strictEqual(undone, true);
+  assert.strictEqual(textEditsList.length, 0);
+
+  console.log('B2_EXPANDER_UI_JS_HARNESS_OK');
+}})();
+"""
+    res = subprocess.run(["node", "-"], input=node_harness, text=True, encoding="utf-8", capture_output=True)
+    assert res.returncode == 0, f"B2 Expander JS harness failed:\n{res.stderr}\n{res.stdout}"
+    assert "B2_EXPANDER_UI_JS_HARNESS_OK" in res.stdout
+
+
+
 
 
 

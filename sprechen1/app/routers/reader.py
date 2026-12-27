@@ -16,6 +16,12 @@ from app.services.reader_alternatives import (
     ReaderAlternativesError,
     generate_reader_context_alternatives,
 )
+from app.services.reader_b2_expander import (
+    ReaderB2ExpanderError,
+    generate_b2_expansion,
+    generate_more_b2_section_ideas,
+    update_cached_b2_expansion_item,
+)
 from app.services.reader_lesen import (
     LesenCoachServiceError,
     analyze_lesen_with_groq,
@@ -141,6 +147,33 @@ class ReaderContextAlternativesRequest(BaseModel):
     target_start: Optional[int] = Field(default=None, ge=0)
     target_end: Optional[int] = Field(default=None, ge=0)
     force: bool = False
+
+
+class ReaderB2ExpandRequest(BaseModel):
+    selected_text: str = Field(..., min_length=1, max_length=2000)
+    topic_title: str = Field(default="", max_length=300)
+    option_title: str = Field(default="", max_length=300)
+    doc_title: str = Field(default="", max_length=300)
+    force_refresh: bool = False
+
+
+class ReaderB2ExpandMoreRequest(BaseModel):
+    selected_text: str = Field(..., min_length=1, max_length=2000)
+    topic_title: str = Field(default="", max_length=300)
+    option_title: str = Field(default="", max_length=300)
+    doc_title: str = Field(default="", max_length=300)
+    section: str = Field(..., min_length=1, max_length=40)
+    exclude_sentences: List[str] = Field(default_factory=list)
+
+
+class ReaderB2ExpandItemUpdateRequest(BaseModel):
+    selected_text: str = Field(..., min_length=1, max_length=2000)
+    topic_title: str = Field(default="", max_length=300)
+    option_title: str = Field(default="", max_length=300)
+    section: str = Field(..., min_length=1, max_length=40)
+    item_index: int = Field(..., ge=0)
+    field: str = Field(default="de", max_length=24)
+    new_text: str = Field(..., min_length=1, max_length=2000)
 
 
 class ReaderOcrRunRequest(BaseModel):
@@ -591,6 +624,76 @@ async def generate_reader_context_alternatives_endpoint(
         if rae.status_code == 429 and rae.retry_after_sec > 0:
             headers["Retry-After"] = str(max(1, int(round(rae.retry_after_sec))))
         raise HTTPException(status_code=rae.status_code, detail=str(rae), headers=headers) from rae
+
+
+@router.post("/b2-expand")
+async def expand_reader_b2_option_endpoint(
+    req: ReaderB2ExpandRequest,
+    response: Response,
+):
+    """Generates or fetches SQLite-cached 4-tab Goethe B2 expansion content (Groq-only, ZERO Gemini)."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await generate_b2_expansion(
+            selected_text=req.selected_text,
+            topic_title=req.topic_title,
+            option_title=req.option_title,
+            doc_title=req.doc_title,
+            force_refresh=bool(req.force_refresh),
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
+    except ReaderB2ExpanderError as b2e:
+        headers = {"Cache-Control": "no-store"}
+        if b2e.status_code == 429 and b2e.retry_after_sec > 0:
+            headers["Retry-After"] = str(max(1, int(round(b2e.retry_after_sec))))
+        raise HTTPException(status_code=b2e.status_code, detail=str(b2e), headers=headers) from b2e
+
+
+@router.post("/b2-expand/more")
+async def expand_reader_b2_more_ideas_endpoint(
+    req: ReaderB2ExpandMoreRequest,
+    response: Response,
+):
+    """Generates 3-4 brand-new non-repeating B2 sentences for ONE specific section and appends to SQLite cache."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await generate_more_b2_section_ideas(
+            section=req.section,
+            selected_text=req.selected_text,
+            topic_title=req.topic_title,
+            option_title=req.option_title,
+            doc_title=req.doc_title,
+            exclude_sentences=req.exclude_sentences,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
+    except ReaderB2ExpanderError as b2e:
+        headers = {"Cache-Control": "no-store"}
+        if b2e.status_code == 429 and b2e.retry_after_sec > 0:
+            headers["Retry-After"] = str(max(1, int(round(b2e.retry_after_sec))))
+        raise HTTPException(status_code=b2e.status_code, detail=str(b2e), headers=headers) from b2e
+
+
+@router.post("/b2-expand/update-item")
+async def update_reader_b2_cached_item_endpoint(
+    req: ReaderB2ExpandItemUpdateRequest,
+    response: Response,
+):
+    """Persists live in-card sentence replacements into SQLite cache cleanly."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await update_cached_b2_expansion_item(
+            selected_text=req.selected_text,
+            topic_title=req.topic_title,
+            option_title=req.option_title,
+            section=req.section,
+            item_index=req.item_index,
+            field=req.field,
+            new_text=req.new_text,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
 
 
 @router.get("/documents/{doc_id}/pages/{page_num}/ocr")
