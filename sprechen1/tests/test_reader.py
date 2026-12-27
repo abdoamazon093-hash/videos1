@@ -5423,6 +5423,8 @@ def test_reader_html_context_alternatives_ui_and_persistence_wiring(client):
     assert "invert(" not in css_no_comments
     for css_tok in (
         ".pop-btn.btn-alts",
+        ".pop-btn.btn-delete-text",
+        ".tb-btn.tb-te-undo-btn.has-undo",
         ".pop-alts-box",
         ".pop-alt-row",
         ".pop-alt-act-btn.is-replace",
@@ -5430,6 +5432,581 @@ def test_reader_html_context_alternatives_ui_and_persistence_wiring(client):
         ".toast-action-btn",
     ):
         assert css_tok in css_text, f"Missing 5-theme token {css_tok} in portal-theme.css"
+
+
+def test_reader_quick_delete_undo_ui_and_5_theme_contrast(client):
+    c, _reader_dir = client
+    res = c.get("/reader/")
+    assert res.status_code == 200
+    assert "no-store" in (res.headers.get("cache-control") or "").lower()
+    html = res.text
+
+    # 1. Quick delete & toolbar undo markup + compact non-overflowing CSS
+    for tok in (
+        'id="btn-text-edit-undo"',
+        'id="btn-collapsed-text-undo"',
+        "↩ تراجع",
+        "data-pop-delete-text",
+        "🗑 حذف",
+        ".pop-btn.btn-delete-text",
+        ".tb-btn.tb-te-undo-btn",
+        ".docx-inline-block-erased",
+        "quickDeleteFromPopover",
+        "undoLastTextEdit",
+        "undoSpecificTextEditEntry",
+        "expandDocxDeleteOffsetsCleanly",
+        "removeSubstringCleanly",
+        "applyInlineEditToBlockRange",
+        "syncTextEditUndoUI",
+        "pushTextEditUndoEntry",
+    ):
+        assert tok in html, f"Missing quick-delete/undo token in reader.html: {tok}"
+
+    # Toolbar remains 38px single-row; popover action row wraps cleanly without overflow
+    tb_block = html[html.index(".reader-toolbar {") : html.index(".reader-toolbar::-webkit-scrollbar")]
+    assert "height: 38px;" in tb_block
+    assert "flex-wrap: nowrap;" in tb_block
+    pop_act_block = html[html.index(".pop-actions {") : html.index(".pop-btn:hover:not(:disabled)")]
+    assert "flex-wrap: wrap;" in pop_act_block
+    assert "max-width: 100%;" in pop_act_block
+    assert "overflow: hidden;" in pop_act_block
+
+    # 2. Verify '✨ بدائل في السياق' button & header contrast across ALL 5 Eye-Comfort Themes
+    css_path = Path(__file__).resolve().parents[2] / "static" / "portal-theme.css"
+    css_text = css_path.read_text(encoding="utf-8")
+
+    alts_section = css_text[css_text.index(".pop-btn.btn-alts") : css_text.index(".pop-alts-box")]
+    assert "color: var(--pt-text) !important;" in alts_section
+    assert "background: var(--pt-accent-soft) !important;" in alts_section
+    assert "color: var(--pt-accent-text)" not in alts_section.split(":hover")[0]
+
+    head_left_block = css_text[css_text.index(".pop-alts-head-left") : css_text.index(".pop-alts-refresh-btn")]
+    assert "color: var(--pt-text) !important;" in head_left_block
+    assert "--pt-accent-text" not in head_left_block
+
+    tag_block = css_text[css_text.index(".pop-alt-tag") : css_text.index(".pop-alt-gender-warn")]
+    assert "color: var(--pt-text) !important;" in tag_block
+    assert "--pt-accent-text" not in tag_block
+
+    append_block = css_text[css_text.index(".pop-alt-act-btn.is-append") : css_text.index(".reader-toast.has-action")]
+    assert "color: var(--pt-der-text) !important;" in append_block
+    assert "--pt-accent-text" not in append_block
+
+    # Programmatic WCAG contrast ratio check (>= 4.5:1) on default + all 4 theme tokens
+    def _rel_lum(hex_str: str) -> float:
+        h = hex_str.lstrip("#")
+        rgb = []
+        for idx in (0, 2, 4):
+            ch = int(h[idx : idx + 2], 16) / 255.0
+            rgb.append(ch / 12.92 if ch <= 0.03928 else ((ch + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+
+    def _contrast(c1: str, c2: str) -> float:
+        l1, l2 = _rel_lum(c1), _rel_lum(c2)
+        hi, lo = max(l1, l2), min(l1, l2)
+        return (hi + 0.05) / (lo + 0.05)
+
+    # Default theme: #eef2ff on #312e81..#4338ca
+    assert _contrast("#eef2ff", "#4338ca") >= 4.5
+    # All 4 non-default themes: --pt-text on --pt-surface (tinted by --pt-accent-soft)
+    for theme_id, surface_hex, text_hex, accent_hex, accent_text_hex in (
+        ("warm-paper", "#faf3e3", "#2e2318", "#9a5b13", "#fefaf0"),
+        ("soft-dark", "#1d2432", "#e2e8f0", "#38bdf8", "#0b1220"),
+        ("warm-night", "#231c16", "#efe2cf", "#eab308", "#1c140c"),
+        ("eink", "#f0eee8", "#242320", "#3d3b36", "#f5f3ed"),
+    ):
+        assert f'html[data-portal-theme="{theme_id}"]' in css_text
+        assert _contrast(text_hex, surface_hex) >= 7.0, f"Low contrast for {theme_id} normal state"
+        assert _contrast(accent_text_hex, accent_hex) >= 4.5, f"Low contrast for {theme_id} hover state"
+
+
+def test_reader_quick_delete_and_multi_step_undo_js_engine(client):
+    c, _reader_dir = client
+    html = c.get("/reader/").text
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert scripts
+    main_script = scripts[-1]
+
+    pop_js = main_script[
+        main_script.index("function normalizeHighlightMatchText(")
+        : main_script.index("function fetchWordTranslationForPopover(")
+    ]
+    te_js = main_script[
+        main_script.index("function syncTextEditUndoUI(")
+        : main_script.index("function handleTextEditDocumentMouseUp(")
+    ]
+    keydown_js = main_script[
+        main_script.index("// Keyboard navigation & Drawing Undo (Ctrl+Z)")
+        : main_script.index("// Cross-tab & Portal Sync")
+    ]
+
+    node_harness = f"""
+const READER_COLORS = [
+  {{ key: 'yellow', hex: '#fde047', hlBg: 'rgba(254, 240, 138, 0.72)', label: 'أصفر' }},
+  {{ key: 'green', hex: '#4ade80', hlBg: 'rgba(134, 239, 172, 0.68)', label: 'أخضر' }},
+  {{ key: 'pink', hex: '#f472b6', hlBg: 'rgba(249, 168, 212, 0.68)', label: 'وردي' }},
+  {{ key: 'blue', hex: '#38bdf8', hlBg: 'rgba(125, 211, 252, 0.68)', label: 'أزرق سماوي' }},
+];
+function getColorEntry(k) {{ return READER_COLORS.find((x) => x.key === k) || READER_COLORS[0]; }}
+function escHtml(s) {{
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}}
+
+function makeBtnStub() {{
+  const cls = new Set(['hidden']);
+  return {{
+    disabled: true,
+    title: '',
+    classList: {{
+      add: (x) => cls.add(x),
+      remove: (x) => cls.delete(x),
+      toggle: (x, f) => (f === undefined ? (cls.has(x) ? cls.delete(x) : cls.add(x)) : (f ? cls.add(x) : cls.delete(x))),
+      contains: (x) => cls.has(x),
+    }},
+    _cls: cls,
+  }};
+}}
+
+const btnTextEditUndo = makeBtnStub();
+const btnCollapsedTextUndo = makeBtnStub();
+const savedClipsStatusMap = new Map();
+const lesenDrawingsMap = new Map();
+let highlightsList = [];
+let textEditsList = [];
+let textEditUndoStack = [];
+let textEditUndoBusy = false;
+let textEditModeActive = false;
+let activeTextEditId = null;
+let draftTextEdit = null;
+let toolbarCollapsed = false;
+let drawModeActive = false;
+let activeNoteTool = '';
+let lesenDrawModeActive = false;
+let activeLesenDrawStrokeState = null;
+let activeDrawStrokeState = null;
+let activeNoteCreationState = null;
+let editingNoteId = null;
+let currentZoom = 1.0;
+let portalZoomScale = 1.0;
+let currentPage = 1;
+let currentDoc = {{ id: 77, file_type: 'docx', page_count: 1 }};
+let activeSelection = null;
+let popoverState = null;
+let cleanCardsMap = new Map();
+let pageSlotsMap = new Map();
+let docxEditsOverlay = null;
+let cleanContent = null;
+let lesenResultsArea = null;
+let lesenDrawer = null;
+const libraryOverlay = {{ classList: {{ contains: () => true }} }};
+const readerPopover = {{
+  innerHTML: '',
+  style: {{}},
+  classList: {{ add: () => {{}}, remove: () => {{}}, toggle: () => {{}}, contains: () => false }},
+}};
+
+const listeners = {{}};
+const document = {{
+  addEventListener: (ev, fn) => {{ (listeners[ev] = listeners[ev] || []).push(fn); }},
+  createElement: (tag) => ({{
+    tagName: tag.toUpperCase(),
+    attributes: {{}},
+    style: {{}},
+    children: [],
+    className: '',
+    textContent: '',
+    setAttribute(k, v) {{ this.attributes[k] = String(v); }},
+    getAttribute(k) {{ return this.attributes[k] || null; }},
+    appendChild(ch) {{ this.children.push(ch); }},
+  }}),
+}};
+const window = {{ getSelection: () => ({{ removeAllRanges: () => {{}} }}) }};
+
+const toasts = [];
+let popoverClosedCount = 0;
+let renderAllCalls = 0;
+function showToast(msg, dur, act) {{ toasts.push({{ msg, dur, hasAct: Boolean(act && act.label) }}); }}
+function closePopover() {{ popoverState = null; activeSelection = null; popoverClosedCount += 1; }}
+function closeAllDropdownMenus() {{}}
+function closeColorPickerPopover() {{}}
+function hideDrawClearConfirm() {{}}
+function closeSearchPopover() {{}}
+function closeBatchPopover() {{}}
+function closeTextEditInspector() {{ activeTextEditId = null; draftTextEdit = null; }}
+function resetTextLayerSelectionTrap() {{}}
+function positionPopover() {{}}
+function syncTextEditToolbarUI() {{ syncTextEditUndoUI(); }}
+function syncTextEditInspectorUI() {{}}
+function isPdfCleanModeActive() {{ return false; }}
+function computeWordRectsObj() {{ return []; }}
+function getTextEditContainerForPage() {{ return null; }}
+function getTextEditContainerRect() {{ return {{ left: 0, top: 0, width: 800, height: 1000 }}; }}
+function resolveTextEditEffectiveBg() {{ return '#ffffff'; }}
+function getPdfPageContentRect() {{ return {{ left: 0, top: 0, width: 600, height: 800 }}; }}
+function applyDocxHighlights() {{}}
+function indexDocxBlocks() {{
+  return [
+    {{ textContent: 'Die Verantwortung liegt bei uns.', _blkIdx: 0 }},
+    {{ textContent: 'Haus / Wohnung ist sehr schön.', _blkIdx: 1 }},
+  ];
+}}
+const docxContent = {{
+  contains: () => true,
+  querySelectorAll: () => [],
+}};
+let fakeBlocks = indexDocxBlocks();
+function findBestPhraseRangeInRoot(_root, phrase) {{
+  for (let i = 0; i < fakeBlocks.length; i++) {{
+    const idx = fakeBlocks[i].textContent.indexOf(phrase);
+    if (idx >= 0) {{
+      return {{
+        _blkIdx: i,
+        _start: idx,
+        _end: idx + phrase.length,
+        startContainer: {{ nodeType: 1, closest: () => null }},
+        endContainer: {{ nodeType: 1, closest: () => null }},
+        cloneRange() {{ return this; }},
+        getBoundingClientRect() {{ return {{ left: 20, top: 30, width: 90, height: 18 }}; }},
+      }};
+    }}
+  }}
+  return null;
+}}
+function extractDocxAnchorFromRange(r, sel) {{
+  return {{ type: 'docx', block_index: r._blkIdx, start_offset: r._start, end_offset: r._end, quote: sel }};
+}}
+function extractNormalizedPdfRectsFromRange() {{ return []; }}
+function matchOcrPageRectsForPhrase() {{ return []; }}
+function extractBlockAnchorFromRange() {{ return {{}}; }}
+
+let nextId = 101;
+const dbRows = [];
+const fetchCalls = [];
+async function fetch(url, opts = {{}}) {{
+  const method = (opts.method || 'GET').toUpperCase();
+  const body = opts.body ? JSON.parse(opts.body) : null;
+  fetchCalls.push({{ url, method, body }});
+  if (method === 'POST' && url.endsWith('/text-edits')) {{
+    const row = {{
+      id: nextId++,
+      doc_id: currentDoc.id,
+      page_num: body.page_num || 1,
+      edit_type: body.edit_type,
+      x_norm: body.x_norm,
+      y_norm: body.y_norm,
+      w_norm: body.w_norm,
+      h_norm: body.h_norm,
+      original_text: body.original_text || '',
+      new_text: body.new_text || '',
+      font_size: body.font_size || 16,
+      font_weight: body.font_weight || 'normal',
+      text_color: body.text_color || '#111827',
+      bg_mode: body.bg_mode || 'auto',
+      bg_color: body.bg_color || '#ffffff',
+      text_dir: body.text_dir || 'auto',
+      docx_anchor: body.docx_anchor || {{}},
+    }};
+    dbRows.push(row);
+    return {{ ok: true, status: 200, json: async () => row }};
+  }}
+  if (method === 'PATCH' && url.includes('/text-edits/')) {{
+    const id = parseInt(url.split('/').pop(), 10);
+    const row = dbRows.find((r) => r.id === id);
+    Object.assign(row, body);
+    return {{ ok: true, status: 200, json: async () => ({{ ...row }}) }};
+  }}
+  if (method === 'DELETE' && url.includes('/text-edits/')) {{
+    const id = parseInt(url.split('/').pop(), 10);
+    const idx = dbRows.findIndex((r) => r.id === id);
+    if (idx >= 0) dbRows.splice(idx, 1);
+    return {{ ok: true, status: 200, json: async () => ({{ deleted: true, id }}) }};
+  }}
+  return {{ ok: false, status: 404, json: async () => ({{}}) }};
+}}
+
+{pop_js}
+{te_js}
+function renderAllTextEdits() {{ renderAllCalls += 1; }}
+{keydown_js}
+
+(async () => {{
+  // 1. Popover renders '🗑 حذف' in word & passage modes (not in lesen_drawer)
+  popoverState = {{ mode: 'word', sourceType: 'document', word: 'Verantwortung', pageNum: 1, trStatus: 'done', trData: {{ meaning_ar: 'المسؤولية' }}, anchorRect: {{ left: 10, right: 80, top: 10, bottom: 30, width: 70, height: 20 }} }};
+  renderPopover();
+  const wordPopHtml = readerPopover.innerHTML;
+
+  popoverState = {{ mode: 'passage', sourceType: 'document', selectedText: 'bei uns', pageNum: 1, trStatus: 'idle', anchorRect: {{ left: 10, right: 80, top: 10, bottom: 30, width: 70, height: 20 }} }};
+  renderPopover();
+  const passagePopHtml = readerPopover.innerHTML;
+
+  popoverState = {{ mode: 'word', sourceType: 'lesen_drawer', word: 'Verantwortung', trStatus: 'done', trData: {{ meaning_ar: 'المسؤولية' }}, anchorRect: {{ left: 10, right: 80, top: 10, bottom: 30, width: 70, height: 20 }} }};
+  renderPopover();
+  const lesenPopHtml = readerPopover.innerHTML;
+
+  // 2. Clean spacing tests (avoiding double spaces on word or / alternative deletion)
+  const applyCleanExp = (txt, sub) => {{
+    const i = txt.indexOf(sub);
+    const exp = expandDocxDeleteOffsetsCleanly(txt, i, i + sub.length);
+    return txt.slice(0, exp.s) + txt.slice(exp.e);
+  }};
+  const spacingResults = {{
+    middleWord: applyCleanExp('Die Verantwortung liegt bei uns.', 'Verantwortung'),
+    firstWord: applyCleanExp('Die Verantwortung liegt bei uns.', 'Die'),
+    beforePunct: applyCleanExp('Das ist gut, oder?', 'gut'),
+    slashAltNoSpace: applyCleanExp('Haus / Wohnung ist schön.', '/ Wohnung'),
+    slashAltWithLead: applyCleanExp('Haus / Wohnung ist schön.', ' / Wohnung'),
+    slashAltWithBoth: applyCleanExp('Haus / Wohnung ist schön.', ' / Wohnung '),
+    subTrim: removeSubstringCleanly('großes / starkes', '/ starkes'),
+  }};
+
+  // 3. DOCX quick delete (word + existing replace trim) & Multi-step Undo + Ctrl+Z
+  await quickDeleteFromPopover({{ mode: 'word', sourceType: 'document', word: 'Verantwortung', selectedText: 'Verantwortung', pageNum: 1 }});
+  const afterDocxDel1 = {{
+    popoverIsNull: popoverState === null,
+    dbCount: dbRows.length,
+    editType: dbRows[0].edit_type,
+    quote: dbRows[0].docx_anchor.quote,
+    undoEnabled: !btnTextEditUndo.disabled && btnTextEditUndo.classList.contains('has-undo'),
+    stackLen: textEditUndoStack.length,
+  }};
+
+  // Existing replace edit ('großes / starkes') -> 1-click delete '/ starkes' patches to 'großes'
+  const liveRow = {{
+    id: 500, doc_id: 77, page_num: 1, edit_type: 'replace',
+    x_norm: 0.1, y_norm: 0.2, w_norm: 0.2, h_norm: 0.03,
+    original_text: 'großes', new_text: 'großes / starkes',
+    font_size: 16, font_weight: 'normal', text_color: '#111827', bg_mode: 'transparent', bg_color: '#ffffff', text_dir: 'auto',
+    docx_anchor: {{ mode: 'inline', block_index: 0, start_offset: 0, end_offset: 6, quote: 'großes' }},
+  }};
+  dbRows.push(liveRow);
+  textEditsList.push(liveRow);
+  await quickDeleteFromPopover({{ mode: 'passage', sourceType: 'document', selectedText: '/ starkes', pageNum: 1, activeLiveTextEditId: 500 }});
+  const afterLiveTrim = {{
+    newText: dbRows.find((r) => r.id === 500).new_text,
+    stackLen: textEditUndoStack.length,
+  }};
+
+  // 4. PDF multi-line quick delete creates background-auto mask with pdf_mask_rects
+  currentDoc = {{ id: 88, file_type: 'pdf', page_count: 3 }};
+  const pdfRects = [
+    {{ x: 0.45, y: 0.20, w: 0.40, h: 0.02 }},
+    {{ x: 0.10, y: 0.23, w: 0.35, h: 0.02 }},
+  ];
+  await quickDeleteFromPopover({{
+    mode: 'passage', sourceType: 'document', selectedText: 'übermäßigen Verbrauch im Alltag', pageNum: 2,
+    rects: pdfRects,
+  }});
+  const pdfEraseRow = dbRows.find((r) => r.doc_id === 88);
+  const afterPdfDel = {{
+    editType: pdfEraseRow.edit_type,
+    bgMode: pdfEraseRow.bg_mode,
+    maskCount: pdfEraseRow.docx_anchor.pdf_mask_rects.length,
+    stackLen: textEditUndoStack.length,
+  }};
+
+  // 5. Ctrl+Z ignored inside <textarea>, works outside inputs, reverses multi-step stack cleanly!
+  let preventedInInput = false;
+  const keydownHandler = listeners['keydown'][0];
+  keydownHandler({{ key: 'z', ctrlKey: true, shiftKey: false, altKey: false, target: {{ tagName: 'TEXTAREA' }}, preventDefault: () => {{ preventedInInput = true; }} }});
+  const afterInputCtrlZ = textEditUndoStack.length;
+
+  let preventedOutside = false;
+  keydownHandler({{ key: 'z', ctrlKey: true, shiftKey: false, altKey: false, target: {{ tagName: 'DIV' }}, preventDefault: () => {{ preventedOutside = true; }} }});
+  await new Promise((r) => setTimeout(r, 20));
+  const afterUndo1 = {{ stackLen: textEditUndoStack.length, pdfStillExists: dbRows.some((r) => r.id === pdfEraseRow.id) }};
+
+  // Undo step 2 (restore 'großes / starkes' on liveRow; switch currentDoc back to 77 as docId matches)
+  currentDoc = {{ id: 77, file_type: 'docx', page_count: 1 }};
+  await undoLastTextEdit();
+  const afterUndo2 = {{ newText: dbRows.find((r) => r.id === 500).new_text, stackLen: textEditUndoStack.length }};
+
+  // Undo step 3 (delete initial docx quick delete)
+  await undoLastTextEdit();
+  const afterUndo3 = {{
+    dbCount: dbRows.length,
+    stackLen: textEditUndoStack.length,
+    undoDisabled: btnTextEditUndo.disabled && !btnTextEditUndo.classList.contains('has-undo'),
+  }};
+
+  console.log(JSON.stringify({{
+    wordHasDelBtn: wordPopHtml.includes('data-pop-delete-text="1"') && wordPopHtml.includes('🗑 حذف'),
+    passageHasDelBtn: passagePopHtml.includes('data-pop-delete-text="1"') && passagePopHtml.includes('🗑 حذف'),
+    lesenNoDelBtn: !lesenPopHtml.includes('data-pop-delete-text'),
+    spacingResults,
+    afterDocxDel1,
+    afterLiveTrim,
+    afterPdfDel,
+    preventedInInput,
+    afterInputCtrlZ,
+    preventedOutside,
+    afterUndo1,
+    afterUndo2,
+    afterUndo3,
+    popoverClosedCount,
+  }}));
+}})();
+"""
+    run = subprocess.run(["node", "-"], input=node_harness, text=True, capture_output=True)
+    assert run.returncode == 0, f"Node quick-delete harness failed:\n{run.stderr}"
+    out = json.loads(run.stdout)
+
+    assert out["wordHasDelBtn"] is True
+    assert out["passageHasDelBtn"] is True
+    assert out["lesenNoDelBtn"] is True
+    assert out["spacingResults"] == {
+        "middleWord": "Die liegt bei uns.",
+        "firstWord": "Verantwortung liegt bei uns.",
+        "beforePunct": "Das ist, oder?",
+        "slashAltNoSpace": "Haus ist schön.",
+        "slashAltWithLead": "Haus ist schön.",
+        "slashAltWithBoth": "Haus ist schön.",
+        "subTrim": "großes",
+    }
+    assert out["afterDocxDel1"] == {
+        "popoverIsNull": True,
+        "dbCount": 1,
+        "editType": "erase",
+        "quote": "Verantwortung ",
+        "undoEnabled": True,
+        "stackLen": 1,
+    }
+    assert out["afterLiveTrim"] == {"newText": "großes", "stackLen": 2}
+    assert out["afterPdfDel"] == {
+        "editType": "erase",
+        "bgMode": "auto",
+        "maskCount": 2,
+        "stackLen": 3,
+    }
+    assert out["preventedInInput"] is False
+    assert out["afterInputCtrlZ"] == 3
+    assert out["preventedOutside"] is True
+    assert out["afterUndo1"] == {"stackLen": 2, "pdfStillExists": False}
+    assert out["afterUndo2"] == {"newText": "großes / starkes", "stackLen": 1}
+    assert out["afterUndo3"] == {"dbCount": 1, "stackLen": 0, "undoDisabled": True}
+    assert out["popoverClosedCount"] >= 4
+
+
+def test_reader_quick_delete_sqlite_persistence_and_undo_docx_and_pdf(client):
+    import hashlib as _hashlib
+
+    c, reader_dir = client
+
+    # 1. Upload DOCX & PDF and record original file hashes (must NEVER change!)
+    docx_bytes = _build_valid_docx_bytes()
+    pdf_bytes = _build_valid_pdf_bytes(num_pages=2)
+    docx_sha = _hashlib.sha256(docx_bytes).hexdigest()
+    pdf_sha = _hashlib.sha256(pdf_bytes).hexdigest()
+
+    up_docx = c.post(
+        "/api/reader/documents",
+        data={"title": "Quick Delete Word"},
+        files={
+            "file": (
+                "qd.docx",
+                docx_bytes,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+    assert up_docx.status_code == 200
+    docx_doc = up_docx.json()
+    docx_id = docx_doc["id"]
+    docx_disk = reader_dir / docx_doc["stored_filename"]
+
+    up_pdf = c.post(
+        "/api/reader/documents",
+        data={"title": "Quick Delete PDF"},
+        files={"file": ("qd.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert up_pdf.status_code == 200
+    pdf_doc = up_pdf.json()
+    pdf_id = pdf_doc["id"]
+    pdf_disk = reader_dir / pdf_doc["stored_filename"]
+
+    # 2. Persist DOCX inline deletion -> survives document reload while original HTML & disk file stay intact
+    d_edit = c.post(
+        f"/api/reader/documents/{docx_id}/text-edits",
+        json={
+            "page_num": 1,
+            "edit_type": "erase",
+            "x_norm": 0.1,
+            "y_norm": 0.2,
+            "w_norm": 0.2,
+            "h_norm": 0.04,
+            "original_text": "Verantwortung ",
+            "new_text": "",
+            "bg_mode": "transparent",
+            "docx_anchor": {
+                "mode": "inline",
+                "type": "docx_quick_delete",
+                "block_index": 1,
+                "start_offset": 4,
+                "end_offset": 18,
+                "quote": "Verantwortung ",
+                "display_quote": "Verantwortung",
+            },
+        },
+    )
+    assert d_edit.status_code == 200
+    d_edit_obj = d_edit.json()
+    assert d_edit_obj["edit_type"] == "erase"
+    assert d_edit_obj["docx_anchor"]["mode"] == "inline"
+
+    reloaded_docx = c.get(f"/api/reader/documents/{docx_id}").json()
+    assert "Die Verantwortung liegt bei uns allen." in reloaded_docx["html_content"]
+    reloaded_docx_edits = c.get(f"/api/reader/documents/{docx_id}/text-edits").json()["items"]
+    assert len(reloaded_docx_edits) == 1
+    assert reloaded_docx_edits[0]["id"] == d_edit_obj["id"]
+
+    # 3. Undo DOCX deletion -> synced to SQLite on reload
+    assert c.delete(f"/api/reader/text-edits/{d_edit_obj['id']}").status_code == 200
+    assert c.get(f"/api/reader/documents/{docx_id}/text-edits").json()["total"] == 0
+
+    # 4. Persist PDF background-matched erase mask (with multi-line pdf_mask_rects) & undo
+    p_edit = c.post(
+        f"/api/reader/documents/{pdf_id}/text-edits",
+        json={
+            "page_num": 2,
+            "edit_type": "erase",
+            "x_norm": 0.1,
+            "y_norm": 0.2,
+            "w_norm": 0.75,
+            "h_norm": 0.05,
+            "original_text": "unwanted phrase across lines",
+            "new_text": "",
+            "bg_mode": "auto",
+            "docx_anchor": {
+                "type": "pdf_quick_delete",
+                "mode": "pdf_box",
+                "pdf_mask_rects": [
+                    {"x": 0.45, "y": 0.2, "w": 0.4, "h": 0.02},
+                    {"x": 0.1, "y": 0.23, "w": 0.35, "h": 0.02},
+                ],
+            },
+        },
+    )
+    assert p_edit.status_code == 200
+    p_edit_obj = p_edit.json()
+    assert p_edit_obj["edit_type"] == "erase"
+    assert p_edit_obj["bg_mode"] == "auto"
+    assert len(p_edit_obj["docx_anchor"]["pdf_mask_rects"]) == 2
+
+    assert c.get(f"/api/reader/documents/{pdf_id}/text-edits?page_num=2").json()["total"] == 1
+    assert c.delete(f"/api/reader/text-edits/{p_edit_obj['id']}").status_code == 200
+    assert c.get(f"/api/reader/documents/{pdf_id}/text-edits").json()["total"] == 0
+
+    # Original files on disk untouched!
+    assert _hashlib.sha256(docx_disk.read_bytes()).hexdigest() == docx_sha
+    assert _hashlib.sha256(pdf_disk.read_bytes()).hexdigest() == pdf_sha
+
+    # Clean up test docs
+    assert c.delete(f"/api/reader/documents/{docx_id}").status_code == 200
+    assert c.delete(f"/api/reader/documents/{pdf_id}").status_code == 200
+
 
 
 

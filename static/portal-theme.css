@@ -2186,19 +2186,39 @@ html[data-portal-theme="eink"] #pdf-stage .pdfViewer .page canvas {
 
 /* Reader Context-Aware Alternatives & Undo Toast across all 5 Eye-Comfort Themes */
 html[data-portal-theme]:not([data-portal-theme="default"]) .pop-btn.btn-alts {
-  background: var(--pt-surface-2) !important;
-  color: var(--pt-accent-text) !important;
-  border-color: var(--pt-border-strong) !important;
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-accent) !important;
 }
 html[data-portal-theme]:not([data-portal-theme="default"]) .pop-btn.btn-alts:hover:not(:disabled) {
-  background: var(--pt-accent-soft) !important;
+  background: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-btn.btn-delete-text {
+  background: var(--pt-die-bg) !important;
+  color: var(--pt-die-text) !important;
+  border-color: var(--pt-die-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-btn.btn-delete-text:hover:not(:disabled) {
+  background: var(--pt-surface-3) !important;
+  border-color: var(--pt-die-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .tb-btn.tb-te-undo-btn.has-undo {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .tb-btn.tb-te-undo-btn.has-undo:hover:not(:disabled) {
+  background: var(--pt-surface-3) !important;
+  border-color: var(--pt-accent) !important;
 }
 html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alts-box {
   background: var(--pt-surface-2) !important;
   border-color: var(--pt-border) !important;
 }
 html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alts-head-left {
-  color: var(--pt-accent-text) !important;
+  color: var(--pt-text) !important;
 }
 html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alts-refresh-btn {
   background: var(--pt-surface-3) !important;
@@ -2218,8 +2238,8 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-meaning {
 }
 html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-tag {
   background: var(--pt-accent-soft) !important;
-  color: var(--pt-accent-text) !important;
-  border-color: var(--pt-border-strong) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-accent) !important;
 }
 html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-gender-warn {
   background: var(--pt-warn-bg) !important;
@@ -2237,9 +2257,9 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-act-btn.is-r
   border-color: var(--pt-ok-border) !important;
 }
 html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-act-btn.is-append {
-  background: var(--pt-accent-soft) !important;
-  color: var(--pt-accent-text) !important;
-  border-color: var(--pt-border-strong) !important;
+  background: var(--pt-der-bg) !important;
+  color: var(--pt-der-text) !important;
+  border-color: var(--pt-der-border) !important;
 }
 html[data-portal-theme]:not([data-portal-theme="default"]) .reader-toast.has-action {
   background: var(--pt-surface) !important;

@@ -191,7 +191,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v106" in html
+    assert "v107" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -199,7 +199,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v106"
+    assert client.get("/api/version").json()["current_tag"] == "v107"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -215,13 +215,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v106"',
-        'data-src="/coach/?v=v106"',
-        'data-src="/sentences/?v=v106"',
-        'data-src="/audio-trimmer/?v=v106"',
-        'data-src="/reader/?v=v106"',
-        'data-src="/en/vocab/?v=v106"',
-        'data-src="/en/coach/?v=v106"',
+        'data-src="/vocab/?v=v107"',
+        'data-src="/coach/?v=v107"',
+        'data-src="/sentences/?v=v107"',
+        'data-src="/audio-trimmer/?v=v107"',
+        'data-src="/reader/?v=v107"',
+        'data-src="/en/vocab/?v=v107"',
+        'data-src="/en/coach/?v=v107"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -248,8 +248,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v106"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v106"
+    assert launch_app.get_current_version() == "v107"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v107"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -1046,8 +1046,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
 
     # Slim 28px portal top bar hosts the compact theme button without inflating height
     portal_html = client.get("/").text
-    assert 'href="/portal-theme.css?v=v106"' in portal_html
-    assert 'src="/portal-theme.js?v=v106"' in portal_html
+    assert 'href="/portal-theme.css?v=v107"' in portal_html
+    assert 'src="/portal-theme.js?v=v107"' in portal_html
     assert "height: 28px;" in portal_html
     assert "flex-wrap: nowrap;" in portal_html
 
@@ -1069,8 +1069,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
         Path("english_coach/app/static/index.html"),
     ):
         tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
-        assert '/portal-theme.css?v=v106' in tab_html, f"Missing portal-theme.css in {tab_path}"
-        assert '/portal-theme.js?v=v106' in tab_html, f"Missing portal-theme.js in {tab_path}"
+        assert '/portal-theme.css?v=v107' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v107' in tab_html, f"Missing portal-theme.js in {tab_path}"
 
     # Verify Sentence Memorizer 5-theme highlight & popover parity in portal-theme.css
     for tok in ("#hl-palette-popover", "#sv-word-popover", "mark.sv-hl", ".sv-word.sv-selected"):
@@ -1455,7 +1455,7 @@ def test_dynamic_free_port_discovery_identity_and_surgical_stop(client, tmp_path
         assert len(stop_summary["stopped"]) == 3
 
         # 5. Verify .runtime_ports.json is gitignored & launch_app build_portal_launch_url handles dynamic ports
-        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v106"
+        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v107"
         gi = subprocess.run(["git", "check-ignore", "-q", ".runtime_ports.json"], cwd=str(runtime_ports.BASE_DIR))
         assert gi.returncode == 0
     finally:

@@ -169,6 +169,22 @@
       background: var(--indigo-dark);
     }
 
+    .tb-btn.tb-te-undo-btn {
+      padding: 0 7px;
+      font-size: 11.5px;
+      gap: 3px;
+    }
+    .tb-btn.tb-te-undo-btn.has-undo {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: #f59e0b;
+      color: #fde68a;
+    }
+    .tb-btn.tb-te-undo-btn.has-undo:hover:not(:disabled) {
+      background: rgba(245, 158, 11, 0.34);
+      border-color: #fbbf24;
+      color: #ffffff;
+    }
+
     .split-dd-wrap {
       display: inline-flex;
       align-items: center;
@@ -3093,6 +3109,11 @@
       pointer-events: auto;
       z-index: 1;
     }
+    .text-edit-item.is-erased .text-edit-pdf-mask {
+      cursor: default;
+      user-select: none;
+      -webkit-user-select: none;
+    }
     .text-edit-item.is-pdf-mask-group .text-edit-text {
       pointer-events: auto;
     }
@@ -3157,6 +3178,7 @@
       cursor: grab;
       white-space: nowrap;
       user-select: none;
+      pointer-events: auto;
       z-index: 12;
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
     }
@@ -3177,6 +3199,7 @@
       box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
       cursor: nwse-resize;
       display: none;
+      pointer-events: auto;
       z-index: 13;
     }
     .text-edit-item.is-selected .text-edit-resize-handle,
@@ -3199,6 +3222,14 @@
     /* Inline DOCX non-destructive edits */
     .docx-inline-erased {
       display: none;
+    }
+    body:not(.text-edit-mode-active):not(.text-edit-peek-original) .docx-inline-block-erased {
+      display: none !important;
+    }
+    body.text-edit-mode-active .docx-inline-block-erased {
+      outline: 1px dashed rgba(220, 38, 38, 0.45);
+      border-radius: 4px;
+      padding: 2px 4px;
     }
     body.text-edit-mode-active .docx-inline-erased {
       display: inline-block;
@@ -3804,7 +3835,7 @@
 
     .pop-actions {
       display: flex;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       gap: 4px;
     }
     .pop-btn {
@@ -3825,15 +3856,17 @@
       gap: 4px;
     }
     .reader-popover .pop-btn {
-      flex: 1 1 0;
+      flex: 1 1 auto;
       min-width: 0;
+      max-width: 100%;
       height: 26px;
       min-height: 26px;
-      padding: 0 5px;
+      padding: 0 6px;
       border-radius: 6px;
       font-size: 11px;
       white-space: nowrap;
       gap: 3px;
+      overflow: hidden;
     }
     .pop-btn:hover:not(:disabled) { background: #334155; }
     .pop-btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -3877,6 +3910,20 @@
     }
     .pop-btn.btn-delete { background: #9f1239; border-color: #fb7185; }
     .reader-popover .pop-btn.btn-delete { flex: 0 0 26px; padding: 0; }
+    .pop-btn.btn-delete-text {
+      background: rgba(190, 18, 60, 0.24);
+      border-color: rgba(251, 113, 133, 0.58);
+      color: #fecdd3;
+    }
+    .pop-btn.btn-delete-text:hover:not(:disabled) {
+      background: #be123c;
+      border-color: #fb7185;
+      color: #ffffff;
+    }
+    .reader-popover .pop-btn.btn-delete-text {
+      flex: 0 0 auto;
+      padding: 0 8px;
+    }
     .pop-btn.is-saved { background: #065f46; border-color: #34d399; }
     .pop-alt-trigger-row {
       display: flex;
@@ -4395,8 +4442,8 @@
       transition: width 0.2s ease;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v106">
-  <script src="/portal-theme.js?v=v106"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v107">
+  <script src="/portal-theme.js?v=v107"></script>
 </head>
 <body>
   <div class="reader-shell">
@@ -4429,6 +4476,7 @@
           </div>
 
           <button id="btn-text-edit-mode" type="button" class="tb-btn hidden" title="تعديل نص المستند (تعديل، مسح، إضافة نص بدون إتلاف الملف)">✏️ تعديل نص</button>
+          <button id="btn-text-edit-undo" type="button" class="tb-btn tb-te-undo-btn hidden" title="تراجع عن آخر حذف أو تعديل نص (Ctrl+Z)" disabled>↩ تراجع</button>
 
           <button id="btn-quick-callout" type="button" class="tb-btn tb-icon-only hidden" title="↗ سهم وملحوظة — اسحب من الكلمة إلى الهامش لكتابة ملحوظة">↗</button>
 
@@ -4467,6 +4515,7 @@
         <div id="toolbar-collapsed-pill" class="toolbar-collapsed-pill hidden" role="toolbar" aria-label="استعادة شريط القارئ">
           <button id="btn-expand-toolbar" type="button" class="collapsed-pill-btn" title="إظهار شريط القارئ">☰ الأدوات</button>
           <button id="btn-collapsed-undo" type="button" class="collapsed-pill-btn hidden" title="تراجع عن آخر رسم (Ctrl+Z)" disabled>↩</button>
+          <button id="btn-collapsed-text-undo" type="button" class="collapsed-pill-btn hidden" title="تراجع عن آخر حذف أو تعديل نص (Ctrl+Z)" disabled>↩ تراجع</button>
         </div>
         <main id="reader-viewport" class="reader-viewport">
         <div id="ocr-status-pill" class="ocr-pill hidden" aria-live="polite">
@@ -5052,6 +5101,7 @@
       const toolbarCollapsedPill = document.getElementById('toolbar-collapsed-pill');
       const btnExpandToolbar = document.getElementById('btn-expand-toolbar');
       const btnCollapsedUndo = document.getElementById('btn-collapsed-undo');
+      const btnCollapsedTextUndo = document.getElementById('btn-collapsed-text-undo');
 
       const btnOpenLibrary = document.getElementById('btn-open-library');
       const btnCloseLibrary = document.getElementById('btn-close-library');
@@ -5108,6 +5158,7 @@
       const btnToggleDrawMode = document.getElementById('btn-toggle-draw-mode');
       const drawActiveIcon = document.getElementById('draw-active-icon');
       const btnTextEditMode = document.getElementById('btn-text-edit-mode');
+      const btnTextEditUndo = document.getElementById('btn-text-edit-undo');
       const btnQuickCallout = document.getElementById('btn-quick-callout');
       const textEditFloatingBar = document.getElementById('text-edit-floating-bar');
       const btnTextEditPeek = document.getElementById('btn-text-edit-peek');
@@ -5275,6 +5326,8 @@
       let activeTextEditDrawState = null;
       let activeTextEditDragState = null;
       let textEditPatchTimer = null;
+      let textEditUndoStack = [];
+      let textEditUndoBusy = false;
       let colorPickerTarget = 'pen';
       let toolbarCollapsed = false;
       try { toolbarCollapsed = localStorage.getItem(TOOLBAR_COLLAPSED_STORAGE_KEY) === '1'; } catch (_) {}
@@ -5598,6 +5651,7 @@
           btnCollapsedUndo.classList.toggle('hidden', !showUndo);
           btnCollapsedUndo.disabled = drawUndoStack.length === 0;
         }
+        if (typeof syncTextEditUndoUI === 'function') syncTextEditUndoUI();
       }
 
       function setToolbarCollapsed(nextCollapsed, persist = true) {
@@ -5637,6 +5691,7 @@
         if (pdfNavGroup) pdfNavGroup.classList.toggle('hidden', !isPdf);
         if (readerToolsGroup) readerToolsGroup.classList.toggle('hidden', !hasDoc);
         if (btnTextEditMode) btnTextEditMode.classList.toggle('hidden', !hasDoc);
+        if (typeof syncTextEditUndoUI === 'function') syncTextEditUndoUI();
         if (drawSplitGroup) drawSplitGroup.classList.toggle('hidden', !isPdf);
         if (btnQuickCallout) btnQuickCallout.classList.toggle('hidden', !isPdf);
         if (btnQuickEraser) btnQuickEraser.classList.toggle('hidden', !isPdf);
@@ -6193,8 +6248,11 @@
         if (typeof setTextEditModeActive === 'function') setTextEditModeActive(false);
         drawingsList = [];
         textEditsList = [];
+        textEditUndoStack = [];
+        textEditUndoBusy = false;
         activeTextEditId = null;
         draftTextEdit = null;
+        if (typeof syncTextEditUndoUI === 'function') syncTextEditUndoUI();
         if (docxEditsOverlay) docxEditsOverlay.innerHTML = '';
         drawUndoStack = [];
         erasingInFlightIds.clear();
@@ -7066,6 +7124,7 @@
           cardObj.hydrated = true;
         }
         applyCleanHighlights(pageNum);
+        if (typeof applyCleanTextEdits === 'function') applyCleanTextEdits(pageNum);
       }
 
       function syncCleanCardsWindow() {
@@ -7706,6 +7765,11 @@
             }
           }
           if (!applied && hl.selected_text) {
+            const hasExplicitBlock = anchor && !Array.isArray(anchor) && Number.isFinite(Number(anchor.block_index));
+            if (hasExplicitBlock && Array.isArray(outUnapplied)) {
+              outUnapplied.push(hl);
+              continue;
+            }
             const q = hl.selected_text.trim();
             for (const blk of blocks) {
               const txt = blk.textContent || '';
@@ -8777,7 +8841,7 @@
           if (!node) return;
           if (node.nodeType === 1) {
             const cls = node.classList;
-            if (cls && cls.contains('endOfContent')) return;
+            if (cls && (cls.contains('endOfContent') || cls.contains('docx-inline-erased'))) return;
             if (typeof node.getAttribute === 'function' && node.getAttribute('aria-hidden') === 'true') return;
             const tag = String(node.tagName || '').toUpperCase();
             if (tag === 'SCRIPT' || tag === 'STYLE') return;
@@ -9638,6 +9702,7 @@
 
           const isLesenSrc = st.sourceType === 'lesen_drawer';
           const canLesenHl = !isLesenSrc || (Array.isArray(st.lesenDrawSegments) && st.lesenDrawSegments.length > 0);
+          const canQuickDeleteText = typeof currentDoc !== 'undefined' && Boolean(currentDoc) && !isLesenSrc;
           const hlActiveColor = (st.autoCreatedHl && st.autoCreatedHl.color) || ((st.justHighlighted || st.justLesenHighlighted) ? 'yellow' : '');
           const hlBadge = (st.justHighlighted || st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ مظلّل</span>' : '';
 
@@ -9658,6 +9723,7 @@
               <button type="button" class="pop-btn btn-special ${clipInfo.isSpecial ? 'is-saved' : ''}" data-pop-clip="1" title="${escHtml(clipSaveBtnTitle)}" ${st.clipBusy ? 'disabled' : ''}>${specBtnText}</button>
               ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="نطق">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
+              ${canQuickDeleteText ? `<button type="button" class="pop-btn btn-delete-text" data-pop-delete-text="1" title="حذف النص المحدد فوراً (مع إمكانية التراجع)" ${st.deleteBusy ? 'disabled' : ''}>🗑 حذف</button>` : ''}
               ${copyBtnHtml}
             </div>
             ${getPopoverAlternativesHtml(st, st.word)}
@@ -9694,6 +9760,7 @@
 
           const isLesenSrc = st.sourceType === 'lesen_drawer';
           const canLesenHl = !isLesenSrc || (Array.isArray(st.lesenDrawSegments) && st.lesenDrawSegments.length > 0);
+          const canQuickDeleteText = typeof currentDoc !== 'undefined' && Boolean(currentDoc) && !isLesenSrc;
           const hlActiveColor = (st.autoCreatedHl && st.autoCreatedHl.color) || ((st.justHighlighted || st.justLesenHighlighted) ? 'yellow' : '');
           const hlBadge = (st.justHighlighted || st.justLesenHighlighted) ? '<span class="pop-hl-badge">✓ مظلّل</span>' : '';
 
@@ -9715,6 +9782,7 @@
               ${isLesenSrc ? '' : `<button type="button" class="pop-btn" style="background:${st.noteInputOpen ? '#b45309' : '#334155'}; border-color:${st.noteInputOpen ? '#f59e0b' : '#475569'};" data-pop-toggle-word-note="1" title="إضافة ملحوظة">📝 ملحوظة</button>`}
               ${(typeof saveSelectedRuleToNotebook === 'function') ? `<button type="button" class="pop-btn" style="background:#5b21b6; border-color:#8b5cf6;" data-pop-save-rule="1" title="حفظ النص المحدد كقاعدة في دفتر القواعد">📌 قاعدة</button>` : ''}
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="استماع للقطعة">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
+              ${canQuickDeleteText ? `<button type="button" class="pop-btn btn-delete-text" data-pop-delete-text="1" title="حذف النص المحدد فوراً (مع إمكانية التراجع)" ${st.deleteBusy ? 'disabled' : ''}>🗑 حذف</button>` : ''}
               ${copyBtnHtml}
             </div>
             ${getPopoverAlternativesHtml(st, st.text_de || st.selectedText)}
@@ -10263,11 +10331,15 @@
           }
         };
 
-        const showEditUndoToast = (labelMsg, undoFn) => {
+        const showEditUndoToast = (labelMsg, undoOp, fallbackUndoFn) => {
           showToast(labelMsg, 7500, {
             label: '↩ تراجع / استعادة الأصل',
             onAction: async () => {
-              await undoFn();
+              if (undoOp && typeof undoSpecificTextEditEntry === 'function') {
+                await undoSpecificTextEditEntry(undoOp);
+              } else if (typeof fallbackUndoFn === 'function') {
+                await fallbackUndoFn();
+              }
               showToast('↩ تم التراجع واستعادة النص الأصلي', 2400);
             },
           });
@@ -10309,12 +10381,14 @@
               }
             }
 
-            const prevSnapshot = {
-              new_text: existingLiveEdit.new_text,
-              w_norm: existingLiveEdit.w_norm,
-              font_size: existingLiveEdit.font_size,
-              docx_anchor: JSON.parse(JSON.stringify(existingLiveEdit.docx_anchor || {})),
-            };
+            const prevSnapshot = typeof cloneTextEditSnapshot === 'function'
+              ? cloneTextEditSnapshot(existingLiveEdit)
+              : {
+                  new_text: existingLiveEdit.new_text,
+                  w_norm: existingLiveEdit.w_norm,
+                  font_size: existingLiveEdit.font_size,
+                  docx_anchor: JSON.parse(JSON.stringify(existingLiveEdit.docx_anchor || {})),
+                };
             const nextAnchor = { ...(existingLiveEdit.docx_anchor || {}), context_sentence: updatedSentence, alt_action: altMode };
             const patchBody = { new_text: patchedNewText, docx_anchor: nextAnchor };
 
@@ -10338,6 +10412,9 @@
             }
 
             await patchTextEditApi(existingLiveEdit.id, patchBody);
+            const undoOp = typeof pushTextEditUndoEntry === 'function'
+              ? pushTextEditUndoEntry({ action: 'update', editId: existingLiveEdit.id, prev: prevSnapshot, label: altMode })
+              : null;
             renderAllTextEdits();
             if (isPdfCleanModeActive() && cleanContent) {
               const cleanWrap = cleanContent.querySelector(`.docx-inline-replaced[data-text-edit-id="${existingLiveEdit.id}"] .docx-inline-new`);
@@ -10346,6 +10423,7 @@
             closePopover();
             showEditUndoToast(
               isReplace ? `⇄ تم التبديل إلى "${replRaw}" وحفظه` : `➕ تم إضافة "/ ${replRaw}" وحفظه`,
+              undoOp,
               async () => {
                 await patchTextEditApi(existingLiveEdit.id, prevSnapshot);
                 renderAllTextEdits();
@@ -10437,10 +10515,14 @@
               text_dir: 'auto',
               docx_anchor: anc,
             });
+            const undoOp = (created && typeof pushTextEditUndoEntry === 'function')
+              ? pushTextEditUndoEntry({ action: 'create', editId: created.id, snapshot: created, label: altMode })
+              : null;
             renderAllTextEdits();
             closePopover();
             showEditUndoToast(
               isReplace ? `⇄ تم التبديل إلى "${po ? po.replacement_span : replRaw}" وحفظه` : `➕ تم إضافة "/ ${replRaw}" وحفظه`,
+              undoOp,
               async () => {
                 if (created && created.id) {
                   await deleteTextEditApi(created.id);
@@ -10610,6 +10692,9 @@
             },
           });
 
+          const undoOp = (created && typeof pushTextEditUndoEntry === 'function')
+            ? pushTextEditUndoEntry({ action: 'create', editId: created.id, snapshot: created, label: altMode })
+            : null;
           renderAllTextEdits();
           if (cleanDomTargetRange && created && created.id) {
             try {
@@ -10628,6 +10713,7 @@
           closePopover();
           showEditUndoToast(
             isReplace ? `⇄ تم التبديل إلى "${po ? po.replacement_span : replRaw}" وحفظه` : `➕ تم إضافة "/ ${replRaw}" وحفظه`,
+            undoOp,
             async () => {
               if (created && created.id) {
                 removeCleanTempNodeIfAny(created.id);
@@ -16812,6 +16898,12 @@
           closePopover();
           return;
         }
+        if (e.target.closest('[data-pop-delete-text]')) {
+          if (typeof quickDeleteFromPopover === 'function') {
+            await quickDeleteFromPopover(snap);
+          }
+          return;
+        }
         if (e.target.closest('[data-pop-save-rule]') && typeof saveSelectedRuleToNotebook === 'function') {
           await saveSelectedRuleToNotebook(snap);
           return;
@@ -17170,6 +17262,11 @@
           if (drawModeActive) {
             e.preventDefault();
             undoLastDrawing();
+            return;
+          }
+          if (currentDoc && textEditUndoStack.length > 0 && typeof undoLastTextEdit === 'function') {
+            e.preventDefault();
+            undoLastTextEdit();
             return;
           }
         }
@@ -19718,6 +19815,586 @@
         if (btnTextEditPeek) btnTextEditPeek.classList.toggle('active', activeOn && textEditPeekOriginal);
         if (textEditCountBadge) textEditCountBadge.textContent = String(textEditsList.length);
         syncPenModeUI();
+        syncTextEditUndoUI();
+      }
+
+      function syncTextEditUndoUI() {
+        const hasDoc = Boolean(currentDoc);
+        const canUndo = hasDoc && textEditUndoStack.length > 0;
+        const undoCount = textEditUndoStack.length;
+        const titleTxt = canUndo
+          ? `تراجع عن آخر حذف أو تعديل نص (${undoCount}) — Ctrl+Z`
+          : 'تراجع عن آخر حذف أو تعديل نص (Ctrl+Z)';
+        if (btnTextEditUndo) {
+          btnTextEditUndo.classList.toggle('hidden', !hasDoc);
+          btnTextEditUndo.disabled = !canUndo || textEditUndoBusy;
+          btnTextEditUndo.classList.toggle('has-undo', canUndo);
+          btnTextEditUndo.title = titleTxt;
+        }
+        if (btnCollapsedTextUndo) {
+          const showCollapsed = Boolean(toolbarCollapsed && canUndo && !(drawModeActive && currentDoc && currentDoc.file_type === 'pdf'));
+          btnCollapsedTextUndo.classList.toggle('hidden', !showCollapsed);
+          btnCollapsedTextUndo.disabled = !canUndo || textEditUndoBusy;
+          btnCollapsedTextUndo.classList.toggle('has-undo', canUndo);
+          btnCollapsedTextUndo.title = titleTxt;
+        }
+      }
+
+      function cloneTextEditSnapshot(editObj) {
+        if (!editObj || typeof editObj !== 'object') return null;
+        return {
+          id: editObj.id != null ? Number(editObj.id) : null,
+          page_num: Number(editObj.page_num || 1),
+          edit_type: String(editObj.edit_type || 'replace'),
+          x_norm: Number(editObj.x_norm || 0),
+          y_norm: Number(editObj.y_norm || 0),
+          w_norm: Number(editObj.w_norm || 0.1),
+          h_norm: Number(editObj.h_norm || 0.04),
+          original_text: String(editObj.original_text || ''),
+          new_text: String(editObj.new_text || ''),
+          font_size: Number(editObj.font_size || 16),
+          font_weight: String(editObj.font_weight || 'normal'),
+          text_color: String(editObj.text_color || '#111827'),
+          bg_mode: String(editObj.bg_mode || 'auto'),
+          bg_color: String(editObj.bg_color || '#ffffff'),
+          text_dir: String(editObj.text_dir || 'auto'),
+          docx_anchor: JSON.parse(JSON.stringify(editObj.docx_anchor && typeof editObj.docx_anchor === 'object' ? editObj.docx_anchor : {})),
+        };
+      }
+
+      function pushTextEditUndoEntry(entry) {
+        if (!entry || !currentDoc) return null;
+        const item = {
+          docId: Number(currentDoc.id),
+          action: entry.action,
+          editId: entry.editId != null ? Number(entry.editId) : null,
+          prev: entry.prev ? cloneTextEditSnapshot(entry.prev) : null,
+          snapshot: entry.snapshot ? cloneTextEditSnapshot(entry.snapshot) : null,
+          label: entry.label || '',
+        };
+        textEditUndoStack.push(item);
+        if (textEditUndoStack.length > 80) textEditUndoStack.shift();
+        syncTextEditUndoUI();
+        return item;
+      }
+
+      function pruneTextEditUndoForId(editId) {
+        const numId = Number(editId);
+        if (!Number.isFinite(numId)) return;
+        textEditUndoStack = textEditUndoStack.filter((op) => Number(op.editId) !== numId);
+        syncTextEditUndoUI();
+      }
+
+      async function executeTextEditUndoOp(op) {
+        if (!op || !currentDoc || Number(op.docId) !== Number(currentDoc.id)) return false;
+        closePopover();
+        if (op.action === 'create' && op.editId != null) {
+          await deleteTextEditApi(op.editId);
+          if (activeTextEditId != null && Number(activeTextEditId) === Number(op.editId)) {
+            closeTextEditInspector(false);
+          }
+          renderAllTextEdits();
+          return true;
+        }
+        if (op.action === 'update' && op.editId != null && op.prev) {
+          const exists = textEditsList.some((x) => Number(x.id) === Number(op.editId));
+          if (!exists) return false;
+          await patchTextEditApi(op.editId, {
+            edit_type: op.prev.edit_type,
+            x_norm: op.prev.x_norm,
+            y_norm: op.prev.y_norm,
+            w_norm: op.prev.w_norm,
+            h_norm: op.prev.h_norm,
+            new_text: op.prev.edit_type === 'erase' ? '' : (op.prev.new_text || ''),
+            font_size: op.prev.font_size,
+            font_weight: op.prev.font_weight,
+            text_color: op.prev.text_color,
+            bg_mode: op.prev.bg_mode,
+            bg_color: op.prev.bg_color,
+            text_dir: op.prev.text_dir,
+            docx_anchor: op.prev.docx_anchor || {},
+          });
+          renderAllTextEdits();
+          if (textEditModeActive && Number(activeTextEditId) === Number(op.editId)) {
+            syncTextEditInspectorUI();
+          }
+          return true;
+        }
+        if (op.action === 'delete' && op.snapshot) {
+          const s = op.snapshot;
+          const created = await createTextEditApi({
+            page_num: s.page_num || 1,
+            edit_type: s.edit_type || 'add',
+            x_norm: s.x_norm,
+            y_norm: s.y_norm,
+            w_norm: s.w_norm,
+            h_norm: s.h_norm,
+            original_text: s.original_text || '',
+            new_text: s.edit_type === 'erase' ? '' : (s.new_text || ''),
+            font_size: s.font_size || 16,
+            font_weight: s.font_weight || 'normal',
+            text_color: s.text_color || '#111827',
+            bg_mode: s.bg_mode || 'auto',
+            bg_color: s.bg_color || '#ffffff',
+            text_dir: s.text_dir || 'auto',
+            docx_anchor: s.docx_anchor || {},
+          });
+          if (created && op.editId != null && Number(created.id) !== Number(op.editId)) {
+            for (const rem of textEditUndoStack) {
+              if (Number(rem.editId) === Number(op.editId)) rem.editId = Number(created.id);
+            }
+          }
+          renderAllTextEdits();
+          return true;
+        }
+        return false;
+      }
+
+      async function undoLastTextEdit() {
+        if (textEditUndoBusy || !currentDoc || textEditUndoStack.length === 0) return false;
+        textEditUndoBusy = true;
+        syncTextEditUndoUI();
+        try {
+          while (textEditUndoStack.length > 0) {
+            const op = textEditUndoStack.pop();
+            syncTextEditUndoUI();
+            const ok = await executeTextEditUndoOp(op);
+            if (ok) {
+              showToast('↩ تم التراجع واستعادة النص الأصلي', 2200);
+              return true;
+            }
+          }
+          return false;
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر التراجع'}`, 3500);
+          return false;
+        } finally {
+          textEditUndoBusy = false;
+          syncTextEditUndoUI();
+        }
+      }
+
+      async function undoSpecificTextEditEntry(op) {
+        if (!op || textEditUndoBusy || !currentDoc) return false;
+        const idx = textEditUndoStack.indexOf(op);
+        if (idx < 0) return false;
+        textEditUndoBusy = true;
+        textEditUndoStack.splice(idx, 1);
+        syncTextEditUndoUI();
+        try {
+          const ok = await executeTextEditUndoOp(op);
+          if (ok) showToast('↩ تم التراجع واستعادة النص الأصلي', 2200);
+          return ok;
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر التراجع'}`, 3500);
+          return false;
+        } finally {
+          textEditUndoBusy = false;
+          syncTextEditUndoUI();
+        }
+      }
+
+      function expandDocxDeleteOffsetsCleanly(blkText, rawStart, rawEnd) {
+        const text = String(blkText || '');
+        let s = Math.max(0, Math.min(text.length, Number(rawStart) || 0));
+        let e = Math.max(s, Math.min(text.length, Number(rawEnd) || 0));
+        if (e <= s) return { s, e };
+
+        const isHs = (ch) => ch === ' ' || ch === '\t' || ch === '\u00a0';
+        const isPunctAfter = (ch) => /^[.,;:!?)\]}»"'…\u201d\u2019]/.test(ch);
+
+        const sel = text.slice(s, e);
+        const selStartsWs = sel.length > 0 && isHs(sel[0]);
+        const selEndsWs = sel.length > 0 && isHs(sel[sel.length - 1]);
+        const beforeCh = s > 0 ? text[s - 1] : '';
+        const afterCh = e < text.length ? text[e] : '';
+
+        if (selStartsWs && selEndsWs && beforeCh && !isHs(beforeCh) && afterCh && !isHs(afterCh) && !isPunctAfter(afterCh)) {
+          while (e > s + 1 && isHs(text[e - 1])) e -= 1;
+          return { s, e };
+        }
+        if (selStartsWs && (!beforeCh || !isHs(beforeCh))) {
+          return { s, e };
+        }
+        if (selEndsWs && (!afterCh || !isHs(afterCh))) {
+          return { s, e };
+        }
+
+        const spaceBefore = s > 0 && isHs(text[s - 1]);
+        const spaceAfter = e < text.length && isHs(text[e]);
+        const atStartOfText = s === 0 || text.slice(0, s).trim() === '';
+        const atEndOfText = e === text.length || text.slice(e).trim() === '';
+
+        if (spaceBefore && spaceAfter) {
+          while (e < text.length && isHs(text[e])) e += 1;
+        } else if (atStartOfText && spaceAfter) {
+          while (e < text.length && isHs(text[e])) e += 1;
+        } else if (spaceBefore && (atEndOfText || isPunctAfter(afterCh))) {
+          while (s > 0 && isHs(text[s - 1])) s -= 1;
+        }
+        return { s, e };
+      }
+
+      function removeSubstringCleanly(fullText, needle) {
+        const text = String(fullText || '');
+        const sub = String(needle || '').trim();
+        if (!text || !sub) return text;
+        let idx = text.indexOf(sub);
+        if (idx < 0) idx = text.toLowerCase().indexOf(sub.toLowerCase());
+        if (idx < 0) return text;
+        const exp = expandDocxDeleteOffsetsCleanly(text, idx, idx + sub.length);
+        return (text.slice(0, exp.s) + text.slice(exp.e)).replace(/[ \t]{2,}/g, ' ').trim();
+      }
+
+      async function quickDeleteFromPopover(snap) {
+        if (!currentDoc || !snap || snap.sourceType === 'lesen_drawer') return;
+        if (snap.deleteBusy) return;
+        const origTargetText = String(getPopoverSelectedText(snap) || '').trim();
+        if (!origTargetText) return;
+        snap.deleteBusy = true;
+
+        const pageNum = Number(snap.pageNum || snap.page_num || currentPage || 1);
+        const baseRange = snap.wordRange || snap.selectionRange || null;
+
+        try { window.getSelection().removeAllRanges(); } catch (_) {}
+        resetTextLayerSelectionTrap();
+        closePopover();
+
+        const showQuickDeleteToast = (undoOp) => {
+          showToast('🗑 تم حذف النص المحدد', 4200, undoOp ? {
+            label: '↩ تراجع',
+            onAction: async () => {
+              await undoSpecificTextEditEntry(undoOp);
+            },
+          } : null);
+        };
+
+        try {
+          const liveEditId = Number.isFinite(Number(snap.activeLiveTextEditId)) && Number(snap.activeLiveTextEditId) > 0
+            ? Number(snap.activeLiveTextEditId)
+            : null;
+          const existingLiveEdit = liveEditId
+            ? textEditsList.find((x) => Number(x.id) === liveEditId)
+            : null;
+
+          if (existingLiveEdit) {
+            const curText = String(existingLiveEdit.new_text || existingLiveEdit.original_text || '').trim();
+            const prevSnapshot = cloneTextEditSnapshot(existingLiveEdit);
+            const isWholeEdit = !curText
+              || curText.toLowerCase() === origTargetText.toLowerCase()
+              || curText.split(/\s+/).filter(Boolean).length <= 1;
+
+            if (isWholeEdit) {
+              if (existingLiveEdit.edit_type === 'add' && !String(existingLiveEdit.original_text || '').trim()) {
+                await deleteTextEditApi(existingLiveEdit.id);
+                const op = pushTextEditUndoEntry({ action: 'delete', editId: existingLiveEdit.id, snapshot: prevSnapshot, label: 'delete' });
+                renderAllTextEdits();
+                showQuickDeleteToast(op);
+                return;
+              }
+              await patchTextEditApi(existingLiveEdit.id, {
+                edit_type: 'erase',
+                new_text: '',
+                bg_mode: currentDoc.file_type === 'pdf' ? 'auto' : 'transparent',
+              });
+              const op = pushTextEditUndoEntry({ action: 'update', editId: existingLiveEdit.id, prev: prevSnapshot, label: 'erase' });
+              renderAllTextEdits();
+              showQuickDeleteToast(op);
+              return;
+            }
+
+            const nextText = removeSubstringCleanly(curText, origTargetText);
+            if (!nextText.trim()) {
+              if (existingLiveEdit.edit_type === 'add' && !String(existingLiveEdit.original_text || '').trim()) {
+                await deleteTextEditApi(existingLiveEdit.id);
+                const op = pushTextEditUndoEntry({ action: 'delete', editId: existingLiveEdit.id, snapshot: prevSnapshot, label: 'delete' });
+                renderAllTextEdits();
+                showQuickDeleteToast(op);
+                return;
+              }
+              await patchTextEditApi(existingLiveEdit.id, {
+                edit_type: 'erase',
+                new_text: '',
+                bg_mode: currentDoc.file_type === 'pdf' ? 'auto' : 'transparent',
+              });
+              const op = pushTextEditUndoEntry({ action: 'update', editId: existingLiveEdit.id, prev: prevSnapshot, label: 'erase' });
+              renderAllTextEdits();
+              showQuickDeleteToast(op);
+              return;
+            }
+
+            const nextAnchor = { ...(existingLiveEdit.docx_anchor || {}) };
+            if (nextAnchor.context_sentence) {
+              nextAnchor.context_sentence = removeSubstringCleanly(nextAnchor.context_sentence, origTargetText);
+            }
+            await patchTextEditApi(existingLiveEdit.id, {
+              new_text: nextText,
+              docx_anchor: nextAnchor,
+            });
+            const op = pushTextEditUndoEntry({ action: 'update', editId: existingLiveEdit.id, prev: prevSnapshot, label: 'trim' });
+            renderAllTextEdits();
+            showQuickDeleteToast(op);
+            return;
+          }
+
+          if (currentDoc.file_type === 'docx') {
+            let targetRange = null;
+            if (baseRange) {
+              try {
+                if (docxContent && docxContent.contains(baseRange.startContainer) && docxContent.contains(baseRange.endContainer)) {
+                  targetRange = baseRange.cloneRange();
+                }
+              } catch (_) {}
+            }
+            if (!targetRange) {
+              targetRange = findBestPhraseRangeInRoot(docxContent, origTargetText, baseRange, false);
+            }
+            if (!targetRange) {
+              showToast('⚠️ تعذر تحديد موضع النص داخل مستند الـ Word');
+              return;
+            }
+            const trEl = targetRange.startContainer.nodeType === 3 ? targetRange.startContainer.parentElement : targetRange.startContainer;
+            const ancReplaced = trEl && trEl.closest ? trEl.closest('.docx-inline-replaced[data-text-edit-id]') : null;
+            if (ancReplaced && ancReplaced.contains(targetRange.endContainer)) {
+              const eid = parseInt(ancReplaced.getAttribute('data-text-edit-id'), 10);
+              if (Number.isFinite(eid)) {
+                snap.activeLiveTextEditId = eid;
+                snap.deleteBusy = false;
+                return await quickDeleteFromPopover(snap);
+              }
+            }
+
+            const blocks = indexDocxBlocks();
+            const rawAnchor = extractDocxAnchorFromRange(targetRange, origTargetText);
+            if (!Number.isFinite(Number(rawAnchor.block_index))) {
+              showToast('⚠️ تعذر تحديد موضع الفقرة داخل مستند الـ Word');
+              return;
+            }
+
+            const finalAnchor = {
+              mode: 'inline',
+              type: 'docx_quick_delete',
+              block_index: Number(rawAnchor.block_index),
+              start_offset: Number(rawAnchor.start_offset || 0),
+              end_offset: Number(rawAnchor.end_offset || 0),
+              quote: origTargetText,
+              display_quote: origTargetText,
+            };
+            let exactSpanForDb = origTargetText;
+
+            if (Array.isArray(rawAnchor.ranges) && rawAnchor.ranges.length > 1) {
+              const cleanedRanges = [];
+              for (const rg of rawAnchor.ranges) {
+                const blk = blocks[Number(rg.block_index)];
+                if (!blk) continue;
+                const blkTxt = blk.textContent || '';
+                const exp = expandDocxDeleteOffsetsCleanly(blkTxt, rg.start_offset, rg.end_offset);
+                if (exp.e > exp.s) {
+                  cleanedRanges.push({
+                    block_index: Number(rg.block_index),
+                    start_offset: exp.s,
+                    end_offset: exp.e,
+                    quote: blkTxt.slice(exp.s, exp.e),
+                  });
+                }
+              }
+              if (cleanedRanges.length === 0) {
+                showToast('⚠️ تعذر تحديد النص المراد حذفه');
+                return;
+              }
+              finalAnchor.start_offset = cleanedRanges[0].start_offset;
+              finalAnchor.end_offset = cleanedRanges[cleanedRanges.length - 1].end_offset;
+              finalAnchor.end_block_index = Number(rawAnchor.end_block_index ?? cleanedRanges[cleanedRanges.length - 1].block_index);
+              finalAnchor.ranges = cleanedRanges;
+              finalAnchor.quote = cleanedRanges[0].quote;
+            } else {
+              const blk = blocks[Number(rawAnchor.block_index)];
+              if (!blk) return;
+              const blkTxt = blk.textContent || '';
+              const exp = expandDocxDeleteOffsetsCleanly(blkTxt, rawAnchor.start_offset, rawAnchor.end_offset);
+              exactSpanForDb = blkTxt.slice(exp.s, exp.e) || origTargetText;
+              finalAnchor.start_offset = exp.s;
+              finalAnchor.end_offset = exp.e;
+              finalAnchor.quote = exactSpanForDb;
+            }
+
+            const ovRect = getTextEditContainerRect(1);
+            const rRect = targetRange.getBoundingClientRect ? targetRange.getBoundingClientRect() : (snap.anchorRect || { left: 0, top: 0, width: 40, height: 18 });
+            const xn = ovRect && ovRect.width > 0 ? Math.max(0, Math.min(0.95, (rRect.left - ovRect.left) / ovRect.width)) : 0.05;
+            const yn = ovRect && ovRect.height > 0 ? Math.max(0, Math.min(0.95, (rRect.top - ovRect.top) / ovRect.height)) : 0.05;
+            const wn = ovRect && ovRect.width > 0 ? Math.max(0.04, Math.min(0.95, rRect.width / ovRect.width)) : 0.15;
+            const hn = ovRect && ovRect.height > 0 ? Math.max(0.02, Math.min(0.8, rRect.height / ovRect.height)) : 0.04;
+
+            const created = await createTextEditApi({
+              page_num: 1,
+              edit_type: 'erase',
+              x_norm: Number(xn.toFixed(5)),
+              y_norm: Number(yn.toFixed(5)),
+              w_norm: Number(wn.toFixed(5)),
+              h_norm: Number(hn.toFixed(5)),
+              original_text: exactSpanForDb.slice(0, 8000),
+              new_text: '',
+              font_size: 16,
+              font_weight: 'normal',
+              text_color: '#111827',
+              bg_mode: 'transparent',
+              bg_color: '#ffffff',
+              text_dir: 'auto',
+              docx_anchor: finalAnchor,
+            });
+            const op = created
+              ? pushTextEditUndoEntry({ action: 'create', editId: created.id, snapshot: created, label: 'erase' })
+              : null;
+            renderAllTextEdits();
+            showQuickDeleteToast(op);
+            return;
+          }
+
+          // PDF Document (Original Canvas OR Clean Reading View)
+          const slot = pageSlotsMap.get(pageNum) || null;
+          const cleanActive = isPdfCleanModeActive();
+          let normRects = [];
+
+          if (!cleanActive && slot && slot.textLayerEl && baseRange && slot.textLayerEl.contains(baseRange.startContainer)) {
+            normRects = extractNormalizedPdfRectsFromRange(baseRange, slot);
+          }
+          if (normRects.length === 0 && Array.isArray(snap.rects) && snap.rects.length > 0) {
+            normRects = snap.rects
+              .filter((r) => r && typeof r.x === 'number' && typeof r.y === 'number' && r.w > 0 && r.h > 0)
+              .map((r) => ({ x: Number(r.x), y: Number(r.y), w: Number(r.w), h: Number(r.h) }));
+          }
+          if (normRects.length === 0 && snap.anchor && Array.isArray(snap.anchor.page_rects) && snap.anchor.page_rects.length > 0) {
+            normRects = snap.anchor.page_rects
+              .filter((r) => r && typeof r.x === 'number' && typeof r.y === 'number' && r.w > 0 && r.h > 0)
+              .map((r) => ({ x: Number(r.x), y: Number(r.y), w: Number(r.w), h: Number(r.h) }));
+          }
+          if (normRects.length === 0 && slot && slot.textLayerEl) {
+            const matchedRange = findBestPhraseRangeInRoot(slot.textLayerEl, origTargetText, baseRange, true);
+            if (matchedRange) normRects = extractNormalizedPdfRectsFromRange(matchedRange, slot);
+          }
+          if (normRects.length === 0) {
+            const ocrRects = matchOcrPageRectsForPhrase(origTargetText, pageNum);
+            if (ocrRects && ocrRects.length > 0) normRects = ocrRects;
+          }
+          if (normRects.length === 0 && !cleanActive && slot && snap.anchorRect) {
+            const boxRect = getPdfPageContentRect(slot);
+            if (boxRect && boxRect.width > 0 && boxRect.height > 0) {
+              const l = Math.max(boxRect.left, Math.min(boxRect.right, snap.anchorRect.left));
+              const r = Math.max(boxRect.left, Math.min(boxRect.right, snap.anchorRect.right));
+              const t = Math.max(boxRect.top, Math.min(boxRect.bottom, snap.anchorRect.top));
+              const b = Math.max(boxRect.top, Math.min(boxRect.bottom, snap.anchorRect.bottom));
+              if (r - l >= 1 && b - t >= 1) {
+                normRects = [{
+                  x: (l - boxRect.left) / boxRect.width,
+                  y: (t - boxRect.top) / boxRect.height,
+                  w: (r - l) / boxRect.width,
+                  h: (b - t) / boxRect.height,
+                }];
+              }
+            }
+          }
+
+          let cleanAnchor = null;
+          if (cleanActive && cleanContent) {
+            const cardBodyEl = cleanContent.querySelector(`.clean-page-card[data-page-num="${pageNum}"] .clean-paper`) || cleanContent;
+            let cleanRange = null;
+            try {
+              if (baseRange && cardBodyEl.contains(baseRange.startContainer) && cardBodyEl.contains(baseRange.endContainer)) {
+                cleanRange = baseRange.cloneRange();
+              }
+            } catch (_) {}
+            if (!cleanRange) {
+              cleanRange = findBestPhraseRangeInRoot(cardBodyEl, origTargetText, baseRange, false);
+            }
+            if (cleanRange) {
+              const cAnc = extractBlockAnchorFromRange(cleanRange, origTargetText, cardBodyEl, 'clean_ocr', pageNum);
+              if (Number.isFinite(Number(cAnc.block_index))) {
+                const blkEl = cardBodyEl.querySelector(`[data-block-idx="${cAnc.block_index}"]`);
+                if (blkEl) {
+                  const exp = expandDocxDeleteOffsetsCleanly(blkEl.textContent || '', cAnc.start_offset, cAnc.end_offset);
+                  cleanAnchor = {
+                    block_index: Number(cAnc.block_index),
+                    start_offset: exp.s,
+                    end_offset: exp.e,
+                    quote: (blkEl.textContent || '').slice(exp.s, exp.e) || origTargetText,
+                  };
+                }
+              }
+            }
+          }
+
+          if (normRects.length === 0 && !cleanAnchor) {
+            showToast('⚠️ تعذر تحديد موقع النص المحدد للحذف');
+            return;
+          }
+
+          let xNorm = 0.05;
+          let yNorm = 0.05;
+          let wNorm = 0.12;
+          let hNorm = 0.03;
+          let pdfMaskRects = [];
+          const anchorMode = normRects.length > 0 ? 'pdf_box' : 'clean_inline';
+
+          if (normRects.length > 0) {
+            const padX = 0.003;
+            const padY = 0.0025;
+            const padded = normRects.map((rc) => {
+              const rx = Math.max(0, Math.min(0.995, Number(rc.x || 0) - padX));
+              const ry = Math.max(0, Math.min(0.995, Number(rc.y || 0) - padY));
+              const rw = Math.max(0.002, Math.min(1 - rx, Number(rc.w || 0.01) + padX * 2));
+              const rh = Math.max(0.002, Math.min(1 - ry, Number(rc.h || 0.01) + padY * 2));
+              return {
+                x: Number(rx.toFixed(5)),
+                y: Number(ry.toFixed(5)),
+                w: Number(rw.toFixed(5)),
+                h: Number(rh.toFixed(5)),
+              };
+            });
+            const ux0 = Math.min(...padded.map((r) => r.x));
+            const uy0 = Math.min(...padded.map((r) => r.y));
+            const ux1 = Math.max(...padded.map((r) => r.x + r.w));
+            const uy1 = Math.max(...padded.map((r) => r.y + r.h));
+            xNorm = Math.max(0, Math.min(0.995, ux0));
+            yNorm = Math.max(0, Math.min(0.995, uy0));
+            wNorm = Math.max(0.002, Math.min(1 - xNorm, ux1 - ux0));
+            hNorm = Math.max(0.002, Math.min(1 - yNorm, uy1 - uy0));
+            if (padded.length > 1) {
+              pdfMaskRects = padded;
+            }
+          }
+
+          const created = await createTextEditApi({
+            page_num: pageNum,
+            edit_type: 'erase',
+            x_norm: Number(xNorm.toFixed(5)),
+            y_norm: Number(yNorm.toFixed(5)),
+            w_norm: Number(wNorm.toFixed(5)),
+            h_norm: Number(hNorm.toFixed(5)),
+            original_text: origTargetText.slice(0, 8000),
+            new_text: '',
+            font_size: 16,
+            font_weight: 'normal',
+            text_color: '#111827',
+            bg_mode: 'auto',
+            bg_color: '#ffffff',
+            text_dir: 'auto',
+            docx_anchor: {
+              type: 'pdf_quick_delete',
+              mode: anchorMode,
+              pdf_mask_rects: pdfMaskRects,
+              ...(cleanAnchor ? { clean_anchor: cleanAnchor } : {}),
+            },
+          });
+          const op = created
+            ? pushTextEditUndoEntry({ action: 'create', editId: created.id, snapshot: created, label: 'erase' })
+            : null;
+          renderAllTextEdits();
+          showQuickDeleteToast(op);
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر حذف النص'}`, 3500);
+        } finally {
+          snap.deleteBusy = false;
+        }
       }
 
       function closeTextEditInspector(rerender = true) {
@@ -19880,26 +20557,25 @@
         syncTextEditToolbarUI();
       }
 
-      function applySingleDocxInlineEdit(blocks, edit) {
-        const anc = edit.docx_anchor && typeof edit.docx_anchor === 'object' ? edit.docx_anchor : null;
-        if (!anc || anc.mode !== 'inline') return false;
-        const blkIdx = Number(anc.block_index);
-        const blk = Number.isFinite(blkIdx) ? blocks[blkIdx] : null;
+      function applyInlineEditToBlockRange(blk, startOffsetRaw, endOffsetRaw, rawQuote, edit, isPrimarySegment = true) {
         if (!blk) return false;
-
-        let sOff = Number(anc.start_offset || 0);
-        let eOff = Number(anc.end_offset || 0);
+        let sOff = Number(startOffsetRaw || 0);
+        let eOff = Number(endOffsetRaw || 0);
         const blkText = blk.textContent || '';
-        const quote = String(anc.quote || edit.original_text || '').trim();
-        const sliceClean = blkText.slice(sOff, eOff).replace(/\s+/g, ' ').trim();
-        const quoteClean = quote.replace(/\s+/g, ' ').trim();
-        if (eOff <= sOff || (quoteClean && sliceClean !== quoteClean)) {
-          let bestPos = -1;
-          let bestDist = Infinity;
-          if (quote) {
+        const quoteStr = String(rawQuote || edit.original_text || '');
+        const quoteClean = quoteStr.replace(/\s+/g, ' ').trim();
+        const sliceRaw = blkText.slice(sOff, eOff);
+        const sliceClean = sliceRaw.replace(/\s+/g, ' ').trim();
+
+        const exactMismatch = eOff <= sOff || (quoteStr && sliceRaw !== quoteStr && (!quoteClean || sliceClean !== quoteClean));
+        if (exactMismatch) {
+          const findNearest = (needle) => {
+            let bestPos = -1;
+            let bestDist = Infinity;
+            if (!needle || needle.length > blkText.length) return -1;
             let from = 0;
-            while (from <= blkText.length - quote.length) {
-              const pos = blkText.indexOf(quote, from);
+            while (from <= blkText.length - needle.length) {
+              const pos = blkText.indexOf(needle, from);
               if (pos < 0) break;
               const d = Math.abs(pos - sOff);
               if (d < bestDist) {
@@ -19908,10 +20584,17 @@
               }
               from = pos + 1;
             }
+            return bestPos;
+          };
+          let bestPos = findNearest(quoteStr);
+          let matchedLen = quoteStr.length;
+          if (bestPos < 0 && quoteClean && quoteClean !== quoteStr) {
+            bestPos = findNearest(quoteClean);
+            matchedLen = quoteClean.length;
           }
           if (bestPos >= 0) {
             sOff = bestPos;
-            eOff = bestPos + quote.length;
+            eOff = bestPos + matchedLen;
           } else if (eOff <= sOff || eOff > blkText.length) {
             return false;
           }
@@ -19933,8 +20616,8 @@
         }
         if (segs.length === 0) return false;
 
-        // Clear trailing segments when wrapping into single inline edit node
-        const origFull = edit.original_text || quote || blkText.slice(sOff, eOff);
+        const anc = edit.docx_anchor && typeof edit.docx_anchor === 'object' ? edit.docx_anchor : null;
+        const origFull = (anc && anc.display_quote) || edit.original_text || quoteStr || blkText.slice(sOff, eOff);
         for (let i = segs.length - 1; i >= 1; i--) {
           const s = segs[i];
           const r = document.createRange();
@@ -19948,31 +20631,86 @@
         r0.setEnd(first.node, first.le);
         r0.deleteContents();
 
-        const wrap = document.createElement('span');
-        wrap.setAttribute('data-text-edit-id', String(edit.id));
-        wrap.setAttribute('data-orig-text', origFull);
-        if (edit.edit_type === 'erase') {
-          wrap.className = 'docx-inline-erased';
-        } else {
-          wrap.className = `docx-inline-replaced${Number(activeTextEditId) === Number(edit.id) ? ' is-selected' : ''}`;
-          const newSpan = document.createElement('span');
-          newSpan.className = 'docx-inline-new';
-          newSpan.dir = edit.text_dir || 'auto';
-          newSpan.textContent = edit.new_text || '';
-          const inheritDocxStyle = Boolean(anc && anc.inherit_style);
-          if (!inheritDocxStyle) {
-            if (edit.font_size && Math.abs(Number(edit.font_size) - 16) > 0.4) {
-              newSpan.style.fontSize = `${Number(edit.font_size)}px`;
+        if (isPrimarySegment) {
+          const wrap = document.createElement('span');
+          wrap.setAttribute('data-text-edit-id', String(edit.id));
+          wrap.setAttribute('data-orig-text', origFull);
+          if (edit.edit_type === 'erase') {
+            wrap.className = 'docx-inline-erased';
+          } else {
+            wrap.className = `docx-inline-replaced${Number(activeTextEditId) === Number(edit.id) ? ' is-selected' : ''}`;
+            const newSpan = document.createElement('span');
+            newSpan.className = 'docx-inline-new';
+            newSpan.dir = edit.text_dir || 'auto';
+            newSpan.textContent = edit.new_text || '';
+            const inheritDocxStyle = Boolean(anc && anc.inherit_style);
+            if (!inheritDocxStyle) {
+              if (edit.font_size && Math.abs(Number(edit.font_size) - 16) > 0.4) {
+                newSpan.style.fontSize = `${Number(edit.font_size)}px`;
+              }
+              if (edit.font_weight === 'bold') newSpan.style.fontWeight = '700';
+              if (edit.text_color) newSpan.style.color = edit.text_color;
             }
-            if (edit.font_weight === 'bold') newSpan.style.fontWeight = '700';
-            if (edit.text_color) newSpan.style.color = edit.text_color;
+            if (edit.bg_mode === 'white') newSpan.style.backgroundColor = '#ffffff';
+            else if (edit.bg_mode === 'custom' && edit.bg_color) newSpan.style.backgroundColor = edit.bg_color;
+            wrap.appendChild(newSpan);
           }
-          if (edit.bg_mode === 'white') newSpan.style.backgroundColor = '#ffffff';
-          else if (edit.bg_mode === 'custom' && edit.bg_color) newSpan.style.backgroundColor = edit.bg_color;
-          wrap.appendChild(newSpan);
+          r0.insertNode(wrap);
         }
-        r0.insertNode(wrap);
+
+        // Remove empty highlight wrappers left behind after deleting highlighted words inside a block
+        blk.querySelectorAll('mark.docx-hl').forEach((m) => {
+          if (!m.textContent && m.children.length === 0 && m.parentNode) {
+            m.parentNode.removeChild(m);
+          }
+        });
+        if (edit.edit_type === 'erase' && !blk.querySelector('img') && !(blk.textContent || '').trim()) {
+          blk.classList.add('docx-inline-block-erased');
+        }
         return true;
+      }
+
+      function applySingleDocxInlineEdit(blocks, edit) {
+        const anc = edit.docx_anchor && typeof edit.docx_anchor === 'object' ? edit.docx_anchor : null;
+        if (!anc || anc.mode !== 'inline') return false;
+        if (Array.isArray(anc.ranges) && anc.ranges.length > 0 && edit.edit_type === 'erase') {
+          let anyApplied = false;
+          for (let ri = 0; ri < anc.ranges.length; ri++) {
+            const rg = anc.ranges[ri];
+            const blk = blocks[Number(rg.block_index)];
+            if (!blk) continue;
+            if (applyInlineEditToBlockRange(blk, rg.start_offset, rg.end_offset, rg.quote || edit.original_text, edit, !anyApplied)) {
+              anyApplied = true;
+            }
+          }
+          return anyApplied;
+        }
+        const blkIdx = Number(anc.block_index);
+        const blk = Number.isFinite(blkIdx) ? blocks[blkIdx] : null;
+        if (!blk) return false;
+        return applyInlineEditToBlockRange(blk, anc.start_offset, anc.end_offset, anc.quote || edit.original_text, edit, true);
+      }
+
+      function applyCleanTextEdits(pageNum) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf' || !cleanCardsMap) return;
+        const cardObj = cleanCardsMap.get(Number(pageNum));
+        if (!cardObj || !cardObj.bodyEl || !cardObj.hydrated) return;
+        const blocks = indexLeafBlocksIn(cardObj.bodyEl);
+        if (blocks.length === 0) return;
+        const pageEdits = textEditsList.filter((x) => Number(x.page_num) === Number(pageNum));
+        for (const edit of pageEdits) {
+          if (cardObj.bodyEl.querySelector(`[data-text-edit-id="${edit.id}"]`)) continue;
+          const anc = edit.docx_anchor && typeof edit.docx_anchor === 'object' ? edit.docx_anchor : null;
+          if (!anc) continue;
+          if (anc.mode === 'clean_inline') {
+            const blk = blocks[Number(anc.block_index)];
+            if (blk) applyInlineEditToBlockRange(blk, anc.start_offset, anc.end_offset, anc.quote || edit.original_text, edit, true);
+          } else if (anc.clean_anchor && Number.isFinite(Number(anc.clean_anchor.block_index))) {
+            const ca = anc.clean_anchor;
+            const blk = blocks[Number(ca.block_index)];
+            if (blk) applyInlineEditToBlockRange(blk, ca.start_offset, ca.end_offset, ca.quote || edit.original_text, edit, true);
+          }
+        }
       }
 
       function applyDocxTextEdits(blocksArg = null) {
@@ -20009,10 +20747,18 @@
           const ey0 = Number(editObj.y_norm || 0);
           const ew = Math.max(0.004, Number(editObj.w_norm || 0.1));
           const eh = Math.max(0.004, Number(editObj.h_norm || 0.04));
-          const maskBg = resolveTextEditEffectiveBg({ ...editObj, bg_mode: 'auto' }, slotOrNull);
+          const fallbackMaskBg = resolveTextEditEffectiveBg({ ...editObj, bg_mode: 'auto' }, slotOrNull);
           for (const mr of maskRects) {
             const mEl = document.createElement('div');
             mEl.className = 'text-edit-pdf-mask';
+            let maskBg = fallbackMaskBg;
+            if (slotOrNull && slotOrNull.state === 'rendered') {
+              if (!mr._sampledBg || mr._sampledKey !== `${slotOrNull.renderedKey}|${mr.x}|${mr.y}`) {
+                mr._sampledBg = samplePdfCanvasBackgroundColor(slotOrNull, mr.x, mr.y, mr.w, mr.h);
+                mr._sampledKey = `${slotOrNull.renderedKey}|${mr.x}|${mr.y}`;
+              }
+              maskBg = mr._sampledBg;
+            }
             mEl.style.background = maskBg;
             mEl.style.left = `${(((Number(mr.x || 0) - ex0) / ew) * 100).toFixed(2)}%`;
             mEl.style.top = `${(((Number(mr.y || 0) - ey0) / eh) * 100).toFixed(2)}%`;
@@ -20171,6 +20917,13 @@
         if (!currentDoc) return;
         if (currentDoc.file_type === 'pdf') {
           renderPdfPageTextEdits(null);
+          if (isPdfCleanModeActive() && typeof cleanCardsMap !== 'undefined') {
+            cleanCardsMap.forEach((cardObj, pg) => {
+              if (cardObj && cardObj.hydrated && typeof hydrateCleanPageCard === 'function') {
+                hydrateCleanPageCard(pg, true);
+              }
+            });
+          }
         } else {
           // Re-render base DOCX HTML + highlights + inline edits cleanly so restorations/updates stay 100% synced
           applyDocxHighlights();
@@ -20246,6 +20999,7 @@
             const created = await createTextEditApi(payload);
             draftTextEdit = null;
             if (created) {
+              pushTextEditUndoEntry({ action: 'create', editId: created.id, snapshot: created, label: created.edit_type });
               activeTextEditId = created.id;
               renderAllTextEdits();
               const node = (created.docx_anchor && created.docx_anchor.mode === 'inline')
@@ -20649,6 +21403,7 @@
                 docx_anchor: {},
               });
               if (created) {
+                pushTextEditUndoEntry({ action: 'create', editId: created.id, snapshot: created, label: 'erase' });
                 activeTextEditId = created.id;
                 renderAllTextEdits();
                 const node = getTextEditContainerForPage(created.page_num)?.querySelector(`[data-text-edit-id="${created.id}"]`);
@@ -20721,10 +21476,17 @@
           }
         });
       }
+      if (btnTextEditUndo) {
+        btnTextEditUndo.addEventListener('click', undoLastTextEdit);
+      }
+      if (btnCollapsedTextUndo) {
+        btnCollapsedTextUndo.addEventListener('click', undoLastTextEdit);
+      }
       if (btnTeQuickErase) {
         btnTeQuickErase.addEventListener('click', async () => {
           const obj = getCurrentEditedObj();
           if (!obj) return;
+          const prevSnapshot = (draftTextEdit && obj === draftTextEdit) ? null : cloneTextEditSnapshot(obj);
           obj.edit_type = 'erase';
           obj.new_text = '';
           if (obj.bg_mode === 'transparent' && currentDoc && currentDoc.file_type === 'pdf') {
@@ -20736,6 +21498,9 @@
           }
           try {
             await patchTextEditApi(obj.id, { edit_type: 'erase', new_text: '', bg_mode: obj.bg_mode });
+            if (prevSnapshot) {
+              pushTextEditUndoEntry({ action: 'update', editId: obj.id, prev: prevSnapshot, label: 'erase' });
+            }
             renderAllTextEdits();
             syncTextEditInspectorUI();
             showToast('🗑 تم مسح النص بنجاح');
@@ -20754,6 +21519,7 @@
           }
           try {
             await deleteTextEditApi(obj.id);
+            pruneTextEditUndoForId(obj.id);
             closeTextEditInspector();
             showToast('↩ تم استعادة النص الأصلي');
           } catch (err) {
