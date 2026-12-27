@@ -6008,6 +6008,360 @@ def test_reader_quick_delete_sqlite_persistence_and_undo_docx_and_pdf(client):
     assert c.delete(f"/api/reader/documents/{pdf_id}").status_code == 200
 
 
+def test_reader_high_range_zoom_docx_pdf_shortcuts_persistence_and_clamping(client):
+    c, _reader_dir = client
+    res = c.get("/reader/")
+    assert res.status_code == 200
+    html = res.text
+
+    # 1. Verify UI controls, CSS fluid docx width, overflow prevention & slim 38px toolbar
+    for tok in (
+        'id="reader-zoom-group"',
+        'id="btn-tb-zoom-out"',
+        'id="btn-tb-zoom-reset"',
+        'id="btn-tb-zoom-in"',
+        'id="btn-zoom-out"',
+        'id="zoom-pct-label"',
+        'id="btn-zoom-in"',
+        'id="btn-fit-width"',
+        "READER_ZOOM_STORAGE_KEY",
+        "READER_DOCX_ZOOM_STORAGE_KEY",
+        "READER_PDF_ZOOM_STORAGE_KEY",
+        "READER_MAX_ZOOM = 3.0",
+        "prepareDocxZoomableElements",
+        "applyDocxZoomChange",
+        "handleReaderZoomStep",
+        "handleReaderZoomReset",
+        "handleReaderFitWidthToggle",
+        "calc(17px * var(--docx-zoom, 1))",
+        "overflow-x: clip;",
+        "overflow-wrap: break-word;",
+        "overflow-wrap: anywhere;",
+    ):
+        assert tok in html, f"Missing zoom token in reader.html: {tok}"
+
+    tb_block = html[html.index(".reader-toolbar {") : html.index(".reader-toolbar::-webkit-scrollbar")]
+    assert "height: 38px;" in tb_block
+    assert "flex-wrap: nowrap;" in tb_block
+
+    docx_stage_css = html[html.index("/* DOCX Stage */") : html.index("@media (max-width: 640px)")]
+    assert "max-width: 840px;" not in docx_stage_css
+    assert "max-width: 100%;" in docx_stage_css
+
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert scripts
+    for idx, s in enumerate(scripts):
+        chk = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert chk.returncode == 0, f"reader.html script #{idx} syntax error:\n{chk.stderr}"
+
+    main_script = scripts[-1]
+
+    # Extract actual reader.html functions to execute in Node
+    portal_zoom_js = main_script[
+        main_script.index("let portalZoomScale = 1.0;")
+        : main_script.index("function syncAutoTtsUI()")
+    ]
+    compute_pdf_js = main_script[
+        main_script.index("function computePdfScaleForPage(")
+        : main_script.index("const INK_LUT_CACHE = {")
+    ]
+    zoom_helpers_js = main_script[
+        main_script.index("function saveReaderZoomToStorage(")
+        : main_script.index("function extractNativePdfParagraphs(")
+    ]
+    pdf_zoom_js = main_script[
+        main_script.index("function applyPdfZoomChange(")
+        : main_script.index("async function renderActivePdfPage(")
+    ]
+    pop_pos_js = main_script[
+        main_script.index("function positionPopover(")
+        : main_script.index("function normalizeHighlightMatchText(")
+    ]
+    wheel_js = main_script[
+        main_script.index("// Ctrl + Mouse Wheel smooth zoom")
+        : main_script.index("// Document Reading Surface Listeners")
+    ]
+    keydown_js = main_script[
+        main_script.index("// Keyboard navigation & Drawing Undo (Ctrl+Z)")
+        : main_script.index("// Cross-tab & Portal Sync")
+    ]
+    insp_pos_js = main_script[
+        main_script.index("function positionTextEditInspectorNearRect(")
+        : main_script.index("function getCurrentEditedObj(")
+    ]
+
+    node_harness = f"""
+const assert = require('assert');
+const store = {{}};
+const localStorage = {{
+  getItem: (k) => (k in store ? store[k] : null),
+  setItem: (k, v) => {{ store[k] = String(v); }},
+  removeItem: (k) => {{ delete store[k]; }},
+}};
+
+const DOCX_MIN_ZOOM = 0.7;
+const PDF_MIN_ZOOM = 0.5;
+const READER_MAX_ZOOM = 3.0;
+const READER_ZOOM_STORAGE_KEY = 'reader_zoom_v1';
+const READER_DOCX_ZOOM_STORAGE_KEY = 'reader_docx_zoom_v1';
+const READER_PDF_ZOOM_STORAGE_KEY = 'reader_pdf_zoom_v1';
+const READER_DOCX_FLUID_STORAGE_KEY = 'reader_docx_fluid_width_v1';
+const CLEAN_FONT_STORAGE_KEY = 'reader_clean_font_px_v1';
+
+let currentDoc = {{ id: 10, file_type: 'docx', last_zoom: 1.0, page_count: 1 }};
+let currentPage = 1;
+let currentZoom = 1.0;
+let fitWidthActive = false;
+let docxFluidWidth = true;
+let readerViewMode = 'original';
+let cleanFontSizePx = 18;
+let pdfDefaultBaseWidth = 595;
+let pdfDefaultBaseHeight = 842;
+let renderGeneration = 0;
+let wheelZoomRenderTimer = null;
+let drawModeActive = false;
+let activeNoteTool = '';
+let lesenDrawModeActive = false;
+let activeLesenDrawStrokeState = null;
+let activeDrawStrokeState = null;
+let activeNoteCreationState = null;
+let editingNoteId = null;
+let popoverState = {{ mode: 'word' }};
+let activeTextEditId = null;
+let draftTextEdit = null;
+let textEditModeActive = false;
+let textEditUndoStack = [];
+let lesenDrawer = null;
+let cleanContent = null;
+let pdfViewerRoot = null;
+const toasts = [];
+let saveStateCalls = 0;
+let pdfPumpCalls = 0;
+let examRenderCalls = 0;
+let notesRenderCalls = 0;
+let textEditsRenderCalls = 0;
+const pageSlotsMap = new Map();
+
+function mkClassList(init = []) {{
+  const s = new Set(init);
+  return {{
+    add: (x) => s.add(x),
+    remove: (x) => s.delete(x),
+    toggle: (x, f) => (f === undefined ? (s.has(x) ? s.delete(x) : s.add(x)) : (f ? s.add(x) : s.delete(x))),
+    contains: (x) => s.has(x),
+    _s: s,
+  }};
+}}
+
+function mkStyle() {{
+  const props = {{}};
+  return {{
+    setProperty: (k, v) => {{ props[k] = String(v); }},
+    getPropertyValue: (k) => props[k] || '',
+    _props: props,
+  }};
+}}
+
+function mkStyledEl(tagName, styleObj = {{}}) {{
+  const attrs = {{}};
+  return {{
+    tagName,
+    style: Object.assign(mkStyle(), styleObj),
+    classList: mkClassList(),
+    setAttribute: (k, v) => {{ attrs[k] = String(v); }},
+    getAttribute: (k) => (k in attrs ? attrs[k] : null),
+  }};
+}}
+
+const docListeners = {{}};
+const vpListeners = {{}};
+const window = {{ innerWidth: 680, innerHeight: 740, addEventListener: () => {{}} }};
+const document = {{
+  documentElement: {{ style: mkStyle() }},
+  addEventListener: (ev, fn) => {{ (docListeners[ev] = docListeners[ev] || []).push(fn); }},
+}};
+
+const zoomPctLabel = {{ textContent: '100%' }};
+const btnTbZoomReset = {{ textContent: '100%' }};
+const btnFitWidth = {{ classList: mkClassList() }};
+const libraryOverlay = {{ classList: mkClassList(['hidden']) }};
+const readerPopover = {{
+  style: mkStyle(),
+  classList: mkClassList(),
+  offsetWidth: 284,
+  offsetHeight: 150,
+  querySelector: () => null,
+}};
+const textEditInspector = {{
+  style: mkStyle(),
+  offsetWidth: 318,
+  offsetHeight: 205,
+}};
+
+const spanPt = mkStyledEl('SPAN', {{ fontSize: '11pt' }});
+const spanHeadPt = mkStyledEl('SPAN', {{ fontSize: '18.5pt' }});
+const spanEm = mkStyledEl('SPAN', {{ fontSize: '1.2em' }});
+const imgWord = mkStyledEl('IMG', {{ width: '480px' }});
+const floatTxt = mkStyledEl('DIV', {{ fontSize: '16px' }});
+floatTxt.setAttribute('data-base-font-size', '16');
+
+const docxStage = {{ classList: mkClassList() }};
+const docxContent = {{
+  style: mkStyle(),
+  querySelectorAll: (sel) => (sel === '[style]' ? [spanPt, spanHeadPt, spanEm, imgWord] : []),
+}};
+const docxEditsOverlay = {{
+  querySelectorAll: (sel) => (sel === '.text-edit-text[data-base-font-size]' ? [floatTxt] : []),
+}};
+const readerViewport = {{
+  clientWidth: 1200,
+  clientHeight: 760,
+  scrollTop: 0,
+  addEventListener: (ev, fn) => {{ (vpListeners[ev] = vpListeners[ev] || []).push(fn); }},
+}};
+
+function isPdfCleanModeActive() {{ return currentDoc && currentDoc.file_type === 'pdf' && readerViewMode === 'clean'; }}
+function syncCleanFontUI() {{}}
+function scheduleSaveDocState() {{ saveStateCalls += 1; }}
+function showToast(m) {{ toasts.push(m); }}
+function schedulePdfRenderPump() {{ pdfPumpCalls += 1; }}
+function renderPdfExamHighlights() {{ examRenderCalls += 1; }}
+function renderPdfPageNotes() {{ notesRenderCalls += 1; }}
+function renderPdfPageTextEdits() {{ textEditsRenderCalls += 1; }}
+function rescaleOcrTextOverlay() {{}}
+function closePopover() {{}}
+function closeAllDropdownMenus() {{}}
+function closeColorPickerPopover() {{}}
+function hideDrawClearConfirm() {{}}
+function closeSearchPopover() {{}}
+function closeBatchPopover() {{}}
+function resetTextLayerSelectionTrap() {{}}
+function goToPdfPage() {{}}
+
+{portal_zoom_js}
+{compute_pdf_js}
+{zoom_helpers_js}
+{pdf_zoom_js}
+{pop_pos_js}
+{wheel_js}
+{keydown_js}
+{insp_pos_js}
+
+// 1. Portal zoom unlocks 220%
+applyPortalZoom(220);
+assert.strictEqual(portalZoomScale, 2.2);
+assert.strictEqual(document.documentElement.style.zoom, '2.2');
+
+// 2. DOCX inline pt font scaling + img scaling + relative em preservation
+prepareDocxZoomableElements(docxContent);
+assert.strictEqual(spanPt.getAttribute('data-docx-base-fs'), '11pt');
+assert.strictEqual(spanPt.style.fontSize, 'calc(11pt * var(--docx-zoom, 1))');
+assert.strictEqual(spanHeadPt.style.fontSize, 'calc(18.5pt * var(--docx-zoom, 1))');
+assert.strictEqual(spanEm.style.fontSize, '1.2em', 'Relative em must inherit instead of compounding');
+assert.strictEqual(imgWord.style.width, 'min(100%, calc(480px * var(--docx-zoom, 1)))');
+assert.strictEqual(imgWord.style.maxWidth, '100%');
+
+// 3. DOCX zooms smoothly up to 300% via step, wheel, and keyboard + persists in localStorage
+applyDocxZoomChange(2.6, true);
+assert.strictEqual(currentZoom, 2.6);
+assert.strictEqual(docxContent.style.getPropertyValue('--docx-zoom'), '2.6');
+assert.strictEqual(zoomPctLabel.textContent, '260%');
+assert.strictEqual(btnTbZoomReset.textContent, '260%');
+assert.strictEqual(floatTxt.style.fontSize, '41.60px');
+assert.strictEqual(store[READER_DOCX_ZOOM_STORAGE_KEY], '2.6');
+
+// Ctrl + Wheel zoom in reaches 300% ceiling
+let wheelPrevented = false;
+vpListeners.wheel[0]({{ ctrlKey: true, deltaY: -120, preventDefault: () => {{ wheelPrevented = true; }} }});
+assert.strictEqual(wheelPrevented, true);
+assert.strictEqual(currentZoom, 2.86);
+vpListeners.wheel[0]({{ ctrlKey: true, deltaY: -120, preventDefault: () => {{}} }});
+assert.strictEqual(currentZoom, 3.0);
+assert.strictEqual(btnTbZoomReset.textContent, '300%');
+
+// Ctrl + 0 resets DOCX zoom to 100%
+let k0Prevented = false;
+docListeners.keydown[0]({{ ctrlKey: true, key: '0', preventDefault: () => {{ k0Prevented = true; }}, target: {{ tagName: 'BODY' }} }});
+assert.strictEqual(k0Prevented, true);
+assert.strictEqual(currentZoom, 1.0);
+assert.strictEqual(btnTbZoomReset.textContent, '100%');
+
+// Ctrl + + steps up, Ctrl + - steps down to 70% min
+docListeners.keydown[0]({{ ctrlKey: true, key: '+', preventDefault: () => {{}}, target: {{ tagName: 'BODY' }} }});
+assert.strictEqual(currentZoom, 1.15);
+for (let i = 0; i < 6; i++) {{
+  docListeners.keydown[0]({{ ctrlKey: true, key: '-', preventDefault: () => {{}}, target: {{ tagName: 'BODY' }} }});
+}}
+assert.strictEqual(currentZoom, 0.7);
+assert.strictEqual(store[READER_DOCX_ZOOM_STORAGE_KEY], '0.7');
+
+// Restore DOCX zoom from localStorage even on fresh doc with last_zoom = 1.0
+applyDocxZoomChange(2.45, true);
+const restoredDocx = loadSavedZoomForDoc({{ id: 99, file_type: 'docx', last_zoom: 1.0 }});
+assert.strictEqual(restoredDocx.zoom, 2.45);
+assert.strictEqual(restoredDocx.fitWidth, false);
+
+// Toggle fluid width option
+assert.strictEqual(docxStage.classList.contains('docx-compact-width'), false);
+handleReaderFitWidthToggle();
+assert.strictEqual(docxFluidWidth, false);
+assert.strictEqual(docxStage.classList.contains('docx-compact-width'), true);
+handleReaderFitWidthToggle();
+assert.strictEqual(docxFluidWidth, true);
+assert.strictEqual(docxStage.classList.contains('docx-compact-width'), false);
+
+// 4. PDF zoom parity up to 300% + overlay re-renders + localStorage persistence
+currentDoc = {{ id: 20, file_type: 'pdf', last_zoom: 1.0, page_count: 5 }};
+const mockSlot = {{
+  pageNum: 1,
+  baseWidth: 595,
+  baseHeight: 842,
+  aspectRatio: 842 / 595,
+  renderedKey: 'k',
+  slotEl: {{ offsetTop: 0, offsetHeight: 842, style: mkStyle() }},
+  wrapperEl: {{ querySelector: () => null }},
+  textLayerEl: {{ style: mkStyle(), querySelector: () => null }},
+}};
+pageSlotsMap.set(1, mockSlot);
+applyPdfZoomChange(2.85, false, false);
+assert.strictEqual(currentZoom, 2.85);
+assert.strictEqual(btnTbZoomReset.textContent, '285%');
+assert.strictEqual(zoomPctLabel.textContent, '285%');
+assert.ok(textEditsRenderCalls >= 1 && notesRenderCalls >= 1 && examRenderCalls >= 1);
+docListeners.keydown[0]({{ ctrlKey: true, key: '+', preventDefault: () => {{}}, target: {{ tagName: 'BODY' }} }});
+assert.strictEqual(currentZoom, 3.0);
+const restoredPdf = loadSavedZoomForDoc({{ id: 20, file_type: 'pdf', last_zoom: 1.0 }});
+assert.strictEqual(restoredPdf.zoom, 3.0);
+assert.strictEqual(restoredPdf.fitWidth, false);
+
+// 5. High-zoom split-screen popover & inspector viewport clamping (portal 220%, narrow 460x600)
+window.innerWidth = 460;
+window.innerHeight = 600;
+applyPortalZoom(220);
+positionPopover({{ left: 410, right: 455, top: 550, bottom: 590, width: 45, height: 40 }});
+const z = portalZoomScale;
+const vw = window.innerWidth / z;
+const vh = window.innerHeight / z;
+const pLeft = parseInt(readerPopover.style.left, 10);
+const pTop = parseInt(readerPopover.style.top, 10);
+const pMaxW = parseInt(readerPopover.style.maxWidth, 10);
+const pMaxH = parseInt(readerPopover.style.maxHeight, 10);
+assert.ok(pMaxW <= vw - 16 + 1, `maxWidth ${{pMaxW}} exceeded vw ${{vw}}`);
+assert.ok(pMaxH <= vh - 16 + 1, `maxHeight ${{pMaxH}} exceeded vh ${{vh}}`);
+assert.ok(pLeft >= 8 && pLeft + Math.min(pMaxW, readerPopover.offsetWidth) <= vw - 7, 'Popover horizontally out of bounds');
+assert.ok(pTop >= 8 && pTop + Math.min(pMaxH, readerPopover.offsetHeight) <= vh - 7, 'Popover vertically out of bounds');
+
+positionTextEditInspectorNearRect({{ left: 420, right: 455, top: 560, bottom: 590, width: 35, height: 30 }});
+const inspMaxW = parseInt(textEditInspector.style.maxWidth, 10);
+assert.ok(inspMaxW <= vw - 20 + 1, 'Inspector maxWidth must fit high-zoom narrow viewport');
+console.log('READER_ZOOM_DOCX_PDF_300_OK');
+"""
+    run_res = subprocess.run(["node", "-e", node_harness], text=True, capture_output=True)
+    assert run_res.returncode == 0, f"Reader zoom harness failed:\n{run_res.stderr}\n{run_res.stdout}"
+    assert "READER_ZOOM_DOCX_PDF_300_OK" in run_res.stdout
+
+
+
 
 
 

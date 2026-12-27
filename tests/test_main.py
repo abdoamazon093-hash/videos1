@@ -191,7 +191,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v107" in html
+    assert "v108" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -199,7 +199,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v107"
+    assert client.get("/api/version").json()["current_tag"] == "v108"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -215,13 +215,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v107"',
-        'data-src="/coach/?v=v107"',
-        'data-src="/sentences/?v=v107"',
-        'data-src="/audio-trimmer/?v=v107"',
-        'data-src="/reader/?v=v107"',
-        'data-src="/en/vocab/?v=v107"',
-        'data-src="/en/coach/?v=v107"',
+        'data-src="/vocab/?v=v108"',
+        'data-src="/coach/?v=v108"',
+        'data-src="/sentences/?v=v108"',
+        'data-src="/audio-trimmer/?v=v108"',
+        'data-src="/reader/?v=v108"',
+        'data-src="/en/vocab/?v=v108"',
+        'data-src="/en/coach/?v=v108"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -248,8 +248,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v107"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v107"
+    assert launch_app.get_current_version() == "v108"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v108"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -1046,8 +1046,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
 
     # Slim 28px portal top bar hosts the compact theme button without inflating height
     portal_html = client.get("/").text
-    assert 'href="/portal-theme.css?v=v107"' in portal_html
-    assert 'src="/portal-theme.js?v=v107"' in portal_html
+    assert 'href="/portal-theme.css?v=v108"' in portal_html
+    assert 'src="/portal-theme.js?v=v108"' in portal_html
     assert "height: 28px;" in portal_html
     assert "flex-wrap: nowrap;" in portal_html
 
@@ -1069,8 +1069,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
         Path("english_coach/app/static/index.html"),
     ):
         tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
-        assert '/portal-theme.css?v=v107' in tab_html, f"Missing portal-theme.css in {tab_path}"
-        assert '/portal-theme.js?v=v107' in tab_html, f"Missing portal-theme.js in {tab_path}"
+        assert '/portal-theme.css?v=v108' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v108' in tab_html, f"Missing portal-theme.js in {tab_path}"
 
     # Verify Sentence Memorizer 5-theme highlight & popover parity in portal-theme.css
     for tok in ("#hl-palette-popover", "#sv-word-popover", "mark.sv-hl", ".sv-word.sv-selected"):
@@ -1455,7 +1455,7 @@ def test_dynamic_free_port_discovery_identity_and_surgical_stop(client, tmp_path
         assert len(stop_summary["stopped"]) == 3
 
         # 5. Verify .runtime_ports.json is gitignored & launch_app build_portal_launch_url handles dynamic ports
-        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v107"
+        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v108"
         gi = subprocess.run(["git", "check-ignore", "-q", ".runtime_ports.json"], cwd=str(runtime_ports.BASE_DIR))
         assert gi.returncode == 0
     finally:
@@ -1637,6 +1637,83 @@ def test_portal_reader_context_alternatives_proxy_and_429_forwarding(client):
         portal_main.VOCAB_URL = orig_vocab_url
         srv.shutdown()
         srv.server_close()
+
+
+def test_portal_zoom_ceiling_raised_above_150_and_js_syntax(client):
+    import re as _re
+    import subprocess as _sub
+    from pathlib import Path as _Path
+
+    portal_html = client.get("/").text
+    assert "PORTAL_MAX_ZOOM_PCT = 220" in portal_html
+    assert "Math.min(PORTAL_MAX_ZOOM_PCT" in portal_html
+    assert "Math.min(150," not in portal_html
+
+    # Keep slim 28px single-row mini bar unchanged
+    mini_css = portal_html[portal_html.index("#collapsed-mini-bar {") : portal_html.index(".mini-pill-btn {")]
+    assert "height: 28px;" in mini_css
+    assert "flex-wrap: nowrap;" in mini_css
+
+    # Validate syntax of portal script and german_coach/app.js
+    scripts = _re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", portal_html, _re.DOTALL)
+    assert scripts
+    for idx, s in enumerate(scripts):
+        chk = _sub.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert chk.returncode == 0, f"portal script #{idx} syntax error:\n{chk.stderr}"
+
+    coach_js_path = _Path(__file__).resolve().parents[1] / "german_coach" / "app" / "static" / "app.js"
+    chk_coach = _sub.run(["node", "--check", str(coach_js_path)], text=True, capture_output=True)
+    assert chk_coach.returncode == 0, f"coach app.js syntax error:\n{chk_coach.stderr}"
+    coach_js_txt = coach_js_path.read_text(encoding="utf-8")
+    assert "Math.min(220," in coach_js_txt
+
+    # Verify in Node that Portal zoom reaches 220% and propagates via postMessage
+    main_js = scripts[-1]
+    zoom_block = main_js[
+        main_js.index("const ZOOM_KEY = 'videos1_zoom_pct_v1';")
+        : main_js.index("function sendThemeToFrame(")
+    ]
+    apply_start = main_js.index("function applyPortalZoom(")
+    apply_end = main_js.index("[frameDeVocab, frameDeCoach, frameDeSentences, frameDeAudioTrimmer, frameDeReader, frameEnVocab, frameEnCoach].forEach((f) => {", apply_start)
+    apply_block = main_js[apply_start:apply_end]
+    harness = f"""
+const assert = require('assert');
+const posted = [];
+const storage = {{}};
+const localStorage = {{
+  getItem: (k) => (k in storage ? storage[k] : null),
+  setItem: (k, v) => {{ storage[k] = String(v); }},
+}};
+const window = {{ location: {{ origin: 'http://127.0.0.1:8095' }} }};
+const miniZoomOutStub = {{}}, miniZoomInStub = {{}}, miniZoomResetStub = {{ textContent: '100%' }};
+const miniFullscreenStub = {{}}, miniThemeStub = {{}}, themePopoverStub = {{}}, themeOptionsStub = {{}};
+function mkFrame(name) {{
+  return {{ contentWindow: {{ postMessage: (msg, origin) => posted.push({{ name, msg, origin }}) }} }};
+}}
+const frameDeVocab = mkFrame('vocab'), frameDeCoach = mkFrame('coach'), frameDeSentences = mkFrame('sentences');
+const frameDeAudioTrimmer = mkFrame('trimmer'), frameDeReader = mkFrame('reader'), frameEnVocab = mkFrame('en_vocab'), frameEnCoach = mkFrame('en_coach');
+const document = {{
+  getElementById: (id) => ({{ 'mini-zoom-out': miniZoomOutStub, 'mini-zoom-reset': miniZoomResetStub, 'mini-zoom-in': miniZoomInStub, 'mini-fullscreen-btn': miniFullscreenStub, 'mini-theme-btn': miniThemeStub, 'portal-theme-popover': themePopoverStub, 'portal-theme-options': themeOptionsStub }})[id] || null,
+}};
+{zoom_block}
+{apply_block}
+applyPortalZoom(180);
+assert.strictEqual(currentZoomPct, 180);
+assert.strictEqual(miniZoomReset.textContent, '180%');
+applyPortalZoom(260);
+assert.strictEqual(currentZoomPct, 220);
+assert.strictEqual(miniZoomReset.textContent, '220%');
+assert.strictEqual(storage['videos1_zoom_pct_v1'], '220');
+const readerPosts = posted.filter((p) => p.name === 'reader').map((p) => p.msg.zoomPct);
+assert.deepStrictEqual(readerPosts, [180, 220]);
+applyPortalZoom(50);
+assert.strictEqual(currentZoomPct, 70);
+console.log('PORTAL_ZOOM_220_OK');
+"""
+    run_res = _sub.run(["node", "-e", harness], text=True, capture_output=True)
+    assert run_res.returncode == 0, f"Portal zoom harness failed:\n{run_res.stderr}\n{run_res.stdout}"
+    assert "PORTAL_ZOOM_220_OK" in run_res.stdout
+
 
 
 

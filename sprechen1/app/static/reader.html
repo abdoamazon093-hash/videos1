@@ -185,6 +185,39 @@
       color: #ffffff;
     }
 
+    .tb-zoom-group {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      background: #1e293b;
+      overflow: hidden;
+      height: 28px;
+      direction: ltr;
+    }
+    .tb-zoom-group .tb-btn.tb-zoom-btn,
+    .tb-zoom-group .tb-btn.tb-zoom-pct {
+      border: none;
+      border-radius: 0;
+      height: 26px;
+      background: transparent;
+      margin: 0;
+    }
+    .tb-zoom-group .tb-btn.tb-zoom-btn {
+      min-width: 24px;
+      padding: 0 6px;
+      font-size: 13px;
+      line-height: 1;
+    }
+    .tb-zoom-group .tb-btn.tb-zoom-pct {
+      min-width: 44px;
+      padding: 0 6px;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      border-inline: 1px solid #334155;
+    }
+
     .split-dd-wrap {
       display: inline-flex;
       align-items: center;
@@ -840,6 +873,10 @@
       align-items: center;
       user-select: none;
       -webkit-user-select: none;
+    }
+    .reader-viewport.is-docx-mode {
+      padding: 10px 12px;
+      align-items: stretch;
     }
 
     .scanned-notice {
@@ -2938,28 +2975,62 @@
     /* DOCX Stage */
     #docx-stage {
       width: 100%;
-      max-width: 840px;
-      margin: 0 auto 30px;
+      max-width: 100%;
+      margin: 0 auto 24px;
+      box-sizing: border-box;
+    }
+    #docx-stage.docx-compact-width {
+      max-width: 920px;
     }
 
     .docx-paper {
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
       background: #ffffff;
       border: 1px solid var(--border);
-      border-radius: 12px;
-      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.1);
-      padding: 34px 40px;
+      border-radius: 10px;
+      box-shadow: 0 6px 22px rgba(15, 23, 42, 0.08);
+      padding: 20px 26px;
       direction: ltr;
       text-align: left;
       font-family: 'Inter', 'Georgia', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      font-size: 17px;
-      line-height: 1.72;
+      font-size: calc(17px * var(--docx-zoom, 1));
+      line-height: 1.7;
       color: #1e293b;
       user-select: text;
       -webkit-user-select: text;
       overflow-wrap: break-word;
+      word-wrap: break-word;
+      overflow-x: clip;
+    }
+    .docx-paper,
+    .docx-paper * {
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    .docx-paper p,
+    .docx-paper li,
+    .docx-paper h1,
+    .docx-paper h2,
+    .docx-paper h3,
+    .docx-paper h4,
+    .docx-paper h5,
+    .docx-paper h6,
+    .docx-paper blockquote,
+    .docx-paper div,
+    .docx-paper span,
+    .docx-paper a {
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+    }
+    .docx-paper pre,
+    .docx-paper code {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
     @media (max-width: 640px) {
-      .docx-paper { padding: 20px 18px; }
+      .docx-paper { padding: 14px 14px; }
     }
     .docx-paper h1, .docx-paper h2, .docx-paper h3, .docx-paper h4 {
       color: #0f172a;
@@ -2970,19 +3041,23 @@
     .docx-paper p { margin: 0 0 0.85em; }
     .docx-paper ul, .docx-paper ol { padding-left: 1.5em; margin: 0 0 0.9em; }
     .docx-paper table {
-      width: 100%;
+      width: 100% !important;
+      max-width: 100% !important;
       border-collapse: collapse;
       margin: 1em 0;
       font-size: 0.94em;
+      table-layout: auto;
     }
     .docx-paper th, .docx-paper td {
       border: 1px solid #cbd5e1;
       padding: 7px 10px;
       vertical-align: top;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .docx-paper th:not([data-docx-bg]) { background: #f1f5f9; font-weight: 700; }
     .docx-paper th[data-docx-bg] { font-weight: 700; }
-    .docx-paper img { max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0; }
+    .docx-paper img { max-width: 100% !important; height: auto !important; border-radius: 6px; margin: 8px 0; }
     .docx-paper blockquote:not([data-docx-bg]) {
       margin: 0.9em 0;
       padding: 8px 14px;
@@ -4442,8 +4517,8 @@
       transition: width 0.2s ease;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v107">
-  <script src="/portal-theme.js?v=v107"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v108">
+  <script src="/portal-theme.js?v=v108"></script>
 </head>
 <body>
   <div class="reader-shell">
@@ -4461,6 +4536,12 @@
           <span id="page-total-label">/ 1</span>
         </div>
         <button id="btn-next-page" type="button" class="tb-btn tb-icon-only" title="الصفحة التالية (ArrowRight)">▶</button>
+      </div>
+
+      <div id="reader-zoom-group" class="tb-zoom-group hidden" role="group" aria-label="تكبير وتصغير المستند">
+        <button id="btn-tb-zoom-out" type="button" class="tb-btn tb-icon-only tb-zoom-btn" title="تصغير المستند (Ctrl + - أو Ctrl + Wheel)">−</button>
+        <button id="btn-tb-zoom-reset" type="button" class="tb-btn tb-zoom-pct" title="إعادة الحجم الطبيعي 100% (Ctrl + 0)">100%</button>
+        <button id="btn-tb-zoom-in" type="button" class="tb-btn tb-icon-only tb-zoom-btn" title="تكبير المستند (Ctrl + + أو Ctrl + Wheel)">+</button>
       </div>
 
       <div class="tb-section" style="gap:4px;">
@@ -5019,12 +5100,12 @@
     </button>
 
     <div class="dd-divider"></div>
-    <span class="dd-section-label">🔎 التكبير والتصغير</span>
+    <span class="dd-section-label">🔎 التكبير والتصغير (70% – 300%)</span>
     <div class="dd-menu-row" style="justify-content:space-between; flex-wrap:nowrap;">
-      <button id="btn-zoom-out" type="button" class="tb-btn tb-icon-only" title="تصغير (Ctrl + Wheel)">−</button>
-      <span id="zoom-pct-label" class="tb-btn" style="cursor:default; min-width:52px; flex:1;">100%</span>
-      <button id="btn-zoom-in" type="button" class="tb-btn tb-icon-only" title="تكبير (Ctrl + Wheel)">+</button>
-      <button id="btn-fit-width" type="button" class="tb-btn" title="ملائمة عرض الصفحة">ملائمة</button>
+      <button id="btn-zoom-out" type="button" class="tb-btn tb-icon-only" title="تصغير (Ctrl + - / Ctrl + Wheel)">−</button>
+      <span id="zoom-pct-label" class="tb-btn" style="cursor:pointer; min-width:52px; flex:1;" title="إعادة الحجم الطبيعي 100% (Ctrl + 0)">100%</span>
+      <button id="btn-zoom-in" type="button" class="tb-btn tb-icon-only" title="تكبير (Ctrl + + / Ctrl + Wheel)">+</button>
+      <button id="btn-fit-width" type="button" class="tb-btn" title="ملائمة عرض الصفحة / ملء العرض">ملائمة</button>
     </div>
   </div>
 
@@ -5086,6 +5167,13 @@
       const CLEAN_FONT_STORAGE_KEY = 'reader_clean_font_px_v1';
       const CLEAN_WEIGHT_STORAGE_KEY = 'reader_clean_weight_v1';
       const TOOLBAR_COLLAPSED_STORAGE_KEY = 'reader_toolbar_collapsed_v1';
+      const READER_ZOOM_STORAGE_KEY = 'reader_zoom_v1';
+      const READER_DOCX_ZOOM_STORAGE_KEY = 'reader_docx_zoom_v1';
+      const READER_PDF_ZOOM_STORAGE_KEY = 'reader_pdf_zoom_v1';
+      const READER_DOCX_FLUID_STORAGE_KEY = 'reader_docx_fluid_width_v1';
+      const DOCX_MIN_ZOOM = 0.7;
+      const PDF_MIN_ZOOM = 0.5;
+      const READER_MAX_ZOOM = 3.0;
       const DEFAULT_TESSERACT_CMD = 'winget install --id tesseract-ocr.tesseract -e';
 
       // DOM References
@@ -5140,6 +5228,10 @@
       const inkModeBtns = Array.from(document.querySelectorAll('[data-ink-mode]'));
       const btnWarmPaper = document.getElementById('btn-warm-paper');
       const btnBatchOcr = document.getElementById('btn-batch-ocr');
+      const readerZoomGroup = document.getElementById('reader-zoom-group');
+      const btnTbZoomOut = document.getElementById('btn-tb-zoom-out');
+      const btnTbZoomReset = document.getElementById('btn-tb-zoom-reset');
+      const btnTbZoomIn = document.getElementById('btn-tb-zoom-in');
       const btnZoomOut = document.getElementById('btn-zoom-out');
       const zoomPctLabel = document.getElementById('zoom-pct-label');
       const btnZoomIn = document.getElementById('btn-zoom-in');
@@ -5411,7 +5503,12 @@
       let cleanFontSizePx = 18;
       try {
         const fpx = parseInt(localStorage.getItem(CLEAN_FONT_STORAGE_KEY) || '18', 10);
-        if (Number.isFinite(fpx)) cleanFontSizePx = Math.max(13, Math.min(30, fpx));
+        if (Number.isFinite(fpx)) cleanFontSizePx = Math.max(12, Math.min(48, fpx));
+      } catch (_) {}
+      let docxFluidWidth = true;
+      try {
+        const fwRaw = localStorage.getItem(READER_DOCX_FLUID_STORAGE_KEY);
+        if (fwRaw === '0') docxFluidWidth = false;
       } catch (_) {}
       let cleanFontWeight = 400;
       try {
@@ -5547,7 +5644,7 @@
       let portalZoomScale = 1.0;
 
       function applyPortalZoom(pct) {
-        const clamped = Math.max(70, Math.min(150, parseInt(pct, 10) || 100));
+        const clamped = Math.max(70, Math.min(220, parseInt(pct, 10) || 100));
         portalZoomScale = clamped / 100;
         document.documentElement.style.zoom = String(portalZoomScale);
       }
@@ -5686,7 +5783,17 @@
         if (viewModeSwitch) viewModeSwitch.classList.toggle('hidden', !isPdf);
         if (inkModeBlock) inkModeBlock.classList.toggle('hidden', !(isPdf && !isClean));
         if (btnWarmPaper) btnWarmPaper.classList.toggle('hidden', !isPdf);
-        if (btnFitWidth) btnFitWidth.classList.toggle('hidden', !(isPdf && !isClean));
+        if (btnFitWidth) {
+          btnFitWidth.classList.toggle('hidden', !(hasDoc && !isClean));
+          btnFitWidth.textContent = (currentDoc && currentDoc.file_type === 'docx') ? 'ملء العرض' : 'ملائمة';
+          btnFitWidth.title = (currentDoc && currentDoc.file_type === 'docx')
+            ? 'التبديل بين ملء العرض الكامل وعمود القراءة المريح'
+            : 'ملائمة عرض الصفحة';
+        }
+        if (readerZoomGroup) readerZoomGroup.classList.toggle('hidden', !hasDoc);
+        if (readerViewport) {
+          readerViewport.classList.toggle('is-docx-mode', Boolean(currentDoc && currentDoc.file_type === 'docx'));
+        }
 
         if (pdfNavGroup) pdfNavGroup.classList.toggle('hidden', !isPdf);
         if (readerToolsGroup) readerToolsGroup.classList.toggle('hidden', !hasDoc);
@@ -6310,8 +6417,9 @@
           currentDoc = doc;
           highlightsList = Array.isArray(doc.highlights) ? doc.highlights : [];
           currentPage = Math.max(1, Math.min(doc.page_count || 1, doc.last_page || 1));
-          currentZoom = Number(doc.last_zoom || 1.0) || 1.0;
-          fitWidthActive = Math.abs(currentZoom - 1.0) < 0.001;
+          const restoredZoom = loadSavedZoomForDoc(doc);
+          currentZoom = restoredZoom.zoom;
+          fitWidthActive = restoredZoom.fitWidth;
           currentInkMode = ['original', 'ink_dark', 'ink_strong'].includes(doc.ink_mode)
             ? doc.ink_mode
             : (doc.clarity_boost ? 'ink_dark' : 'original');
@@ -6447,11 +6555,11 @@
 
       function computePdfScaleForPage(baseViewport) {
         if (!fitWidthActive) {
-          return Math.max(0.5, Math.min(2.5, currentZoom));
+          return Math.max(PDF_MIN_ZOOM, Math.min(READER_MAX_ZOOM, currentZoom));
         }
         const rawAvailW = (readerViewport.clientWidth || 960) - 44;
         const availW = Math.max(320, Math.min(rawAvailW, 950));
-        const fitScale = Math.min(2.2, Math.max(0.5, availW / Math.max(1, baseViewport.width)));
+        const fitScale = Math.min(2.2, Math.max(PDF_MIN_ZOOM, availW / Math.max(1, baseViewport.width)));
         return Math.round(fitScale * 100) / 100;
       }
 
@@ -6567,11 +6675,187 @@
         ctx.putImageData(imgData, 0, 0);
       }
 
+      function saveReaderZoomToStorage(fileType, zoomVal, isFitWidth = false) {
+        const cleanZ = Number(zoomVal || 1.0);
+        if (!Number.isFinite(cleanZ) || cleanZ <= 0) return;
+        try {
+          localStorage.setItem(READER_ZOOM_STORAGE_KEY, String(cleanZ));
+          if (fileType === 'docx') {
+            localStorage.setItem(READER_DOCX_ZOOM_STORAGE_KEY, String(cleanZ));
+          } else if (fileType === 'pdf') {
+            localStorage.setItem(READER_PDF_ZOOM_STORAGE_KEY, JSON.stringify({
+              zoom: cleanZ,
+              fitWidth: Boolean(isFitWidth),
+            }));
+          }
+        } catch (_) {}
+      }
+
+      function loadSavedZoomForDoc(doc) {
+        const fallbackZ = Number((doc && doc.last_zoom) || 1.0) || 1.0;
+        if (doc && doc.file_type === 'docx') {
+          let z = fallbackZ;
+          try {
+            const stored = parseFloat(
+              localStorage.getItem(READER_DOCX_ZOOM_STORAGE_KEY)
+              || localStorage.getItem(READER_ZOOM_STORAGE_KEY)
+              || ''
+            );
+            if (Number.isFinite(stored) && stored >= DOCX_MIN_ZOOM && stored <= READER_MAX_ZOOM) {
+              z = stored;
+            }
+          } catch (_) {}
+          return {
+            zoom: Math.max(DOCX_MIN_ZOOM, Math.min(READER_MAX_ZOOM, Math.round(z * 100) / 100)),
+            fitWidth: false,
+          };
+        }
+        let z = fallbackZ;
+        let isFit = Math.abs(fallbackZ - 1.0) < 0.001;
+        try {
+          const rawPdf = localStorage.getItem(READER_PDF_ZOOM_STORAGE_KEY);
+          if (rawPdf) {
+            const parsed = JSON.parse(rawPdf);
+            if (parsed && typeof parsed === 'object') {
+              if (typeof parsed.fitWidth === 'boolean') isFit = parsed.fitWidth;
+              const pz = parseFloat(parsed.zoom);
+              if (Number.isFinite(pz) && pz >= PDF_MIN_ZOOM && pz <= READER_MAX_ZOOM) {
+                z = pz;
+              }
+            }
+          }
+        } catch (_) {}
+        return {
+          zoom: Math.max(PDF_MIN_ZOOM, Math.min(READER_MAX_ZOOM, Math.round(z * 100) / 100)),
+          fitWidth: isFit,
+        };
+      }
+
+      function prepareDocxZoomableElements(rootEl) {
+        if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
+        const nodes = rootEl.querySelectorAll('[style]');
+        for (const el of nodes) {
+          if (!el || !el.style) continue;
+          const fsRaw = el.style.fontSize ? String(el.style.fontSize).trim() : '';
+          if (fsRaw && !el.getAttribute('data-docx-base-fs')) {
+            const m = fsRaw.match(/^(\d+(?:\.\d+)?)\s*(pt|px|rem|pc|cm|mm|in)$/i);
+            if (m) {
+              const num = parseFloat(m[1]);
+              const unit = m[2].toLowerCase();
+              if (Number.isFinite(num) && num > 0) {
+                el.setAttribute('data-docx-base-fs', `${num}${unit}`);
+                el.style.fontSize = `calc(${num}${unit} * var(--docx-zoom, 1))`;
+              }
+            }
+          }
+          if (el.tagName === 'IMG') {
+            const wRaw = el.style.width ? String(el.style.width).trim() : '';
+            if (wRaw && !el.getAttribute('data-docx-base-w')) {
+              const wm = wRaw.match(/^(\d+(?:\.\d+)?)\s*(px|pt)$/i);
+              if (wm) {
+                const wNum = parseFloat(wm[1]);
+                const wUnit = wm[2].toLowerCase();
+                if (Number.isFinite(wNum) && wNum > 0) {
+                  el.setAttribute('data-docx-base-w', `${wNum}${wUnit}`);
+                  el.style.width = `min(100%, calc(${wNum}${wUnit} * var(--docx-zoom, 1)))`;
+                  el.style.maxWidth = '100%';
+                }
+              }
+            }
+          }
+        }
+      }
+
       function updateZoomUI() {
-        zoomPctLabel.textContent = `${Math.round(currentZoom * 100)}%`;
-        btnFitWidth.classList.toggle('active', fitWidthActive);
+        const cleanActive = isPdfCleanModeActive();
+        const displayPct = cleanActive
+          ? Math.round((cleanFontSizePx / 18) * 100)
+          : Math.round(currentZoom * 100);
+        if (zoomPctLabel) zoomPctLabel.textContent = `${displayPct}%`;
+        if (btnTbZoomReset) btnTbZoomReset.textContent = `${displayPct}%`;
+        if (btnFitWidth) {
+          if (currentDoc && currentDoc.file_type === 'docx') {
+            btnFitWidth.classList.toggle('active', docxFluidWidth);
+          } else {
+            btnFitWidth.classList.toggle('active', fitWidthActive);
+          }
+        }
         if (currentDoc && currentDoc.file_type === 'docx') {
-          docxContent.style.fontSize = `${Math.round(17 * currentZoom)}px`;
+          if (docxStage && docxStage.classList) {
+            docxStage.classList.toggle('docx-compact-width', !docxFluidWidth);
+          }
+          if (docxContent && docxContent.style) {
+            if (typeof docxContent.style.setProperty === 'function') {
+              docxContent.style.setProperty('--docx-zoom', String(currentZoom));
+            }
+            docxContent.style.fontSize = `${(17 * currentZoom).toFixed(2)}px`;
+          }
+          if (docxEditsOverlay && typeof docxEditsOverlay.querySelectorAll === 'function') {
+            const floatTxtNodes = docxEditsOverlay.querySelectorAll('.text-edit-text[data-base-font-size]');
+            for (const tn of floatTxtNodes) {
+              const baseFs = parseFloat(tn.getAttribute('data-base-font-size') || '16') || 16;
+              tn.style.fontSize = `${(baseFs * Math.max(0.35, currentZoom)).toFixed(2)}px`;
+            }
+          }
+        }
+      }
+
+      function applyDocxZoomChange(newZoom, persistStorage = true) {
+        const clamped = Math.max(DOCX_MIN_ZOOM, Math.min(READER_MAX_ZOOM, Math.round(Number(newZoom || 1) * 100) / 100));
+        currentZoom = clamped;
+        fitWidthActive = false;
+        updateZoomUI();
+        if (persistStorage) {
+          saveReaderZoomToStorage('docx', currentZoom, false);
+        }
+        scheduleSaveDocState(false);
+      }
+
+      function handleReaderZoomStep(delta) {
+        if (!currentDoc) return;
+        if (isPdfCleanModeActive()) {
+          const stepPx = delta >= 0 ? 2 : -2;
+          cleanFontSizePx = Math.max(12, Math.min(48, cleanFontSizePx + stepPx));
+          try { localStorage.setItem(CLEAN_FONT_STORAGE_KEY, String(cleanFontSizePx)); } catch (_) {}
+          syncCleanFontUI();
+          updateZoomUI();
+          return;
+        }
+        if (currentDoc.file_type === 'pdf') {
+          applyPdfZoomChange(currentZoom + delta, false, false);
+          scheduleSaveDocState(false);
+        } else {
+          applyDocxZoomChange(currentZoom + delta, true);
+        }
+      }
+
+      function handleReaderZoomReset() {
+        if (!currentDoc) return;
+        if (isPdfCleanModeActive()) {
+          cleanFontSizePx = 18;
+          try { localStorage.setItem(CLEAN_FONT_STORAGE_KEY, String(cleanFontSizePx)); } catch (_) {}
+          syncCleanFontUI();
+          updateZoomUI();
+          return;
+        }
+        if (currentDoc.file_type === 'pdf') {
+          applyPdfZoomChange(1.0, false, false);
+          scheduleSaveDocState(false);
+        } else {
+          applyDocxZoomChange(1.0, true);
+        }
+      }
+
+      function handleReaderFitWidthToggle() {
+        if (!currentDoc) return;
+        if (currentDoc.file_type === 'pdf') {
+          applyPdfZoomChange(1.0, true, false);
+          scheduleSaveDocState(false);
+        } else {
+          docxFluidWidth = !docxFluidWidth;
+          try { localStorage.setItem(READER_DOCX_FLUID_STORAGE_KEY, docxFluidWidth ? '1' : '0'); } catch (_) {}
+          updateZoomUI();
+          showToast(docxFluidWidth ? '↔ تم تفعيل ملء العرض الكامل (بدون هوامش زائدة)' : '📄 تم تفعيل عمود القراءة المتوسط');
         }
       }
 
@@ -7275,7 +7559,9 @@
           slot.aspectRatio = slot.baseHeight / Math.max(1, slot.baseWidth);
           const scale = currentZoom;
           const viewport = page.getViewport({ scale });
-          const outputScale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2.5);
+          const rawOutScale = Math.max(window.devicePixelRatio || 1, 1.5);
+          const maxOutScale = scale > 2.2 ? 1.5 : (scale > 1.6 ? 2.0 : 2.5);
+          const outputScale = Math.min(rawOutScale, maxOutScale);
           const scaleStr = String(viewport.scale);
           const cssW = Number(viewport.width.toFixed(2));
           const cssH = Number(viewport.height.toFixed(2));
@@ -7581,8 +7867,9 @@
         if (isFitWidth) {
           currentZoom = computePdfScaleForPage({ width: pdfDefaultBaseWidth, height: pdfDefaultBaseHeight });
         } else {
-          currentZoom = Math.max(0.5, Math.min(2.5, Math.round(newZoom * 100) / 100));
+          currentZoom = Math.max(PDF_MIN_ZOOM, Math.min(READER_MAX_ZOOM, Math.round(newZoom * 100) / 100));
         }
+        saveReaderZoomToStorage('pdf', currentZoom, fitWidthActive);
         updateZoomUI();
 
         const zoomStr = String(currentZoom);
@@ -7621,6 +7908,7 @@
 
         renderPdfExamHighlights(null, null);
         if (typeof renderPdfPageNotes === 'function') renderPdfPageNotes(null);
+        if (typeof renderPdfPageTextEdits === 'function') renderPdfPageTextEdits(null);
 
         if (!skipHeavyRender) {
           renderGeneration += 1;
@@ -7789,6 +8077,7 @@
       function applyDocxHighlights() {
         if (!currentDoc || currentDoc.file_type !== 'docx') return;
         docxContent.innerHTML = currentDoc.html_content || '<p style="color:#64748b;">المستند فارغ.</p>';
+        prepareDocxZoomableElements(docxContent);
         const blocks = indexDocxBlocks();
         updateZoomUI();
         const unapplied = [];
@@ -9269,8 +9558,8 @@
         const pad = 8;
         const vw = (window.innerWidth || 1024) / z;
         const vh = (window.innerHeight || 768) / z;
-        const maxW = Math.max(220, Math.floor(vw - pad * 2));
-        const maxH = Math.max(160, Math.floor(vh - pad * 2));
+        const maxW = Math.max(120, Math.floor(vw - pad * 2));
+        const maxH = Math.max(120, Math.floor(vh - pad * 2));
         readerPopover.style.maxWidth = `${maxW}px`;
         readerPopover.style.maxHeight = `${maxH}px`;
 
@@ -14182,46 +14471,13 @@
       });
       pageJumpInput.addEventListener('change', () => goToPdfPage(pageJumpInput.value));
 
-      btnZoomOut.addEventListener('click', () => {
-        if (isPdfCleanModeActive()) {
-          cleanFontSizePx = Math.max(13, cleanFontSizePx - 1);
-          try { localStorage.setItem(CLEAN_FONT_STORAGE_KEY, String(cleanFontSizePx)); } catch (_) {}
-          syncCleanFontUI();
-          return;
-        }
-        if (currentDoc && currentDoc.file_type === 'pdf') {
-          applyPdfZoomChange(currentZoom - 0.15, false, false);
-        } else {
-          currentZoom = Math.max(0.5, Math.round((currentZoom - 0.15) * 100) / 100);
-          updateZoomUI();
-        }
-        scheduleSaveDocState(false);
-      });
-      btnZoomIn.addEventListener('click', () => {
-        if (isPdfCleanModeActive()) {
-          cleanFontSizePx = Math.min(30, cleanFontSizePx + 1);
-          try { localStorage.setItem(CLEAN_FONT_STORAGE_KEY, String(cleanFontSizePx)); } catch (_) {}
-          syncCleanFontUI();
-          return;
-        }
-        if (currentDoc && currentDoc.file_type === 'pdf') {
-          applyPdfZoomChange(currentZoom + 0.15, false, false);
-        } else {
-          currentZoom = Math.min(2.5, Math.round((currentZoom + 0.15) * 100) / 100);
-          updateZoomUI();
-        }
-        scheduleSaveDocState(false);
-      });
-      btnFitWidth.addEventListener('click', () => {
-        if (currentDoc && currentDoc.file_type === 'pdf') {
-          applyPdfZoomChange(1.0, true, false);
-        } else {
-          fitWidthActive = true;
-          currentZoom = 1.0;
-          updateZoomUI();
-        }
-        scheduleSaveDocState(false);
-      });
+      if (btnTbZoomOut) btnTbZoomOut.addEventListener('click', () => handleReaderZoomStep(-0.15));
+      if (btnTbZoomIn) btnTbZoomIn.addEventListener('click', () => handleReaderZoomStep(0.15));
+      if (btnTbZoomReset) btnTbZoomReset.addEventListener('click', handleReaderZoomReset);
+      btnZoomOut.addEventListener('click', () => handleReaderZoomStep(-0.15));
+      btnZoomIn.addEventListener('click', () => handleReaderZoomStep(0.15));
+      if (zoomPctLabel) zoomPctLabel.addEventListener('click', handleReaderZoomReset);
+      btnFitWidth.addEventListener('click', handleReaderFitWidthToggle);
 
       function setReaderViewMode(mode) {
         readerViewMode = mode === 'clean' ? 'clean' : 'original';
@@ -14322,16 +14578,18 @@
 
       if (btnCleanFontDown) {
         btnCleanFontDown.addEventListener('click', () => {
-          cleanFontSizePx = Math.max(13, cleanFontSizePx - 1);
+          cleanFontSizePx = Math.max(12, cleanFontSizePx - 1);
           try { localStorage.setItem(CLEAN_FONT_STORAGE_KEY, String(cleanFontSizePx)); } catch (_) {}
           syncCleanFontUI();
+          updateZoomUI();
         });
       }
       if (btnCleanFontUp) {
         btnCleanFontUp.addEventListener('click', () => {
-          cleanFontSizePx = Math.min(30, cleanFontSizePx + 1);
+          cleanFontSizePx = Math.min(48, cleanFontSizePx + 1);
           try { localStorage.setItem(CLEAN_FONT_STORAGE_KEY, String(cleanFontSizePx)); } catch (_) {}
           syncCleanFontUI();
+          updateZoomUI();
         });
       }
       if (btnCleanBold) {
@@ -16464,26 +16722,36 @@
       }
       window.addEventListener('resize', scheduleFitWidthReflow, { passive: true });
 
-      // Ctrl + Mouse Wheel smooth zoom (50% - 250%)
+      // Ctrl + Mouse Wheel smooth zoom (70% - 300% DOCX, 50% - 300% PDF)
       readerViewport.addEventListener('wheel', (e) => {
         if (!e.ctrlKey && !e.metaKey) return;
+        if (!currentDoc || (libraryOverlay && !libraryOverlay.classList.contains('hidden'))) return;
         e.preventDefault();
         const zoomIn = e.deltaY < 0;
         if (isPdfCleanModeActive()) {
-          cleanFontSizePx = Math.max(13, Math.min(30, cleanFontSizePx + (zoomIn ? 1 : -1)));
+          cleanFontSizePx = Math.max(12, Math.min(48, cleanFontSizePx + (zoomIn ? 2 : -2)));
           try { localStorage.setItem(CLEAN_FONT_STORAGE_KEY, String(cleanFontSizePx)); } catch (_) {}
           syncCleanFontUI();
+          updateZoomUI();
           return;
         }
-        if (currentDoc && currentDoc.file_type === 'pdf') {
-          const factor = zoomIn ? 1.08 : 0.92;
-          applyPdfZoomChange(currentZoom * factor, false, true);
+        const factor = zoomIn ? 1.10 : 0.90;
+        if (currentDoc.file_type === 'pdf') {
+          let nextZoom = Math.round(currentZoom * factor * 100) / 100;
+          if (zoomIn && nextZoom <= currentZoom) nextZoom = currentZoom + 0.05;
+          if (!zoomIn && nextZoom >= currentZoom) nextZoom = currentZoom - 0.05;
+          applyPdfZoomChange(nextZoom, false, true);
           if (wheelZoomRenderTimer) clearTimeout(wheelZoomRenderTimer);
           wheelZoomRenderTimer = setTimeout(() => {
             renderGeneration += 1;
             schedulePdfRenderPump();
             scheduleSaveDocState(false);
           }, 180);
+        } else if (currentDoc.file_type === 'docx') {
+          let nextZoom = Math.round(currentZoom * factor * 100) / 100;
+          if (zoomIn && nextZoom <= currentZoom) nextZoom = currentZoom + 0.05;
+          if (!zoomIn && nextZoom >= currentZoom) nextZoom = currentZoom - 0.05;
+          applyDocxZoomChange(nextZoom, true);
         }
       }, { passive: false });
 
@@ -17267,6 +17535,23 @@
           if (currentDoc && textEditUndoStack.length > 0 && typeof undoLastTextEdit === 'function') {
             e.preventDefault();
             undoLastTextEdit();
+            return;
+          }
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && currentDoc && libraryOverlay.classList.contains('hidden')) {
+          if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
+            e.preventDefault();
+            handleReaderZoomStep(0.15);
+            return;
+          }
+          if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') {
+            e.preventDefault();
+            handleReaderZoomStep(-0.15);
+            return;
+          }
+          if (e.key === '0' || e.code === 'Numpad0') {
+            e.preventDefault();
+            handleReaderZoomReset();
             return;
           }
         }
@@ -20435,11 +20720,13 @@
       function positionTextEditInspectorNearRect(anchorRect) {
         if (!textEditInspector || !anchorRect) return;
         const z = portalZoomScale || 1.0;
-        const iw = textEditInspector.offsetWidth || 318;
-        const ih = textEditInspector.offsetHeight || 205;
         const vw = (window.innerWidth || 1024) / z;
         const vh = (window.innerHeight || 768) / z;
         const pad = 10;
+        const maxInspW = Math.max(160, Math.floor(vw - pad * 2));
+        textEditInspector.style.maxWidth = `${maxInspW}px`;
+        const iw = Math.min(maxInspW, textEditInspector.offsetWidth || 318);
+        const ih = textEditInspector.offsetHeight || 205;
         let left = (anchorRect.left / z) + (anchorRect.width / (2 * z)) - (iw / 2);
         left = Math.max(pad, Math.min(vw - iw - pad, left));
         let top = (anchorRect.bottom / z) + 8;
@@ -20646,7 +20933,7 @@
             const inheritDocxStyle = Boolean(anc && anc.inherit_style);
             if (!inheritDocxStyle) {
               if (edit.font_size && Math.abs(Number(edit.font_size) - 16) > 0.4) {
-                newSpan.style.fontSize = `${Number(edit.font_size)}px`;
+                newSpan.style.fontSize = `calc(${Number(edit.font_size)}px * var(--docx-zoom, 1))`;
               }
               if (edit.font_weight === 'bold') newSpan.style.fontWeight = '700';
               if (edit.text_color) newSpan.style.color = edit.text_color;
@@ -20842,8 +21129,12 @@
           const txtEl = document.createElement('div');
           txtEl.className = 'text-edit-text';
           txtEl.dir = editObj.text_dir || 'auto';
-          const zoomMul = (currentDoc && currentDoc.file_type === 'pdf') ? Math.max(0.35, Number(currentZoom || 1)) : 1;
-          txtEl.style.fontSize = `${(Number(editObj.font_size || 16) * zoomMul).toFixed(2)}px`;
+          const baseFs = Number(editObj.font_size || 16);
+          txtEl.setAttribute('data-base-font-size', String(baseFs));
+          const zoomMul = (currentDoc && (currentDoc.file_type === 'pdf' || currentDoc.file_type === 'docx'))
+            ? Math.max(0.35, Number(currentZoom || 1))
+            : 1;
+          txtEl.style.fontSize = `${(baseFs * zoomMul).toFixed(2)}px`;
           txtEl.style.fontWeight = editObj.font_weight === 'bold' ? '700' : '400';
           txtEl.style.color = editObj.text_color || '#111827';
           txtEl.textContent = String(editObj.new_text || '');
@@ -21109,7 +21400,10 @@
         try {
           const pEl = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
           const cs = pEl ? window.getComputedStyle(pEl) : null;
-          if (cs && cs.fontSize) fs = Math.round(Math.max(10, Math.min(36, parseFloat(cs.fontSize) || 16)));
+          if (cs && cs.fontSize) {
+            const unzoomedPx = (parseFloat(cs.fontSize) || 16) / Math.max(0.5, Number(currentZoom || 1));
+            fs = Math.round(Math.max(10, Math.min(36, unzoomedPx)));
+          }
         } catch (_) {}
 
         try { sel.removeAllRanges(); } catch (_) {}
@@ -21131,6 +21425,7 @@
           text_dir: 'auto',
           docx_anchor: {
             mode: 'inline',
+            inherit_style: true,
             block_index: Number(anchorInfo.block_index),
             start_offset: Number(anchorInfo.start_offset || 0),
             end_offset: Number(anchorInfo.end_offset || 0),

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v107)</title>
+  <title>منصة اللغات الشاملة | Deutsch &amp; English Platform (v108)</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
@@ -501,6 +501,11 @@
       border-color: #334155;
       color: #e2e8f0;
     }
+    #mini-zoom-reset {
+      min-width: 34px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
     .mini-pill-btn.mini-util:hover {
       background: #1e293b;
       border-color: #38bdf8;
@@ -562,8 +567,8 @@
       pointer-events: none !important;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v107">
-  <script src="/portal-theme.js?v=v107"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v108">
+  <script src="/portal-theme.js?v=v108"></script>
 </head>
 <body>
 
@@ -573,7 +578,7 @@
       <span class="brand-flag" id="brand-flag-icon">🇩🇪</span>
       <div class="brand-title">
         <span id="brand-title-text">المنصة الألمانية الشاملة</span>
-        <span class="tab-badge" id="portal-version-badge">v107</span>
+        <span class="tab-badge" id="portal-version-badge">v108</span>
       </div>
       <!-- Dual-Language Switcher: DE | EN -->
       <div class="lang-switcher" role="group" aria-label="اختيار اللغة">
@@ -690,7 +695,7 @@
     <iframe
       id="frame-vocab"
       class="app-frame active"
-      data-src="/vocab/?v=v107"
+      data-src="/vocab/?v=v108"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Vocab Tutor Platform"
     ></iframe>
@@ -699,7 +704,7 @@
     <iframe
       id="frame-coach"
       class="app-frame"
-      data-src="/coach/?v=v107"
+      data-src="/coach/?v=v108"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Speaking Coach"
     ></iframe>
@@ -708,7 +713,7 @@
     <iframe
       id="frame-sentences"
       class="app-frame"
-      data-src="/sentences/?v=v107"
+      data-src="/sentences/?v=v108"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="German Sentence Memorizer"
     ></iframe>
@@ -717,7 +722,7 @@
     <iframe
       id="frame-audio-trimmer"
       class="app-frame"
-      data-src="/audio-trimmer/?v=v107"
+      data-src="/audio-trimmer/?v=v108"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="Goethe Audio Silence Trimmer"
     ></iframe>
@@ -726,7 +731,7 @@
     <iframe
       id="frame-reader"
       class="app-frame"
-      data-src="/reader/?v=v107"
+      data-src="/reader/?v=v108"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="Interactive PDF and Word Document Reader"
     ></iframe>
@@ -735,7 +740,7 @@
     <iframe
       id="frame-en-vocab"
       class="app-frame"
-      data-src="/en/vocab/?v=v107"
+      data-src="/en/vocab/?v=v108"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Vocab Tutor Platform"
     ></iframe>
@@ -744,7 +749,7 @@
     <iframe
       id="frame-en-coach"
       class="app-frame"
-      data-src="/en/coach/?v=v107"
+      data-src="/en/coach/?v=v108"
       allow="microphone; autoplay; clipboard-read; clipboard-write"
       title="English Speaking Coach"
     ></iframe>
@@ -806,7 +811,7 @@
       } catch (_) {}
 
       let versionData = {
-        current_tag: 'v107',
+        current_tag: 'v108',
         vocab_tutor_version: 'v49',
         german_coach_version: 'v57',
         english_vocab_version: 'v51',
@@ -870,7 +875,7 @@
 
       function buildVersionedFrameUrl(baseUrl) {
         const clean = String(baseUrl || '').split('?')[0];
-        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v107');
+        const tag = encodeURIComponent((versionData && versionData.current_tag) || 'v108');
         return `${clean}?v=${tag}`;
       }
 
@@ -901,7 +906,7 @@
           badgeCoach.textContent = versionData.german_coach_version || 'v57';
         }
         if (portalVersionBadge) {
-          portalVersionBadge.textContent = versionData.current_tag || 'v107';
+          portalVersionBadge.textContent = versionData.current_tag || 'v108';
         }
         const showDeExtras = currentLang === 'de';
         const clipsModeActive = showDeExtras && currentTab === 'vocab' && vocabInClipboardMode;
@@ -1387,10 +1392,12 @@
         'eink': '#dad6cc'
       };
 
+      const PORTAL_MIN_ZOOM_PCT = 70;
+      const PORTAL_MAX_ZOOM_PCT = 220;
       let currentZoomPct = (() => {
         try {
           const n = parseInt(localStorage.getItem(ZOOM_KEY) || '100', 10);
-          return Number.isFinite(n) ? Math.max(70, Math.min(150, n)) : 100;
+          return Number.isFinite(n) ? Math.max(PORTAL_MIN_ZOOM_PCT, Math.min(PORTAL_MAX_ZOOM_PCT, n)) : 100;
         } catch (_) {
           return 100;
         }
@@ -1491,7 +1498,7 @@
       }
 
       function applyPortalZoom(pct) {
-        currentZoomPct = Math.max(70, Math.min(150, Math.round(pct / 10) * 10));
+        currentZoomPct = Math.max(PORTAL_MIN_ZOOM_PCT, Math.min(PORTAL_MAX_ZOOM_PCT, Math.round(pct / 10) * 10));
         try { localStorage.setItem(ZOOM_KEY, String(currentZoomPct)); } catch (_) {}
         if (miniZoomReset) miniZoomReset.textContent = `${currentZoomPct}%`;
         [frameDeVocab, frameDeCoach, frameDeSentences, frameDeAudioTrimmer, frameDeReader, frameEnVocab, frameEnCoach].forEach(sendZoomToFrame);

@@ -5010,7 +5010,7 @@
       if (state.isRecording) stopRecording(true);
     });
     const applyCoachZoom = (pct) => {
-      const n = Math.max(70, Math.min(150, parseInt(pct, 10) || 100));
+      const n = Math.max(70, Math.min(220, parseInt(pct, 10) || 100));
       document.documentElement.style.zoom = String(n / 100);
     };
     try {

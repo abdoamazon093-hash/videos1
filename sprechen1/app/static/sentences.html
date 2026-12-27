@@ -1213,8 +1213,8 @@
       box-shadow: 0 8px 24px rgba(2, 6, 23, 0.35);
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v107">
-  <script src="/portal-theme.js?v=v107"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v108">
+  <script src="/portal-theme.js?v=v108"></script>
 </head>
 <body>
 
@@ -1399,7 +1399,7 @@
       }
 
       function applyPageZoom(pct) {
-        const n = Math.max(70, Math.min(150, parseInt(pct, 10) || 100));
+        const n = Math.max(70, Math.min(220, parseInt(pct, 10) || 100));
         portalZoomScale = n / 100;
         document.documentElement.style.zoom = String(portalZoomScale);
         scheduleRepositionWordPopover();
