@@ -695,7 +695,7 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
         return
     if cache_key in _SP_READER_TABLES_KEYS:
         exists = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reader_notebook_drawings'"
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reader_text_edits'"
         ).fetchone()
         if exists:
             return
@@ -965,6 +965,35 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
     )
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_reader_notebook_drawings_target ON reader_notebook_drawings(target_type, target_id, id ASC)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_text_edits (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id INTEGER NOT NULL,
+            page_num INTEGER NOT NULL DEFAULT 1,
+            edit_type TEXT NOT NULL DEFAULT 'replace',
+            x_norm REAL NOT NULL DEFAULT 0.0,
+            y_norm REAL NOT NULL DEFAULT 0.0,
+            w_norm REAL NOT NULL DEFAULT 0.1,
+            h_norm REAL NOT NULL DEFAULT 0.04,
+            original_text TEXT NOT NULL DEFAULT '',
+            new_text TEXT NOT NULL DEFAULT '',
+            font_size REAL NOT NULL DEFAULT 16.0,
+            font_weight TEXT NOT NULL DEFAULT 'normal',
+            text_color TEXT NOT NULL DEFAULT '#111827',
+            bg_mode TEXT NOT NULL DEFAULT 'auto',
+            bg_color TEXT NOT NULL DEFAULT '#ffffff',
+            text_dir TEXT NOT NULL DEFAULT 'auto',
+            docx_anchor_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (doc_id) REFERENCES reader_documents(id) ON DELETE CASCADE
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_text_edits_doc_page ON reader_text_edits(doc_id, page_num, id ASC)"
     )
     with _SP_DB_LOCK:
         _SP_READER_TABLES_KEYS.add(_db_file_cache_key(get_db_path()))

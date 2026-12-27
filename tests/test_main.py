@@ -191,7 +191,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v104" in html
+    assert "v105" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -199,7 +199,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v104"
+    assert client.get("/api/version").json()["current_tag"] == "v105"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -215,13 +215,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v104"',
-        'data-src="/coach/?v=v104"',
-        'data-src="/sentences/?v=v104"',
-        'data-src="/audio-trimmer/?v=v104"',
-        'data-src="/reader/?v=v104"',
-        'data-src="/en/vocab/?v=v104"',
-        'data-src="/en/coach/?v=v104"',
+        'data-src="/vocab/?v=v105"',
+        'data-src="/coach/?v=v105"',
+        'data-src="/sentences/?v=v105"',
+        'data-src="/audio-trimmer/?v=v105"',
+        'data-src="/reader/?v=v105"',
+        'data-src="/en/vocab/?v=v105"',
+        'data-src="/en/coach/?v=v105"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -248,8 +248,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v104"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v104"
+    assert launch_app.get_current_version() == "v105"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v105"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -1046,8 +1046,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
 
     # Slim 28px portal top bar hosts the compact theme button without inflating height
     portal_html = client.get("/").text
-    assert 'href="/portal-theme.css?v=v104"' in portal_html
-    assert 'src="/portal-theme.js?v=v104"' in portal_html
+    assert 'href="/portal-theme.css?v=v105"' in portal_html
+    assert 'src="/portal-theme.js?v=v105"' in portal_html
     assert "height: 28px;" in portal_html
     assert "flex-wrap: nowrap;" in portal_html
 
@@ -1069,8 +1069,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
         Path("english_coach/app/static/index.html"),
     ):
         tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
-        assert '/portal-theme.css?v=v104' in tab_html, f"Missing portal-theme.css in {tab_path}"
-        assert '/portal-theme.js?v=v104' in tab_html, f"Missing portal-theme.js in {tab_path}"
+        assert '/portal-theme.css?v=v105' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v105' in tab_html, f"Missing portal-theme.js in {tab_path}"
 
     # Verify Sentence Memorizer 5-theme highlight & popover parity in portal-theme.css
     for tok in ("#hl-palette-popover", "#sv-word-popover", "mark.sv-hl", ".sv-word.sv-selected"):
@@ -1455,7 +1455,7 @@ def test_dynamic_free_port_discovery_identity_and_surgical_stop(client, tmp_path
         assert len(stop_summary["stopped"]) == 3
 
         # 5. Verify .runtime_ports.json is gitignored & launch_app build_portal_launch_url handles dynamic ports
-        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v104"
+        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v105"
         gi = subprocess.run(["git", "check-ignore", "-q", ".runtime_ports.json"], cwd=str(runtime_ports.BASE_DIR))
         assert gi.returncode == 0
     finally:
@@ -1465,6 +1465,89 @@ def test_dynamic_free_port_discovery_identity_and_surgical_stop(client, tmp_path
         srv_404.server_close()
         srv_fake.server_close()
         srv_sprechen.server_close()
+
+
+def test_portal_reader_text_edits_proxy_and_docx_theme_isolation(client):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import json as _json
+    import re as _re
+    import threading as _threading
+    import app.main as portal_main
+
+    observed_calls = []
+
+    class _MockTextEditsHandler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def _reply_json(self, code: int, body: dict):
+            raw = _json.dumps(body).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self):
+            observed_calls.append(("GET", self.path))
+            self._reply_json(200, {"items": [{"id": 44, "edit_type": "replace", "new_text": "Neu"}], "total": 1})
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0") or 0)
+            payload = _json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            observed_calls.append(("POST", self.path, payload))
+            self._reply_json(200, {"id": 44, **payload})
+
+        def do_PATCH(self):
+            n = int(self.headers.get("Content-Length", "0") or 0)
+            payload = _json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            observed_calls.append(("PATCH", self.path, payload))
+            self._reply_json(200, {"id": 44, "new_text": "Updated", **payload})
+
+        def do_DELETE(self):
+            observed_calls.append(("DELETE", self.path))
+            self._reply_json(200, {"deleted": True, "id": 44})
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _MockTextEditsHandler)
+    port = srv.server_address[1]
+    t = _threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+
+    orig_vocab_url = portal_main.VOCAB_URL
+    try:
+        portal_main.VOCAB_URL = f"http://127.0.0.1:{port}"
+        for prefix in ("/api/reader", "/vocab/api/reader"):
+            g = client.get(f"{prefix}/documents/9/text-edits")
+            assert g.status_code == 200 and g.json()["total"] == 1
+            assert "no-store" in (g.headers.get("cache-control") or "").lower()
+
+            p = client.post(
+                f"{prefix}/documents/9/text-edits",
+                json={"page_num": 1, "edit_type": "add", "x_norm": 0.2, "y_norm": 0.3, "w_norm": 0.3, "h_norm": 0.05, "new_text": "Hallo"},
+            )
+            assert p.status_code == 200 and p.json()["id"] == 44
+            assert "no-store" in (p.headers.get("cache-control") or "").lower()
+
+            u = client.patch(f"{prefix}/text-edits/44", json={"font_size": 20})
+            assert u.status_code == 200 and u.json()["font_size"] == 20
+            assert "no-store" in (u.headers.get("cache-control") or "").lower()
+
+            d = client.delete(f"{prefix}/text-edits/44")
+            assert d.status_code == 200 and d.json()["deleted"] is True
+            assert "no-store" in (d.headers.get("cache-control") or "").lower()
+
+        assert len(observed_calls) == 8
+    finally:
+        portal_main.VOCAB_URL = orig_vocab_url
+        srv.shutdown()
+        srv.server_close()
+
+    # Verify portal-theme.css protects .docx-paper custom styles and keeps NO invert()
+    css = (portal_main.BASE_DIR / "static" / "portal-theme.css").read_text(encoding="utf-8")
+    assert "invert(" not in _re.sub(r"/\*.*?\*/", "", css, flags=_re.S)
+    assert ":not(.docx-paper *)" in css
+    assert ":not(.text-edit-item *)" in css
 
 
 

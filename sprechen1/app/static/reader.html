@@ -2964,13 +2964,18 @@
       padding: 7px 10px;
       vertical-align: top;
     }
-    .docx-paper th { background: #f1f5f9; font-weight: 700; }
+    .docx-paper th:not([data-docx-bg]) { background: #f1f5f9; font-weight: 700; }
+    .docx-paper th[data-docx-bg] { font-weight: 700; }
     .docx-paper img { max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0; }
-    .docx-paper blockquote {
+    .docx-paper blockquote:not([data-docx-bg]) {
       margin: 0.9em 0;
       padding: 8px 14px;
       border-left: 4px solid #6366f1;
       background: #f8fafc;
+    }
+    .docx-paper [data-docx-hl] {
+      border-radius: 2px;
+      padding: 0 1px;
     }
 
     mark.docx-hl {
@@ -2994,6 +2999,375 @@
     mark.docx-hl.hl-cyan { background: var(--hl-cyan); }
     mark.docx-hl.hl-brown { background: var(--hl-brown); }
     mark.docx-hl.hl-black { background: var(--hl-black); }
+
+    /* Non-Destructive Fluid Text Editing Engine (تعديل نص) */
+    .pdfViewer .page .text-edits-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      overflow: visible;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .docx-edits-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      overflow: visible;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body.text-edit-mode-active.text-edit-subtool-erase_area .pdfViewer .page .text-edits-layer,
+    body.text-edit-mode-active.text-edit-subtool-erase_area .docx-edits-overlay {
+      z-index: 9;
+      pointer-events: auto;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    body.text-edit-mode-active.text-edit-subtool-add .pdfViewer .page .text-edits-layer,
+    body.text-edit-mode-active.text-edit-subtool-add .docx-edits-overlay {
+      z-index: 9;
+      pointer-events: auto;
+      cursor: text;
+      touch-action: none;
+    }
+    body.text-edit-mode-active.text-edit-subtool-erase_area .pdfViewer .page .textLayer,
+    body.text-edit-mode-active.text-edit-subtool-erase_area .pdfViewer .page .textLayer *,
+    body.text-edit-mode-active.text-edit-subtool-add .pdfViewer .page .textLayer,
+    body.text-edit-mode-active.text-edit-subtool-add .pdfViewer .page .textLayer *,
+    body.text-edit-mode-active.text-edit-subtool-erase_area #docx-content,
+    body.text-edit-mode-active.text-edit-subtool-erase_area #docx-content *,
+    body.text-edit-mode-active.text-edit-subtool-add #docx-content,
+    body.text-edit-mode-active.text-edit-subtool-add #docx-content * {
+      pointer-events: none !important;
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
+    body.text-edit-mode-active .pdfViewer .page .highlight-layer,
+    body.text-edit-mode-active .pdfViewer .page .highlight-layer .hl-rect,
+    body.text-edit-mode-active .pdfViewer .page .draw-layer,
+    body.text-edit-mode-active .pdfViewer .page .notes-layer {
+      pointer-events: none !important;
+    }
+
+    .text-edit-item {
+      position: absolute;
+      box-sizing: border-box;
+      pointer-events: auto;
+      border-radius: 3px;
+      padding: 1px 4px;
+      display: flex;
+      align-items: flex-start;
+      overflow: hidden;
+      z-index: 2;
+      transition: box-shadow 0.12s ease, opacity 0.12s ease;
+    }
+    .text-edit-item.is-erased {
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: default;
+    }
+    .text-edit-item.has-live-text {
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
+    .text-edit-text {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      line-height: 1.32;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      user-select: text;
+      -webkit-user-select: text;
+      font-family: 'Inter', 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+    }
+    .text-edit-hl-sublayer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+    }
+    .text-edit-hl-clip {
+      position: absolute;
+      border-radius: 2px;
+      pointer-events: none;
+    }
+    body:not(.text-edit-mode-active) .text-edit-drag-handle,
+    body:not(.text-edit-mode-active) .text-edit-resize-handle {
+      display: none !important;
+    }
+    body.text-edit-mode-active .text-edit-item {
+      outline: 1.5px dashed rgba(37, 99, 235, 0.52);
+      cursor: pointer;
+    }
+    body.text-edit-mode-active .text-edit-item.is-selected {
+      outline: 2px solid #2563eb;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.24);
+      z-index: 10;
+      overflow: visible;
+    }
+    body.text-edit-mode-active .text-edit-item.is-draft {
+      outline: 2px dashed #0284c7;
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.22);
+      z-index: 11;
+    }
+    .text-edit-drag-handle {
+      position: absolute;
+      top: -18px;
+      right: 0;
+      height: 17px;
+      padding: 0 6px;
+      border-radius: 5px 5px 0 0;
+      background: #2563eb;
+      color: #ffffff;
+      font-family: 'Cairo', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      cursor: grab;
+      white-space: nowrap;
+      user-select: none;
+      z-index: 12;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+    }
+    .text-edit-item.is-selected .text-edit-drag-handle,
+    .text-edit-item.is-draft .text-edit-drag-handle {
+      display: inline-flex;
+    }
+    .text-edit-drag-handle:active { cursor: grabbing; }
+    .text-edit-resize-handle {
+      position: absolute;
+      right: -5px;
+      bottom: -5px;
+      width: 13px;
+      height: 13px;
+      border-radius: 3px;
+      background: #2563eb;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+      cursor: nwse-resize;
+      display: none;
+      z-index: 13;
+    }
+    .text-edit-item.is-selected .text-edit-resize-handle,
+    .text-edit-item.is-draft .text-edit-resize-handle {
+      display: block;
+    }
+    .text-edit-rubber-preview {
+      position: absolute;
+      border: 2px dashed #2563eb;
+      background: rgba(59, 130, 246, 0.14);
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 15;
+    }
+    body.text-edit-peek-original .text-edit-item {
+      opacity: 0.14 !important;
+      pointer-events: none !important;
+    }
+
+    /* Inline DOCX non-destructive edits */
+    .docx-inline-erased {
+      display: none;
+    }
+    body.text-edit-mode-active .docx-inline-erased {
+      display: inline-block;
+      margin: 0 2px;
+      padding: 0 6px;
+      border-radius: 4px;
+      border: 1px dashed #dc2626;
+      background: rgba(254, 226, 226, 0.72);
+      color: #991b1b;
+      font-size: 0.78em;
+      font-family: 'Cairo', sans-serif;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    body.text-edit-mode-active .docx-inline-erased::before {
+      content: '⋯ محذوف';
+    }
+    body.text-edit-peek-original .docx-inline-erased {
+      display: inline !important;
+      padding: 0 2px !important;
+      border: none !important;
+      background: rgba(254, 226, 226, 0.65) !important;
+      color: #991b1b !important;
+      font-size: inherit !important;
+      font-family: inherit !important;
+      text-decoration: line-through;
+    }
+    body.text-edit-peek-original .docx-inline-erased::before {
+      content: attr(data-orig-text);
+    }
+    .docx-inline-replaced {
+      display: inline;
+      border-radius: 3px;
+    }
+    body.text-edit-mode-active .docx-inline-replaced {
+      outline: 1.5px dashed rgba(37, 99, 235, 0.55);
+      background: rgba(219, 234, 254, 0.35);
+      cursor: pointer;
+      padding: 0 2px;
+    }
+    .docx-inline-replaced.is-selected {
+      outline: 2px solid #2563eb !important;
+    }
+    body.text-edit-peek-original .docx-inline-replaced .docx-inline-new {
+      display: none !important;
+    }
+    body.text-edit-peek-original .docx-inline-replaced::before {
+      content: attr(data-orig-text);
+      background: rgba(254, 240, 138, 0.62);
+      border-bottom: 1.5px dashed #eab308;
+      padding: 0 2px;
+    }
+
+    /* Compact Floating Sub-Toolbar & Inspector for Edit Mode */
+    .text-edit-floating-bar {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 95;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.34);
+      font-family: 'Cairo', sans-serif;
+      direction: rtl;
+      flex-wrap: nowrap;
+      max-width: 96vw;
+      overflow-x: auto;
+    }
+    .text-edit-floating-bar.hidden { display: none; }
+    .te-pill-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-family: 'Cairo', sans-serif;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .te-pill-btn:hover { background: rgba(255, 255, 255, 0.12); }
+    .te-pill-btn.active { background: #2563eb; color: #ffffff; border-color: #60a5fa; }
+    .te-pill-btn.peek.active { background: #f59e0b; color: #111827; border-color: #fde68a; }
+    .te-pill-btn.done { background: #16a34a; color: #ffffff; }
+    .te-bar-sep { width: 1px; height: 18px; background: #334155; margin: 0 2px; flex-shrink: 0; }
+    .te-count-badge {
+      background: rgba(148, 163, 184, 0.22);
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 0.7rem;
+      font-weight: 800;
+    }
+
+    .text-edit-inspector {
+      position: fixed;
+      z-index: 108;
+      width: 318px;
+      max-width: 94vw;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 10px;
+      box-shadow: 0 16px 38px rgba(15, 23, 42, 0.44);
+      font-family: 'Cairo', sans-serif;
+      direction: rtl;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .text-edit-inspector.hidden { display: none; }
+    .te-insp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.77rem;
+      font-weight: 800;
+      color: #cbd5e1;
+    }
+    .te-insp-ta {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 54px;
+      max-height: 150px;
+      resize: vertical;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 7px 9px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      font-family: 'Inter', 'Cairo', sans-serif;
+    }
+    .te-insp-ta:focus { outline: 2px solid #3b82f6; border-color: #3b82f6; }
+    .te-insp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .te-mini-btn {
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #e2e8f0;
+      border-radius: 7px;
+      padding: 3px 8px;
+      font-family: 'Cairo', sans-serif;
+      font-size: 0.73rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .te-mini-btn:hover { background: #334155; }
+    .te-mini-btn.active { background: #2563eb; border-color: #60a5fa; color: #ffffff; }
+    .te-mini-btn.danger { background: rgba(220, 38, 38, 0.2); border-color: #ef4444; color: #fecaca; }
+    .te-mini-btn.danger:hover { background: #dc2626; color: #ffffff; }
+    .te-mini-btn.primary { background: #16a34a; border-color: #22c55e; color: #ffffff; }
+    .te-mini-btn.primary:hover { background: #15803d; }
+    .te-color-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 2px solid #94a3b8;
+      cursor: pointer;
+      padding: 0;
+    }
+    .te-color-dot.active { border-color: #ffffff; transform: scale(1.12); box-shadow: 0 0 0 2px #3b82f6; }
+    .te-color-input {
+      width: 24px;
+      height: 20px;
+      padding: 0;
+      border: 1px solid #475569;
+      border-radius: 5px;
+      background: transparent;
+      cursor: pointer;
+    }
 
     /* Library & Upload Overlay / Start Screen */
     .library-overlay {
@@ -3799,8 +4173,8 @@
       transition: width 0.2s ease;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v104">
-  <script src="/portal-theme.js?v=v104"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v105">
+  <script src="/portal-theme.js?v=v105"></script>
 </head>
 <body>
   <div class="reader-shell">
@@ -3831,6 +4205,8 @@
             </button>
             <button id="btn-dd-draw" type="button" class="tb-btn split-caret-btn tb-dd-trigger" aria-haspopup="true" aria-expanded="false" title="أدوات وسمك الرسم والملاحظات">▾</button>
           </div>
+
+          <button id="btn-text-edit-mode" type="button" class="tb-btn hidden" title="تعديل نص المستند (تعديل، مسح، إضافة نص بدون إتلاف الملف)">✏️ تعديل نص</button>
 
           <button id="btn-quick-callout" type="button" class="tb-btn tb-icon-only hidden" title="↗ سهم وملحوظة — اسحب من الكلمة إلى الهامش لكتابة ملحوظة">↗</button>
 
@@ -3902,8 +4278,9 @@
           <div id="clean-content" class="clean-pages-stack font-ltr" dir="ltr"></div>
         </div>
 
-        <div id="docx-stage" class="hidden">
+        <div id="docx-stage" class="hidden" style="position:relative;">
           <article id="docx-content" class="docx-paper"></article>
+          <div id="docx-edits-overlay" class="docx-edits-overlay" aria-label="طبقة تعديلات النص"></div>
         </div>
         </main>
       </div>
@@ -4268,6 +4645,55 @@
     </div>
   </div>
 
+  <!-- Fluid Text Editing Sub-Toolbar & Inspector -->
+  <div id="text-edit-floating-bar" class="text-edit-floating-bar hidden" role="toolbar" aria-label="أدوات تعديل النص">
+    <button type="button" class="te-pill-btn active" data-te-subtool="text" title="اضغط كلمة أو اسحب جملة لتعديلها أو مسحها">👆 تعديل/مسح</button>
+    <button type="button" class="te-pill-btn" data-te-subtool="erase_area" title="اسحب مربعاً لمسح أي منطقة أو حشو غير مرغوب">⬜ مسح منطقة</button>
+    <button type="button" class="te-pill-btn" data-te-subtool="add" title="اضغط أو اسحب لإضافة نص جديد في أي مكان">➕ إضافة نص</button>
+    <span class="te-bar-sep"></span>
+    <button id="btn-text-edit-peek" type="button" class="te-pill-btn peek" title="معاينة النص الأصلي تحت التعديلات">👁 عرض الأصل</button>
+    <span id="text-edit-count-badge" class="te-count-badge" title="عدد التعديلات في المستند">0</span>
+    <button id="btn-text-edit-done" type="button" class="te-pill-btn done" title="العودة لوضع القراءة والترجمة">✓ إنهاء</button>
+  </div>
+
+  <div id="text-edit-inspector" class="text-edit-inspector hidden" role="dialog" aria-label="محرر وتنسيق النص">
+    <div class="te-insp-head">
+      <span id="te-insp-title">✏️ تعديل النص</span>
+      <div style="display:flex; align-items:center; gap:4px;">
+        <button id="btn-te-quick-erase" type="button" class="te-mini-btn danger" title="مسح هذا النص وتغطيته بلون الصفحة">🗑 مسح</button>
+        <button id="btn-te-restore" type="button" class="te-mini-btn" title="حذف التعديل واستعادة الأصل">↩ استعادة الأصل</button>
+        <button id="btn-te-close" type="button" class="te-mini-btn" title="إغلاق المحرر">✕</button>
+      </div>
+    </div>
+    <textarea id="text-edit-inspector-ta" class="te-insp-ta" dir="auto" rows="2" placeholder="اكتب النص الجديد (ألماني أو عربي)..."></textarea>
+    <div class="te-insp-row">
+      <div style="display:flex; align-items:center; gap:3px;">
+        <button id="btn-te-font-down" type="button" class="te-mini-btn" title="تصغير الخط">A-</button>
+        <span id="te-font-size-lbl" style="font-size:0.74rem; font-weight:800; min-width:34px; text-align:center;">16px</span>
+        <button id="btn-te-font-up" type="button" class="te-mini-btn" title="تكبير الخط">A+</button>
+        <button id="btn-te-bold" type="button" class="te-mini-btn" title="خط عريض (Bold)"><b>B</b></button>
+        <button id="btn-te-dir" type="button" class="te-mini-btn" title="تبديل الاتجاه (تلقائي / يمين / يسار)">Auto</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:3px;">
+        <button type="button" class="te-color-dot" data-te-tc="#111827" style="background:#111827;" title="أسود"></button>
+        <button type="button" class="te-color-dot" data-te-tc="#1e40af" style="background:#1e40af;" title="أزرق"></button>
+        <button type="button" class="te-color-dot" data-te-tc="#b91c1c" style="background:#b91c1c;" title="أحمر"></button>
+        <button type="button" class="te-color-dot" data-te-tc="#047857" style="background:#047857;" title="أخضر"></button>
+        <input id="te-custom-text-color" type="color" class="te-color-input" value="#111827" title="لون نص مخصص">
+      </div>
+    </div>
+    <div class="te-insp-row">
+      <div style="display:flex; align-items:center; gap:3px;">
+        <span style="font-size:0.71rem; color:#94a3b8;">الخلفية:</span>
+        <button type="button" class="te-mini-btn" data-te-bgmode="auto" title="التقاط لون خلفية الصفحة تلقائياً">تلقائي</button>
+        <button type="button" class="te-mini-btn" data-te-bgmode="transparent" title="بدون خلفية (شفاف)">شفاف</button>
+        <button type="button" class="te-mini-btn" data-te-bgmode="white" title="خلفية بيضاء">أبيض</button>
+        <input id="te-custom-bg-color" type="color" class="te-color-input" value="#ffffff" title="لون خلفية مخصص">
+      </div>
+      <button id="btn-te-save" type="button" class="te-mini-btn primary" title="حفظ التعديل (Ctrl+Enter)">💾 حفظ</button>
+    </div>
+  </div>
+
   <!-- Compact Toolbar Dropdown Menus (z-index: 100 so they never clip behind PDF pages) -->
   <div id="dd-book-popover" class="tb-dropdown-menu hidden" role="menu" aria-label="قائمة الكتاب">
     <div id="active-book-pill" class="book-title-pill hidden" style="justify-content:space-between;">
@@ -4459,7 +4885,26 @@
       const drawSplitGroup = document.getElementById('draw-split-group');
       const btnToggleDrawMode = document.getElementById('btn-toggle-draw-mode');
       const drawActiveIcon = document.getElementById('draw-active-icon');
+      const btnTextEditMode = document.getElementById('btn-text-edit-mode');
       const btnQuickCallout = document.getElementById('btn-quick-callout');
+      const textEditFloatingBar = document.getElementById('text-edit-floating-bar');
+      const btnTextEditPeek = document.getElementById('btn-text-edit-peek');
+      const textEditCountBadge = document.getElementById('text-edit-count-badge');
+      const btnTextEditDone = document.getElementById('btn-text-edit-done');
+      const textEditInspector = document.getElementById('text-edit-inspector');
+      const teInspTitle = document.getElementById('te-insp-title');
+      const btnTeQuickErase = document.getElementById('btn-te-quick-erase');
+      const btnTeRestore = document.getElementById('btn-te-restore');
+      const btnTeClose = document.getElementById('btn-te-close');
+      const textEditInspectorTa = document.getElementById('text-edit-inspector-ta');
+      const btnTeFontDown = document.getElementById('btn-te-font-down');
+      const teFontSizeLbl = document.getElementById('te-font-size-lbl');
+      const btnTeFontUp = document.getElementById('btn-te-font-up');
+      const btnTeBold = document.getElementById('btn-te-bold');
+      const btnTeDir = document.getElementById('btn-te-dir');
+      const teCustomTextColor = document.getElementById('te-custom-text-color');
+      const teCustomBgColor = document.getElementById('te-custom-bg-color');
+      const btnTeSave = document.getElementById('btn-te-save');
       const btnUnifiedColorPicker = document.getElementById('btn-unified-color-picker');
       const unifiedColorSwatch = document.getElementById('unified-color-swatch');
       const btnQuickEraser = document.getElementById('btn-quick-eraser');
@@ -4547,6 +4992,7 @@
       const cleanContent = document.getElementById('clean-content');
       const docxStage = document.getElementById('docx-stage');
       const docxContent = document.getElementById('docx-content');
+      const docxEditsOverlay = document.getElementById('docx-edits-overlay');
 
       const readerPopover = document.getElementById('reader-popover');
       const batchOcrPopover = document.getElementById('batch-ocr-popover');
@@ -4598,6 +5044,15 @@
       const expandedWordNoteIds = new Set();
       let activeNoteCreationState = null;
       let activeNoteDragState = null;
+      let textEditsList = [];
+      let textEditModeActive = false;
+      let textEditSubtool = 'text'; // 'text' | 'erase_area' | 'add'
+      let textEditPeekOriginal = false;
+      let activeTextEditId = null;
+      let draftTextEdit = null;
+      let activeTextEditDrawState = null;
+      let activeTextEditDragState = null;
+      let textEditPatchTimer = null;
       let colorPickerTarget = 'pen';
       let toolbarCollapsed = false;
       try { toolbarCollapsed = localStorage.getItem(TOOLBAR_COLLAPSED_STORAGE_KEY) === '1'; } catch (_) {}
@@ -4932,6 +5387,7 @@
 
         if (pdfNavGroup) pdfNavGroup.classList.toggle('hidden', !isPdf);
         if (readerToolsGroup) readerToolsGroup.classList.toggle('hidden', !hasDoc);
+        if (btnTextEditMode) btnTextEditMode.classList.toggle('hidden', !hasDoc);
         if (drawSplitGroup) drawSplitGroup.classList.toggle('hidden', !isPdf);
         if (btnQuickCallout) btnQuickCallout.classList.toggle('hidden', !isPdf);
         if (btnQuickEraser) btnQuickEraser.classList.toggle('hidden', !isPdf);
@@ -4958,7 +5414,7 @@
 
       function getActiveTextRoot() {
         if (!currentDoc) return null;
-        if (currentDoc.file_type === 'docx') return docxContent;
+        if (currentDoc.file_type === 'docx') return docxStage || docxContent;
         return isPdfCleanModeActive() ? cleanContent : pdfViewerRoot;
       }
 
@@ -5466,6 +5922,7 @@
         if (slot.hlLayerEl) slot.hlLayerEl.innerHTML = '';
         if (slot.examHlLayerEl) slot.examHlLayerEl.innerHTML = '';
         if (slot.textLayerEl) slot.textLayerEl.innerHTML = '';
+        if (slot.textEditsLayerEl) slot.textEditsLayerEl.innerHTML = '';
         if (slot.drawLayerEl) slot.drawLayerEl.innerHTML = '';
         if (slot.notesArrowsSvgEl) slot.notesArrowsSvgEl.innerHTML = '';
         if (slot.notesLayerEl) slot.notesLayerEl.innerHTML = '';
@@ -5484,7 +5941,12 @@
         activeNoteDragState = null;
         if (typeof setDrawModeActive === 'function') setDrawModeActive(false);
         if (typeof setNoteToolActive === 'function') setNoteToolActive('');
+        if (typeof setTextEditModeActive === 'function') setTextEditModeActive(false);
         drawingsList = [];
+        textEditsList = [];
+        activeTextEditId = null;
+        draftTextEdit = null;
+        if (docxEditsOverlay) docxEditsOverlay.innerHTML = '';
         drawUndoStack = [];
         erasingInFlightIds.clear();
         pendingHighlightCommits.clear();
@@ -5567,6 +6029,7 @@
           if (doc.file_type === 'pdf') {
             loadDrawingsForDocument(doc.id);
             loadNotesForDocument(doc.id);
+            loadTextEditsForDocument(doc.id);
             docxStage.classList.add('hidden');
             syncViewModeUI();
             pageTotalLabel.textContent = `/ ${doc.page_count || 1}`;
@@ -5609,6 +6072,7 @@
             docxStage.classList.remove('hidden');
             renderDocxDocument();
             buildDocxOutline();
+            loadTextEditsForDocument(doc.id);
           }
 
           syncBookToolbarControlsUI();
@@ -6602,6 +7066,7 @@
           renderPdfExamHighlights(null, targetPage);
           if (typeof renderPdfPageDrawings === 'function') renderPdfPageDrawings(targetPage);
           if (typeof renderPdfPageNotes === 'function') renderPdfPageNotes(targetPage);
+          if (typeof renderPdfPageTextEdits === 'function') renderPdfPageTextEdits(targetPage);
           if (targetPage === currentPage && !isPdfCleanModeActive()) {
             scheduleActivePageOcrCheck(docId, targetPage);
           }
@@ -6732,6 +7197,7 @@
             <div class="highlight-layer"></div>
             <div class="exam-highlight-layer${showExamHighlights ? '' : ' hidden'}"></div>
             <div class="textLayer" dir="ltr"></div>
+            <div class="text-edits-layer"></div>
             <svg class="draw-layer${drawingsVisible ? '' : ' hidden'}" viewBox="0 0 1000 ${(defaultAspect * 1000).toFixed(2)}" preserveAspectRatio="none"></svg>
             <svg class="notes-arrows-svg${notesVisible ? '' : ' hidden'}" viewBox="0 0 1000 ${(defaultAspect * 1000).toFixed(2)}" preserveAspectRatio="none"></svg>
             <div class="notes-layer${notesVisible ? '' : ' hidden'}"></div>
@@ -6749,6 +7215,7 @@
             hlLayerEl: slotEl.querySelector('.highlight-layer'),
             examHlLayerEl: slotEl.querySelector('.exam-highlight-layer'),
             textLayerEl,
+            textEditsLayerEl: slotEl.querySelector('.text-edits-layer'),
             drawLayerEl: slotEl.querySelector('.draw-layer'),
             notesArrowsSvgEl: slotEl.querySelector('.notes-arrows-svg'),
             notesLayerEl: slotEl.querySelector('.notes-layer'),
@@ -6959,12 +7426,13 @@
         return true;
       }
 
-      function applyHighlightsToLeafBlocks(blocks, targetHls) {
+      function applyHighlightsToLeafBlocks(blocks, targetHls, outUnapplied = null) {
         for (const hl of targetHls) {
           let anchor = hl.rects;
           if (!anchor || Array.isArray(anchor)) {
             try { anchor = JSON.parse(hl.rects_json || '{}'); } catch (_) { anchor = {}; }
           }
+          if (anchor && !Array.isArray(anchor) && anchor.type === 'docx_overlay') continue;
           let applied = false;
           if (anchor && !Array.isArray(anchor) && Array.isArray(anchor.ranges) && anchor.ranges.length > 0) {
             let anyOk = false;
@@ -6999,6 +7467,9 @@
               }
             }
           }
+          if (!applied && Array.isArray(outUnapplied)) {
+            outUnapplied.push(hl);
+          }
         }
       }
 
@@ -7007,7 +7478,12 @@
         docxContent.innerHTML = currentDoc.html_content || '<p style="color:#64748b;">المستند فارغ.</p>';
         const blocks = indexDocxBlocks();
         updateZoomUI();
-        applyHighlightsToLeafBlocks(blocks, highlightsList);
+        const unapplied = [];
+        applyHighlightsToLeafBlocks(blocks, highlightsList, unapplied);
+        if (typeof applyDocxTextEdits === 'function') applyDocxTextEdits(blocks);
+        if (unapplied.length > 0) {
+          applyHighlightsToLeafBlocks(blocks, unapplied, null);
+        }
       }
 
       function applyCleanHighlights(targetPage = null) {
@@ -8213,6 +8689,8 @@
         wordRange.setStart(caret.node, start);
         wordRange.setEnd(caret.node, end);
 
+        const editItemAncestor = caret.node.parentElement && caret.node.parentElement.closest('.text-edit-item');
+        if (editItemAncestor && editItemAncestor.classList.contains('is-erased')) return null;
         const textLayerAncestor = caret.node.parentElement && caret.node.parentElement.closest('.textLayer');
         const ocrSpanEl = (currentDoc && currentDoc.file_type === 'pdf' && textLayerAncestor && caret.node.parentElement.closest)
           ? caret.node.parentElement.closest('.ocr-word-span')
@@ -8303,7 +8781,12 @@
         let contextSentence = mergedWord;
         if (rootEl === lesenResultsArea) {
           contextSentence = extractLesenContextSentence(caret.node, mergedWord, wordRange);
-        } else if (rootEl === docxContent || rootEl === cleanContent) {
+        } else if (editItemAncestor && editItemAncestor.classList.contains('has-live-text')) {
+          const txtEl = editItemAncestor.querySelector('.text-edit-text') || editItemAncestor;
+          contextSentence = (typeof extractRangeSentenceContext === 'function')
+            ? extractRangeSentenceContext(txtEl, wordRange, mergedWord, { isPdfTextLayer: false, fallbackPageNum: inferredPage })
+            : extractSentenceFromText(txtEl.textContent, mergedWord);
+        } else if (rootEl === docxContent || rootEl === docxStage || rootEl === cleanContent) {
           const blk = caret.node.parentElement && caret.node.parentElement.closest('[data-block-idx]');
           const ctxRoot = blk || rootEl;
           contextSentence = (typeof extractRangeSentenceContext === 'function')
@@ -9417,7 +9900,13 @@
       async function handleDocumentMouseUp(e) {
         if (drawModeActive || activeNoteTool) return;
         if (!currentDoc) return;
-        if (e && e.target && ((readerPopover && readerPopover.contains(e.target)) || (e.target.closest && e.target.closest('.notes-layer')))) return;
+        if (textEditModeActive) {
+          if (typeof handleTextEditDocumentMouseUp === 'function') {
+            handleTextEditDocumentMouseUp(e);
+          }
+          return;
+        }
+        if (e && e.target && ((readerPopover && readerPopover.contains(e.target)) || (e.target.closest && (e.target.closest('.notes-layer') || e.target.closest('.text-edit-item.is-erased') || e.target.closest('.docx-inline-erased') || e.target.closest('#text-edit-inspector') || e.target.closest('#text-edit-floating-bar'))))) return;
         const activeRoot = getActiveTextRoot();
         if (!activeRoot) return;
         const isPdfCanvasLayer = currentDoc.file_type === 'pdf' && !isPdfCleanModeActive();
@@ -9426,12 +9915,15 @@
         }
 
         const sel = window.getSelection();
-        const anchorLayerEl = isPdfCanvasLayer && sel && sel.anchorNode
-          ? ((sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode).closest('.textLayer') || activeSelectionTextLayerEl)
+        const anchorNodeEl = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode) : null;
+        const liveEditSelEl = anchorNodeEl && anchorNodeEl.closest ? anchorNodeEl.closest('.text-edit-item.has-live-text') : null;
+        const anchorLayerEl = (isPdfCanvasLayer && !liveEditSelEl && anchorNodeEl)
+          ? (anchorNodeEl.closest('.textLayer') || activeSelectionTextLayerEl)
           : null;
 
         if (
           isPdfCanvasLayer &&
+          !liveEditSelEl &&
           sel &&
           !sel.isCollapsed &&
           anchorLayerEl &&
@@ -9474,7 +9966,7 @@
           : rawSelText).replace(/\s+/g, ' ').trim() || selectedText;
 
         if (sel && !sel.isCollapsed && selectedText.length > 0 && activeRoot.contains(sel.anchorNode)) {
-          if (isPdfCanvasLayer && (!anchorLayerEl || !isValidPdfSelectionNode(sel.anchorNode, anchorLayerEl))) {
+          if (isPdfCanvasLayer && !liveEditSelEl && (!anchorLayerEl || !isValidPdfSelectionNode(sel.anchorNode, anchorLayerEl))) {
             try { sel.removeAllRanges(); } catch (_) {}
             return;
           }
@@ -9495,6 +9987,19 @@
             targetPageNum = cardEl ? parseInt(cardEl.getAttribute('data-page-num'), 10) : currentPage;
             const cardBodyEl = (cardEl && cardEl.querySelector('.clean-paper')) || cleanContent;
             rectsObj = extractBlockAnchorFromRange(range, selectedText, cardBodyEl, 'clean_ocr', targetPageNum);
+          } else if (liveEditSelEl) {
+            targetPageNum = 1;
+            const ovRect = docxStage ? docxStage.getBoundingClientRect() : null;
+            const clientRects = Array.from(range.getClientRects ? range.getClientRects() : []);
+            const relRects = (ovRect && ovRect.width > 0 && ovRect.height > 0)
+              ? clientRects.filter((cr) => cr.width > 0.5 && cr.height > 0.5).map((cr) => ({
+                  x: Number(Math.max(0, Math.min(1, (cr.left - ovRect.left) / ovRect.width)).toFixed(5)),
+                  y: Number(Math.max(0, Math.min(1, (cr.top - ovRect.top) / ovRect.height)).toFixed(5)),
+                  w: Number(Math.max(0.002, Math.min(1, cr.width / ovRect.width)).toFixed(5)),
+                  h: Number(Math.max(0.002, Math.min(1, cr.height / ovRect.height)).toFixed(5)),
+                }))
+              : [];
+            rectsObj = { type: 'docx_overlay', edit_id: Number(liveEditSelEl.getAttribute('data-text-edit-id') || 0), overlay_rects: relRects, quote: selectedText };
           } else {
             targetPageNum = 1;
             rectsObj = extractDocxAnchorFromRange(range, selectedText);
@@ -9522,7 +10027,12 @@
           }
 
           let contextDe = lookupSelectedText;
-          if (isPdfCanvasLayer) {
+          if (liveEditSelEl) {
+            const txtEl = liveEditSelEl.querySelector('.text-edit-text') || liveEditSelEl;
+            contextDe = (typeof extractRangeSentenceContext === 'function')
+              ? extractRangeSentenceContext(txtEl, range, lookupSelectedText, { isPdfTextLayer: false, fallbackPageNum: targetPageNum })
+              : extractSentenceFromText((txtEl && txtEl.textContent) || lookupSelectedText, lookupSelectedText);
+          } else if (isPdfCanvasLayer) {
             const textLayerRoot = (slotCtxForSel && slotCtxForSel.textLayerEl) || anchorLayerEl;
             contextDe = (typeof extractRangeSentenceContext === 'function' && textLayerRoot)
               ? extractRangeSentenceContext(textLayerRoot, range, lookupSelectedText, { isPdfTextLayer: true, fallbackPageNum: targetPageNum })
@@ -9592,9 +10102,20 @@
       function handleDocumentClick(e) {
         if (drawModeActive || activeNoteTool) return;
         if (!currentDoc) return;
+        if (textEditModeActive) {
+          if (typeof handleTextEditDocumentClick === 'function') {
+            handleTextEditDocumentClick(e);
+          }
+          return;
+        }
         if (Date.now() - lastSelectionHandledAt < 260) return;
         const sel = window.getSelection();
         if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+
+        if (e.target && e.target.closest && (e.target.closest('.text-edit-item.is-erased') || e.target.closest('.docx-inline-erased'))) {
+          closePopover();
+          return;
+        }
 
         // Ignore clicks on external links, action controls, page notes, or Lesen exam corner badges
         if (e.target.closest && (
@@ -9602,15 +10123,20 @@
           e.target.closest('.clean-page-head') ||
           e.target.closest('.scanned-notice') ||
           e.target.closest('.exam-hl-tag') ||
-          e.target.closest('.notes-layer')
+          e.target.closest('.notes-layer') ||
+          e.target.closest('#text-edit-floating-bar') ||
+          e.target.closest('#text-edit-inspector')
         )) return;
 
         if (currentDoc.file_type === 'pdf' && !isPdfCleanModeActive()) {
           const slotCtx = getPdfSlotContextFromNode(e.target);
           if (!slotCtx) return;
-          const wordInfo = slotCtx.textLayerEl ? detectClickedWordInfo(e.clientX, e.clientY, slotCtx.textLayerEl) : null;
+          const liveEditEl = e.target.closest && e.target.closest('.text-edit-item.has-live-text');
+          const wordInfo = liveEditEl
+            ? detectClickedWordInfo(e.clientX, e.clientY, liveEditEl)
+            : (slotCtx.textLayerEl ? detectClickedWordInfo(e.clientX, e.clientY, slotCtx.textLayerEl) : null);
           const hitHl = hitTestPdfHighlight(e.clientX, e.clientY);
-          if (hitHl) {
+          if (hitHl && (!liveEditEl || (wordInfo && wordInfo.word))) {
             openHighlightPopover(hitHl.hl, hitHl.anchorRect, wordInfo);
             return;
           }
@@ -9620,9 +10146,12 @@
           }
           closePopover();
         } else {
-          const targetContainer = isPdfCleanModeActive() ? cleanContent : docxContent;
+          const targetContainer = isPdfCleanModeActive() ? cleanContent : (docxStage || docxContent);
           if (!targetContainer || !targetContainer.contains(e.target)) return;
-          const wordInfo = detectClickedWordInfo(e.clientX, e.clientY, targetContainer);
+          const liveEditEl = e.target.closest && e.target.closest('.text-edit-item.has-live-text');
+          const wordInfo = liveEditEl
+            ? detectClickedWordInfo(e.clientX, e.clientY, liveEditEl)
+            : detectClickedWordInfo(e.clientX, e.clientY, targetContainer);
           const markEl = e.target.closest && e.target.closest('mark.docx-hl[data-hl-id]');
           if (markEl) {
             const hlId = parseInt(markEl.getAttribute('data-hl-id'), 10);
@@ -12849,10 +13378,12 @@
         const isPdf = Boolean(currentDoc && currentDoc.file_type === 'pdf');
         const activeDraw = drawModeActive && isPdf && !isPdfCleanModeActive();
         const activeNote = Boolean(activeNoteTool) && isPdf && !isPdfCleanModeActive();
-        const isAutoHl = !activeDraw && !activeNote && Boolean(activePenColor);
-        const isSelect = !activeDraw && !activeNote && !isAutoHl;
+        const activeEdit = Boolean(textEditModeActive && currentDoc && !isPdfCleanModeActive());
+        const isAutoHl = !activeDraw && !activeNote && !activeEdit && Boolean(activePenColor);
+        const isSelect = !activeDraw && !activeNote && !activeEdit && !isAutoHl;
 
         if (btnSelectMode) btnSelectMode.classList.toggle('active', isSelect);
+        if (btnTextEditMode) btnTextEditMode.classList.toggle('active', activeEdit);
         if (btnAutoHighlightToggle) btnAutoHighlightToggle.classList.toggle('active', isAutoHl);
 
         const penEntry = getColorEntry(activePenColor || activePenPaletteColor || 'yellow');
@@ -13147,6 +13678,7 @@
         const want = Boolean(nextActive);
         if (want && (!currentDoc || currentDoc.file_type !== 'pdf')) return;
         if (want) {
+          if (typeof setTextEditModeActive === 'function' && textEditModeActive) setTextEditModeActive(false);
           if (typeof setNoteToolActive === 'function' && activeNoteTool) setNoteToolActive('');
           closePopover();
           closeSearchPopover();
@@ -13298,6 +13830,7 @@
         const cleanTool = ['callout', 'text'].includes(nextTool) ? nextTool : '';
         if (cleanTool && (!currentDoc || currentDoc.file_type !== 'pdf')) return;
         if (cleanTool) {
+          if (typeof setTextEditModeActive === 'function' && textEditModeActive) setTextEditModeActive(false);
           if (drawModeActive) setDrawModeActive(false);
           closePopover();
           closeSearchPopover();
@@ -13931,10 +14464,11 @@
       if (btnSelectMode) {
         btnSelectMode.addEventListener('click', () => {
           enteredViaQuickEraser = false;
-          const wasSpecial = drawModeActive || Boolean(activeNoteTool) || Boolean(activePenColor);
+          const wasSpecial = drawModeActive || Boolean(activeNoteTool) || Boolean(activePenColor) || textEditModeActive;
           activePenColor = '';
           setDrawModeActive(false);
           setNoteToolActive('');
+          if (typeof setTextEditModeActive === 'function') setTextEditModeActive(false);
           closeAllDropdownMenus();
           closeColorPickerPopover();
           syncPenModeUI();
@@ -13944,12 +14478,13 @@
 
       if (btnAutoHighlightToggle) {
         btnAutoHighlightToggle.addEventListener('click', () => {
-          const turningOn = !Boolean(activePenColor) || drawModeActive || Boolean(activeNoteTool);
+          const turningOn = !Boolean(activePenColor) || drawModeActive || Boolean(activeNoteTool) || textEditModeActive;
           enteredViaQuickEraser = false;
           if (turningOn) {
             activePenColor = activePenPaletteColor || 'yellow';
             setDrawModeActive(false);
             setNoteToolActive('');
+            if (typeof setTextEditModeActive === 'function') setTextEditModeActive(false);
             showToast('🖍️ وضع التظليل الفوري مفعّل: اسحب على النص للتظليل مباشرة');
           } else {
             activePenColor = '';
@@ -15398,6 +15933,10 @@
             setDrawModeActive(false);
           } else if (activeNoteTool) {
             setNoteToolActive('');
+          } else if (activeTextEditId || draftTextEdit) {
+            if (typeof closeTextEditInspector === 'function') closeTextEditInspector();
+          } else if (textEditModeActive) {
+            if (typeof setTextEditModeActive === 'function') setTextEditModeActive(false);
           }
           return;
         }
@@ -17848,6 +18387,1163 @@
           if (!nbDragState) c.removeAttribute('draggable');
         });
       });
+
+      // ======================================================================
+      // Fluid Non-Destructive Text Editing Engine (تعديل نص) — PDF & DOCX
+      // ======================================================================
+
+      function getTextEditContainerForPage(pageNum) {
+        if (!currentDoc) return null;
+        if (currentDoc.file_type === 'docx') return docxEditsOverlay;
+        const slot = pageSlotsMap.get(Number(pageNum));
+        return slot ? slot.textEditsLayerEl : null;
+      }
+
+      function getTextEditContainerRect(pageNum) {
+        if (!currentDoc) return null;
+        if (currentDoc.file_type === 'docx') {
+          if (!docxStage) return null;
+          const r = docxStage.getBoundingClientRect();
+          return r && r.width > 0 && r.height > 0 ? r : null;
+        }
+        const slot = pageSlotsMap.get(Number(pageNum));
+        return slot ? getPdfPageContentRect(slot) : null;
+      }
+
+      function rgbToHexSafe(r, g, b) {
+        const c = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+        return `#${c(r)}${c(g)}${c(b)}`;
+      }
+
+      function samplePdfCanvasBackgroundColor(slot, nx, ny, nw, nh) {
+        const fallback = warmPaperEnabled ? '#f7ecd6' : '#ffffff';
+        try {
+          if (!slot || !slot.wrapperEl) return fallback;
+          const canvas = slot.wrapperEl.querySelector('canvas');
+          if (!canvas || canvas.width < 4 || canvas.height < 4) return fallback;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (!ctx) return fallback;
+          const cw = canvas.width;
+          const ch = canvas.height;
+          const x0 = Math.max(0, Math.min(cw - 1, Math.floor(nx * cw)));
+          const y0 = Math.max(0, Math.min(ch - 1, Math.floor(ny * ch)));
+          const x1 = Math.max(x0 + 1, Math.min(cw - 1, Math.ceil((nx + nw) * cw)));
+          const y1 = Math.max(y0 + 1, Math.min(ch - 1, Math.ceil((ny + nh) * ch)));
+
+          const samples = [];
+          const pushPx = (px, py) => {
+            const cx = Math.max(0, Math.min(cw - 1, px));
+            const cy = Math.max(0, Math.min(ch - 1, py));
+            const d = ctx.getImageData(cx, cy, 1, 1).data;
+            const lum = 0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2];
+            samples.push({ r: d[0], g: d[1], b: d[2], lum });
+          };
+          const steps = 6;
+          for (let i = 0; i <= steps; i++) {
+            const rx = Math.round(x0 + ((x1 - x0) * i) / steps);
+            const ry = Math.round(y0 + ((y1 - y0) * i) / steps);
+            pushPx(rx, Math.max(0, y0 - 2));
+            pushPx(rx, Math.min(ch - 1, y1 + 2));
+            pushPx(Math.max(0, x0 - 2), ry);
+            pushPx(Math.min(cw - 1, x1 + 2), ry);
+          }
+          if (samples.length === 0) return fallback;
+          // Prefer upper-quartile brightest pixels so dark ink edges never bias background sample
+          samples.sort((a, b) => a.lum - b.lum);
+          const pickIdx = Math.min(samples.length - 1, Math.floor(samples.length * 0.75));
+          const p = samples[pickIdx];
+          return rgbToHexSafe(p.r, p.g, p.b);
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function computeDocxPaperDefaultBg() {
+        if (!docxContent || typeof window.getComputedStyle !== 'function') return '#ffffff';
+        try {
+          const cs = window.getComputedStyle(docxContent);
+          const bg = cs.backgroundColor || '';
+          const m = bg.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+          if (m) return rgbToHexSafe(Number(m[1]), Number(m[2]), Number(m[3]));
+        } catch (_) {}
+        return '#ffffff';
+      }
+
+      function resolveTextEditEffectiveBg(editObj, slotOrNull) {
+        const mode = String(editObj.bg_mode || 'auto').toLowerCase();
+        if (mode === 'transparent') return 'transparent';
+        if (mode === 'white') return '#ffffff';
+        if (mode === 'custom') return /^#[0-9a-f]{6}$/i.test(String(editObj.bg_color || '')) ? editObj.bg_color : '#ffffff';
+        if (currentDoc && currentDoc.file_type === 'docx') {
+          return editObj._sampledBg || computeDocxPaperDefaultBg();
+        }
+        if (slotOrNull && slotOrNull.state === 'rendered') {
+          if (!editObj._sampledBg || editObj._sampledKey !== `${slotOrNull.renderedKey}|${editObj.x_norm}|${editObj.y_norm}`) {
+            editObj._sampledBg = samplePdfCanvasBackgroundColor(slotOrNull, editObj.x_norm, editObj.y_norm, editObj.w_norm, editObj.h_norm);
+            editObj._sampledKey = `${slotOrNull.renderedKey}|${editObj.x_norm}|${editObj.y_norm}`;
+          }
+          return editObj._sampledBg;
+        }
+        return warmPaperEnabled ? '#f7ecd6' : '#ffffff';
+      }
+
+      function syncTextEditToolbarUI() {
+        const hasDoc = Boolean(currentDoc);
+        const activeOn = Boolean(textEditModeActive && hasDoc && !isPdfCleanModeActive());
+        document.body.classList.toggle('text-edit-mode-active', activeOn);
+        document.body.classList.toggle('text-edit-subtool-text', activeOn && textEditSubtool === 'text');
+        document.body.classList.toggle('text-edit-subtool-erase_area', activeOn && textEditSubtool === 'erase_area');
+        document.body.classList.toggle('text-edit-subtool-add', activeOn && textEditSubtool === 'add');
+        document.body.classList.toggle('text-edit-peek-original', activeOn && textEditPeekOriginal);
+
+        if (textEditFloatingBar) {
+          textEditFloatingBar.classList.toggle('hidden', !activeOn);
+          textEditFloatingBar.querySelectorAll('[data-te-subtool]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-te-subtool') === textEditSubtool);
+          });
+        }
+        if (btnTextEditPeek) btnTextEditPeek.classList.toggle('active', activeOn && textEditPeekOriginal);
+        if (textEditCountBadge) textEditCountBadge.textContent = String(textEditsList.length);
+        syncPenModeUI();
+      }
+
+      function closeTextEditInspector(rerender = true) {
+        activeTextEditId = null;
+        draftTextEdit = null;
+        if (textEditInspector) textEditInspector.classList.add('hidden');
+        if (rerender) renderAllTextEdits();
+      }
+
+      function setTextEditModeActive(nextActive) {
+        const want = Boolean(nextActive);
+        if (want && !currentDoc) return;
+        if (want) {
+          if (drawModeActive) setDrawModeActive(false);
+          if (activeNoteTool) setNoteToolActive('');
+          activePenColor = '';
+          closePopover();
+          closeSearchPopover();
+          closeBatchPopover();
+          closeColorPickerPopover();
+          closeAllDropdownMenus();
+          try { window.getSelection().removeAllRanges(); } catch (_) {}
+          resetTextLayerSelectionTrap();
+          if (isPdfCleanModeActive()) setReaderViewMode('original');
+          textEditModeActive = true;
+          textEditSubtool = 'text';
+          textEditPeekOriginal = false;
+        } else {
+          textEditModeActive = false;
+          textEditPeekOriginal = false;
+          cancelTextEditDraw();
+          closeTextEditInspector(false);
+        }
+        syncTextEditToolbarUI();
+        renderAllTextEdits();
+      }
+
+      function positionTextEditInspectorNearRect(anchorRect) {
+        if (!textEditInspector || !anchorRect) return;
+        const z = portalZoomScale || 1.0;
+        const iw = textEditInspector.offsetWidth || 318;
+        const ih = textEditInspector.offsetHeight || 205;
+        const vw = (window.innerWidth || 1024) / z;
+        const vh = (window.innerHeight || 768) / z;
+        const pad = 10;
+        let left = (anchorRect.left / z) + (anchorRect.width / (2 * z)) - (iw / 2);
+        left = Math.max(pad, Math.min(vw - iw - pad, left));
+        let top = (anchorRect.bottom / z) + 8;
+        if (top + ih > vh - pad) {
+          top = Math.max(58, (anchorRect.top / z) - ih - 8);
+        }
+        textEditInspector.style.left = `${Math.round(left)}px`;
+        textEditInspector.style.top = `${Math.round(top)}px`;
+      }
+
+      function getCurrentEditedObj() {
+        if (draftTextEdit) return draftTextEdit;
+        if (activeTextEditId != null) {
+          return textEditsList.find((x) => Number(x.id) === Number(activeTextEditId)) || null;
+        }
+        return null;
+      }
+
+      function syncTextEditInspectorUI(anchorRect = null) {
+        const obj = getCurrentEditedObj();
+        if (!obj || !textEditInspector || !textEditModeActive) {
+          if (textEditInspector) textEditInspector.classList.add('hidden');
+          return;
+        }
+        const isErase = obj.edit_type === 'erase';
+        const isDraft = Boolean(draftTextEdit && obj === draftTextEdit);
+        if (teInspTitle) {
+          teInspTitle.textContent = isErase
+            ? '⬜ منطقة ممسوحة'
+            : (obj.edit_type === 'add' ? '➕ نص جديد' : '✏️ تعديل نص');
+        }
+        if (textEditInspectorTa) {
+          textEditInspectorTa.classList.toggle('hidden', isErase);
+          if (!isErase && document.activeElement !== textEditInspectorTa) {
+            textEditInspectorTa.value = String(obj.new_text || '');
+          }
+          textEditInspectorTa.dir = obj.text_dir || 'auto';
+        }
+        if (btnTeQuickErase) {
+          btnTeQuickErase.classList.toggle('hidden', isErase);
+        }
+        if (btnTeRestore) {
+          btnTeRestore.textContent = isDraft ? '✕ إلغاء' : '↩ استعادة الأصل';
+        }
+        if (teFontSizeLbl) teFontSizeLbl.textContent = `${Math.round(Number(obj.font_size || 16))}px`;
+        if (btnTeBold) btnTeBold.classList.toggle('active', obj.font_weight === 'bold');
+        if (btnTeDir) {
+          const d = obj.text_dir || 'auto';
+          btnTeDir.textContent = d === 'ltr' ? 'DE→' : (d === 'rtl' ? '←AR' : 'Auto');
+        }
+        if (teCustomTextColor && /^#[0-9a-f]{6}$/i.test(obj.text_color || '')) {
+          teCustomTextColor.value = obj.text_color;
+        }
+        if (teCustomBgColor && /^#[0-9a-f]{6}$/i.test(obj.bg_color || '')) {
+          teCustomBgColor.value = obj.bg_color;
+        }
+        textEditInspector.querySelectorAll('[data-te-tc]').forEach((b) => {
+          b.classList.toggle('active', (b.getAttribute('data-te-tc') || '').toLowerCase() === String(obj.text_color || '').toLowerCase());
+        });
+        textEditInspector.querySelectorAll('[data-te-bgmode]').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-te-bgmode') === String(obj.bg_mode || 'auto'));
+        });
+        textEditInspector.classList.remove('hidden');
+        if (anchorRect) positionTextEditInspectorNearRect(anchorRect);
+      }
+
+      async function loadTextEditsForDocument(docId) {
+        if (!currentDoc || Number(currentDoc.id) !== Number(docId)) return;
+        try {
+          const res = await fetch(`/api/reader/documents/${docId}/text-edits`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!currentDoc || Number(currentDoc.id) !== Number(docId)) return;
+          textEditsList = Array.isArray(data.items) ? data.items : [];
+          syncTextEditToolbarUI();
+          renderAllTextEdits();
+        } catch (_) {}
+      }
+
+      async function createTextEditApi(payload) {
+        if (!currentDoc) return null;
+        const res = await fetch(`/api/reader/documents/${currentDoc.id}/text-edits`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        textEditsList.push(data);
+        syncTextEditToolbarUI();
+        return data;
+      }
+
+      async function patchTextEditApi(editId, patchPayload) {
+        const res = await fetch(`/api/reader/text-edits/${editId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patchPayload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const idx = textEditsList.findIndex((x) => Number(x.id) === Number(editId));
+        if (idx >= 0) textEditsList[idx] = data;
+        return data;
+      }
+
+      async function deleteTextEditApi(editId) {
+        const res = await fetch(`/api/reader/text-edits/${editId}`, { method: 'DELETE' });
+        if (!res.ok && res.status !== 404) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.detail || `HTTP ${res.status}`);
+        }
+        textEditsList = textEditsList.filter((x) => Number(x.id) !== Number(editId));
+        if (Number(activeTextEditId) === Number(editId)) activeTextEditId = null;
+        syncTextEditToolbarUI();
+      }
+
+      function applySingleDocxInlineEdit(blocks, edit) {
+        const anc = edit.docx_anchor && typeof edit.docx_anchor === 'object' ? edit.docx_anchor : null;
+        if (!anc || anc.mode !== 'inline') return false;
+        const blkIdx = Number(anc.block_index);
+        const blk = Number.isFinite(blkIdx) ? blocks[blkIdx] : null;
+        if (!blk) return false;
+
+        let sOff = Number(anc.start_offset || 0);
+        let eOff = Number(anc.end_offset || 0);
+        const blkText = blk.textContent || '';
+        const quote = String(anc.quote || edit.original_text || '').trim();
+        const sliceClean = blkText.slice(sOff, eOff).replace(/\s+/g, ' ').trim();
+        const quoteClean = quote.replace(/\s+/g, ' ').trim();
+        if (eOff <= sOff || (quoteClean && sliceClean !== quoteClean)) {
+          const foundPos = quote ? blkText.indexOf(quote) : -1;
+          if (foundPos >= 0) {
+            sOff = foundPos;
+            eOff = foundPos + quote.length;
+          } else if (eOff <= sOff || eOff > blkText.length) {
+            return false;
+          }
+        }
+
+        const walker = document.createTreeWalker(blk, NodeFilter.SHOW_TEXT, null);
+        const segs = [];
+        let cur = 0;
+        let tn;
+        while ((tn = walker.nextNode())) {
+          const len = tn.nodeValue ? tn.nodeValue.length : 0;
+          if (len === 0) continue;
+          const ns = cur;
+          const ne = cur + len;
+          cur = ne;
+          const os = Math.max(sOff, ns);
+          const oe = Math.min(eOff, ne);
+          if (oe > os) segs.push({ node: tn, ls: os - ns, le: oe - ns });
+        }
+        if (segs.length === 0) return false;
+
+        // Clear trailing segments when wrapping into single inline edit node
+        const origFull = edit.original_text || quote || blkText.slice(sOff, eOff);
+        for (let i = segs.length - 1; i >= 1; i--) {
+          const s = segs[i];
+          const r = document.createRange();
+          r.setStart(s.node, s.ls);
+          r.setEnd(s.node, s.le);
+          r.deleteContents();
+        }
+        const first = segs[0];
+        const r0 = document.createRange();
+        r0.setStart(first.node, first.ls);
+        r0.setEnd(first.node, first.le);
+        r0.deleteContents();
+
+        const wrap = document.createElement('span');
+        wrap.setAttribute('data-text-edit-id', String(edit.id));
+        wrap.setAttribute('data-orig-text', origFull);
+        if (edit.edit_type === 'erase') {
+          wrap.className = 'docx-inline-erased';
+        } else {
+          wrap.className = `docx-inline-replaced${Number(activeTextEditId) === Number(edit.id) ? ' is-selected' : ''}`;
+          const newSpan = document.createElement('span');
+          newSpan.className = 'docx-inline-new';
+          newSpan.dir = edit.text_dir || 'auto';
+          newSpan.textContent = edit.new_text || '';
+          if (edit.font_size && Math.abs(Number(edit.font_size) - 16) > 0.4) {
+            newSpan.style.fontSize = `${Number(edit.font_size)}px`;
+          }
+          if (edit.font_weight === 'bold') newSpan.style.fontWeight = '700';
+          if (edit.text_color) newSpan.style.color = edit.text_color;
+          if (edit.bg_mode === 'white') newSpan.style.backgroundColor = '#ffffff';
+          else if (edit.bg_mode === 'custom' && edit.bg_color) newSpan.style.backgroundColor = edit.bg_color;
+          wrap.appendChild(newSpan);
+        }
+        r0.insertNode(wrap);
+        return true;
+      }
+
+      function applyDocxTextEdits(blocksArg = null) {
+        if (!currentDoc || currentDoc.file_type !== 'docx') return;
+        const blocks = blocksArg || indexDocxBlocks();
+        // Rebuild inline elements cleanly from base HTML only when needed
+        for (const edit of textEditsList) {
+          const anc = edit.docx_anchor && typeof edit.docx_anchor === 'object' ? edit.docx_anchor : null;
+          if (anc && anc.mode === 'inline') {
+            applySingleDocxInlineEdit(blocks, edit);
+          }
+        }
+        renderDocxFloatingTextEdits();
+      }
+
+      function buildTextEditItemElement(editObj, slotOrNull, isDraft = false) {
+        const el = document.createElement('div');
+        const isErase = editObj.edit_type === 'erase';
+        const isSelected = isDraft || Number(activeTextEditId) === Number(editObj.id);
+        el.className = `text-edit-item ${isErase ? 'is-erased' : 'has-live-text'}${isSelected ? ' is-selected' : ''}${isDraft ? ' is-draft' : ''}`;
+        if (!isDraft && editObj.id != null) el.setAttribute('data-text-edit-id', String(editObj.id));
+        el.setAttribute('data-page-num', String(editObj.page_num || 1));
+        el.style.left = `${(Number(editObj.x_norm || 0) * 100).toFixed(4)}%`;
+        el.style.top = `${(Number(editObj.y_norm || 0) * 100).toFixed(4)}%`;
+        el.style.width = `${(Math.max(0.004, Number(editObj.w_norm || 0.1)) * 100).toFixed(4)}%`;
+        el.style.height = `${(Math.max(0.004, Number(editObj.h_norm || 0.04)) * 100).toFixed(4)}%`;
+        el.style.background = resolveTextEditEffectiveBg(editObj, slotOrNull);
+        if (isDraft && isErase) el.style.opacity = '0.88';
+
+        const dragH = document.createElement('div');
+        dragH.className = 'text-edit-drag-handle';
+        dragH.textContent = '⠿ اسحب';
+        dragH.title = 'اسحب لتحريك المربع';
+        el.appendChild(dragH);
+
+        const resizeH = document.createElement('div');
+        resizeH.className = 'text-edit-resize-handle';
+        resizeH.title = 'اسحب لتغيير الحجم';
+        el.appendChild(resizeH);
+
+        if (!isErase) {
+          if (currentDoc && currentDoc.file_type === 'pdf' && !isDraft) {
+            const hlSub = document.createElement('div');
+            hlSub.className = 'text-edit-hl-sublayer';
+            const pgHls = highlightsList.filter((h) => Number(h.page_num) === Number(editObj.page_num));
+            const ex0 = Number(editObj.x_norm || 0);
+            const ey0 = Number(editObj.y_norm || 0);
+            const ew = Math.max(0.004, Number(editObj.w_norm || 0.1));
+            const eh = Math.max(0.004, Number(editObj.h_norm || 0.04));
+            for (const hl of pgHls) {
+              const rects = _extractPageRectList(hl);
+              const cEntry = getColorEntry(hl.color || 'yellow');
+              for (const rc of rects) {
+                const ix0 = Math.max(ex0, Number(rc.x || 0));
+                const iy0 = Math.max(ey0, Number(rc.y || 0));
+                const ix1 = Math.min(ex0 + ew, Number(rc.x || 0) + Number(rc.w || 0));
+                const iy1 = Math.min(ey0 + eh, Number(rc.y || 0) + Number(rc.h || 0));
+                if (ix1 > ix0 && iy1 > iy0) {
+                  const clip = document.createElement('div');
+                  clip.className = 'text-edit-hl-clip';
+                  clip.style.background = cEntry.hlBg;
+                  clip.style.left = `${(((ix0 - ex0) / ew) * 100).toFixed(2)}%`;
+                  clip.style.top = `${(((iy0 - ey0) / eh) * 100).toFixed(2)}%`;
+                  clip.style.width = `${(((ix1 - ix0) / ew) * 100).toFixed(2)}%`;
+                  clip.style.height = `${(((iy1 - iy0) / eh) * 100).toFixed(2)}%`;
+                  hlSub.appendChild(clip);
+                }
+              }
+            }
+            el.appendChild(hlSub);
+          } else if (currentDoc && currentDoc.file_type === 'docx' && !isDraft) {
+            const hlSub = document.createElement('div');
+            hlSub.className = 'text-edit-hl-sublayer';
+            const ex0 = Number(editObj.x_norm || 0);
+            const ey0 = Number(editObj.y_norm || 0);
+            const ew = Math.max(0.004, Number(editObj.w_norm || 0.1));
+            const eh = Math.max(0.004, Number(editObj.h_norm || 0.04));
+            for (const hl of highlightsList) {
+              let anc = hl.rects;
+              if (!anc || Array.isArray(anc)) {
+                try { anc = JSON.parse(hl.rects_json || '{}'); } catch (_) { anc = {}; }
+              }
+              if (anc && anc.type === 'docx_overlay' && Number(anc.edit_id) === Number(editObj.id) && Array.isArray(anc.overlay_rects)) {
+                const cEntry = getColorEntry(hl.color || 'yellow');
+                for (const rc of anc.overlay_rects) {
+                  const clip = document.createElement('div');
+                  clip.className = 'text-edit-hl-clip';
+                  clip.style.background = cEntry.hlBg;
+                  clip.style.left = `${(((Number(rc.x || 0) - ex0) / ew) * 100).toFixed(2)}%`;
+                  clip.style.top = `${(((Number(rc.y || 0) - ey0) / eh) * 100).toFixed(2)}%`;
+                  clip.style.width = `${((Number(rc.w || 0) / ew) * 100).toFixed(2)}%`;
+                  clip.style.height = `${((Number(rc.h || 0) / eh) * 100).toFixed(2)}%`;
+                  hlSub.appendChild(clip);
+                }
+              }
+            }
+            el.appendChild(hlSub);
+          }
+
+          const txtEl = document.createElement('div');
+          txtEl.className = 'text-edit-text';
+          txtEl.dir = editObj.text_dir || 'auto';
+          const zoomMul = (currentDoc && currentDoc.file_type === 'pdf') ? Math.max(0.35, Number(currentZoom || 1)) : 1;
+          txtEl.style.fontSize = `${(Number(editObj.font_size || 16) * zoomMul).toFixed(2)}px`;
+          txtEl.style.fontWeight = editObj.font_weight === 'bold' ? '700' : '400';
+          txtEl.style.color = editObj.text_color || '#111827';
+          txtEl.textContent = String(editObj.new_text || '');
+          el.appendChild(txtEl);
+        }
+
+        // Bind drag, resize & select inside Edit Mode
+        dragH.addEventListener('pointerdown', (ev) => {
+          if (!textEditModeActive || isDraft) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          startTextEditDragOrResize(editObj, el, ev, 'move');
+        });
+        resizeH.addEventListener('pointerdown', (ev) => {
+          if (!textEditModeActive || isDraft) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          startTextEditDragOrResize(editObj, el, ev, 'resize');
+        });
+        el.addEventListener('click', (ev) => {
+          if (!textEditModeActive) return;
+          ev.stopPropagation();
+          if (isDraft) return;
+          draftTextEdit = null;
+          activeTextEditId = editObj.id;
+          renderAllTextEdits();
+          const newNode = getTextEditContainerForPage(editObj.page_num)?.querySelector(`[data-text-edit-id="${editObj.id}"]`);
+          syncTextEditInspectorUI((newNode || el).getBoundingClientRect());
+        });
+
+        return el;
+      }
+
+      function renderPdfPageTextEdits(targetPage = null) {
+        if (!currentDoc || currentDoc.file_type !== 'pdf') return;
+        const pagesToRender = targetPage != null
+          ? [Number(targetPage)]
+          : Array.from(pageSlotsMap.keys());
+        for (const pg of pagesToRender) {
+          const slot = pageSlotsMap.get(pg);
+          if (!slot || !slot.textEditsLayerEl) continue;
+          slot.textEditsLayerEl.innerHTML = '';
+          const pageEdits = textEditsList.filter((x) => Number(x.page_num) === pg);
+          for (const ed of pageEdits) {
+            slot.textEditsLayerEl.appendChild(buildTextEditItemElement(ed, slot, false));
+          }
+          if (draftTextEdit && Number(draftTextEdit.page_num) === pg) {
+            slot.textEditsLayerEl.appendChild(buildTextEditItemElement(draftTextEdit, slot, true));
+          }
+        }
+      }
+
+      function renderDocxFloatingTextEdits() {
+        if (!currentDoc || currentDoc.file_type !== 'docx' || !docxEditsOverlay) return;
+        docxEditsOverlay.innerHTML = '';
+        for (const ed of textEditsList) {
+          const anc = ed.docx_anchor && typeof ed.docx_anchor === 'object' ? ed.docx_anchor : null;
+          if (anc && anc.mode === 'inline') continue;
+          docxEditsOverlay.appendChild(buildTextEditItemElement(ed, null, false));
+        }
+        if (draftTextEdit && !(draftTextEdit.docx_anchor && draftTextEdit.docx_anchor.mode === 'inline')) {
+          docxEditsOverlay.appendChild(buildTextEditItemElement(draftTextEdit, null, true));
+        }
+      }
+
+      function renderAllTextEdits() {
+        if (!currentDoc) return;
+        if (currentDoc.file_type === 'pdf') {
+          renderPdfPageTextEdits(null);
+        } else {
+          // Re-render base DOCX HTML + highlights + inline edits cleanly so restorations/updates stay 100% synced
+          applyDocxHighlights();
+          renderDocxFloatingTextEdits();
+        }
+      }
+
+      function startTextEditDragOrResize(editObj, itemEl, downEv, mode) {
+        const contRect = getTextEditContainerRect(editObj.page_num);
+        if (!contRect) return;
+        activeTextEditDragState = {
+          mode,
+          editObj,
+          itemEl,
+          contRect,
+          startX: downEv.clientX,
+          startY: downEv.clientY,
+          origX: Number(editObj.x_norm || 0),
+          origY: Number(editObj.y_norm || 0),
+          origW: Number(editObj.w_norm || 0.1),
+          origH: Number(editObj.h_norm || 0.04),
+        };
+      }
+
+      function cancelTextEditDraw() {
+        if (!activeTextEditDrawState) return;
+        const st = activeTextEditDrawState;
+        activeTextEditDrawState = null;
+        if (st.previewEl && st.previewEl.parentNode) st.previewEl.parentNode.removeChild(st.previewEl);
+      }
+
+      function schedulePatchActiveTextEditStyleOrText(editId, patchPayload) {
+        if (textEditPatchTimer) clearTimeout(textEditPatchTimer);
+        textEditPatchTimer = setTimeout(async () => {
+          try {
+            await patchTextEditApi(editId, patchPayload);
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 3500);
+          }
+        }, 280);
+      }
+
+      async function saveDraftOrActiveTextEdit() {
+        const obj = getCurrentEditedObj();
+        if (!obj) return;
+        const isErase = obj.edit_type === 'erase';
+        const val = isErase ? '' : String((textEditInspectorTa && textEditInspectorTa.value) || obj.new_text || '');
+        if (!isErase && !val.trim()) {
+          showToast('⚠️ اكتب نصاً أو اضغط 🗑 مسح');
+          if (textEditInspectorTa) textEditInspectorTa.focus();
+          return;
+        }
+        obj.new_text = val;
+        if (draftTextEdit && obj === draftTextEdit) {
+          try {
+            const payload = {
+              page_num: obj.page_num || 1,
+              edit_type: obj.edit_type || 'replace',
+              x_norm: obj.x_norm,
+              y_norm: obj.y_norm,
+              w_norm: obj.w_norm,
+              h_norm: obj.h_norm,
+              original_text: obj.original_text || '',
+              new_text: val,
+              font_size: obj.font_size || 16,
+              font_weight: obj.font_weight || 'normal',
+              text_color: obj.text_color || '#111827',
+              bg_mode: obj.bg_mode || 'auto',
+              bg_color: obj.bg_color || '#ffffff',
+              text_dir: obj.text_dir || 'auto',
+              docx_anchor: obj.docx_anchor || {},
+            };
+            const created = await createTextEditApi(payload);
+            draftTextEdit = null;
+            if (created) {
+              activeTextEditId = created.id;
+              renderAllTextEdits();
+              const node = (created.docx_anchor && created.docx_anchor.mode === 'inline')
+                ? docxContent?.querySelector(`[data-text-edit-id="${created.id}"]`)
+                : getTextEditContainerForPage(created.page_num)?.querySelector(`[data-text-edit-id="${created.id}"]`);
+              syncTextEditInspectorUI(node ? node.getBoundingClientRect() : null);
+              showToast('💾 تم حفظ تعديل النص');
+            }
+          } catch (err) {
+            showToast(`⚠️ تعذر الحفظ: ${err.message}`, 3500);
+          }
+          return;
+        }
+        try {
+          await patchTextEditApi(obj.id, {
+            edit_type: obj.edit_type,
+            new_text: val,
+            font_size: obj.font_size,
+            font_weight: obj.font_weight,
+            text_color: obj.text_color,
+            bg_mode: obj.bg_mode,
+            bg_color: obj.bg_color,
+            text_dir: obj.text_dir,
+          });
+          renderAllTextEdits();
+          showToast('💾 تم تحديث النص');
+        } catch (err) {
+          showToast(`⚠️ تعذر التحديث: ${err.message}`, 3500);
+        }
+      }
+
+      function handleTextEditDocumentMouseUp(e) {
+        if (!textEditModeActive || !currentDoc || textEditSubtool !== 'text') return;
+        if (e && e.target && e.target.closest && (e.target.closest('#text-edit-inspector') || e.target.closest('#text-edit-floating-bar') || e.target.closest('.text-edit-item'))) return;
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) return;
+        const rawSelText = sel.toString();
+        const selectedText = rawSelText.replace(/\s+/g, ' ').trim();
+        if (!selectedText) return;
+
+        if (currentDoc.file_type === 'pdf') {
+          const slot = getPdfSlotContextFromNode(sel.anchorNode);
+          if (!slot || !slot.textLayerEl || !slot.textLayerEl.contains(sel.anchorNode)) return;
+          const range = sel.getRangeAt(0);
+          const normRects = extractNormalizedPdfRectsFromRange(range, slot);
+          if (!normRects || normRects.length === 0) return;
+          let minX = 1, minY = 1, maxX = 0, maxY = 0;
+          for (const rc of normRects) {
+            minX = Math.min(minX, rc.x);
+            minY = Math.min(minY, rc.y);
+            maxX = Math.max(maxX, rc.x + rc.w);
+            maxY = Math.max(maxY, rc.y + rc.h);
+          }
+          const padX = 0.004;
+          const padY = 0.003;
+          const xn = Math.max(0, minX - padX);
+          const yn = Math.max(0, minY - padY);
+          const wn = Math.max(0.025, Math.min(1 - xn, (maxX - minX) + padX * 2));
+          const hn = Math.max(0.018, Math.min(1 - yn, (maxY - minY) + padY * 2));
+          const rRect = range.getBoundingClientRect();
+          const estPx = rRect && rRect.height ? (rRect.height / Math.max(0.4, currentZoom || 1)) : 16;
+          const firstRectH = (normRects[0] && normRects[0].h && slot.slotEl) ? (normRects[0].h * slot.slotEl.clientHeight / Math.max(0.4, currentZoom || 1)) : estPx;
+          const fontEst = Math.round(Math.max(10, Math.min(34, firstRectH * 0.85)));
+
+          try { sel.removeAllRanges(); } catch (_) {}
+          activeTextEditId = null;
+          draftTextEdit = {
+            page_num: slot.pageNum,
+            edit_type: 'replace',
+            x_norm: Number(xn.toFixed(5)),
+            y_norm: Number(yn.toFixed(5)),
+            w_norm: Number(wn.toFixed(5)),
+            h_norm: Number(hn.toFixed(5)),
+            original_text: selectedText,
+            new_text: selectedText,
+            font_size: fontEst,
+            font_weight: 'normal',
+            text_color: '#111827',
+            bg_mode: 'auto',
+            bg_color: '#ffffff',
+            text_dir: 'auto',
+            docx_anchor: {},
+          };
+          renderAllTextEdits();
+          const draftNode = slot.textEditsLayerEl?.querySelector('.text-edit-item.is-draft');
+          syncTextEditInspectorUI(draftNode ? draftNode.getBoundingClientRect() : rRect);
+          if (textEditInspectorTa) {
+            textEditInspectorTa.focus();
+            textEditInspectorTa.select();
+          }
+          return;
+        }
+
+        // DOCX selection -> inline edit draft
+        if (!docxContent || !docxContent.contains(sel.anchorNode)) return;
+        const range = sel.getRangeAt(0);
+        const anchorInfo = extractDocxAnchorFromRange(range, selectedText);
+        if (!Number.isFinite(Number(anchorInfo.block_index))) return;
+        const rRect = range.getBoundingClientRect();
+        const ovRect = getTextEditContainerRect(1);
+        const xn = ovRect ? Math.max(0, Math.min(0.95, (rRect.left - ovRect.left) / ovRect.width)) : 0.05;
+        const yn = ovRect ? Math.max(0, Math.min(0.95, (rRect.top - ovRect.top) / ovRect.height)) : 0.05;
+        const wn = ovRect ? Math.max(0.05, Math.min(0.95, rRect.width / ovRect.width)) : 0.25;
+        const hn = ovRect ? Math.max(0.025, Math.min(0.8, rRect.height / ovRect.height)) : 0.04;
+        let fs = 16;
+        let col = '#111827';
+        try {
+          const pEl = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+          const cs = pEl ? window.getComputedStyle(pEl) : null;
+          if (cs && cs.fontSize) fs = Math.round(Math.max(10, Math.min(36, parseFloat(cs.fontSize) || 16)));
+        } catch (_) {}
+
+        try { sel.removeAllRanges(); } catch (_) {}
+        activeTextEditId = null;
+        draftTextEdit = {
+          page_num: 1,
+          edit_type: 'replace',
+          x_norm: Number(xn.toFixed(5)),
+          y_norm: Number(yn.toFixed(5)),
+          w_norm: Number(wn.toFixed(5)),
+          h_norm: Number(hn.toFixed(5)),
+          original_text: selectedText,
+          new_text: selectedText,
+          font_size: fs,
+          font_weight: 'normal',
+          text_color: col,
+          bg_mode: 'transparent',
+          bg_color: '#ffffff',
+          text_dir: 'auto',
+          docx_anchor: {
+            mode: 'inline',
+            block_index: Number(anchorInfo.block_index),
+            start_offset: Number(anchorInfo.start_offset || 0),
+            end_offset: Number(anchorInfo.end_offset || 0),
+            quote: selectedText,
+          },
+        };
+        renderAllTextEdits();
+        syncTextEditInspectorUI(rRect);
+        if (textEditInspectorTa) {
+          textEditInspectorTa.focus();
+          textEditInspectorTa.select();
+        }
+      }
+
+      function handleTextEditDocumentClick(e) {
+        if (!textEditModeActive || !currentDoc) return;
+        if (e.target && e.target.closest && (e.target.closest('#text-edit-inspector') || e.target.closest('#text-edit-floating-bar'))) return;
+
+        const inlineNode = e.target && e.target.closest ? e.target.closest('.docx-inline-replaced, .docx-inline-erased') : null;
+        if (inlineNode) {
+          const eid = parseInt(inlineNode.getAttribute('data-text-edit-id'), 10);
+          if (Number.isFinite(eid)) {
+            draftTextEdit = null;
+            activeTextEditId = eid;
+            renderAllTextEdits();
+            const freshNode = docxContent?.querySelector(`[data-text-edit-id="${eid}"]`) || inlineNode;
+            syncTextEditInspectorUI(freshNode.getBoundingClientRect());
+            if (textEditInspectorTa && !textEditInspectorTa.classList.contains('hidden')) textEditInspectorTa.focus();
+            return;
+          }
+        }
+
+        const editNode = e.target && e.target.closest ? e.target.closest('.text-edit-item') : null;
+        if (editNode) return; // handled by element click listener
+
+        if (textEditSubtool !== 'text') return;
+        // Single word click inside PDF textLayer or DOCX content opens quick word replace/erase draft!
+        const root = currentDoc.file_type === 'docx' ? docxContent : getPdfSlotContextFromNode(e.target)?.textLayerEl;
+        if (!root) {
+          closeTextEditInspector();
+          return;
+        }
+        const wordInfo = detectClickedWordInfo(e.clientX, e.clientY, root);
+        if (!wordInfo || !wordInfo.wordRange) {
+          closeTextEditInspector();
+          return;
+        }
+        const range = wordInfo.wordRange;
+        const rRect = wordInfo.anchorRect || range.getBoundingClientRect();
+        if (currentDoc.file_type === 'pdf') {
+          const slot = getPdfSlotContextFromNode(e.target);
+          if (!slot) return;
+          const contRect = getPdfPageContentRect(slot);
+          if (!contRect) return;
+          const xn = Math.max(0, (rRect.left - contRect.left) / contRect.width - 0.004);
+          const yn = Math.max(0, (rRect.top - contRect.top) / contRect.height - 0.003);
+          const wn = Math.max(0.03, Math.min(1 - xn, rRect.width / contRect.width + 0.008));
+          const hn = Math.max(0.018, Math.min(1 - yn, rRect.height / contRect.height + 0.006));
+          const fontEst = Math.round(Math.max(10, Math.min(34, (rRect.height / Math.max(0.4, currentZoom || 1)) * 0.85)));
+          activeTextEditId = null;
+          draftTextEdit = {
+            page_num: slot.pageNum,
+            edit_type: 'replace',
+            x_norm: Number(xn.toFixed(5)),
+            y_norm: Number(yn.toFixed(5)),
+            w_norm: Number(wn.toFixed(5)),
+            h_norm: Number(hn.toFixed(5)),
+            original_text: wordInfo.word,
+            new_text: wordInfo.word,
+            font_size: fontEst,
+            font_weight: 'normal',
+            text_color: '#111827',
+            bg_mode: 'auto',
+            bg_color: '#ffffff',
+            text_dir: 'auto',
+            docx_anchor: {},
+          };
+          renderAllTextEdits();
+          const draftNode = slot.textEditsLayerEl?.querySelector('.text-edit-item.is-draft');
+          syncTextEditInspectorUI(draftNode ? draftNode.getBoundingClientRect() : rRect);
+          if (textEditInspectorTa) { textEditInspectorTa.focus(); textEditInspectorTa.select(); }
+        } else {
+          const anchorInfo = extractDocxAnchorFromRange(range, wordInfo.word);
+          if (!Number.isFinite(Number(anchorInfo.block_index))) return;
+          const ovRect = getTextEditContainerRect(1);
+          activeTextEditId = null;
+          draftTextEdit = {
+            page_num: 1,
+            edit_type: 'replace',
+            x_norm: ovRect ? Number(Math.max(0, Math.min(0.95, (rRect.left - ovRect.left) / ovRect.width)).toFixed(5)) : 0.05,
+            y_norm: ovRect ? Number(Math.max(0, Math.min(0.95, (rRect.top - ovRect.top) / ovRect.height)).toFixed(5)) : 0.05,
+            w_norm: ovRect ? Number(Math.max(0.04, Math.min(0.95, rRect.width / ovRect.width)).toFixed(5)) : 0.15,
+            h_norm: ovRect ? Number(Math.max(0.025, Math.min(0.8, rRect.height / ovRect.height)).toFixed(5)) : 0.04,
+            original_text: wordInfo.word,
+            new_text: wordInfo.word,
+            font_size: 16,
+            font_weight: 'normal',
+            text_color: '#111827',
+            bg_mode: 'transparent',
+            bg_color: '#ffffff',
+            text_dir: 'auto',
+            docx_anchor: {
+              mode: 'inline',
+              block_index: Number(anchorInfo.block_index),
+              start_offset: Number(anchorInfo.start_offset || 0),
+              end_offset: Number(anchorInfo.end_offset || 0),
+              quote: wordInfo.word,
+            },
+          };
+          renderAllTextEdits();
+          syncTextEditInspectorUI(rRect);
+          if (textEditInspectorTa) { textEditInspectorTa.focus(); textEditInspectorTa.select(); }
+        }
+      }
+
+      if (btnTextEditMode) {
+        btnTextEditMode.addEventListener('click', () => {
+          setTextEditModeActive(!textEditModeActive);
+          if (textEditModeActive) {
+            showToast('✏️ وضع تعديل النص مفعّل — اضغط كلمة أو اختر أداة من الشريط العلوي');
+          }
+        });
+      }
+      if (btnTextEditDone) {
+        btnTextEditDone.addEventListener('click', () => {
+          setTextEditModeActive(false);
+          showToast('✓ تم حفظ التعديلات والعودة لوضع القراءة');
+        });
+      }
+      if (btnTextEditPeek) {
+        btnTextEditPeek.addEventListener('click', () => {
+          textEditPeekOriginal = !textEditPeekOriginal;
+          syncTextEditToolbarUI();
+        });
+      }
+      if (textEditFloatingBar) {
+        textEditFloatingBar.querySelectorAll('[data-te-subtool]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            textEditSubtool = btn.getAttribute('data-te-subtool') || 'text';
+            closeTextEditInspector(true);
+            syncTextEditToolbarUI();
+          });
+        });
+      }
+
+      // Pointer handlers on readerViewport for erase_area & add subtools, plus global drag/resize move/up
+      readerViewport.addEventListener('pointerdown', (e) => {
+        if (!textEditModeActive || !currentDoc) return;
+        if (textEditSubtool !== 'erase_area' && textEditSubtool !== 'add') return;
+        if (e.target && e.target.closest && (e.target.closest('#text-edit-inspector') || e.target.closest('#text-edit-floating-bar') || e.target.closest('.text-edit-item'))) return;
+
+        let pg = 1;
+        let layerEl = null;
+        if (currentDoc.file_type === 'pdf') {
+          const slot = getPdfSlotFromPoint(e.clientX, e.clientY);
+          if (!slot || !slot.textEditsLayerEl) return;
+          pg = slot.pageNum;
+          layerEl = slot.textEditsLayerEl;
+        } else {
+          if (!docxStage || !docxEditsOverlay) return;
+          pg = 1;
+          layerEl = docxEditsOverlay;
+        }
+        const rect = getTextEditContainerRect(pg);
+        if (!rect) return;
+        const sx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const sy = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        const previewEl = document.createElement('div');
+        previewEl.className = 'text-edit-rubber-preview';
+        previewEl.style.left = `${(sx * 100).toFixed(3)}%`;
+        previewEl.style.top = `${(sy * 100).toFixed(3)}%`;
+        previewEl.style.width = '0%';
+        previewEl.style.height = '0%';
+        layerEl.appendChild(previewEl);
+
+        activeTextEditDrawState = {
+          pageNum: pg,
+          layerEl,
+          contRect: rect,
+          sx,
+          sy,
+          ex: sx,
+          ey: sy,
+          previewEl,
+          subtool: textEditSubtool,
+        };
+        e.preventDefault();
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (activeTextEditDragState) {
+          const st = activeTextEditDragState;
+          const dxNorm = (e.clientX - st.startX) / Math.max(1, st.contRect.width);
+          const dyNorm = (e.clientY - st.startY) / Math.max(1, st.contRect.height);
+          if (st.mode === 'move') {
+            st.editObj.x_norm = Number(Math.max(0, Math.min(1 - st.origW, st.origX + dxNorm)).toFixed(5));
+            st.editObj.y_norm = Number(Math.max(0, Math.min(1 - st.origH, st.origY + dyNorm)).toFixed(5));
+            st.itemEl.style.left = `${(st.editObj.x_norm * 100).toFixed(4)}%`;
+            st.itemEl.style.top = `${(st.editObj.y_norm * 100).toFixed(4)}%`;
+          } else {
+            st.editObj.w_norm = Number(Math.max(0.02, Math.min(1 - st.origX, st.origW + dxNorm)).toFixed(5));
+            st.editObj.h_norm = Number(Math.max(0.015, Math.min(1 - st.origY, st.origH + dyNorm)).toFixed(5));
+            st.itemEl.style.width = `${(st.editObj.w_norm * 100).toFixed(4)}%`;
+            st.itemEl.style.height = `${(st.editObj.h_norm * 100).toFixed(4)}%`;
+          }
+          return;
+        }
+        if (activeTextEditDrawState) {
+          const st = activeTextEditDrawState;
+          const ex = Math.max(0, Math.min(1, (e.clientX - st.contRect.left) / st.contRect.width));
+          const ey = Math.max(0, Math.min(1, (e.clientY - st.contRect.top) / st.contRect.height));
+          st.ex = ex;
+          st.ey = ey;
+          const x = Math.min(st.sx, ex);
+          const y = Math.min(st.sy, ey);
+          const w = Math.abs(ex - st.sx);
+          const h = Math.abs(ey - st.sy);
+          st.previewEl.style.left = `${(x * 100).toFixed(3)}%`;
+          st.previewEl.style.top = `${(y * 100).toFixed(3)}%`;
+          st.previewEl.style.width = `${(w * 100).toFixed(3)}%`;
+          st.previewEl.style.height = `${(h * 100).toFixed(3)}%`;
+        }
+      });
+
+      window.addEventListener('pointerup', async (e) => {
+        if (activeTextEditDragState) {
+          const st = activeTextEditDragState;
+          activeTextEditDragState = null;
+          if (st.editObj.id != null) {
+            try {
+              await patchTextEditApi(st.editObj.id, {
+                x_norm: st.editObj.x_norm,
+                y_norm: st.editObj.y_norm,
+                w_norm: st.editObj.w_norm,
+                h_norm: st.editObj.h_norm,
+              });
+              syncTextEditInspectorUI(st.itemEl.getBoundingClientRect());
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 3500);
+            }
+          }
+          return;
+        }
+        if (activeTextEditDrawState) {
+          const st = activeTextEditDrawState;
+          cancelTextEditDraw();
+          const x = Math.min(st.sx, st.ex);
+          const y = Math.min(st.sy, st.ey);
+          let w = Math.abs(st.ex - st.sx);
+          let h = Math.abs(st.ey - st.sy);
+
+          if (st.subtool === 'erase_area') {
+            if (w < 0.008 || h < 0.008) return;
+            try {
+              const created = await createTextEditApi({
+                page_num: st.pageNum,
+                edit_type: 'erase',
+                x_norm: Number(x.toFixed(5)),
+                y_norm: Number(y.toFixed(5)),
+                w_norm: Number(w.toFixed(5)),
+                h_norm: Number(h.toFixed(5)),
+                original_text: '',
+                new_text: '',
+                font_size: 16,
+                font_weight: 'normal',
+                text_color: '#111827',
+                bg_mode: 'auto',
+                bg_color: '#ffffff',
+                text_dir: 'auto',
+                docx_anchor: {},
+              });
+              if (created) {
+                activeTextEditId = created.id;
+                renderAllTextEdits();
+                const node = getTextEditContainerForPage(created.page_num)?.querySelector(`[data-text-edit-id="${created.id}"]`);
+                syncTextEditInspectorUI(node ? node.getBoundingClientRect() : null);
+                showToast('⬜ تم مسح المنطقة المحددة');
+              }
+            } catch (err) {
+              showToast(`⚠️ ${err.message}`, 3500);
+            }
+            return;
+          }
+
+          if (st.subtool === 'add') {
+            if (w < 0.03) w = 0.34;
+            if (h < 0.022) h = 0.06;
+            const nx = Math.max(0, Math.min(1 - w, x));
+            const ny = Math.max(0, Math.min(1 - h, y));
+            activeTextEditId = null;
+            draftTextEdit = {
+              page_num: st.pageNum,
+              edit_type: 'add',
+              x_norm: Number(nx.toFixed(5)),
+              y_norm: Number(ny.toFixed(5)),
+              w_norm: Number(w.toFixed(5)),
+              h_norm: Number(h.toFixed(5)),
+              original_text: '',
+              new_text: '',
+              font_size: 16,
+              font_weight: 'normal',
+              text_color: '#111827',
+              bg_mode: 'transparent',
+              bg_color: '#ffffff',
+              text_dir: 'auto',
+              docx_anchor: {},
+            };
+            renderAllTextEdits();
+            const draftNode = getTextEditContainerForPage(st.pageNum)?.querySelector('.text-edit-item.is-draft');
+            syncTextEditInspectorUI(draftNode ? draftNode.getBoundingClientRect() : { left: e.clientX, top: e.clientY, right: e.clientX + 40, bottom: e.clientY + 24, width: 40, height: 24 });
+            if (textEditInspectorTa) textEditInspectorTa.focus();
+          }
+        }
+      });
+
+      // Inspector Controls Wiring
+      for (const evtName of ['pointerdown', 'mousedown', 'click']) {
+        if (textEditInspector) textEditInspector.addEventListener(evtName, (e) => e.stopPropagation());
+        if (textEditFloatingBar) textEditFloatingBar.addEventListener(evtName, (e) => e.stopPropagation());
+      }
+      if (btnTeClose) btnTeClose.addEventListener('click', () => closeTextEditInspector());
+      if (btnTeSave) btnTeSave.addEventListener('click', saveDraftOrActiveTextEdit);
+      if (textEditInspectorTa) {
+        textEditInspectorTa.addEventListener('input', () => {
+          const obj = getCurrentEditedObj();
+          if (!obj) return;
+          obj.new_text = textEditInspectorTa.value;
+          const liveNode = (obj.docx_anchor && obj.docx_anchor.mode === 'inline')
+            ? docxContent?.querySelector(`[data-text-edit-id="${obj.id}"] .docx-inline-new`)
+            : getTextEditContainerForPage(obj.page_num)?.querySelector(
+                obj === draftTextEdit ? '.text-edit-item.is-draft .text-edit-text' : `[data-text-edit-id="${obj.id}"] .text-edit-text`
+              );
+          if (liveNode) liveNode.textContent = textEditInspectorTa.value;
+          if (obj.id != null && obj !== draftTextEdit && obj.new_text.trim()) {
+            schedulePatchActiveTextEditStyleOrText(obj.id, { new_text: obj.new_text });
+          }
+        });
+        textEditInspectorTa.addEventListener('keydown', (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            saveDraftOrActiveTextEdit();
+          }
+        });
+      }
+      if (btnTeQuickErase) {
+        btnTeQuickErase.addEventListener('click', async () => {
+          const obj = getCurrentEditedObj();
+          if (!obj) return;
+          obj.edit_type = 'erase';
+          obj.new_text = '';
+          if (obj.bg_mode === 'transparent' && currentDoc && currentDoc.file_type === 'pdf') {
+            obj.bg_mode = 'auto';
+          }
+          if (draftTextEdit && obj === draftTextEdit) {
+            await saveDraftOrActiveTextEdit();
+            return;
+          }
+          try {
+            await patchTextEditApi(obj.id, { edit_type: 'erase', new_text: '', bg_mode: obj.bg_mode });
+            renderAllTextEdits();
+            syncTextEditInspectorUI();
+            showToast('🗑 تم مسح النص بنجاح');
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 3500);
+          }
+        });
+      }
+      if (btnTeRestore) {
+        btnTeRestore.addEventListener('click', async () => {
+          const obj = getCurrentEditedObj();
+          if (!obj) return;
+          if (draftTextEdit && obj === draftTextEdit) {
+            closeTextEditInspector();
+            return;
+          }
+          try {
+            await deleteTextEditApi(obj.id);
+            closeTextEditInspector();
+            showToast('↩ تم استعادة النص الأصلي');
+          } catch (err) {
+            showToast(`⚠️ ${err.message}`, 3500);
+          }
+        });
+      }
+      const _mutateActiveEditStyle = async (patchFn) => {
+        const obj = getCurrentEditedObj();
+        if (!obj) return;
+        patchFn(obj);
+        renderAllTextEdits();
+        syncTextEditInspectorUI();
+        if (obj.id != null && obj !== draftTextEdit) {
+          schedulePatchActiveTextEditStyleOrText(obj.id, {
+            font_size: obj.font_size,
+            font_weight: obj.font_weight,
+            text_color: obj.text_color,
+            bg_mode: obj.bg_mode,
+            bg_color: obj.bg_color,
+            text_dir: obj.text_dir,
+          });
+        }
+      };
+      if (btnTeFontDown) btnTeFontDown.addEventListener('click', () => _mutateActiveEditStyle((o) => { o.font_size = Math.max(8, (Number(o.font_size) || 16) - 1); }));
+      if (btnTeFontUp) btnTeFontUp.addEventListener('click', () => _mutateActiveEditStyle((o) => { o.font_size = Math.min(72, (Number(o.font_size) || 16) + 1); }));
+      if (btnTeBold) btnTeBold.addEventListener('click', () => _mutateActiveEditStyle((o) => { o.font_weight = o.font_weight === 'bold' ? 'normal' : 'bold'; }));
+      if (btnTeDir) btnTeDir.addEventListener('click', () => _mutateActiveEditStyle((o) => {
+        const order = ['auto', 'ltr', 'rtl'];
+        o.text_dir = order[(order.indexOf(o.text_dir || 'auto') + 1) % order.length];
+      }));
+      if (textEditInspector) {
+        textEditInspector.querySelectorAll('[data-te-tc]').forEach((b) => {
+          b.addEventListener('click', () => _mutateActiveEditStyle((o) => { o.text_color = b.getAttribute('data-te-tc') || '#111827'; }));
+        });
+        textEditInspector.querySelectorAll('[data-te-bgmode]').forEach((b) => {
+          b.addEventListener('click', () => _mutateActiveEditStyle((o) => { o.bg_mode = b.getAttribute('data-te-bgmode') || 'auto'; }));
+        });
+      }
+      if (teCustomTextColor) {
+        teCustomTextColor.addEventListener('input', () => _mutateActiveEditStyle((o) => { o.text_color = teCustomTextColor.value || '#111827'; }));
+      }
+      if (teCustomBgColor) {
+        teCustomBgColor.addEventListener('input', () => _mutateActiveEditStyle((o) => { o.bg_mode = 'custom'; o.bg_color = teCustomBgColor.value || '#ffffff'; }));
+      }
 
       // Startup
       (async function init() {

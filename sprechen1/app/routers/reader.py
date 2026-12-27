@@ -64,13 +64,16 @@ from app.services.reader_service import (
     MAX_READER_UPLOAD_BYTES,
     UPLOAD_CHUNK_BYTES,
     clear_reader_page_drawings,
+    clear_reader_page_text_edits,
     create_reader_drawing,
     create_reader_highlight,
     create_reader_note,
+    create_reader_text_edit,
     delete_reader_document,
     delete_reader_drawing,
     delete_reader_highlight,
     delete_reader_note,
+    delete_reader_text_edit,
     get_reader_document,
     get_reader_document_file,
     get_reader_files_dir,
@@ -78,12 +81,14 @@ from app.services.reader_service import (
     list_reader_drawings,
     list_reader_highlights,
     list_reader_notes,
+    list_reader_text_edits,
     save_uploaded_reader_document,
     search_reader_document,
     translate_reader_passage,
     update_reader_document_state,
     update_reader_highlight,
     update_reader_note,
+    update_reader_text_edit,
 )
 
 router = APIRouter(prefix="/api/reader", tags=["reader"])
@@ -171,6 +176,40 @@ class ReaderNoteUpdateRequest(BaseModel):
     box_y: Optional[float] = None
     anchor_x: Optional[float] = None
     anchor_y: Optional[float] = None
+
+
+class ReaderTextEditCreateRequest(BaseModel):
+    page_num: int = Field(default=1, ge=1)
+    edit_type: str = Field(default="replace", max_length=16)
+    x_norm: float
+    y_norm: float
+    w_norm: float
+    h_norm: float
+    original_text: str = Field(default="", max_length=8000)
+    new_text: str = Field(default="", max_length=8000)
+    font_size: float = Field(default=16.0)
+    font_weight: str = Field(default="normal", max_length=16)
+    text_color: str = Field(default="#111827", max_length=24)
+    bg_mode: str = Field(default="auto", max_length=16)
+    bg_color: str = Field(default="#ffffff", max_length=24)
+    text_dir: str = Field(default="auto", max_length=8)
+    docx_anchor: Optional[Any] = None
+
+
+class ReaderTextEditUpdateRequest(BaseModel):
+    edit_type: Optional[str] = Field(default=None, max_length=16)
+    x_norm: Optional[float] = None
+    y_norm: Optional[float] = None
+    w_norm: Optional[float] = None
+    h_norm: Optional[float] = None
+    new_text: Optional[str] = Field(default=None, max_length=8000)
+    font_size: Optional[float] = None
+    font_weight: Optional[str] = Field(default=None, max_length=16)
+    text_color: Optional[str] = Field(default=None, max_length=24)
+    bg_mode: Optional[str] = Field(default=None, max_length=16)
+    bg_color: Optional[str] = Field(default=None, max_length=24)
+    text_dir: Optional[str] = Field(default=None, max_length=8)
+    docx_anchor: Optional[Any] = None
 
 
 class ReaderLesenMistakeToggleRequest(BaseModel):
@@ -1235,3 +1274,101 @@ def clear_reader_notebook_drawings_endpoint(
         raise HTTPException(status_code=404, detail=str(ke.args[0] if ke.args else ke)) from ke
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve)) from ve
+
+
+@router.get("/documents/{doc_id}/text-edits")
+def list_reader_text_edits_endpoint(
+    doc_id: int,
+    response: Response,
+    page_num: Optional[int] = Query(default=None, ge=1),
+):
+    response.headers["Cache-Control"] = "no-store"
+    items = list_reader_text_edits(doc_id=doc_id, page_num=page_num)
+    if items is None:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/documents/{doc_id}/text-edits")
+def create_reader_text_edit_endpoint(
+    doc_id: int,
+    req: ReaderTextEditCreateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        item = create_reader_text_edit(
+            doc_id=doc_id,
+            page_num=req.page_num,
+            edit_type=req.edit_type,
+            x_norm=req.x_norm,
+            y_norm=req.y_norm,
+            w_norm=req.w_norm,
+            h_norm=req.h_norm,
+            original_text=req.original_text,
+            new_text=req.new_text,
+            font_size=req.font_size,
+            font_weight=req.font_weight,
+            text_color=req.text_color,
+            bg_mode=req.bg_mode,
+            bg_color=req.bg_color,
+            text_dir=req.text_dir,
+            docx_anchor=req.docx_anchor,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if item is None:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return item
+
+
+@router.patch("/text-edits/{edit_id}")
+def update_reader_text_edit_endpoint(
+    edit_id: int,
+    req: ReaderTextEditUpdateRequest,
+    response: Response,
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        updated = update_reader_text_edit(
+            edit_id=edit_id,
+            edit_type=req.edit_type,
+            x_norm=req.x_norm,
+            y_norm=req.y_norm,
+            w_norm=req.w_norm,
+            h_norm=req.h_norm,
+            new_text=req.new_text,
+            font_size=req.font_size,
+            font_weight=req.font_weight,
+            text_color=req.text_color,
+            bg_mode=req.bg_mode,
+            bg_color=req.bg_color,
+            text_dir=req.text_dir,
+            docx_anchor=req.docx_anchor,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if updated is None:
+        raise HTTPException(status_code=404, detail="التعديل النصي غير موجود.")
+    return updated
+
+
+@router.delete("/text-edits/{edit_id}")
+def delete_reader_text_edit_endpoint(edit_id: int, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_reader_text_edit(edit_id=edit_id):
+        raise HTTPException(status_code=404, detail="التعديل النصي غير موجود.")
+    return {"deleted": True, "id": edit_id}
+
+
+@router.delete("/documents/{doc_id}/text-edits")
+def clear_reader_text_edits_endpoint(
+    doc_id: int,
+    response: Response,
+    page_num: Optional[int] = Query(default=None, ge=1),
+):
+    response.headers["Cache-Control"] = "no-store"
+    deleted = clear_reader_page_text_edits(doc_id=doc_id, page_num=page_num)
+    if deleted is None:
+        raise HTTPException(status_code=404, detail="المستند غير موجود.")
+    return {"deleted": deleted, "doc_id": doc_id, "page_num": page_num}

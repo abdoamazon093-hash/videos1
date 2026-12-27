@@ -20,11 +20,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import httpx
-import mammoth
 from pypdf import PdfReader
 
 from app import config as app_config
 from app.db import _ensure_reader_tables, get_db
+from app.services.reader_docx import (
+    SafeDocxHTMLSanitizer as _SafeDocxHTMLSanitizer,
+    convert_docx_to_styled_html,
+    sanitize_docx_html as _docx_sanitize_html,
+    try_convert_docx_to_pdf_libreoffice,
+)
 from app.services.german_clause_resolver import (
     PRONOMINAL_ADVERB_PREPS,
     parse_canonical_lemma_fields,
@@ -173,109 +178,17 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-class _SafeDocxHTMLSanitizer(HTMLParser):
-    """Allow-list HTML sanitizer stripping scripts, event handlers, and unsafe URIs."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=False)
-        self._out: List[str] = []
-        self._drop_depth = 0
-
-    def _clean_attrs(self, tag: str, attrs: List[tuple[str, Optional[str]]]) -> List[tuple[str, str]]:
-        cleaned: List[tuple[str, str]] = []
-        is_ext_link = False
-        for raw_name, raw_val in attrs:
-            name = (raw_name or "").strip().lower()
-            if not name or name.startswith("on") or name in ("style", "srcdoc", "formaction"):
-                continue
-            val = "" if raw_val is None else str(raw_val).strip()
-
-            if name == "id" and _SAFE_ID_RE.match(val):
-                cleaned.append(("id", val))
-            elif tag == "a" and name == "href":
-                low = val.lower()
-                if low.startswith(("http://", "https://")):
-                    cleaned.append(("href", val))
-                    is_ext_link = True
-                elif low.startswith(("#", "/")):
-                    cleaned.append(("href", val))
-            elif tag == "img" and name == "src":
-                low = val.lower()
-                if low.startswith(("http://", "https://")) or _SAFE_IMG_DATA_RE.match(val):
-                    cleaned.append(("src", val))
-            elif tag == "img" and name in ("alt", "title"):
-                cleaned.append((name, val[:200]))
-            elif tag in ("td", "th") and name in ("colspan", "rowspan") and val.isdigit():
-                cleaned.append((name, val))
-        if is_ext_link:
-            cleaned.append(("target", "_blank"))
-            cleaned.append(("rel", "noopener noreferrer"))
-        return cleaned
-
-    def handle_starttag(self, tag: str, attrs: List[tuple[str, Optional[str]]]) -> None:
-        t = tag.lower()
-        if t in _DROP_WITH_BODY_TAGS:
-            self._drop_depth += 1
-            return
-        if self._drop_depth > 0 or t not in _ALLOWED_HTML_TAGS:
-            return
-        attr_str = "".join(
-            f' {k}="{html.escape(v, quote=True)}"' for k, v in self._clean_attrs(t, attrs)
-        )
-        self._out.append(f"<{t}{attr_str}>")
-
-    def handle_startendtag(self, tag: str, attrs: List[tuple[str, Optional[str]]]) -> None:
-        t = tag.lower()
-        if self._drop_depth > 0 or t in _DROP_WITH_BODY_TAGS or t not in _ALLOWED_HTML_TAGS:
-            return
-        attr_str = "".join(
-            f' {k}="{html.escape(v, quote=True)}"' for k, v in self._clean_attrs(t, attrs)
-        )
-        self._out.append(f"<{t}{attr_str}>")
-
-    def handle_endtag(self, tag: str) -> None:
-        t = tag.lower()
-        if t in _DROP_WITH_BODY_TAGS:
-            if self._drop_depth > 0:
-                self._drop_depth -= 1
-            return
-        if self._drop_depth > 0 or t not in _ALLOWED_HTML_TAGS or t in _VOID_TAGS:
-            return
-        self._out.append(f"</{t}>")
-
-    def handle_data(self, data: str) -> None:
-        if self._drop_depth == 0:
-            self._out.append(html.escape(data, quote=False))
-
-    def handle_entityref(self, name: str) -> None:
-        if self._drop_depth == 0:
-            self._out.append(f"&{name};")
-
-    def handle_charref(self, name: str) -> None:
-        if self._drop_depth == 0:
-            self._out.append(f"&#{name};")
-
-    def get_html(self) -> str:
-        return "".join(self._out).strip()
+_ALLOWED_DOCX_STYLE_PROPS = False  # kept cleanly in app.services.reader_docx
 
 
 def sanitize_docx_html(raw_html: str) -> str:
-    """Strips dangerous tags/attributes from mammoth HTML while keeping semantic elements & images."""
-    parser = _SafeDocxHTMLSanitizer()
-    parser.feed(raw_html or "")
-    parser.close()
-    return parser.get_html()
+    """Strips dangerous tags/attributes/styles from HTML while keeping semantic elements & images."""
+    return _docx_sanitize_html(raw_html, preserve_safe_styles=False)
 
 
 def convert_docx_to_safe_html(file_path: Path) -> str:
-    """Converts a .docx file to sanitized semantic HTML via mammoth."""
-    try:
-        with open(file_path, "rb") as docx_file:
-            result = mammoth.convert_to_html(docx_file)
-    except Exception as exc:
-        logger.warning("mammoth conversion failed for %s: %s", file_path.name, exc)
-        raise ValueError("تعذر قراءة ملف Word (.docx). تأكد من أن الملف سليم وغير تالف.") from exc
-    return sanitize_docx_html(result.value or "")
+    """Converts a .docx file to high-fidelity sanitized HTML (no Word COM)."""
+    return convert_docx_to_styled_html(file_path)
 
 
 def inspect_pdf_page_count(file_path: Path) -> int:
@@ -319,6 +232,7 @@ def _row_to_doc_dict(row: Any, include_html: bool = False) -> Dict[str, Any]:
         "view_mode": view_mode,
         "highlights_count": int(row["highlights_count"]) if "highlights_count" in keys else 0,
         "drawings_count": int(row["drawings_count"]) if "drawings_count" in keys else 0,
+        "text_edits_count": int(row["text_edits_count"]) if "text_edits_count" in keys else 0,
         "created_at": str(row["created_at"]),
         "updated_at": str(row["updated_at"]),
     }
@@ -390,21 +304,37 @@ def save_uploaded_reader_document(
     if ext not in ALLOWED_READER_EXTENSIONS:
         raise ValueError("يرجى رفع ملف PDF أو Word بصيغة .docx فقط")
 
+    clean_title = " ".join((title or "").split()).strip()
+    if not clean_title:
+        clean_title = Path(original_filename).stem or f"مستند {ext.lstrip('.').upper()}"
+
     file_type = "pdf" if ext == ".pdf" else "docx"
     html_content = ""
     page_count = 1
-    if file_type == "pdf":
-        page_count = inspect_pdf_page_count(temp_path)
-    else:
-        html_content = convert_docx_to_safe_html(temp_path)
-
-    clean_title = " ".join((title or "").split()).strip()
-    if not clean_title:
-        clean_title = Path(original_filename).stem or f"مستند {file_type.upper()}"
-
     stored_filename = f"doc_{uuid.uuid4().hex[:12]}{ext}"
     final_path = get_reader_files_dir() / stored_filename
-    shutil.move(str(temp_path), str(final_path))
+    final_size_bytes = int(file_size_bytes)
+
+    if file_type == "pdf":
+        page_count = inspect_pdf_page_count(temp_path)
+        shutil.move(str(temp_path), str(final_path))
+    else:
+        lo_pdf_path = try_convert_docx_to_pdf_libreoffice(temp_path)
+        if lo_pdf_path and lo_pdf_path.is_file():
+            lo_tmp_dir = lo_pdf_path.parent
+            try:
+                file_type = "pdf"
+                page_count = inspect_pdf_page_count(lo_pdf_path)
+                stored_filename = f"doc_{uuid.uuid4().hex[:12]}.pdf"
+                final_path = get_reader_files_dir() / stored_filename
+                shutil.move(str(lo_pdf_path), str(final_path))
+                final_size_bytes = int(final_path.stat().st_size)
+            finally:
+                shutil.rmtree(lo_tmp_dir, ignore_errors=True)
+                temp_path.unlink(missing_ok=True)
+        else:
+            html_content = convert_docx_to_safe_html(temp_path)
+            shutil.move(str(temp_path), str(final_path))
 
     now = _utc_now_iso()
     try:
@@ -423,7 +353,7 @@ def save_uploaded_reader_document(
                     file_type,
                     original_filename,
                     stored_filename,
-                    int(file_size_bytes),
+                    int(final_size_bytes),
                     int(page_count),
                     html_content,
                     now,
@@ -433,7 +363,7 @@ def save_uploaded_reader_document(
             doc_id = int(cur.lastrowid)
             row = conn.execute(
                 """
-                SELECT d.*, 0 AS highlights_count, 0 AS drawings_count
+                SELECT d.*, 0 AS highlights_count, 0 AS drawings_count, 0 AS text_edits_count
                 FROM reader_documents d
                 WHERE d.id = ?
                 """,
@@ -457,7 +387,8 @@ def list_reader_documents() -> List[Dict[str, Any]]:
                 d.clarity_boost, d.ink_mode, d.warm_paper, d.view_mode,
                 d.created_at, d.updated_at,
                 (SELECT COUNT(*) FROM reader_highlights h WHERE h.doc_id = d.id) AS highlights_count,
-                (SELECT COUNT(*) FROM reader_drawings dr WHERE dr.doc_id = d.id) AS drawings_count
+                (SELECT COUNT(*) FROM reader_drawings dr WHERE dr.doc_id = d.id) AS drawings_count,
+                (SELECT COUNT(*) FROM reader_text_edits te WHERE te.doc_id = d.id) AS text_edits_count
             FROM reader_documents d
             ORDER BY d.updated_at DESC, d.id DESC
             """
@@ -474,7 +405,8 @@ def get_reader_document(doc_id: int) -> Optional[Dict[str, Any]]:
             SELECT
                 d.*,
                 (SELECT COUNT(*) FROM reader_highlights h WHERE h.doc_id = d.id) AS highlights_count,
-                (SELECT COUNT(*) FROM reader_drawings dr WHERE dr.doc_id = d.id) AS drawings_count
+                (SELECT COUNT(*) FROM reader_drawings dr WHERE dr.doc_id = d.id) AS drawings_count,
+                (SELECT COUNT(*) FROM reader_text_edits te WHERE te.doc_id = d.id) AS text_edits_count
             FROM reader_documents d
             WHERE d.id = ?
             """,
@@ -485,6 +417,19 @@ def get_reader_document(doc_id: int) -> Optional[Dict[str, Any]]:
         doc = _row_to_doc_dict(row, include_html=True)
         if doc["file_type"] != "docx":
             doc["html_content"] = ""
+        elif 'data-docx-render="v2"' not in (doc.get("html_content") or ""):
+            disk_path = get_reader_files_dir() / str(doc["stored_filename"] or "")
+            if disk_path.is_file():
+                try:
+                    upgraded_html = convert_docx_to_safe_html(disk_path)
+                    if upgraded_html:
+                        conn.execute(
+                            "UPDATE reader_documents SET html_content = ? WHERE id = ?",
+                            (upgraded_html, doc_id),
+                        )
+                        doc["html_content"] = upgraded_html
+                except Exception as exc:
+                    logger.warning("Non-destructive v2 docx upgrade skipped for doc %s: %s", doc_id, exc)
         hl_rows = conn.execute(
             """
             SELECT id, doc_id, page_num, color, selected_text, rects_json, note, created_at
@@ -737,6 +682,7 @@ def delete_reader_document(doc_id: int) -> bool:
         conn.execute("DELETE FROM reader_lesen_analyses WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_answer_keys WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_ocr_pages WHERE doc_id = ?", (doc_id,))
+        conn.execute("DELETE FROM reader_text_edits WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_notes WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_drawings WHERE doc_id = ?", (doc_id,))
         conn.execute("DELETE FROM reader_highlights WHERE doc_id = ?", (doc_id,))
@@ -1500,3 +1446,388 @@ async def translate_reader_passage(text_de: str, context_de: str = "") -> Dict[s
         "provider": provider,
         "cached": False,
     }
+
+
+ALLOWED_TEXT_EDIT_TYPES = frozenset({"replace", "erase", "add"})
+ALLOWED_TEXT_EDIT_BG_MODES = frozenset({"auto", "white", "transparent", "custom"})
+ALLOWED_TEXT_EDIT_DIRS = frozenset({"auto", "ltr", "rtl"})
+ALLOWED_TEXT_EDIT_WEIGHTS = frozenset({"normal", "bold"})
+MAX_TEXT_EDIT_CHARS = 8000
+
+
+def _validate_text_edit_hex_color(color: Any, default: str = "#111827") -> str:
+    raw = str(color or "").strip().lower()
+    if not raw:
+        return default
+    if raw in READER_COLOR_PALETTE:
+        return READER_COLOR_PALETTE[raw]
+    if _HEX_COLOR_RE.match(raw):
+        return raw
+    raise ValueError("صيغة اللون غير صالحة. يجب استخدام صيغة #RRGGBB.")
+
+
+def _validate_text_edit_font_size(val: Any, default: float = 16.0) -> float:
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        raise ValueError("حجم الخط غير صالح.")
+    try:
+        num = float(val)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("حجم الخط غير صالح.") from exc
+    if not math.isfinite(num) or num < 8.0 or num > 72.0:
+        raise ValueError("حجم الخط يجب أن يكون بين 8 و 72.")
+    return round(num, 2)
+
+
+def _validate_text_edit_dim(val: Any, label: str, default: float = 0.04) -> float:
+    if val is None:
+        return default
+    norm = _validate_norm_coord(val, label)
+    if norm < 0.002:
+        raise ValueError(f"أبعاد مربع التعديل صغيرة جداً ({label}).")
+    return norm
+
+
+def _validate_docx_anchor(anchor: Any) -> tuple[Dict[str, Any], str]:
+    if anchor is None or anchor == "":
+        return {}, "{}"
+    parsed: Any = anchor
+    if isinstance(anchor, str):
+        raw_s = anchor.strip()
+        if not raw_s:
+            return {}, "{}"
+        try:
+            parsed = json.loads(raw_s)
+        except Exception as exc:
+            raise ValueError("بيانات موضع Word (docx_anchor) ليست JSON صالحاً.") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError("بيانات موضع Word (docx_anchor) يجب أن تكون كائناً.")
+    serialized = json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))
+    if len(serialized) > 4000:
+        raise ValueError("بيانات موضع Word طويلة جداً.")
+    return parsed, serialized
+
+
+def _row_to_text_edit_dict(row: Any) -> Dict[str, Any]:
+    raw_anchor = str(row["docx_anchor_json"] or "{}")
+    try:
+        parsed_anchor = json.loads(raw_anchor)
+        if not isinstance(parsed_anchor, dict):
+            parsed_anchor = {}
+    except Exception:
+        parsed_anchor = {}
+    return {
+        "id": int(row["id"]),
+        "doc_id": int(row["doc_id"]),
+        "page_num": int(row["page_num"]),
+        "edit_type": str(row["edit_type"] or "replace"),
+        "x_norm": float(row["x_norm"]),
+        "y_norm": float(row["y_norm"]),
+        "w_norm": float(row["w_norm"]),
+        "h_norm": float(row["h_norm"]),
+        "original_text": str(row["original_text"] or ""),
+        "new_text": str(row["new_text"] or ""),
+        "font_size": float(row["font_size"]),
+        "font_weight": str(row["font_weight"] or "normal"),
+        "text_color": str(row["text_color"] or "#111827"),
+        "bg_mode": str(row["bg_mode"] or "auto"),
+        "bg_color": str(row["bg_color"] or "#ffffff"),
+        "text_dir": str(row["text_dir"] or "auto"),
+        "docx_anchor": parsed_anchor,
+        "created_at": str(row["created_at"]),
+        "updated_at": str(row["updated_at"]),
+    }
+
+
+def list_reader_text_edits(doc_id: int, page_num: Optional[int] = None) -> Optional[List[Dict[str, Any]]]:
+    """Lists non-destructive text edits for a document, optionally filtered by page_num."""
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        exists = conn.execute("SELECT 1 FROM reader_documents WHERE id = ?", (doc_id,)).fetchone()
+        if not exists:
+            return None
+        if page_num is not None:
+            rows = conn.execute(
+                """
+                SELECT * FROM reader_text_edits
+                WHERE doc_id = ? AND page_num = ?
+                ORDER BY id ASC
+                """,
+                (doc_id, int(page_num)),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT * FROM reader_text_edits
+                WHERE doc_id = ?
+                ORDER BY page_num ASC, id ASC
+                """,
+                (doc_id,),
+            ).fetchall()
+        return [_row_to_text_edit_dict(r) for r in rows]
+
+
+def create_reader_text_edit(
+    doc_id: int,
+    page_num: int = 1,
+    edit_type: str = "replace",
+    x_norm: float = 0.0,
+    y_norm: float = 0.0,
+    w_norm: float = 0.15,
+    h_norm: float = 0.04,
+    original_text: str = "",
+    new_text: str = "",
+    font_size: float = 16.0,
+    font_weight: str = "normal",
+    text_color: str = "#111827",
+    bg_mode: str = "auto",
+    bg_color: str = "#ffffff",
+    text_dir: str = "auto",
+    docx_anchor: Any = None,
+) -> Optional[Dict[str, Any]]:
+    """Validates and saves a non-destructive text edit, erasure, or added text block."""
+    if int(page_num or 0) < 1:
+        raise ValueError("رقم الصفحة غير صالح.")
+
+    clean_type = (edit_type or "replace").strip().lower()
+    if clean_type not in ALLOWED_TEXT_EDIT_TYPES:
+        raise ValueError("نوع التعديل غير صالح. الأنواع المتاحة: replace, erase, add")
+
+    xn = _validate_norm_coord(x_norm, "x_norm")
+    yn = _validate_norm_coord(y_norm, "y_norm")
+    wn = _validate_text_edit_dim(w_norm, "w_norm", 0.15)
+    hn = _validate_text_edit_dim(h_norm, "h_norm", 0.04)
+
+    clean_orig = str(original_text or "")[:MAX_TEXT_EDIT_CHARS]
+    clean_new = str(new_text or "")[:MAX_TEXT_EDIT_CHARS]
+    if clean_type == "erase":
+        clean_new = ""
+    elif not clean_new.strip():
+        raise ValueError("النص الجديد لا يمكن أن يكون فارغاً.")
+
+    clean_fs = _validate_text_edit_font_size(font_size, 16.0)
+    clean_fw = (font_weight or "normal").strip().lower()
+    if clean_fw not in ALLOWED_TEXT_EDIT_WEIGHTS:
+        raise ValueError("وزن الخط غير صالح (normal أو bold).")
+    clean_tc = _validate_text_edit_hex_color(text_color, "#111827")
+    clean_bm = (bg_mode or "auto").strip().lower()
+    if clean_bm not in ALLOWED_TEXT_EDIT_BG_MODES:
+        raise ValueError("وضع الخلفية غير صالح (auto, white, transparent, custom).")
+    clean_bc = _validate_text_edit_hex_color(bg_color, "#ffffff")
+    clean_dir = (text_dir or "auto").strip().lower()
+    if clean_dir not in ALLOWED_TEXT_EDIT_DIRS:
+        raise ValueError("اتجاه النص غير صالح (auto, ltr, rtl).")
+    _anchor_obj, anchor_json = _validate_docx_anchor(docx_anchor)
+
+    now = _utc_now_iso()
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        doc = conn.execute(
+            "SELECT id, file_type, page_count FROM reader_documents WHERE id = ?",
+            (doc_id,),
+        ).fetchone()
+        if not doc:
+            return None
+        max_pages = 1 if str(doc["file_type"]) == "docx" else max(1, int(doc["page_count"] or 1))
+        safe_page = max(1, min(max_pages, int(page_num)))
+        cur = conn.execute(
+            """
+            INSERT INTO reader_text_edits (
+                doc_id, page_num, edit_type, x_norm, y_norm, w_norm, h_norm,
+                original_text, new_text, font_size, font_weight, text_color,
+                bg_mode, bg_color, text_dir, docx_anchor_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                doc_id,
+                safe_page,
+                clean_type,
+                xn,
+                yn,
+                wn,
+                hn,
+                clean_orig,
+                clean_new,
+                clean_fs,
+                clean_fw,
+                clean_tc,
+                clean_bm,
+                clean_bc,
+                clean_dir,
+                anchor_json,
+                now,
+                now,
+            ),
+        )
+        edit_id = int(cur.lastrowid)
+        conn.execute(
+            "UPDATE reader_documents SET updated_at = ? WHERE id = ?",
+            (now, doc_id),
+        )
+        row = conn.execute(
+            "SELECT * FROM reader_text_edits WHERE id = ?",
+            (edit_id,),
+        ).fetchone()
+        return _row_to_text_edit_dict(row)
+
+
+def update_reader_text_edit(
+    edit_id: int,
+    edit_type: Optional[str] = None,
+    x_norm: Optional[float] = None,
+    y_norm: Optional[float] = None,
+    w_norm: Optional[float] = None,
+    h_norm: Optional[float] = None,
+    new_text: Optional[str] = None,
+    font_size: Optional[float] = None,
+    font_weight: Optional[str] = None,
+    text_color: Optional[str] = None,
+    bg_mode: Optional[str] = None,
+    bg_color: Optional[str] = None,
+    text_dir: Optional[str] = None,
+    docx_anchor: Any = None,
+) -> Optional[Dict[str, Any]]:
+    """Updates position, size, text, or style of an existing text edit."""
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        existing = conn.execute(
+            "SELECT * FROM reader_text_edits WHERE id = ?",
+            (edit_id,),
+        ).fetchone()
+        if not existing:
+            return None
+
+        updates: List[str] = []
+        params: List[Any] = []
+
+        target_type = str(existing["edit_type"] or "replace")
+        if edit_type is not None:
+            clean_type = str(edit_type).strip().lower()
+            if clean_type not in ALLOWED_TEXT_EDIT_TYPES:
+                raise ValueError("نوع التعديل غير صالح.")
+            target_type = clean_type
+            updates.append("edit_type = ?")
+            params.append(clean_type)
+
+        if x_norm is not None:
+            updates.append("x_norm = ?")
+            params.append(_validate_norm_coord(x_norm, "x_norm"))
+        if y_norm is not None:
+            updates.append("y_norm = ?")
+            params.append(_validate_norm_coord(y_norm, "y_norm"))
+        if w_norm is not None:
+            updates.append("w_norm = ?")
+            params.append(_validate_text_edit_dim(w_norm, "w_norm"))
+        if h_norm is not None:
+            updates.append("h_norm = ?")
+            params.append(_validate_text_edit_dim(h_norm, "h_norm"))
+
+        if new_text is not None:
+            clean_new = str(new_text)[:MAX_TEXT_EDIT_CHARS]
+            if target_type == "erase":
+                clean_new = ""
+            elif not clean_new.strip():
+                raise ValueError("النص الجديد لا يمكن أن يكون فارغاً.")
+            updates.append("new_text = ?")
+            params.append(clean_new)
+        elif target_type == "erase" and str(existing["new_text"] or "") != "":
+            updates.append("new_text = ?")
+            params.append("")
+
+        if font_size is not None:
+            updates.append("font_size = ?")
+            params.append(_validate_text_edit_font_size(font_size))
+        if font_weight is not None:
+            clean_fw = str(font_weight).strip().lower()
+            if clean_fw not in ALLOWED_TEXT_EDIT_WEIGHTS:
+                raise ValueError("وزن الخط غير صالح.")
+            updates.append("font_weight = ?")
+            params.append(clean_fw)
+        if text_color is not None:
+            updates.append("text_color = ?")
+            params.append(_validate_text_edit_hex_color(text_color))
+        if bg_mode is not None:
+            clean_bm = str(bg_mode).strip().lower()
+            if clean_bm not in ALLOWED_TEXT_EDIT_BG_MODES:
+                raise ValueError("وضع الخلفية غير صالح.")
+            updates.append("bg_mode = ?")
+            params.append(clean_bm)
+        if bg_color is not None:
+            updates.append("bg_color = ?")
+            params.append(_validate_text_edit_hex_color(bg_color))
+        if text_dir is not None:
+            clean_dir = str(text_dir).strip().lower()
+            if clean_dir not in ALLOWED_TEXT_EDIT_DIRS:
+                raise ValueError("اتجاه النص غير صالح.")
+            updates.append("text_dir = ?")
+            params.append(clean_dir)
+        if docx_anchor is not None:
+            _anchor_obj, anchor_json = _validate_docx_anchor(docx_anchor)
+            updates.append("docx_anchor_json = ?")
+            params.append(anchor_json)
+
+        if updates:
+            now = _utc_now_iso()
+            updates.append("updated_at = ?")
+            params.append(now)
+            params.append(edit_id)
+            conn.execute(
+                f"UPDATE reader_text_edits SET {', '.join(updates)} WHERE id = ?",
+                tuple(params),
+            )
+            conn.execute(
+                "UPDATE reader_documents SET updated_at = ? WHERE id = ?",
+                (now, int(existing["doc_id"])),
+            )
+
+        row = conn.execute(
+            "SELECT * FROM reader_text_edits WHERE id = ?",
+            (edit_id,),
+        ).fetchone()
+        return _row_to_text_edit_dict(row)
+
+
+def delete_reader_text_edit(edit_id: int) -> bool:
+    """Deletes one text edit (restoring the underlying original text)."""
+    now = _utc_now_iso()
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        row = conn.execute(
+            "SELECT doc_id FROM reader_text_edits WHERE id = ?",
+            (edit_id,),
+        ).fetchone()
+        if not row:
+            return False
+        conn.execute("DELETE FROM reader_text_edits WHERE id = ?", (edit_id,))
+        conn.execute(
+            "UPDATE reader_documents SET updated_at = ? WHERE id = ?",
+            (now, int(row["doc_id"])),
+        )
+        return True
+
+
+def clear_reader_page_text_edits(doc_id: int, page_num: Optional[int] = None) -> Optional[int]:
+    """Deletes all text edits for a document or specific page."""
+    now = _utc_now_iso()
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        exists = conn.execute("SELECT 1 FROM reader_documents WHERE id = ?", (doc_id,)).fetchone()
+        if not exists:
+            return None
+        if page_num is not None:
+            cur = conn.execute(
+                "DELETE FROM reader_text_edits WHERE doc_id = ? AND page_num = ?",
+                (doc_id, int(page_num)),
+            )
+        else:
+            cur = conn.execute(
+                "DELETE FROM reader_text_edits WHERE doc_id = ?",
+                (doc_id,),
+            )
+        if cur.rowcount:
+            conn.execute(
+                "UPDATE reader_documents SET updated_at = ? WHERE id = ?",
+                (now, doc_id),
+            )
+        return int(cur.rowcount)

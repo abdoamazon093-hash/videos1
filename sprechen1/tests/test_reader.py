@@ -4742,6 +4742,370 @@ console.log('NB_STYLE_SAN_OK');
         assert sync_tok in html, f"Missing portal Daftr sync hook in reader.html: {sync_tok}"
 
 
+def _build_rich_synthetic_docx_bytes() -> bytes:
+    import io as _io
+    import zipfile as _zipfile
+
+    content_types = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+</Types>"""
+    root_rels = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>"""
+    doc_rels = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rIdTheme" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>
+</Relationships>"""
+    theme_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office">
+  <a:themeElements>
+    <a:clrScheme name="Office">
+      <a:dk1><a:srgbClr val="000000"/></a:dk1>
+      <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+      <a:accent1><a:srgbClr val="1F4E79"/></a:accent1>
+      <a:accent2><a:srgbClr val="C55A11"/></a:accent2>
+    </a:clrScheme>
+  </a:themeElements>
+</a:theme>"""
+    styles_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:styleId="Heading1">
+    <w:name w:val="heading 1"/>
+    <w:rPr><w:b/><w:color w:val="1F4E79" w:themeColor="accent1"/><w:sz w:val="32"/></w:rPr>
+  </w:style>
+</w:styles>"""
+    doc_xml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:pPr><w:pStyle w:val="Heading1"/><w:shd w:val="clear" w:fill="1E3A8A"/></w:pPr>
+      <w:r><w:rPr><w:color w:val="FFFFFF"/></w:rPr><w:t>Kapitel 1: Wichtig</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:pPr><w:bidi/><w:shd w:val="clear" w:fill="FEF3C7"/><w:pBdr><w:left w:val="single" w:sz="12" w:color="F59E0B"/></w:pBdr></w:pPr>
+      <w:r><w:rPr><w:rtl/><w:color w:val="92400E"/></w:rPr><w:t>قاعدة مهمة: </w:t></w:r>
+      <w:r><w:rPr><w:rtl w:val="0"/><w:highlight w:val="yellow"/><w:b/><w:color w:val="DC2626"/></w:rPr><w:t>Das Haus ist groß (B2).</w:t></w:r>
+      <w:r><w:rPr><w:highlight w:val="cyan"/></w:rPr><w:t xml:space="preserve"> Merke!</w:t></w:r>
+    </w:p>
+    <w:tbl>
+      <w:tblPr>
+        <w:tblBorders>
+          <w:top w:val="single" w:sz="6" w:color="334155"/>
+          <w:bottom w:val="single" w:sz="6" w:color="334155"/>
+          <w:insideH w:val="single" w:sz="4" w:color="CBD5E1"/>
+          <w:insideV w:val="single" w:sz="4" w:color="CBD5E1"/>
+        </w:tblBorders>
+      </w:tblPr>
+      <w:tr>
+        <w:trPr><w:tblHeader/></w:trPr>
+        <w:tc>
+          <w:tcPr><w:gridSpan w:val="2"/><w:shd w:val="clear" w:fill="DCFCE7"/></w:tcPr>
+          <w:p><w:r><w:rPr><w:b/><w:color w:val="166534"/></w:rPr><w:t>Zusammenfassung Header</w:t></w:r></w:p>
+        </w:tc>
+      </w:tr>
+      <w:tr>
+        <w:tc>
+          <w:tcPr><w:vMerge w:val="restart"/></w:tcPr>
+          <w:p><w:r><w:t>Wort</w:t></w:r></w:p>
+        </w:tc>
+        <w:tc><w:p><w:r><w:t>Beispiel</w:t></w:r></w:p></w:tc>
+      </w:tr>
+      <w:tr>
+        <w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>
+        <w:tc><w:p><w:r><w:t>Zweite Zeile</w:t></w:r></w:p></w:tc>
+      </w:tr>
+    </w:tbl>
+    <w:sectPr/>
+  </w:body>
+</w:document>"""
+    buf = _io.BytesIO()
+    with _zipfile.ZipFile(buf, "w", _zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", content_types)
+        zf.writestr("_rels/.rels", root_rels)
+        zf.writestr("word/_rels/document.xml.rels", doc_rels)
+        zf.writestr("word/theme/theme1.xml", theme_xml)
+        zf.writestr("word/styles.xml", styles_xml)
+        zf.writestr("word/document.xml", doc_xml)
+    return buf.getvalue()
+
+
+def test_docx_never_uses_word_com_and_supports_libreoffice_or_html_fallback(client, tmp_path, monkeypatch):
+    import ast as _ast
+    import io as _io
+    import shutil as _shutil
+    from pypdf import PdfWriter as _PdfWriter
+    from app.services import reader_docx as rdocx
+    from app.services import reader_service as rs
+
+    # Guarantee Microsoft Word COM is completely removed from source code
+    for mod_path in (Path(rdocx.__file__), Path(rs.__file__)):
+        src = mod_path.read_text(encoding="utf-8")
+        lower_no_doc = re.sub(r'""".*?"""', "", src, flags=re.S).lower()
+        assert "win32com" not in lower_no_doc
+        assert "docx2pdf" not in lower_no_doc
+        assert "comtypes" not in lower_no_doc
+        tree = _ast.parse(src)
+        for node in _ast.walk(tree):
+            if isinstance(node, _ast.Import):
+                assert all("win32" not in a.name and "docx2pdf" not in a.name for a in node.names)
+
+    c, reader_dir = client
+    docx_bytes = _build_rich_synthetic_docx_bytes()
+
+    # 1) When LibreOffice is unavailable -> instant high-fidelity HTML path
+    monkeypatch.setattr(rs, "try_convert_docx_to_pdf_libreoffice", lambda _p: None)
+    up_html = c.post(
+        "/api/reader/documents",
+        files={"file": ("BiDi_Farben_Übung.docx", docx_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+    )
+    assert up_html.status_code == 200, up_html.text
+    doc_html = up_html.json()
+    assert doc_html["file_type"] == "docx"
+    assert doc_html["title"] == "BiDi_Farben_Übung"
+
+    # 2) When LibreOffice succeeds cleanly -> stored as native PDF preserving original title
+    sample_pdf_src = tmp_path / "lo_mock_out.pdf"
+    pw = _PdfWriter()
+    pw.add_blank_page(width=595, height=842)
+    with open(sample_pdf_src, "wb") as fh:
+        pw.write(fh)
+
+    def _fake_lo(src_docx: Path):
+        out_dir = tmp_path / "lo_temp_dir"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_pdf = out_dir / f"{src_docx.stem}.pdf"
+        _shutil.copyfile(sample_pdf_src, out_pdf)
+        return out_pdf
+
+    monkeypatch.setattr(rs, "try_convert_docx_to_pdf_libreoffice", _fake_lo)
+    up_pdf = c.post(
+        "/api/reader/documents",
+        files={"file": ("Prüfung_B2_Lösung.docx", docx_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+    )
+    assert up_pdf.status_code == 200, up_pdf.text
+    doc_pdf = up_pdf.json()
+    assert doc_pdf["file_type"] == "pdf"
+    assert doc_pdf["stored_filename"].endswith(".pdf")
+    assert doc_pdf["title"] == "Prüfung_B2_Lösung"
+    assert (reader_dir / doc_pdf["stored_filename"]).is_file()
+
+    assert c.delete(f"/api/reader/documents/{doc_html['id']}").status_code == 200
+    assert c.delete(f"/api/reader/documents/{doc_pdf['id']}").status_code == 200
+
+
+def test_docx_ooxml_high_fidelity_highlights_colors_tables_bidi_and_legacy_upgrade(client, monkeypatch):
+    from app.db import get_db
+    from app.services import reader_docx as rdocx
+    from app.services import reader_service as rs
+
+    c, _reader_dir = client
+    monkeypatch.setattr(rs, "try_convert_docx_to_pdf_libreoffice", lambda _p: None)
+    docx_bytes = _build_rich_synthetic_docx_bytes()
+
+    up = c.post(
+        "/api/reader/documents",
+        files={"file": ("Styled_Grammatik.docx", docx_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+    )
+    assert up.status_code == 200
+    doc_id = up.json()["id"]
+
+    detail = c.get(f"/api/reader/documents/{doc_id}")
+    assert detail.status_code == 200
+    html_out = detail.json()["html_content"]
+    for tok in (
+        'data-docx-render="v2"',
+        'data-docx-hl="yellow"',
+        'data-docx-hl="cyan"',
+        "#ffff00",
+        "#00ffff",
+        "#1e3a8a",
+        "#fef3c7",
+        "#dcfce7",
+        "#dc2626",
+        'colspan="2"',
+        'rowspan="2"',
+        'dir="rtl"',
+        "unicode-bidi: isolate",
+    ):
+        assert tok in html_out, f"Expected styled token missing from DOCX HTML: {tok}"
+
+    # Verify preserve_safe_styles=True still strips dangerous XSS attributes/URIs
+    dirty = '<p onclick="evil()" style="color:#dc2626; background-image: url(javascript:alert(1)); expression(1)"><script>alert(1)</script><span style="color:#1e40af">OK</span></p>'
+    cleaned_styled = rdocx.sanitize_docx_html(dirty, preserve_safe_styles=True)
+    assert "script" not in cleaned_styled and "onclick" not in cleaned_styled and "javascript:" not in cleaned_styled
+    assert "color: #dc2626" in cleaned_styled and "color: #1e40af" in cleaned_styled
+
+    # Simulate legacy non-v2 row and verify non-destructive upgrade preserves existing highlights
+    hl = c.post(
+        f"/api/reader/documents/{doc_id}/highlights",
+        json={"page_num": 1, "color": "green", "selected_text": "Kapitel 1", "rects_json": {"type": "docx", "block_index": 0, "start_offset": 0, "end_offset": 9}},
+    )
+    assert hl.status_code == 200
+    with get_db() as conn:
+        conn.execute("UPDATE reader_documents SET html_content = '<p>Old flat text</p>' WHERE id = ?", (doc_id,))
+
+    refetched = c.get(f"/api/reader/documents/{doc_id}").json()
+    assert 'data-docx-render="v2"' in refetched["html_content"]
+    assert len(refetched["highlights"]) == 1
+    assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200
+
+
+def test_reader_text_edits_crud_validation_and_cascade_delete(client, tmp_path):
+    import hashlib as _hashlib
+    from pypdf import PdfWriter as _PdfWriter
+
+    c, reader_dir = client
+    pdf_buf_path = tmp_path / "two_page.pdf"
+    pw = _PdfWriter()
+    pw.add_blank_page(width=595, height=842)
+    pw.add_blank_page(width=595, height=842)
+    with open(pdf_buf_path, "wb") as fh:
+        pw.write(fh)
+    raw_pdf_bytes = pdf_buf_path.read_bytes()
+    orig_sha = _hashlib.sha256(raw_pdf_bytes).hexdigest()
+
+    up = c.post("/api/reader/documents", files={"file": ("EditTarget.pdf", raw_pdf_bytes, "application/pdf")})
+    assert up.status_code == 200
+    doc = up.json()
+    doc_id = doc["id"]
+    disk_file = reader_dir / doc["stored_filename"]
+
+    list_0 = c.get(f"/api/reader/documents/{doc_id}/text-edits")
+    assert list_0.status_code == 200
+    assert "no-store" in (list_0.headers.get("cache-control") or "").lower()
+    assert list_0.json() == {"items": [], "total": 0}
+
+    # Create word replacement, region erasure, and custom multi-line addition
+    r1 = c.post(
+        f"/api/reader/documents/{doc_id}/text-edits",
+        json={
+            "page_num": 1,
+            "edit_type": "replace",
+            "x_norm": 0.12,
+            "y_norm": 0.24,
+            "w_norm": 0.18,
+            "h_norm": 0.035,
+            "original_text": "altes Wort",
+            "new_text": "neues Wort",
+            "font_size": 17,
+            "font_weight": "bold",
+            "text_color": "#1e40af",
+            "bg_mode": "auto",
+            "bg_color": "#ffffff",
+            "text_dir": "ltr",
+        },
+    )
+    assert r1.status_code == 200, r1.text
+    e1 = r1.json()
+    assert e1["edit_type"] == "replace" and e1["new_text"] == "neues Wort"
+
+    r2 = c.post(
+        f"/api/reader/documents/{doc_id}/text-edits",
+        json={
+            "page_num": 2,
+            "edit_type": "erase",
+            "x_norm": 0.05,
+            "y_norm": 0.05,
+            "w_norm": 0.85,
+            "h_norm": 0.08,
+            "bg_mode": "auto",
+        },
+    )
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["new_text"] == ""
+
+    r3 = c.post(
+        f"/api/reader/documents/{doc_id}/text-edits",
+        json={
+            "page_num": 1,
+            "edit_type": "add",
+            "x_norm": 0.4,
+            "y_norm": 0.5,
+            "w_norm": 0.34,
+            "h_norm": 0.09,
+            "new_text": "Zeile 1\nملاحظة جديدة",
+            "bg_mode": "transparent",
+            "text_dir": "auto",
+            "docx_anchor": {"mode": "inline", "block_index": 0, "start_offset": 1, "end_offset": 5, "quote": "Test"},
+        },
+    )
+    assert r3.status_code == 200, r3.text
+    e3 = r3.json()
+    assert e3["docx_anchor"]["mode"] == "inline"
+
+    # Drag/resize/style PATCH
+    p1 = c.patch(
+        f"/api/reader/text-edits/{e1['id']}",
+        json={"x_norm": 0.25, "y_norm": 0.3, "w_norm": 0.22, "font_size": 21, "text_color": "#b91c1c", "bg_mode": "white"},
+    )
+    assert p1.status_code == 200
+    assert "no-store" in (p1.headers.get("cache-control") or "").lower()
+    assert abs(p1.json()["x_norm"] - 0.25) < 1e-4 and p1.json()["font_size"] == 21.0
+
+    # Validation checks
+    assert c.post(f"/api/reader/documents/{doc_id}/text-edits", json={"edit_type": "bad", "x_norm": 0.1, "y_norm": 0.1, "w_norm": 0.1, "h_norm": 0.1, "new_text": "x"}).status_code == 400
+    assert c.post(f"/api/reader/documents/{doc_id}/text-edits", json={"edit_type": "add", "x_norm": 0.1, "y_norm": 0.1, "w_norm": 0.1, "h_norm": 0.1, "new_text": "   "}).status_code == 400
+    assert c.post(f"/api/reader/documents/{doc_id}/text-edits", json={"edit_type": "erase", "x_norm": 1.5, "y_norm": 0.1, "w_norm": 0.1, "h_norm": 0.1}).status_code == 400
+    assert c.post(f"/api/reader/documents/{doc_id}/text-edits", json={"edit_type": "erase", "x_norm": 0.1, "y_norm": 0.1, "w_norm": 0.1, "h_norm": 0.1, "text_color": "red;evil"}).status_code == 400
+
+    # Restore original (DELETE single edit) & filter by page_num
+    assert c.get(f"/api/reader/documents/{doc_id}/text-edits?page_num=2").json()["total"] == 1
+    assert c.delete(f"/api/reader/text-edits/{e1['id']}").status_code == 200
+    assert c.get(f"/api/reader/documents/{doc_id}/text-edits").json()["total"] == 2
+
+    # Non-destructive guarantee: original uploaded file bytes untouched on disk!
+    assert _hashlib.sha256(disk_file.read_bytes()).hexdigest() == orig_sha
+
+    # Cascade delete when document is deleted
+    assert c.delete(f"/api/reader/documents/{doc_id}").status_code == 200
+    assert c.get(f"/api/reader/documents/{doc_id}/text-edits").status_code == 404
+    assert c.get(f"/api/reader/text-edits/{e3['id']}").status_code != 200
+
+
+def test_reader_html_text_edit_ui_and_theme_css_isolation(client):
+    c, _reader_dir = client
+    html = c.get("/reader/").text
+    for tok in (
+        'id="btn-text-edit-mode"',
+        'id="text-edit-floating-bar"',
+        'id="text-edit-inspector"',
+        'id="docx-edits-overlay"',
+        "text-edits-layer",
+        "samplePdfCanvasBackgroundColor",
+        "applyDocxTextEdits",
+        "startTextEditDragOrResize",
+        "saveDraftOrActiveTextEdit",
+        "setTextEditModeActive",
+        ".text-edit-item.is-erased",
+        ".text-edit-item.has-live-text",
+        ".docx-inline-erased",
+        ".docx-inline-replaced",
+    ):
+        assert tok in html, f"Missing text edit token in reader.html: {tok}"
+
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert scripts
+    for s in scripts:
+        chk = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert chk.returncode == 0, f"reader.html JS syntax error:\n{chk.stderr}"
+
+    css_path = Path(__file__).resolve().parents[2] / "static" / "portal-theme.css"
+    css_text = css_path.read_text(encoding="utf-8")
+    css_no_comments = re.sub(r"/\*.*?\*/", "", css_text, flags=re.S)
+    assert "invert(" not in css_no_comments
+    assert ":not(.docx-paper *)" in css_text
+    assert ":not([data-docx-bg])" in css_text
+    assert "th:not([data-docx-bg])" in css_text
+
+
+
 
 
 

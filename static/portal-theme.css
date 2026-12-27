@@ -1007,40 +1007,40 @@ html[data-portal-theme]:not([data-portal-theme="default"]) #selection-popup butt
   color: var(--pt-text);
 }
 
-/* Inline hex safety overrides for dynamic Vocab/Trimmer/Reader elements */
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#0f172a"],
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color: #0f172a"] {
+/* Inline hex safety overrides for dynamic Vocab/Trimmer/Reader elements (never overwrite styled DOCX or custom text-edits) */
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#0f172a"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *),
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color: #0f172a"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *) {
   color: var(--pt-text) !important;
 }
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#334155"],
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#475569"],
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color: #475569"],
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#1e1b4b"],
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color: #1e1b4b"] {
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#334155"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *),
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#475569"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *),
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color: #475569"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *),
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#1e1b4b"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *),
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color: #1e1b4b"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *) {
   color: var(--pt-text-2) !important;
 }
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#9a3412"],
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#92400e"] {
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#9a3412"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *),
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="color:#92400e"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *) {
   color: var(--pt-warn-text) !important;
 }
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#f8fafc"],
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background: #f8fafc"] {
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#f8fafc"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *),
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background: #f8fafc"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *) {
   background: var(--pt-input-bg) !important;
   color: var(--pt-text) !important;
 }
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#ecfdf5"],
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#dcfce7"],
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#f0fdfa"] {
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#ecfdf5"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *),
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#dcfce7"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *),
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#f0fdfa"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *) {
   background: var(--pt-ok-bg) !important;
   color: var(--pt-ok-text) !important;
   border-color: var(--pt-ok-border) !important;
 }
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#ffe4e6"] {
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#ffe4e6"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *) {
   background: var(--pt-die-bg) !important;
   color: var(--pt-die-text) !important;
   border-color: var(--pt-die-border) !important;
 }
-html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#fef3c7"] {
+html[data-portal-theme]:not([data-portal-theme="default"]) [style*="background:#fef3c7"]:not(.docx-paper):not(.docx-paper *):not(.text-edit-item):not(.text-edit-item *) {
   background: var(--pt-warn-bg) !important;
   color: var(--pt-warn-text) !important;
   border-color: var(--pt-warn-border) !important;
@@ -2111,11 +2111,11 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .search-match-item:ho
   background: var(--pt-surface-3) !important;
 }
 
-html[data-portal-theme]:not([data-portal-theme="default"]) .docx-paper th,
-html[data-portal-theme]:not([data-portal-theme="default"]) .docx-paper blockquote {
-  background: var(--pt-surface-2) !important;
-  color: var(--pt-text) !important;
-  border-color: var(--pt-border) !important;
+/* DOCX Fallback Elements without explicit Word colors/shading adapt gently */
+html[data-portal-theme]:not([data-portal-theme="default"]) .docx-paper th:not([data-docx-bg]):not([data-docx-color]),
+html[data-portal-theme]:not([data-portal-theme="default"]) .docx-paper blockquote:not([data-docx-bg]):not([data-docx-color]) {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: var(--pt-border);
 }
 
 /* Reader Lesen Highlights: keep readable in dark & monochrome modes */
@@ -2135,18 +2135,39 @@ html[data-portal-theme]:not([data-portal-theme="default"]) mark.lk-trap {
   border-bottom: 1.5px dashed var(--pt-die-border);
 }
 
-/* Reader Clean Stage & DOCX View adapt gently to chosen eye-comfort paper/dark mode */
+/* Reader Clean Stage adapts to eye-comfort theme; DOCX Sheet keeps subtle paper softening so original Word highlights, shaded boxes & colors remain 100% crisp */
 html[data-portal-theme]:not([data-portal-theme="default"]) #clean-stage,
 html[data-portal-theme]:not([data-portal-theme="default"]) .reader-viewport {
   background: var(--pt-bg) !important;
 }
 
 html[data-portal-theme]:not([data-portal-theme="default"]) .clean-page-card,
-html[data-portal-theme]:not([data-portal-theme="default"]) .clean-paper,
-html[data-portal-theme]:not([data-portal-theme="default"]) .docx-paper {
+html[data-portal-theme]:not([data-portal-theme="default"]) .clean-paper {
   background: var(--pt-surface) !important;
   color: var(--pt-text) !important;
   border-color: var(--pt-border) !important;
+}
+
+html[data-portal-theme="warm-paper"] .docx-paper {
+  background: #f9f2e3;
+  color: #1e293b;
+  border-color: var(--pt-border);
+}
+html[data-portal-theme="soft-dark"] .docx-paper {
+  background: #e9eef5;
+  color: #111827;
+  border-color: var(--pt-border);
+}
+html[data-portal-theme="warm-night"] .docx-paper {
+  background: #efe7d8;
+  color: #1c1917;
+  border-color: var(--pt-border);
+}
+html[data-portal-theme="eink"] .docx-paper {
+  background: #f3f2ee;
+  color: #111111;
+  border-color: var(--pt-border);
+  filter: saturate(0.45);
 }
 
 /* PDF Canvas Safety: subtle glare softening only; NO invert(), highlights remain crisp */
