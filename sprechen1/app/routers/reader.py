@@ -12,6 +12,10 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Respon
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app.services.reader_alternatives import (
+    ReaderAlternativesError,
+    generate_reader_context_alternatives,
+)
 from app.services.reader_lesen import (
     LesenCoachServiceError,
     analyze_lesen_with_groq,
@@ -129,6 +133,14 @@ class ReaderDrawingCreateRequest(BaseModel):
 class ReaderPassageTranslateRequest(BaseModel):
     text_de: str = Field(..., min_length=1, max_length=4000)
     context_de: Optional[str] = Field(default="", max_length=4000)
+
+
+class ReaderContextAlternativesRequest(BaseModel):
+    target_text: str = Field(..., min_length=1, max_length=2000)
+    sentence_text: str = Field(..., min_length=1, max_length=4000)
+    target_start: Optional[int] = Field(default=None, ge=0)
+    target_end: Optional[int] = Field(default=None, ge=0)
+    force: bool = False
 
 
 class ReaderOcrRunRequest(BaseModel):
@@ -555,6 +567,30 @@ async def translate_reader_passage_endpoint(req: ReaderPassageTranslateRequest):
     except Exception as exc:
         logger.warning("Reader passage translation failed: %s", exc)
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/context-alternatives")
+async def generate_reader_context_alternatives_endpoint(
+    req: ReaderContextAlternativesRequest,
+    response: Response,
+):
+    """On-demand context-bound, grammatically inflected German alternatives (Groq-only + SQLite cache)."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await generate_reader_context_alternatives(
+            target_text=req.target_text,
+            sentence_text=req.sentence_text,
+            target_start=req.target_start,
+            target_end=req.target_end,
+            force=bool(req.force),
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
+    except ReaderAlternativesError as rae:
+        headers = {"Cache-Control": "no-store"}
+        if rae.status_code == 429 and rae.retry_after_sec > 0:
+            headers["Retry-After"] = str(max(1, int(round(rae.retry_after_sec))))
+        raise HTTPException(status_code=rae.status_code, detail=str(rae), headers=headers) from rae
 
 
 @router.get("/documents/{doc_id}/pages/{page_num}/ocr")

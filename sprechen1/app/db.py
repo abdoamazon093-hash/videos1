@@ -695,7 +695,7 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
         return
     if cache_key in _SP_READER_TABLES_KEYS:
         exists = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reader_text_edits'"
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reader_context_alternatives_cache'"
         ).fetchone()
         if exists:
             return
@@ -994,6 +994,25 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
     )
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_reader_text_edits_doc_page ON reader_text_edits(doc_id, page_num, id ASC)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_context_alternatives_cache (
+            cache_key TEXT PRIMARY KEY,
+            target_text TEXT NOT NULL,
+            sentence_text TEXT NOT NULL,
+            sentence_hash TEXT NOT NULL,
+            mode TEXT NOT NULL DEFAULT 'word',
+            result_json TEXT NOT NULL,
+            provider TEXT NOT NULL DEFAULT 'groq',
+            model TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_alt_cache_sent ON reader_context_alternatives_cache(sentence_hash)"
     )
     with _SP_DB_LOCK:
         _SP_READER_TABLES_KEYS.add(_db_file_cache_key(get_db_path()))

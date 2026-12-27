@@ -5105,6 +5105,334 @@ def test_reader_html_text_edit_ui_and_theme_css_isolation(client):
     assert "th:not([data-docx-bg])" in css_text
 
 
+def test_reader_context_alternatives_endpoint_and_sqlite_cache(client, monkeypatch):
+    import inspect
+    from app.db import _ensure_reader_tables, get_db
+    from app.services import reader_alternatives
+
+    c, _reader_dir = client
+
+    with get_db() as conn:
+        _ensure_reader_tables(conn)
+        conn.execute("DELETE FROM reader_context_alternatives_cache")
+
+    # Zero Gemini guarantee in backend alternatives service
+    src = inspect.getsource(reader_alternatives).lower()
+    for forbidden in ("generativelanguage", "google.generativeai", "google.genai", "google_api_key", "gemini-"):
+        assert forbidden not in src
+
+    # Validation check: empty target_text -> 400 with Cache-Control: no-store
+    bad = c.post(
+        "/api/reader/context-alternatives",
+        json={"target_text": "   ", "sentence_text": "Das ist ein Test."},
+    )
+    assert bad.status_code == 400
+    assert "no-store" in (bad.headers.get("cache-control") or "").lower()
+
+    # Missing GROQ_API_KEY -> clean 503 error (no unmocked network calls)
+    monkeypatch.setattr(reader_alternatives, "_resolve_groq_api_key", lambda: "")
+    no_key = c.post(
+        "/api/reader/context-alternatives",
+        json={"target_text": "stabilen", "sentence_text": "Ich habe einen stabilen Becher."},
+    )
+    assert no_key.status_code == 503
+    assert "GROQ_API_KEY" in no_key.json()["detail"]
+
+    monkeypatch.setattr(reader_alternatives, "_resolve_groq_api_key", lambda: "gsk-test-fake-key")
+
+    calls = []
+
+    def _fake_post_groq_chat_json(api_key, messages, **kwargs):
+        calls.append({"messages": messages, "kwargs": kwargs})
+        user_msg = messages[-1]["content"]
+        target_hdr = user_msg.splitlines()[0] if user_msg else ""
+        if "rate_limit_trigger" in target_hdr:
+            raise reader_alternatives._GROQ_MOD.GroqCallError(
+                "Rate limited",
+                status_code=429,
+                retry_after_sec=12.0,
+                limit_type="tpm",
+                model="openai/gpt-oss-120b",
+            )
+        if 'Target selection: "wegzuwerfen"' in target_hdr:
+            return {
+                "_model": "openai/gpt-oss-120b",
+                "pos": "verb",
+                "items": [
+                    {
+                        "replacement": "fortzuwerfen",
+                        "lemma": "fortwerfen",
+                        "meaning_ar": "أن يلقي بعيداً في هذا السياق",
+                        "note_ar": "B2 طبيعي",
+                        "gender_change": False,
+                        "phrase_override": None,
+                    },
+                    {
+                        "replacement": "zu entsorgen",
+                        "lemma": "entsorgen",
+                        "meaning_ar": "أن يتخلص منه (كنفايات)",
+                        "note_ar": "رسمي أكتر",
+                        "gender_change": False,
+                        "phrase_override": None,
+                    },
+                    {
+                        "replacement": "wegzuschmeißen",
+                        "lemma": "wegschmeißen",
+                        "meaning_ar": "أن يرميه (تعبير يومي)",
+                        "note_ar": "عامي لطيف",
+                        "gender_change": False,
+                        "phrase_override": None,
+                    },
+                    {
+                        "replacement": "wegzuwerfen",
+                        "lemma": "wegwerfen",
+                        "meaning_ar": "نفس الكلمة يجب استبعادها",
+                        "note_ar": "",
+                        "gender_change": False,
+                        "phrase_override": None,
+                    },
+                ],
+            }
+        if 'Target selection: "Trinkflasche"' in target_hdr:
+            return {
+                "_model": "openai/gpt-oss-120b",
+                "pos": "noun",
+                "items": [
+                    {
+                        "replacement": "Thermobecher",
+                        "lemma": "der Thermobecher",
+                        "meaning_ar": "كوب حراري لحفظ المشروبات",
+                        "note_ar": "تغيير جنس الاسم",
+                        "gender_change": True,
+                        "phrase_override": {
+                            "original_span": "eine eigene, wiederverwendbare Trinkflasche",
+                            "replacement_span": "einen eigenen, wiederverwendbaren Thermobecher",
+                        },
+                    },
+                    {
+                        "replacement": "Isolierkanne",
+                        "lemma": "die Isolierkanne",
+                        "meaning_ar": "ترمس/إبريق عازل للحرارة",
+                        "note_ar": "B2 طبيعي",
+                        "gender_change": False,
+                        "phrase_override": {
+                            "original_span": "nonexistent fabricated span Trinkflasche",
+                            "replacement_span": "should be dropped safely",
+                        },
+                    },
+                ],
+            }
+        if "(mode: sentence)" in target_hdr:
+            return {
+                "_model": "openai/gpt-oss-120b",
+                "pos": "sentence",
+                "items": [
+                    {
+                        "replacement": "Dadurch lässt sich im Alltag erheblich Abfall einsparen.",
+                        "lemma": "Abfall einsparen",
+                        "meaning_ar": "بهذه الطريقة يمكن توفير قدر كبير من النفايات يومياً",
+                        "note_ar": "B2 طبيعي",
+                        "gender_change": False,
+                        "phrase_override": None,
+                    },
+                    {
+                        "replacement": "So vermeiden wir tagtäglich unnötigen Müll.",
+                        "lemma": "Müll vermeiden",
+                        "meaning_ar": "هكذا نتجنب القمامة غير الضرورية كل يوم",
+                        "note_ar": "أسهل للحفظ",
+                        "gender_change": False,
+                        "phrase_override": None,
+                    },
+                    {
+                        "replacement": "Das trägt im täglichen Leben deutlich zur Abfallreduzierung bei.",
+                        "lemma": "zur Abfallreduzierung beitragen",
+                        "meaning_ar": "يسهم ذلك بوضوح في تقليل النفايات في الحياة اليومية",
+                        "note_ar": "رسمي أكتر",
+                        "gender_change": False,
+                        "phrase_override": None,
+                    },
+                ],
+            }
+        return {
+            "_model": "openai/gpt-oss-120b",
+            "pos": "adjective",
+            "items": [
+                {
+                    "replacement": "robusten" if len(calls) <= 2 else "widerstandsfähigen",
+                    "lemma": "robust",
+                    "meaning_ar": "قوي ومتين يتحمل الاستخدام",
+                    "note_ar": "B2 طبيعي",
+                    "gender_change": False,
+                    "phrase_override": None,
+                },
+                {
+                    "replacement": "hochwertigen",
+                    "lemma": "hochwertig",
+                    "meaning_ar": "عالي الجودة",
+                    "note_ar": "رسمي أكتر",
+                    "gender_change": False,
+                    "phrase_override": None,
+                },
+                {
+                    "replacement": "dichten",
+                    "lemma": "dicht",
+                    "meaning_ar": "محكم الإغلاق لا يسرّب",
+                    "note_ar": "أدق في السياق",
+                    "gender_change": False,
+                    "phrase_override": None,
+                },
+            ],
+        }
+
+    monkeypatch.setattr(reader_alternatives._GROQ_MOD, "post_groq_chat_json", _fake_post_groq_chat_json)
+
+    # 1. Single adjective declension + SQLite cache + force refresh
+    adj_sent = "Man sollte immer einen stabilen Becher mitnehmen."
+    r1 = c.post(
+        "/api/reader/context-alternatives",
+        json={"target_text": "stabilen", "sentence_text": adj_sent},
+    )
+    assert r1.status_code == 200
+    assert "no-store" in (r1.headers.get("cache-control") or "").lower()
+    d1 = r1.json()
+    assert d1["mode"] == "word" and d1["pos"] == "adjective" and d1["cached"] is False
+    assert d1["provider"] == "groq"
+    assert [x["replacement"] for x in d1["items"]] == ["robusten", "hochwertigen", "dichten"]
+    assert len(calls) == 1
+
+    # Second identical call MUST hit SQLite cache with 0 Groq calls!
+    r1_cached = c.post(
+        "/api/reader/context-alternatives",
+        json={"target_text": "stabilen", "sentence_text": adj_sent},
+    )
+    assert r1_cached.status_code == 200
+    assert r1_cached.json()["cached"] is True
+    assert r1_cached.json()["items"] == d1["items"]
+    assert len(calls) == 1
+
+    with get_db() as conn:
+        cnt = conn.execute("SELECT COUNT(*) FROM reader_context_alternatives_cache").fetchone()[0]
+        assert cnt == 1
+
+    # force=True refreshes via Groq and updates cache
+    r1_force = c.post(
+        "/api/reader/context-alternatives",
+        json={"target_text": "stabilen", "sentence_text": adj_sent, "force": True},
+    )
+    assert r1_force.status_code == 200
+    assert r1_force.json()["cached"] is False
+    assert len(calls) == 2
+
+    # 2. Verb zu-infinitive inflection (exact inflected drop-in + dedup/exclude original)
+    calls_before_verb = len(calls)
+    r_verb = c.post(
+        "/api/reader/context-alternatives",
+        json={
+            "target_text": "wegzuwerfen",
+            "sentence_text": "Es ist besser, eigene Becher mitzubringen, statt sie ständig wegzuwerfen.",
+        },
+    )
+    assert r_verb.status_code == 200
+    dv = r_verb.json()
+    assert dv["pos"] == "verb"
+    repls_v = [x["replacement"] for x in dv["items"]]
+    assert repls_v == ["fortzuwerfen", "zu entsorgen", "wegzuschmeißen"]
+    assert len(calls) == calls_before_verb + 1
+    assert "[[wegzuwerfen]]" in calls[-1]["messages"][-1]["content"]
+
+    # 3. Noun gender change + verified phrase_override (invalid span dropped cleanly)
+    r_noun = c.post(
+        "/api/reader/context-alternatives",
+        json={
+            "target_text": "Trinkflasche",
+            "sentence_text": "Im Zug habe ich immer eine eigene, wiederverwendbare Trinkflasche dabei.",
+        },
+    )
+    assert r_noun.status_code == 200
+    dn = r_noun.json()
+    assert dn["pos"] == "noun"
+    assert dn["items"][0]["gender_change"] is True
+    assert dn["items"][0]["phrase_override"] == {
+        "original_span": "eine eigene, wiederverwendbare Trinkflasche",
+        "replacement_span": "einen eigenen, wiederverwendbaren Thermobecher",
+    }
+    assert dn["items"][1]["phrase_override"] is None
+
+    # 4. Full sentence mode
+    full_sent = "Das spart jeden Tag viel unnötigen Müll."
+    r_sent = c.post(
+        "/api/reader/context-alternatives",
+        json={"target_text": full_sent, "sentence_text": full_sent},
+    )
+    assert r_sent.status_code == 200
+    assert r_sent.json()["mode"] == "sentence"
+    assert len(r_sent.json()["items"]) == 3
+
+    # 5. Groq HTTP 429 cleanly propagates 429 + Retry-After + Arabic message
+    r_429 = c.post(
+        "/api/reader/context-alternatives",
+        json={"target_text": "rate_limit_trigger", "sentence_text": "Das rate_limit_trigger hier."},
+    )
+    assert r_429.status_code == 429
+    assert r_429.headers.get("retry-after") == "12"
+    assert "429" in r_429.json()["detail"]
+
+
+def test_reader_html_context_alternatives_ui_and_persistence_wiring(client):
+    c, _reader_dir = client
+    html = c.get("/reader/").text
+    for tok in (
+        'data-pop-fetch-alts="1"',
+        "✨ بدائل في السياق",
+        'data-pop-refresh-alts="1"',
+        "↻ توليد تاني",
+        "data-pop-alt-tts=",
+        "data-pop-alt-replace=",
+        "⇄ تبديل",
+        "data-pop-alt-append=",
+        "➕ جنبه",
+        "data-pop-alt-clip=",
+        "/api/reader/context-alternatives",
+        "fetchContextAlternativesForPopover",
+        "applyAlternativeToDocument",
+        "findBestPhraseRangeInRoot",
+        "computePdfHorizontalBoundsForRange",
+        "pdf_mask_rects",
+        "inherit_style",
+        "↩ تراجع / استعادة الأصل",
+        ".pop-alts-box",
+        ".pop-alt-act-btn.is-replace",
+        ".pop-alt-act-btn.is-append",
+    ):
+        assert tok in html, f"Missing alternatives UI/JS token in reader.html: {tok}"
+
+    # Verify NO automatic call to fetchContextAlternativesForPopover on ordinary word click or highlight open
+    open_word_slice = html[html.index("function openWordPopover(") : html.index("function hitTestPdfHighlight(")]
+    assert "fetchWordTranslationForPopover(snap)" in open_word_slice
+    assert "fetchContextAlternativesForPopover" not in open_word_slice
+
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.DOTALL)
+    assert scripts
+    for s in scripts:
+        chk = subprocess.run(["node", "--check", "-"], input=s, text=True, capture_output=True)
+        assert chk.returncode == 0, f"reader.html JS syntax error:\n{chk.stderr}"
+
+    css_path = Path(__file__).resolve().parents[2] / "static" / "portal-theme.css"
+    css_text = css_path.read_text(encoding="utf-8")
+    css_no_comments = re.sub(r"/\*.*?\*/", "", css_text, flags=re.S)
+    assert "invert(" not in css_no_comments
+    for css_tok in (
+        ".pop-btn.btn-alts",
+        ".pop-alts-box",
+        ".pop-alt-row",
+        ".pop-alt-act-btn.is-replace",
+        ".pop-alt-act-btn.is-append",
+        ".toast-action-btn",
+    ):
+        assert css_tok in css_text, f"Missing 5-theme token {css_tok} in portal-theme.css"
+
+
+
 
 
 

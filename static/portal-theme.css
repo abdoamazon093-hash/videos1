@@ -2183,3 +2183,72 @@ html[data-portal-theme="warm-night"] #pdf-stage .pdfViewer .page canvas {
 html[data-portal-theme="eink"] #pdf-stage .pdfViewer .page canvas {
   filter: saturate(0.28) sepia(0.06) brightness(0.95);
 }
+
+/* Reader Context-Aware Alternatives & Undo Toast across all 5 Eye-Comfort Themes */
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-btn.btn-alts {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-btn.btn-alts:hover:not(:disabled) {
+  background: var(--pt-accent-soft) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alts-box {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alts-head-left {
+  color: var(--pt-accent-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alts-refresh-btn {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-row {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-word {
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-lemma,
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-meaning {
+  color: var(--pt-text-2) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-tag {
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-gender-warn {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-act-btn {
+  background: var(--pt-surface-2) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-act-btn.is-replace {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .pop-alt-act-btn.is-append {
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .reader-toast.has-action {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border: 1px solid var(--pt-border-strong) !important;
+  box-shadow: var(--pt-shadow) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .toast-action-btn {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border: 1px solid var(--pt-warn-border) !important;
+}

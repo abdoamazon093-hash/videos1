@@ -3075,6 +3075,27 @@
       -webkit-user-select: text;
       cursor: text;
     }
+    .text-edit-item.is-compact-fit {
+      padding: 0 3px;
+    }
+    .text-edit-item.is-compact-fit .text-edit-text {
+      line-height: 1.14;
+    }
+    .text-edit-item.is-pdf-mask-group {
+      display: block;
+      padding: 0;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .text-edit-pdf-mask {
+      position: absolute;
+      border-radius: 2px;
+      pointer-events: auto;
+      z-index: 1;
+    }
+    .text-edit-item.is-pdf-mask-group .text-edit-text {
+      pointer-events: auto;
+    }
     .text-edit-text {
       position: relative;
       z-index: 2;
@@ -3522,9 +3543,14 @@
       flex-direction: column;
       gap: 5px;
       direction: rtl;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     .reader-popover.is-wide {
       width: 316px;
+    }
+    .reader-popover.has-alts {
+      width: 372px;
     }
 
     .pop-head {
@@ -3852,6 +3878,181 @@
     .pop-btn.btn-delete { background: #9f1239; border-color: #fb7185; }
     .reader-popover .pop-btn.btn-delete { flex: 0 0 26px; padding: 0; }
     .pop-btn.is-saved { background: #065f46; border-color: #34d399; }
+    .pop-alt-trigger-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .reader-popover .pop-btn.btn-alts {
+      flex: 1 1 100%;
+      background: linear-gradient(135deg, #312e81 0%, #4338ca 100%);
+      border-color: #818cf8;
+      color: #eef2ff;
+    }
+    .reader-popover .pop-btn.btn-alts:hover:not(:disabled) {
+      background: linear-gradient(135deg, #3730a3 0%, #4f46e5 100%);
+    }
+    .pop-alts-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .pop-alts-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #e0e7ff;
+    }
+    .pop-alts-head-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .pop-alts-refresh-btn {
+      height: 21px;
+      padding: 0 7px;
+      border-radius: 5px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .pop-alts-refresh-btn:hover:not(:disabled) {
+      background: #334155;
+      color: #ffffff;
+    }
+    .pop-alts-refresh-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .pop-alts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 230px;
+      overflow-y: auto;
+      padding-left: 2px;
+      overscroll-behavior: contain;
+    }
+    .pop-alt-row {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid #334155;
+      border-radius: 7px;
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .pop-alt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .pop-alt-word-wrap {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      min-width: 0;
+      direction: ltr;
+      text-align: left;
+    }
+    .pop-alt-word {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #7dd3fc;
+      word-break: break-word;
+    }
+    .pop-alt-lemma {
+      font-size: 10px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .pop-alt-tag {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(129, 140, 248, 0.2);
+      border: 1px solid rgba(129, 140, 248, 0.45);
+      color: #c7d2fe;
+      white-space: nowrap;
+    }
+    .pop-alt-meaning {
+      font-size: 11px;
+      color: #e2e8f0;
+      line-height: 1.32;
+    }
+    .pop-alt-gender-warn {
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      border-radius: 5px;
+      padding: 2px 6px;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+    .pop-alt-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 1px;
+    }
+    .pop-alt-act-btn {
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 5px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+    .pop-alt-act-btn:hover:not(:disabled) { background: #334155; }
+    .pop-alt-act-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .pop-alt-act-btn.is-replace {
+      flex: 1 1 0;
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #a7f3d0;
+    }
+    .pop-alt-act-btn.is-replace:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.36);
+      color: #ecfdf5;
+    }
+    .pop-alt-act-btn.is-append {
+      flex: 1 1 0;
+      background: rgba(14, 165, 233, 0.22);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #bae6fd;
+    }
+    .pop-alt-act-btn.is-append:hover:not(:disabled) {
+      background: rgba(14, 165, 233, 0.36);
+      color: #f0f9ff;
+    }
+    .pop-alt-act-btn.is-tts,
+    .pop-alt-act-btn.is-clip {
+      flex: 0 0 26px;
+      padding: 0;
+    }
 
     /* Toast */
     .reader-toast {
@@ -3869,7 +4070,28 @@
       font-weight: 800;
       box-shadow: 0 10px 26px rgba(2, 6, 23, 0.35);
       pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 24px);
     }
+    .reader-toast.has-action {
+      pointer-events: auto;
+    }
+    .toast-action-btn {
+      border: 1px solid #fbbf24;
+      background: #f59e0b;
+      color: #111827;
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .toast-action-btn:hover:not(:disabled) { background: #fbbf24; }
+    .toast-action-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
     /* Dual View Mode Switch & OCR Controls */
     .view-mode-switch {
@@ -4173,8 +4395,8 @@
       transition: width 0.2s ease;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v105">
-  <script src="/portal-theme.js?v=v105"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v106">
+  <script src="/portal-theme.js?v=v106"></script>
 </head>
 <body>
   <div class="reader-shell">
@@ -5211,6 +5433,7 @@
       let activeSelection = null;
       const wordTranslationCache = new Map();
       const passageTranslationCache = new Map();
+      const contextAlternativesCache = new Map();
       const savedClipsStatusMap = new Map();
 
       let activeAudio = null;
@@ -5225,13 +5448,39 @@
           .replace(/'/g, '&#39;');
       }
 
-      function showToast(msg, durationMs = 2600) {
+      function showToast(msg, durationMs = 2600, actionOpt = null) {
         if (!readerToast) return;
-        readerToast.textContent = String(msg || '');
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+        readerToast.innerHTML = '';
+        readerToast.classList.remove('has-action');
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = String(msg || '');
+        readerToast.appendChild(msgSpan);
+        if (actionOpt && typeof actionOpt.onAction === 'function' && actionOpt.label) {
+          readerToast.classList.add('has-action');
+          const actBtn = document.createElement('button');
+          actBtn.type = 'button';
+          actBtn.className = 'toast-action-btn';
+          actBtn.textContent = String(actionOpt.label);
+          actBtn.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            actBtn.disabled = true;
+            try {
+              await actionOpt.onAction();
+            } catch (err) {
+              readerToast.classList.remove('has-action');
+              readerToast.textContent = `⚠️ ${(err && err.message) || 'تعذر التراجع'}`;
+            }
+          });
+          readerToast.appendChild(actBtn);
+        }
         readerToast.classList.remove('hidden');
-        if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(() => {
           readerToast.classList.add('hidden');
+          readerToast.classList.remove('has-action');
         }, durationMs);
       }
 
@@ -8778,6 +9027,19 @@
           ? slotCtx.pageNum
           : (cleanCardEl ? parseInt(cleanCardEl.getAttribute('data-page-num'), 10) : currentPage);
 
+        const livePdfEditIdRaw = (editItemAncestor && editItemAncestor.getAttribute)
+          ? parseInt(editItemAncestor.getAttribute('data-text-edit-id'), 10)
+          : NaN;
+        const inlineDocxAnc = caret.node.parentElement && caret.node.parentElement.closest
+          ? caret.node.parentElement.closest('.docx-inline-replaced[data-text-edit-id]')
+          : null;
+        const liveInlineEditIdRaw = inlineDocxAnc
+          ? parseInt(inlineDocxAnc.getAttribute('data-text-edit-id'), 10)
+          : NaN;
+        const activeLiveTextEditId = Number.isFinite(livePdfEditIdRaw)
+          ? livePdfEditIdRaw
+          : (Number.isFinite(liveInlineEditIdRaw) ? liveInlineEditIdRaw : null);
+
         let contextSentence = mergedWord;
         if (rootEl === lesenResultsArea) {
           contextSentence = extractLesenContextSentence(caret.node, mergedWord, wordRange);
@@ -8786,6 +9048,26 @@
           contextSentence = (typeof extractRangeSentenceContext === 'function')
             ? extractRangeSentenceContext(txtEl, wordRange, mergedWord, { isPdfTextLayer: false, fallbackPageNum: inferredPage })
             : extractSentenceFromText(txtEl.textContent, mergedWord);
+          const liveEditObj = Number.isFinite(livePdfEditIdRaw)
+            ? textEditsList.find((x) => Number(x.id) === livePdfEditIdRaw)
+            : null;
+          const rawTxt = String((txtEl && txtEl.textContent) || '').trim();
+          if (liveEditObj && (!contextSentence || contextSentence.trim() === rawTxt || !/[.!?]$/.test(contextSentence.trim()))) {
+            const storedCtx = liveEditObj.docx_anchor && liveEditObj.docx_anchor.context_sentence
+              ? String(liveEditObj.docx_anchor.context_sentence).trim()
+              : '';
+            if (storedCtx && storedCtx.toLowerCase().includes(mergedWord.toLowerCase())) {
+              contextSentence = storedCtx;
+            } else if (currentDoc && currentDoc.file_type === 'pdf' && liveEditObj.original_text) {
+              const pText = getPagePlainText(inferredPage);
+              if (pText) {
+                const origSent = extractSentenceFromText(pText, liveEditObj.original_text);
+                if (origSent && origSent.includes(liveEditObj.original_text)) {
+                  contextSentence = origSent.replace(liveEditObj.original_text, liveEditObj.new_text || mergedWord);
+                }
+              }
+            }
+          }
         } else if (rootEl === docxContent || rootEl === docxStage || rootEl === cleanContent) {
           const blk = caret.node.parentElement && caret.node.parentElement.closest('[data-block-idx]');
           const ctxRoot = blk || rootEl;
@@ -8815,6 +9097,7 @@
           wordBoxRects,
           anchorRect: finalRect,
           contextSentence,
+          activeLiveTextEditId,
         };
       }
 
@@ -8907,19 +9190,39 @@
         if (!popoverState && !activeSelection && readerPopover.classList.contains('hidden')) return;
         popoverState = null;
         activeSelection = null;
-        readerPopover.classList.remove('is-wide');
-        readerPopover.classList.add('hidden');
+        if (readerPopover.classList) readerPopover.classList.remove('is-wide', 'has-alts');
+        if (readerPopover.style) {
+          readerPopover.style.maxWidth = '';
+          readerPopover.style.maxHeight = '';
+        }
+        if (readerPopover.classList) readerPopover.classList.add('hidden');
         readerPopover.innerHTML = '';
       }
 
       function positionPopover(rect) {
-        if (!rect) return;
+        if (!rect || !readerPopover || !readerPopover.style) return;
         const z = portalZoomScale || 1.0;
         const pad = 8;
         const vw = (window.innerWidth || 1024) / z;
         const vh = (window.innerHeight || 768) / z;
-        const popW = readerPopover.offsetWidth || (popoverState && popoverState.mode !== 'word' ? 316 : 284);
-        const popH = readerPopover.offsetHeight || 145;
+        const maxW = Math.max(220, Math.floor(vw - pad * 2));
+        const maxH = Math.max(160, Math.floor(vh - pad * 2));
+        readerPopover.style.maxWidth = `${maxW}px`;
+        readerPopover.style.maxHeight = `${maxH}px`;
+
+        const altsListEl = typeof readerPopover.querySelector === 'function'
+          ? readerPopover.querySelector('.pop-alts-list')
+          : null;
+        if (altsListEl && altsListEl.style) {
+          const maxListH = Math.max(110, Math.min(270, maxH - 175));
+          altsListEl.style.maxHeight = `${maxListH}px`;
+        }
+
+        const fallbackW = readerPopover.classList.contains('has-alts')
+          ? 372
+          : (popoverState && popoverState.mode !== 'word' ? 316 : 284);
+        const popW = Math.min(maxW, readerPopover.offsetWidth || fallbackW);
+        const popH = Math.min(maxH, readerPopover.offsetHeight || 145);
 
         const rLeft = rect.left / z;
         const rTop = rect.top / z;
@@ -8932,8 +9235,13 @@
         let top = rBottom + 6;
         if (top + popH > vh - pad) {
           const above = rTop - popH - 6;
-          top = above >= pad ? above : Math.max(pad, vh - popH - pad);
+          if (above >= pad) {
+            top = above;
+          } else {
+            top = Math.max(pad, vh - popH - pad);
+          }
         }
+        top = Math.max(pad, Math.min(vh - popH - pad, top));
         readerPopover.style.left = `${Math.round(left)}px`;
         readerPopover.style.top = `${Math.round(top)}px`;
       }
@@ -9169,6 +9477,92 @@
         };
       }
 
+      function getPopoverAlternativesHtml(st, targetText) {
+        if (typeof currentDoc === 'undefined' || !currentDoc || st.sourceType === 'lesen_drawer') return '';
+        const cleanTgt = String(targetText || '').trim();
+        const _hasDeRe = typeof GERMAN_LETTER_RE !== 'undefined' ? GERMAN_LETTER_RE : /[A-Za-zÄÖÜäöüß]/;
+        if (!cleanTgt || !_hasDeRe.test(cleanTgt) || cleanTgt.length > 1200) return '';
+
+        const status = st.altsStatus || 'idle';
+        if (status === 'idle') {
+          return `
+            <div class="pop-alt-trigger-row">
+              <button type="button" class="pop-btn btn-alts" data-pop-fetch-alts="1" title="اقتراح بدائل ألمانية مضبوطة نحوياً في نفس السياق">✨ بدائل في السياق</button>
+            </div>
+          `;
+        }
+        if (status === 'loading') {
+          return `
+            <div class="pop-alts-box">
+              <div class="pop-alts-head">
+                <span class="pop-alts-head-left">✨ بدائل في السياق</span>
+              </div>
+              <div style="color:#94a3b8; font-size:11.5px;">⏳ جاري اقتراح بدائل مناسبة للسياق...</div>
+            </div>
+          `;
+        }
+        if (status === 'error') {
+          return `
+            <div class="pop-alts-box">
+              <div class="pop-alts-head">
+                <span class="pop-alts-head-left">✨ بدائل في السياق</span>
+                <button type="button" class="pop-alts-refresh-btn" data-pop-fetch-alts="1">🔄 إعادة المحاولة</button>
+              </div>
+              <div style="color:#fda4af; font-size:11.5px;">⚠️ ${escHtml(st.altsError || 'تعذر توليد البدائل حالياً.')}</div>
+            </div>
+          `;
+        }
+
+        const data = st.altsData || {};
+        const items = Array.isArray(data.items) ? data.items : [];
+        const srcBadge = data.cached ? 'SQLite' : (data.provider === 'groq' ? 'Groq' : 'محلي');
+        const rowsHtml = items.map((it, idx) => {
+          const repl = String(it.replacement || '').trim();
+          const lemma = String(it.lemma || '').trim();
+          const lemmaHtml = (lemma && lemma.toLowerCase() !== repl.toLowerCase())
+            ? `<span class="pop-alt-lemma font-ltr">(${escHtml(lemma)})</span>`
+            : '';
+          const noteHtml = it.note_ar
+            ? `<span class="pop-alt-tag">${escHtml(it.note_ar)}</span>`
+            : '';
+          let warnHtml = '';
+          if (it.phrase_override && it.phrase_override.original_span && it.phrase_override.replacement_span) {
+            warnHtml = `<div class="pop-alt-gender-warn">⚠️ ضبط الأداة/السياق: <span class="font-ltr" dir="ltr">${escHtml(it.phrase_override.original_span)} → ${escHtml(it.phrase_override.replacement_span)}</span></div>`;
+          } else if (it.gender_change) {
+            warnHtml = `<div class="pop-alt-gender-warn">⚠️ انتبه: تغيير جنس الاسم أو الأداة في الجملة</div>`;
+          }
+          return `
+            <div class="pop-alt-row" data-alt-idx="${idx}">
+              <div class="pop-alt-head">
+                <div class="pop-alt-word-wrap">
+                  <span class="pop-alt-word font-ltr">${escHtml(repl)}</span>
+                  ${lemmaHtml}
+                </div>
+                ${noteHtml}
+              </div>
+              <div class="pop-alt-meaning">${escHtml(it.meaning_ar || '')}</div>
+              ${warnHtml}
+              <div class="pop-alt-actions">
+                <button type="button" class="pop-alt-act-btn is-tts" data-pop-alt-tts="${idx}" title="نطق البديل">🔊</button>
+                <button type="button" class="pop-alt-act-btn is-replace" data-pop-alt-replace="${idx}" title="تبديل في المستند وحفظه تلقائياً" ${st.altsApplying ? 'disabled' : ''}>⇄ تبديل</button>
+                <button type="button" class="pop-alt-act-btn is-append" data-pop-alt-append="${idx}" title="إضافة بجانب الأصل ( / ) وحفظه" ${st.altsApplying ? 'disabled' : ''}>➕ جنبه</button>
+                <button type="button" class="pop-alt-act-btn is-clip" data-pop-alt-clip="${idx}" title="حفظ في الحافظة مع الجملة">📋</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="pop-alts-box">
+            <div class="pop-alts-head">
+              <span class="pop-alts-head-left">✨ بدائل في السياق <span class="pop-source-caption">${escHtml(srcBadge)}</span></span>
+              <button type="button" class="pop-alts-refresh-btn" data-pop-refresh-alts="1" title="توليد بدائل جديدة">↻ توليد تاني</button>
+            </div>
+            <div class="pop-alts-list">${rowsHtml}</div>
+          </div>
+        `;
+      }
+
       function renderPopover() {
         const st = popoverState;
         if (!st) return;
@@ -9266,6 +9660,7 @@
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="نطق">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
               ${copyBtnHtml}
             </div>
+            ${getPopoverAlternativesHtml(st, st.word)}
           `;
         } else if (st.mode === 'passage') {
           let trBox = '';
@@ -9322,6 +9717,7 @@
               <button type="button" class="pop-btn btn-tts" data-pop-tts="1" title="استماع للقطعة">${st.ttsPlaying ? '⏹ إيقاف' : '🔊 نطق'}</button>
               ${copyBtnHtml}
             </div>
+            ${getPopoverAlternativesHtml(st, st.text_de || st.selectedText)}
           `;
         } else if (st.mode === 'highlight') {
           const hl = st.hl;
@@ -9383,10 +9779,13 @@
               ${copyBtnHtml}
               <button type="button" class="pop-btn btn-delete" data-pop-del-hl="${hl.id}" title="إزالة التظليل">🗑</button>
             </div>
+            ${getPopoverAlternativesHtml(st, hl.selected_text)}
           `;
         }
 
-        readerPopover.classList.toggle('is-wide', st.mode !== 'word');
+        const hasAltsOpen = Boolean(st.altsStatus && st.altsStatus !== 'idle');
+        readerPopover.classList.toggle('is-wide', st.mode !== 'word' || hasAltsOpen);
+        readerPopover.classList.toggle('has-alts', hasAltsOpen);
         readerPopover.innerHTML = bodyHtml;
         readerPopover.classList.remove('hidden');
         positionPopover(st.anchorRect);
@@ -9520,6 +9919,731 @@
         return p;
       }
 
+      const _measureCanvasCtx = (() => {
+        try {
+          const c = document.createElement('canvas');
+          return c.getContext('2d');
+        } catch (_) {
+          return null;
+        }
+      })();
+
+      function measureTextBoxWidthPx(text, fontSizePx = 14, fontWeight = '400', fontFamily = 'Arial, sans-serif') {
+        const s = String(text || '');
+        if (!s) return 0;
+        if (_measureCanvasCtx) {
+          try {
+            _measureCanvasCtx.font = `${fontWeight === 'bold' ? '700' : '400'} ${Number(fontSizePx || 14)}px ${fontFamily}`;
+            return _measureCanvasCtx.measureText(s).width || (s.length * fontSizePx * 0.54);
+          } catch (_) {}
+        }
+        return s.length * fontSizePx * 0.54;
+      }
+
+      function buildContextAlternativesCacheKey(targetText, sentenceText) {
+        const t = String(targetText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const s = String(sentenceText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        return `${t}||${s}`;
+      }
+
+      function findTargetSpanInSentence(sentenceText, targetText) {
+        const sent = String(sentenceText || '');
+        const tgt = String(targetText || '').trim();
+        if (!sent || !tgt) return { start: null, end: null };
+        let idx = sent.indexOf(tgt);
+        if (idx < 0) idx = sent.toLowerCase().indexOf(tgt.toLowerCase());
+        if (idx < 0) return { start: null, end: null };
+        return { start: idx, end: idx + tgt.length };
+      }
+
+      function buildSentenceWithAlternative(sentenceText, targetText, altItem) {
+        const sent = String(sentenceText || '').replace(/\s+/g, ' ').trim();
+        const tgt = String(targetText || '').trim();
+        if (!sent) return String((altItem && altItem.replacement) || tgt || '');
+        const po = altItem && altItem.phrase_override;
+        if (po && po.original_span && po.replacement_span) {
+          const idxPo = sent.indexOf(po.original_span);
+          if (idxPo >= 0) {
+            return (sent.slice(0, idxPo) + po.replacement_span + sent.slice(idxPo + po.original_span.length)).replace(/\s+/g, ' ').trim();
+          }
+          const idxPoLo = sent.toLowerCase().indexOf(po.original_span.toLowerCase());
+          if (idxPoLo >= 0) {
+            return (sent.slice(0, idxPoLo) + po.replacement_span + sent.slice(idxPoLo + po.original_span.length)).replace(/\s+/g, ' ').trim();
+          }
+        }
+        if (altItem && altItem.replacement && tgt) {
+          const span = findTargetSpanInSentence(sent, tgt);
+          if (span.start != null && span.end != null) {
+            return (sent.slice(0, span.start) + altItem.replacement + sent.slice(span.end)).replace(/\s+/g, ' ').trim();
+          }
+        }
+        return sent;
+      }
+
+      async function fetchContextAlternativesForPopover(snap, { force = false } = {}) {
+        if (!snap) return null;
+        const targetText = getPopoverSelectedText(snap);
+        const contextSentence = String(snap.contextSentence || snap.context_de || targetText || '').replace(/\s+/g, ' ').trim();
+        const _hasDeRe = typeof GERMAN_LETTER_RE !== 'undefined' ? GERMAN_LETTER_RE : /[A-Za-zÄÖÜäöüß]/;
+        if (!targetText || !_hasDeRe.test(targetText)) {
+          snap.altsStatus = 'error';
+          snap.altsError = 'حدد كلمة أو عبارة ألمانية صالحة أولاً.';
+          if (popoverState === snap) renderPopover();
+          return null;
+        }
+        const cacheKey = buildContextAlternativesCacheKey(targetText, contextSentence || targetText);
+        if (!force && contextAlternativesCache.has(cacheKey)) {
+          snap.altsStatus = 'done';
+          snap.altsData = contextAlternativesCache.get(cacheKey);
+          snap.altsError = '';
+          if (popoverState === snap) renderPopover();
+          return snap.altsData;
+        }
+        snap.altsStatus = 'loading';
+        snap.altsError = '';
+        if (popoverState === snap) renderPopover();
+
+        const spanOff = findTargetSpanInSentence(contextSentence, targetText);
+        try {
+          const res = await fetch('/api/reader/context-alternatives', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              target_text: targetText.slice(0, 1200),
+              sentence_text: (contextSentence || targetText).slice(0, 2500),
+              target_start: spanOff.start,
+              target_end: spanOff.end,
+              force: !!force,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.detail || `HTTP ${res.status}`);
+          }
+          contextAlternativesCache.set(cacheKey, data);
+          snap.altsStatus = 'done';
+          snap.altsData = data;
+          snap.altsError = '';
+        } catch (err) {
+          snap.altsStatus = 'error';
+          snap.altsError = (err && err.message) || 'تعذر توليد البدائل حالياً.';
+        }
+        if (popoverState === snap) renderPopover();
+        return snap.altsData;
+      }
+
+      function findBestPhraseRangeInRoot(rootEl, phraseText, nearRange = null, isPdfTextLayer = false) {
+        if (!rootEl || !phraseText) return null;
+        const cleanPhrase = String(phraseText || '').replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim();
+        if (!cleanPhrase) return null;
+
+        let buf = '';
+        const map = [];
+        let nearAnchorIdx = 0;
+        let lastNode = null;
+        let lastEnd = 0;
+        let prevRect = null;
+        let prevParentEl = null;
+
+        const appendChar = (ch, node, off, endOff) => {
+          buf += ch;
+          map.push({ node, off, endOff });
+        };
+
+        const appendSepSpace = (node, off) => {
+          if (!buf || /\s$/.test(buf)) return;
+          appendChar(' ', node || lastNode, off != null ? off : lastEnd, off != null ? off : lastEnd);
+        };
+
+        const walk = (node) => {
+          if (!node) return;
+          if (node.nodeType === 1) {
+            const cls = node.classList;
+            if (cls && (cls.contains('endOfContent') || cls.contains('docx-inline-erased'))) return;
+            if (typeof node.getAttribute === 'function' && node.getAttribute('aria-hidden') === 'true') return;
+            const tag = String(node.tagName || '').toUpperCase();
+            if (tag === 'SCRIPT' || tag === 'STYLE') return;
+            if (tag === 'BR' || (cls && cls.contains('ocr-space-span'))) {
+              appendSepSpace(null, null);
+              prevRect = null;
+              prevParentEl = null;
+              return;
+            }
+            for (const ch of (node.childNodes || [])) walk(ch);
+            return;
+          }
+          if (node.nodeType === 3) {
+            const val = node.nodeValue || '';
+            if (!val) return;
+            if (nearRange && nearRange.startContainer === node) {
+              nearAnchorIdx = buf.length;
+            }
+            if (isPdfTextLayer) {
+              const parentEl = node.parentElement;
+              let curRect = null;
+              try {
+                if (parentEl && parentEl.getBoundingClientRect) {
+                  const r = parentEl.getBoundingClientRect();
+                  if (r && r.width > 0 && r.height > 0) curRect = r;
+                }
+              } catch (_) {}
+              if (buf.length > 0 && parentEl && parentEl !== prevParentEl && !/\s$/.test(buf) && !/^\s/.test(val)) {
+                if (prevRect && curRect) {
+                  const minH = Math.max(4, Math.min(prevRect.height, curRect.height));
+                  const sameLine = Math.abs(curRect.top - prevRect.top) < Math.max(6, minH * 0.65) && curRect.left >= (prevRect.left - 12);
+                  if (!sameLine || (curRect.left - prevRect.right) > Math.max(2, minH * 0.14)) {
+                    if (buf.endsWith('-') && !sameLine) {
+                      // PDF line-wrap hyphenation: keep tight inside normalized buffer or space on normal word break
+                    } else {
+                      appendSepSpace(node, 0);
+                    }
+                  }
+                } else if (!/^[,.;:!?)\]}»"']/.test(val)) {
+                  appendSepSpace(node, 0);
+                }
+              }
+              prevRect = curRect;
+              prevParentEl = parentEl;
+            }
+            for (let i = 0; i < val.length; i++) {
+              const ch = val[i];
+              if (ch === '\u00ad') continue;
+              if (/\s/.test(ch)) {
+                appendSepSpace(node, i);
+              } else {
+                appendChar(ch, node, i, i + 1);
+              }
+            }
+            lastNode = node;
+            lastEnd = val.length;
+          }
+        };
+
+        walk(rootEl);
+        if (!buf || map.length === 0) return null;
+
+        const findBestSpan = (hay, needle) => {
+          let bestIdx = -1;
+          let bestDist = Infinity;
+          let from = 0;
+          while (from <= hay.length - needle.length) {
+            const p = hay.indexOf(needle, from);
+            if (p < 0) break;
+            const d = Math.abs(p - nearAnchorIdx);
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = p;
+            }
+            from = p + 1;
+          }
+          return bestIdx;
+        };
+
+        let startIdx = findBestSpan(buf, cleanPhrase);
+        if (startIdx < 0) {
+          startIdx = findBestSpan(buf.toLowerCase(), cleanPhrase.toLowerCase());
+        }
+        if (startIdx < 0) {
+          // Retry with soft-hyphen / line-break tolerance on normalized PDF buffer
+          const strippedBuf = buf.replace(/-\s+/g, '');
+          const pos2 = findBestSpan(strippedBuf.toLowerCase(), cleanPhrase.toLowerCase());
+          if (pos2 >= 0) {
+            const escaped = cleanPhrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+            const flexRe = new RegExp(escaped, 'i');
+            const m = buf.match(flexRe);
+            if (m && m.index != null) {
+              const r = document.createRange();
+              const sEntry = map[m.index];
+              const eEntry = map[Math.min(map.length - 1, m.index + m[0].length - 1)];
+              if (sEntry && eEntry && sEntry.node && eEntry.node) {
+                r.setStart(sEntry.node, sEntry.off);
+                r.setEnd(eEntry.node, eEntry.endOff);
+                return r;
+              }
+            }
+          }
+          return null;
+        }
+        let endIdx = Math.min(map.length - 1, startIdx + cleanPhrase.length - 1);
+        while (startIdx < endIdx && !map[startIdx].node) startIdx++;
+        while (endIdx > startIdx && !map[endIdx].node) endIdx--;
+        const sEntry = map[startIdx];
+        const eEntry = map[endIdx];
+        if (!sEntry || !eEntry || !sEntry.node || !eEntry.node) return null;
+        const r = document.createRange();
+        r.setStart(sEntry.node, sEntry.off);
+        r.setEnd(eEntry.node, eEntry.endOff);
+        return r;
+      }
+
+      function computePdfHorizontalBoundsForRange(slot, targetRange, unionRect) {
+        const res = {
+          leftMinNorm: Math.max(0.015, unionRect.x - 0.025),
+          rightMaxNorm: Math.min(0.975, unionRect.x + unionRect.w + 0.14),
+          estFontSize: null,
+        };
+        if (!slot || !slot.textLayerEl) return res;
+        const boxRect = getPdfPageContentRect(slot);
+        if (!boxRect || boxRect.width <= 0 || boxRect.height <= 0) return res;
+        const uyMid = unionRect.y + (unionRect.h * 0.5);
+        let maxLeftNeighbor = 0.015;
+        let minRightNeighbor = 0.975;
+        let detectedFontPx = null;
+        const zoomMul = Math.max(0.35, Number(currentZoom || 1));
+
+        const spans = Array.from(slot.textLayerEl.querySelectorAll('span'));
+        for (const sp of spans) {
+          if (!sp.textContent || !sp.textContent.trim()) continue;
+          if (sp.classList && (sp.classList.contains('endOfContent') || sp.classList.contains('ocr-space-span'))) continue;
+          let inside = false;
+          if (targetRange && typeof targetRange.intersectsNode === 'function') {
+            try { inside = targetRange.intersectsNode(sp); } catch (_) { inside = false; }
+          }
+          const cr = sp.getBoundingClientRect();
+          if (!cr || cr.width < 0.5 || cr.height < 0.5) continue;
+          const sx0 = (cr.left - boxRect.left) / boxRect.width;
+          const sx1 = (cr.right - boxRect.left) / boxRect.width;
+          const sy0 = (cr.top - boxRect.top) / boxRect.height;
+          const sy1 = (cr.bottom - boxRect.top) / boxRect.height;
+          if (inside) {
+            if (!detectedFontPx) {
+              try {
+                const cs = window.getComputedStyle(sp);
+                const pf = parseFloat(cs.fontSize);
+                if (Number.isFinite(pf) && pf > 4) detectedFontPx = pf / zoomMul;
+              } catch (_) {}
+            }
+            continue;
+          }
+          const sameLine = sy0 <= uyMid && sy1 >= uyMid || Math.abs((sy0 + sy1) * 0.5 - uyMid) < Math.max(0.012, unionRect.h * 0.65);
+          if (!sameLine) continue;
+          if (sx1 <= unionRect.x + 0.002 && sx1 > maxLeftNeighbor) {
+            maxLeftNeighbor = sx1;
+          } else if (sx0 >= (unionRect.x + unionRect.w) - 0.002 && sx0 < minRightNeighbor) {
+            minRightNeighbor = sx0;
+          }
+        }
+        res.leftMinNorm = Math.max(0.015, Math.min(unionRect.x, maxLeftNeighbor + 0.003));
+        res.rightMaxNorm = Math.min(0.975, Math.max(unionRect.x + unionRect.w, minRightNeighbor - 0.003));
+        res.estFontSize = detectedFontPx;
+        return res;
+      }
+
+      async function applyAlternativeToDocument(snap, altItem, altMode = 'replace') {
+        if (!currentDoc || !snap || !altItem || snap.altsApplying) return;
+        const origTargetText = String(getPopoverSelectedText(snap) || '').trim();
+        const replRaw = String(altItem.replacement || '').trim();
+        if (!origTargetText || !replRaw) return;
+
+        const isReplace = altMode === 'replace';
+        const po = isReplace && altItem.phrase_override && altItem.phrase_override.original_span && altItem.phrase_override.replacement_span
+          ? altItem.phrase_override
+          : null;
+        const pageNum = Number(snap.pageNum || snap.page_num || currentPage || 1);
+        const contextBase = String(snap.contextSentence || snap.context_de || origTargetText).trim();
+        const updatedSentence = isReplace
+          ? buildSentenceWithAlternative(contextBase, origTargetText, altItem)
+          : (() => {
+              const sp = findTargetSpanInSentence(contextBase, origTargetText);
+              const appendFull = `${origTargetText} / ${replRaw}`;
+              return (sp.start != null && sp.end != null)
+                ? (contextBase.slice(0, sp.start) + appendFull + contextBase.slice(sp.end)).replace(/\s+/g, ' ').trim()
+                : `${origTargetText} / ${replRaw}`;
+            })();
+
+        snap.altsApplying = true;
+        if (popoverState === snap) renderPopover();
+
+        const removeCleanTempNodeIfAny = (editId) => {
+          if (!cleanContent) return;
+          const el = cleanContent.querySelector(`.docx-inline-replaced[data-text-edit-id="${editId}"]`);
+          if (el && el.parentNode) {
+            const orig = el.getAttribute('data-orig-text') || origTargetText;
+            el.parentNode.replaceChild(document.createTextNode(orig), el);
+          }
+        };
+
+        const showEditUndoToast = (labelMsg, undoFn) => {
+          showToast(labelMsg, 7500, {
+            label: '↩ تراجع / استعادة الأصل',
+            onAction: async () => {
+              await undoFn();
+              showToast('↩ تم التراجع واستعادة النص الأصلي', 2400);
+            },
+          });
+        };
+
+        try {
+          const liveEditId = Number.isFinite(Number(snap.activeLiveTextEditId)) && Number(snap.activeLiveTextEditId) > 0
+            ? Number(snap.activeLiveTextEditId)
+            : null;
+          const existingLiveEdit = liveEditId
+            ? textEditsList.find((x) => Number(x.id) === liveEditId)
+            : null;
+
+          // Case 1: User already clicked/selected inside an existing saved edit -> patch it cleanly!
+          if (existingLiveEdit) {
+            const curText = String(existingLiveEdit.new_text || existingLiveEdit.original_text || '').trim();
+            let patchedNewText = '';
+            if (isReplace) {
+              if (po && curText.toLowerCase().includes(po.original_span.toLowerCase())) {
+                const idx = curText.toLowerCase().indexOf(po.original_span.toLowerCase());
+                patchedNewText = curText.slice(0, idx) + po.replacement_span + curText.slice(idx + po.original_span.length);
+              } else if (curText.toLowerCase() === origTargetText.toLowerCase() || !curText) {
+                patchedNewText = replRaw;
+              } else if (curText.toLowerCase().includes(origTargetText.toLowerCase())) {
+                const idx = curText.toLowerCase().indexOf(origTargetText.toLowerCase());
+                patchedNewText = curText.slice(0, idx) + replRaw + curText.slice(idx + origTargetText.length);
+              } else {
+                patchedNewText = replRaw;
+              }
+            } else {
+              const appendSeg = `${origTargetText} / ${replRaw}`;
+              if (curText.toLowerCase() === origTargetText.toLowerCase() || !curText) {
+                patchedNewText = appendSeg;
+              } else if (curText.toLowerCase().includes(origTargetText.toLowerCase())) {
+                const idx = curText.toLowerCase().indexOf(origTargetText.toLowerCase());
+                patchedNewText = curText.slice(0, idx) + appendSeg + curText.slice(idx + origTargetText.length);
+              } else {
+                patchedNewText = `${curText} / ${replRaw}`;
+              }
+            }
+
+            const prevSnapshot = {
+              new_text: existingLiveEdit.new_text,
+              w_norm: existingLiveEdit.w_norm,
+              font_size: existingLiveEdit.font_size,
+              docx_anchor: JSON.parse(JSON.stringify(existingLiveEdit.docx_anchor || {})),
+            };
+            const nextAnchor = { ...(existingLiveEdit.docx_anchor || {}), context_sentence: updatedSentence, alt_action: altMode };
+            const patchBody = { new_text: patchedNewText, docx_anchor: nextAnchor };
+
+            if (currentDoc.file_type === 'pdf') {
+              const slot = pageSlotsMap.get(Number(existingLiveEdit.page_num || pageNum));
+              const boxRect = slot ? getPdfPageContentRect(slot) : null;
+              if (boxRect && boxRect.width > 0) {
+                const zoomMul = Math.max(0.35, Number(currentZoom || 1));
+                const fsBase = Number(existingLiveEdit.font_size || 13);
+                const neededW = (measureTextBoxWidthPx(patchedNewText, fsBase, existingLiveEdit.font_weight) + 8) / boxRect.width * zoomMul;
+                if (neededW > Number(existingLiveEdit.w_norm || 0.05)) {
+                  const maxRightW = Math.max(Number(existingLiveEdit.w_norm || 0.05), Math.min(0.97 - Number(existingLiveEdit.x_norm || 0), neededW));
+                  patchBody.w_norm = Number(maxRightW.toFixed(5));
+                  if (neededW > maxRightW) {
+                    const ratio = Math.max(0.72, maxRightW / neededW);
+                    patchBody.font_size = Number(Math.max(8, fsBase * ratio).toFixed(2));
+                    nextAnchor.compact_fit = true;
+                  }
+                }
+              }
+            }
+
+            await patchTextEditApi(existingLiveEdit.id, patchBody);
+            renderAllTextEdits();
+            if (isPdfCleanModeActive() && cleanContent) {
+              const cleanWrap = cleanContent.querySelector(`.docx-inline-replaced[data-text-edit-id="${existingLiveEdit.id}"] .docx-inline-new`);
+              if (cleanWrap) cleanWrap.textContent = patchedNewText;
+            }
+            closePopover();
+            showEditUndoToast(
+              isReplace ? `⇄ تم التبديل إلى "${replRaw}" وحفظه` : `➕ تم إضافة "/ ${replRaw}" وحفظه`,
+              async () => {
+                await patchTextEditApi(existingLiveEdit.id, prevSnapshot);
+                renderAllTextEdits();
+                if (isPdfCleanModeActive() && cleanContent) {
+                  const cw = cleanContent.querySelector(`.docx-inline-replaced[data-text-edit-id="${existingLiveEdit.id}"] .docx-inline-new`);
+                  if (cw) cw.textContent = prevSnapshot.new_text || '';
+                }
+              }
+            );
+            return;
+          }
+
+          // Case 2: DOCX HTML Document (non-destructive inline text_edit)
+          if (currentDoc.file_type === 'docx') {
+            const baseRange = snap.wordRange || snap.selectionRange || null;
+            const startEl = baseRange && (baseRange.startContainer.nodeType === 3 ? baseRange.startContainer.parentElement : baseRange.startContainer);
+            const blkEl = (startEl && startEl.closest && startEl.closest('[data-block-idx]')) || docxContent;
+
+            let targetRange = null;
+            let origSpanText = origTargetText;
+            let newSpanText = isReplace ? replRaw : `${origTargetText} / ${replRaw}`;
+
+            if (po) {
+              const poRange = findBestPhraseRangeInRoot(blkEl, po.original_span, baseRange, false)
+                || findBestPhraseRangeInRoot(docxContent, po.original_span, baseRange, false);
+              if (poRange) {
+                targetRange = poRange;
+                origSpanText = String(poRange.toString() || po.original_span).replace(/\s+/g, ' ').trim();
+                newSpanText = po.replacement_span;
+              }
+            }
+            if (!targetRange) {
+              if (baseRange && blkEl && blkEl.contains(baseRange.startContainer) && blkEl.contains(baseRange.endContainer)) {
+                targetRange = baseRange.cloneRange();
+                const domExact = String(targetRange.toString() || '').replace(/\s+/g, ' ').trim();
+                if (domExact) {
+                  origSpanText = domExact;
+                  if (!isReplace) newSpanText = `${domExact} / ${replRaw}`;
+                }
+              } else {
+                targetRange = findBestPhraseRangeInRoot(blkEl, origTargetText, baseRange, false)
+                  || findBestPhraseRangeInRoot(docxContent, origTargetText, baseRange, false);
+              }
+            }
+
+            if (!targetRange) {
+              showToast('⚠️ تعذر تحديد موضع النص داخل مستند الـ Word');
+              return;
+            }
+            // If targetRange happens to live inside an already-replaced span, delegate cleanly to patch instead of nesting
+            const trEl = targetRange.startContainer.nodeType === 3 ? targetRange.startContainer.parentElement : targetRange.startContainer;
+            const ancReplaced = trEl && trEl.closest ? trEl.closest('.docx-inline-replaced[data-text-edit-id]') : null;
+            if (ancReplaced) {
+              const eid = parseInt(ancReplaced.getAttribute('data-text-edit-id'), 10);
+              if (Number.isFinite(eid)) {
+                snap.activeLiveTextEditId = eid;
+                snap.altsApplying = false;
+                return await applyAlternativeToDocument(snap, altItem, altMode);
+              }
+            }
+
+            const anc = extractDocxAnchorFromRange(targetRange, origSpanText);
+            anc.mode = 'inline';
+            anc.inherit_style = true;
+            anc.alt_action = altMode;
+            anc.context_sentence = updatedSentence;
+
+            const ovRect = getTextEditContainerRect(1);
+            const rRect = targetRange.getBoundingClientRect ? targetRange.getBoundingClientRect() : (snap.anchorRect || { left: 0, top: 0, width: 40, height: 18 });
+            const xn = ovRect && ovRect.width > 0 ? Math.max(0, Math.min(0.95, (rRect.left - ovRect.left) / ovRect.width)) : 0.05;
+            const yn = ovRect && ovRect.height > 0 ? Math.max(0, Math.min(0.95, (rRect.top - ovRect.top) / ovRect.height)) : 0.05;
+            const wn = ovRect && ovRect.width > 0 ? Math.max(0.04, Math.min(0.95, rRect.width / ovRect.width)) : 0.15;
+            const hn = ovRect && ovRect.height > 0 ? Math.max(0.02, Math.min(0.8, rRect.height / ovRect.height)) : 0.04;
+
+            const created = await createTextEditApi({
+              page_num: 1,
+              edit_type: 'replace',
+              x_norm: Number(xn.toFixed(5)),
+              y_norm: Number(yn.toFixed(5)),
+              w_norm: Number(wn.toFixed(5)),
+              h_norm: Number(hn.toFixed(5)),
+              original_text: origSpanText,
+              new_text: newSpanText,
+              font_size: 16,
+              font_weight: 'normal',
+              text_color: '#111827',
+              bg_mode: 'transparent',
+              bg_color: '#ffffff',
+              text_dir: 'auto',
+              docx_anchor: anc,
+            });
+            renderAllTextEdits();
+            closePopover();
+            showEditUndoToast(
+              isReplace ? `⇄ تم التبديل إلى "${po ? po.replacement_span : replRaw}" وحفظه` : `➕ تم إضافة "/ ${replRaw}" وحفظه`,
+              async () => {
+                if (created && created.id) {
+                  await deleteTextEditApi(created.id);
+                  renderAllTextEdits();
+                }
+              }
+            );
+            return;
+          }
+
+          // Case 3: PDF Document (normal canvas view OR clean OCR view)
+          const slot = pageSlotsMap.get(pageNum) || null;
+          const cleanActive = isPdfCleanModeActive();
+          const baseRange = snap.wordRange || snap.selectionRange || null;
+          let pdfTargetRange = null;
+          let origSpanText = origTargetText;
+          let newSpanText = isReplace ? replRaw : `${origTargetText} / ${replRaw}`;
+          let searchSpan = po ? po.original_span : origTargetText;
+          let normRects = [];
+
+          if (slot && slot.textLayerEl) {
+            if (!cleanActive && !po && baseRange && slot.textLayerEl.contains(baseRange.startContainer)) {
+              pdfTargetRange = baseRange.cloneRange();
+              const domExact = String(pdfTargetRange.toString() || '').replace(/\s+/g, ' ').trim();
+              if (domExact) {
+                origSpanText = domExact;
+                if (!isReplace) newSpanText = `${domExact} / ${replRaw}`;
+              }
+            } else {
+              pdfTargetRange = findBestPhraseRangeInRoot(slot.textLayerEl, searchSpan, baseRange, true);
+              if (pdfTargetRange) {
+                origSpanText = String(pdfTargetRange.toString() || searchSpan).replace(/\s+/g, ' ').trim();
+                newSpanText = po ? po.replacement_span : (isReplace ? replRaw : `${origSpanText} / ${replRaw}`);
+              } else if (po) {
+                // Retry without phrase_override only if original_span wasn't matched cleanly on textLayer
+                searchSpan = origTargetText;
+                pdfTargetRange = (!cleanActive && baseRange && slot.textLayerEl.contains(baseRange.startContainer))
+                  ? baseRange.cloneRange()
+                  : findBestPhraseRangeInRoot(slot.textLayerEl, origTargetText, baseRange, true);
+                if (pdfTargetRange) {
+                  newSpanText = isReplace ? replRaw : `${origTargetText} / ${replRaw}`;
+                }
+              }
+            }
+            if (pdfTargetRange) {
+              normRects = extractNormalizedPdfRectsFromRange(pdfTargetRange, slot);
+            }
+          }
+
+          if (normRects.length === 0) {
+            const ocrRects = matchOcrPageRectsForPhrase(searchSpan, pageNum);
+            if (ocrRects && ocrRects.length > 0) {
+              normRects = ocrRects;
+              if (po && searchSpan === po.original_span) {
+                origSpanText = po.original_span;
+                newSpanText = po.replacement_span;
+              }
+            } else if (!po && Array.isArray(snap.rects) && snap.rects.length > 0) {
+              normRects = snap.rects.map((r) => ({ x: Number(r.x || 0), y: Number(r.y || 0), w: Number(r.w || 0), h: Number(r.h || 0) }));
+            }
+          }
+
+          let cleanDomTargetRange = null;
+          if (cleanActive && cleanContent) {
+            const cardBodyEl = cleanContent.querySelector(`.clean-page-card[data-page-num="${pageNum}"] .clean-paper`) || cleanContent;
+            if (po) {
+              cleanDomTargetRange = findBestPhraseRangeInRoot(cardBodyEl, po.original_span, baseRange, false);
+              if (cleanDomTargetRange && normRects.length === 0) {
+                origSpanText = po.original_span;
+                newSpanText = po.replacement_span;
+              }
+            }
+            if (!cleanDomTargetRange) {
+              cleanDomTargetRange = (baseRange && cardBodyEl.contains(baseRange.startContainer))
+                ? baseRange.cloneRange()
+                : findBestPhraseRangeInRoot(cardBodyEl, origTargetText, baseRange, false);
+            }
+          }
+
+          if (normRects.length === 0 && !cleanDomTargetRange) {
+            showToast('⚠️ تعذر تحديد موقع النص على صفحة الـ PDF');
+            return;
+          }
+
+          let xNorm = 0.05;
+          let yNorm = 0.05;
+          let wNorm = 0.14;
+          let hNorm = 0.03;
+          let fontEst = 13;
+          let compactFit = false;
+          let pdfMaskRects = [];
+          let anchorMode = normRects.length > 0 ? 'pdf_box' : 'clean_inline';
+
+          if (normRects.length > 0) {
+            const contRect = slot ? getPdfPageContentRect(slot) : null;
+            const zoomMul = Math.max(0.35, Number(currentZoom || 1));
+            const ux0 = Math.min(...normRects.map((r) => Number(r.x || 0)));
+            const uy0 = Math.min(...normRects.map((r) => Number(r.y || 0)));
+            const ux1 = Math.max(...normRects.map((r) => Number(r.x || 0) + Number(r.w || 0)));
+            const uy1 = Math.max(...normRects.map((r) => Number(r.y || 0) + Number(r.h || 0)));
+            const padX = 0.0025;
+            const padY = 0.002;
+
+            xNorm = Math.max(0, ux0 - padX);
+            yNorm = Math.max(0, uy0 - padY);
+            wNorm = Math.max(0.025, Math.min(1 - xNorm, (ux1 - ux0) + padX * 2));
+            hNorm = Math.max(0.015, Math.min(1 - yNorm, (uy1 - uy0) + padY * 2));
+
+            const singleLineH = Math.max(0.012, Math.min(...normRects.map((r) => Number(r.h || 0.02))));
+            if (contRect && contRect.height > 0) {
+              fontEst = Math.max(8.5, Math.min(30, ((singleLineH * contRect.height) / zoomMul) * 0.84));
+            }
+
+            if (normRects.length === 1 && slot && contRect && contRect.width > 0) {
+              const bounds = computePdfHorizontalBoundsForRange(slot, pdfTargetRange, { x: xNorm, y: yNorm, w: wNorm, h: hNorm });
+              if (bounds.estFontSize) {
+                fontEst = Math.max(8.5, Math.min(30, bounds.estFontSize));
+              }
+              const measuredPx = measureTextBoxWidthPx(newSpanText, fontEst * zoomMul, '400') + 6;
+              const neededW = measuredPx / contRect.width;
+              if (neededW > wNorm) {
+                const maxSafeWRight = Math.max(wNorm, bounds.rightMaxNorm - xNorm);
+                if (neededW <= maxSafeWRight) {
+                  wNorm = neededW;
+                } else {
+                  const leftSpare = Math.max(0, xNorm - bounds.leftMinNorm);
+                  const shiftLeft = Math.min(leftSpare, (neededW - maxSafeWRight) * 0.5, 0.018);
+                  if (shiftLeft > 0.001) xNorm -= shiftLeft;
+                  wNorm = Math.max(wNorm, Math.min(0.97 - xNorm, bounds.rightMaxNorm - xNorm));
+                  const ratio = Math.max(0.72, wNorm / neededW);
+                  fontEst = Math.max(7.5, fontEst * ratio);
+                  compactFit = true;
+                }
+              }
+            } else if (normRects.length > 1) {
+              pdfMaskRects = normRects.map((r) => ({
+                x: Number(Math.max(0, Number(r.x || 0) - padX).toFixed(5)),
+                y: Number(Math.max(0, Number(r.y || 0) - padY).toFixed(5)),
+                w: Number(Math.max(0.01, Number(r.w || 0) + padX * 2).toFixed(5)),
+                h: Number(Math.max(0.01, Number(r.h || 0) + padY * 2).toFixed(5)),
+              }));
+            }
+          }
+
+          const created = await createTextEditApi({
+            page_num: pageNum,
+            edit_type: 'replace',
+            x_norm: Number(xNorm.toFixed(5)),
+            y_norm: Number(yNorm.toFixed(5)),
+            w_norm: Number(wNorm.toFixed(5)),
+            h_norm: Number(hNorm.toFixed(5)),
+            original_text: origSpanText,
+            new_text: newSpanText,
+            font_size: Number(fontEst.toFixed(2)),
+            font_weight: 'normal',
+            text_color: '#111827',
+            bg_mode: 'auto',
+            bg_color: '#ffffff',
+            text_dir: 'auto',
+            docx_anchor: {
+              type: 'pdf_alt',
+              mode: anchorMode,
+              alt_action: altMode,
+              context_sentence: updatedSentence,
+              compact_fit: compactFit,
+              pdf_mask_rects: pdfMaskRects,
+            },
+          });
+
+          renderAllTextEdits();
+          if (cleanDomTargetRange && created && created.id) {
+            try {
+              const cWrap = document.createElement('span');
+              cWrap.className = 'docx-inline-replaced';
+              cWrap.setAttribute('data-text-edit-id', String(created.id));
+              cWrap.setAttribute('data-orig-text', origSpanText);
+              const cNew = document.createElement('span');
+              cNew.className = 'docx-inline-new';
+              cNew.textContent = newSpanText;
+              cWrap.appendChild(cNew);
+              cleanDomTargetRange.deleteContents();
+              cleanDomTargetRange.insertNode(cWrap);
+            } catch (_) {}
+          }
+          closePopover();
+          showEditUndoToast(
+            isReplace ? `⇄ تم التبديل إلى "${po ? po.replacement_span : replRaw}" وحفظه` : `➕ تم إضافة "/ ${replRaw}" وحفظه`,
+            async () => {
+              if (created && created.id) {
+                removeCleanTempNodeIfAny(created.id);
+                await deleteTextEditApi(created.id);
+                renderAllTextEdits();
+              }
+            }
+          );
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر حفظ البديل'}`, 3500);
+        } finally {
+          snap.altsApplying = false;
+          if (popoverState === snap) renderPopover();
+        }
+      }
+
       function openWordPopover(wordInfo) {
         const isLesenSrc = wordInfo.sourceType === 'lesen_drawer';
         const rectsObj = isLesenSrc
@@ -9541,7 +10665,8 @@
           context_de: wordInfo.contextSentence || wordInfo.word,
           pageNum: wordInfo.pageNum || currentPage,
           page_num: wordInfo.pageNum || currentPage,
-          wordRange: wordInfo.wordRange,
+          wordRange: wordInfo.wordRange || null,
+          activeLiveTextEditId: wordInfo.activeLiveTextEditId || null,
           rectsObj,
           rects: Array.isArray(rectsObj) ? rectsObj : [],
           anchor: !Array.isArray(rectsObj) ? rectsObj : null,
@@ -9552,6 +10677,10 @@
           trData: null,
           trPromise: null,
           trError: '',
+          altsStatus: 'idle',
+          altsData: null,
+          altsError: '',
+          altsApplying: false,
           ttsPlaying: false,
           clipBusy: false,
           copyFeedback: false,
@@ -9605,11 +10734,17 @@
           page_num: hl.page_num || currentPage,
           anchorRect,
           clickedWordInfo,
+          wordRange: (clickedWordInfo && clickedWordInfo.wordRange) || null,
+          activeLiveTextEditId: (clickedWordInfo && clickedWordInfo.activeLiveTextEditId) || null,
           contextSentence,
           trStatus: 'loading',
           trData: null,
           trPromise: null,
           trError: '',
+          altsStatus: 'idle',
+          altsData: null,
+          altsError: '',
+          altsApplying: false,
           ttsPlaying: false,
           clipBusy: false,
           justHighlighted: false,
@@ -9917,6 +11052,11 @@
         const sel = window.getSelection();
         const anchorNodeEl = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode) : null;
         const liveEditSelEl = anchorNodeEl && anchorNodeEl.closest ? anchorNodeEl.closest('.text-edit-item.has-live-text') : null;
+        const inlineDocxSelEl = !liveEditSelEl && anchorNodeEl && anchorNodeEl.closest ? anchorNodeEl.closest('.docx-inline-replaced[data-text-edit-id]') : null;
+        const selLiveEditIdRaw = liveEditSelEl
+          ? parseInt(liveEditSelEl.getAttribute('data-text-edit-id'), 10)
+          : (inlineDocxSelEl ? parseInt(inlineDocxSelEl.getAttribute('data-text-edit-id'), 10) : NaN);
+        const selActiveLiveEditId = Number.isFinite(selLiveEditIdRaw) ? selLiveEditIdRaw : null;
         const anchorLayerEl = (isPdfCanvasLayer && !liveEditSelEl && anchorNodeEl)
           ? (anchorNodeEl.closest('.textLayer') || activeSelectionTextLayerEl)
           : null;
@@ -10032,6 +11172,14 @@
             contextDe = (typeof extractRangeSentenceContext === 'function')
               ? extractRangeSentenceContext(txtEl, range, lookupSelectedText, { isPdfTextLayer: false, fallbackPageNum: targetPageNum })
               : extractSentenceFromText((txtEl && txtEl.textContent) || lookupSelectedText, lookupSelectedText);
+            const liveObj = selActiveLiveEditId ? textEditsList.find((x) => Number(x.id) === selActiveLiveEditId) : null;
+            const rawBoxTxt = String((txtEl && txtEl.textContent) || '').trim();
+            if (liveObj && (!contextDe || contextDe.trim() === rawBoxTxt || !/[.!?]$/.test(contextDe.trim()))) {
+              const storedCtx = liveObj.docx_anchor && liveObj.docx_anchor.context_sentence ? String(liveObj.docx_anchor.context_sentence).trim() : '';
+              if (storedCtx && storedCtx.toLowerCase().includes(lookupSelectedText.toLowerCase())) {
+                contextDe = storedCtx;
+              }
+            }
           } else if (isPdfCanvasLayer) {
             const textLayerRoot = (slotCtxForSel && slotCtxForSel.textLayerEl) || anchorLayerEl;
             contextDe = (typeof extractRangeSentenceContext === 'function' && textLayerRoot)
@@ -10063,6 +11211,7 @@
               anchorRect,
               contextSentence: wordContext,
               rectsObj,
+              activeLiveTextEditId: selActiveLiveEditId,
             });
             return;
           }
@@ -10074,6 +11223,8 @@
             context_de: contextDe,
             pageNum: targetPageNum,
             page_num: targetPageNum,
+            selectionRange: range.cloneRange(),
+            activeLiveTextEditId: selActiveLiveEditId,
             rectsObj,
             rects: Array.isArray(rectsObj) ? rectsObj : [],
             anchor: !Array.isArray(rectsObj) ? rectsObj : null,
@@ -10084,6 +11235,10 @@
             trData: null,
             trPromise: null,
             trError: '',
+            altsStatus: 'idle',
+            altsData: null,
+            altsError: '',
+            altsApplying: false,
             ttsPlaying: false,
             clipBusy: false,
             copyFeedback: false,
@@ -15723,6 +16878,64 @@
           openWordPopover(snap.clickedWordInfo);
           return;
         }
+        if (e.target.closest('[data-pop-fetch-alts]')) {
+          fetchContextAlternativesForPopover(snap, { force: false });
+          return;
+        }
+        if (e.target.closest('[data-pop-refresh-alts]')) {
+          fetchContextAlternativesForPopover(snap, { force: true });
+          return;
+        }
+        const altTtsBtn = e.target.closest('[data-pop-alt-tts]');
+        if (altTtsBtn) {
+          const idx = parseInt(altTtsBtn.getAttribute('data-pop-alt-tts'), 10);
+          const item = snap.altsData && Array.isArray(snap.altsData.items) ? snap.altsData.items[idx] : null;
+          if (item && item.replacement) speakGermanText(item.replacement, snap);
+          return;
+        }
+        const altReplaceBtn = e.target.closest('[data-pop-alt-replace]');
+        if (altReplaceBtn) {
+          const idx = parseInt(altReplaceBtn.getAttribute('data-pop-alt-replace'), 10);
+          const item = snap.altsData && Array.isArray(snap.altsData.items) ? snap.altsData.items[idx] : null;
+          if (item) await applyAlternativeToDocument(snap, item, 'replace');
+          return;
+        }
+        const altAppendBtn = e.target.closest('[data-pop-alt-append]');
+        if (altAppendBtn) {
+          const idx = parseInt(altAppendBtn.getAttribute('data-pop-alt-append'), 10);
+          const item = snap.altsData && Array.isArray(snap.altsData.items) ? snap.altsData.items[idx] : null;
+          if (item) await applyAlternativeToDocument(snap, item, 'append');
+          return;
+        }
+        const altClipBtn = e.target.closest('[data-pop-alt-clip]');
+        if (altClipBtn) {
+          const idx = parseInt(altClipBtn.getAttribute('data-pop-alt-clip'), 10);
+          const item = snap.altsData && Array.isArray(snap.altsData.items) ? snap.altsData.items[idx] : null;
+          if (item && item.replacement) {
+            altClipBtn.disabled = true;
+            try {
+              const targetTxt = getPopoverSelectedText(snap);
+              const sentTxt = buildSentenceWithAlternative(snap.contextSentence || snap.context_de || targetTxt, targetTxt, item);
+              await saveToCoachClips({
+                text: item.lemma || item.replacement,
+                resolvedWord: item.lemma || item.replacement,
+                caseTag: '',
+                pronominalNote: '',
+                surfaceForm: item.replacement,
+                contextSentence: sentTxt,
+                arabicMeaning: item.meaning_ar || '',
+                otherMeanings: item.note_ar ? [item.note_ar] : [],
+                isSpecial: false,
+              });
+              showToast('📋 تم حفظ البديل مع الجملة في الحافظة!');
+            } catch (err) {
+              showToast(`⚠️ ${(err && err.message) || 'تعذر الحفظ'}`, 3000);
+            } finally {
+              altClipBtn.disabled = false;
+            }
+          }
+          return;
+        }
 
         const hlDot = e.target.closest('[data-pop-hl]');
         if (hlDot) {
@@ -18681,10 +19894,24 @@
         const sliceClean = blkText.slice(sOff, eOff).replace(/\s+/g, ' ').trim();
         const quoteClean = quote.replace(/\s+/g, ' ').trim();
         if (eOff <= sOff || (quoteClean && sliceClean !== quoteClean)) {
-          const foundPos = quote ? blkText.indexOf(quote) : -1;
-          if (foundPos >= 0) {
-            sOff = foundPos;
-            eOff = foundPos + quote.length;
+          let bestPos = -1;
+          let bestDist = Infinity;
+          if (quote) {
+            let from = 0;
+            while (from <= blkText.length - quote.length) {
+              const pos = blkText.indexOf(quote, from);
+              if (pos < 0) break;
+              const d = Math.abs(pos - sOff);
+              if (d < bestDist) {
+                bestDist = d;
+                bestPos = pos;
+              }
+              from = pos + 1;
+            }
+          }
+          if (bestPos >= 0) {
+            sOff = bestPos;
+            eOff = bestPos + quote.length;
           } else if (eOff <= sOff || eOff > blkText.length) {
             return false;
           }
@@ -18732,11 +19959,14 @@
           newSpan.className = 'docx-inline-new';
           newSpan.dir = edit.text_dir || 'auto';
           newSpan.textContent = edit.new_text || '';
-          if (edit.font_size && Math.abs(Number(edit.font_size) - 16) > 0.4) {
-            newSpan.style.fontSize = `${Number(edit.font_size)}px`;
+          const inheritDocxStyle = Boolean(anc && anc.inherit_style);
+          if (!inheritDocxStyle) {
+            if (edit.font_size && Math.abs(Number(edit.font_size) - 16) > 0.4) {
+              newSpan.style.fontSize = `${Number(edit.font_size)}px`;
+            }
+            if (edit.font_weight === 'bold') newSpan.style.fontWeight = '700';
+            if (edit.text_color) newSpan.style.color = edit.text_color;
           }
-          if (edit.font_weight === 'bold') newSpan.style.fontWeight = '700';
-          if (edit.text_color) newSpan.style.color = edit.text_color;
           if (edit.bg_mode === 'white') newSpan.style.backgroundColor = '#ffffff';
           else if (edit.bg_mode === 'custom' && edit.bg_color) newSpan.style.backgroundColor = edit.bg_color;
           wrap.appendChild(newSpan);
@@ -18761,15 +19991,36 @@
       function buildTextEditItemElement(editObj, slotOrNull, isDraft = false) {
         const el = document.createElement('div');
         const isErase = editObj.edit_type === 'erase';
+        const ancObj = editObj.docx_anchor && typeof editObj.docx_anchor === 'object' ? editObj.docx_anchor : null;
+        const maskRects = (ancObj && Array.isArray(ancObj.pdf_mask_rects) && ancObj.pdf_mask_rects.length > 1 && (editObj.bg_mode || 'auto') === 'auto')
+          ? ancObj.pdf_mask_rects
+          : null;
         const isSelected = isDraft || Number(activeTextEditId) === Number(editObj.id);
-        el.className = `text-edit-item ${isErase ? 'is-erased' : 'has-live-text'}${isSelected ? ' is-selected' : ''}${isDraft ? ' is-draft' : ''}`;
+        el.className = `text-edit-item ${isErase ? 'is-erased' : 'has-live-text'}${ancObj && ancObj.compact_fit ? ' is-compact-fit' : ''}${maskRects ? ' is-pdf-mask-group' : ''}${isSelected ? ' is-selected' : ''}${isDraft ? ' is-draft' : ''}`;
         if (!isDraft && editObj.id != null) el.setAttribute('data-text-edit-id', String(editObj.id));
         el.setAttribute('data-page-num', String(editObj.page_num || 1));
         el.style.left = `${(Number(editObj.x_norm || 0) * 100).toFixed(4)}%`;
         el.style.top = `${(Number(editObj.y_norm || 0) * 100).toFixed(4)}%`;
         el.style.width = `${(Math.max(0.004, Number(editObj.w_norm || 0.1)) * 100).toFixed(4)}%`;
         el.style.height = `${(Math.max(0.004, Number(editObj.h_norm || 0.04)) * 100).toFixed(4)}%`;
-        el.style.background = resolveTextEditEffectiveBg(editObj, slotOrNull);
+        el.style.background = maskRects ? 'transparent' : resolveTextEditEffectiveBg(editObj, slotOrNull);
+        if (maskRects) {
+          const ex0 = Number(editObj.x_norm || 0);
+          const ey0 = Number(editObj.y_norm || 0);
+          const ew = Math.max(0.004, Number(editObj.w_norm || 0.1));
+          const eh = Math.max(0.004, Number(editObj.h_norm || 0.04));
+          const maskBg = resolveTextEditEffectiveBg({ ...editObj, bg_mode: 'auto' }, slotOrNull);
+          for (const mr of maskRects) {
+            const mEl = document.createElement('div');
+            mEl.className = 'text-edit-pdf-mask';
+            mEl.style.background = maskBg;
+            mEl.style.left = `${(((Number(mr.x || 0) - ex0) / ew) * 100).toFixed(2)}%`;
+            mEl.style.top = `${(((Number(mr.y || 0) - ey0) / eh) * 100).toFixed(2)}%`;
+            mEl.style.width = `${((Number(mr.w || 0) / ew) * 100).toFixed(2)}%`;
+            mEl.style.height = `${((Number(mr.h || 0) / eh) * 100).toFixed(2)}%`;
+            el.appendChild(mEl);
+          }
+        }
         if (isDraft && isErase) el.style.opacity = '0.88';
 
         const dragH = document.createElement('div');
@@ -18889,7 +20140,11 @@
           const slot = pageSlotsMap.get(pg);
           if (!slot || !slot.textEditsLayerEl) continue;
           slot.textEditsLayerEl.innerHTML = '';
-          const pageEdits = textEditsList.filter((x) => Number(x.page_num) === pg);
+          const pageEdits = textEditsList.filter((x) => {
+            if (Number(x.page_num) !== pg) return false;
+            const anc = x.docx_anchor && typeof x.docx_anchor === 'object' ? x.docx_anchor : null;
+            return !(anc && anc.mode === 'clean_inline');
+          });
           for (const ed of pageEdits) {
             slot.textEditsLayerEl.appendChild(buildTextEditItemElement(ed, slot, false));
           }
@@ -19510,17 +20765,24 @@
         const obj = getCurrentEditedObj();
         if (!obj) return;
         patchFn(obj);
+        let clearedInherit = false;
+        if (obj.docx_anchor && obj.docx_anchor.inherit_style) {
+          obj.docx_anchor = { ...obj.docx_anchor, inherit_style: false };
+          clearedInherit = true;
+        }
         renderAllTextEdits();
         syncTextEditInspectorUI();
         if (obj.id != null && obj !== draftTextEdit) {
-          schedulePatchActiveTextEditStyleOrText(obj.id, {
+          const patchPayload = {
             font_size: obj.font_size,
             font_weight: obj.font_weight,
             text_color: obj.text_color,
             bg_mode: obj.bg_mode,
             bg_color: obj.bg_color,
             text_dir: obj.text_dir,
-          });
+          };
+          if (clearedInherit) patchPayload.docx_anchor = obj.docx_anchor;
+          schedulePatchActiveTextEditStyleOrText(obj.id, patchPayload);
         }
       };
       if (btnTeFontDown) btnTeFontDown.addEventListener('click', () => _mutateActiveEditStyle((o) => { o.font_size = Math.max(8, (Number(o.font_size) || 16) - 1); }));

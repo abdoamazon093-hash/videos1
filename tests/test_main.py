@@ -191,7 +191,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v105" in html
+    assert "v106" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -199,7 +199,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v105"
+    assert client.get("/api/version").json()["current_tag"] == "v106"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -215,13 +215,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v105"',
-        'data-src="/coach/?v=v105"',
-        'data-src="/sentences/?v=v105"',
-        'data-src="/audio-trimmer/?v=v105"',
-        'data-src="/reader/?v=v105"',
-        'data-src="/en/vocab/?v=v105"',
-        'data-src="/en/coach/?v=v105"',
+        'data-src="/vocab/?v=v106"',
+        'data-src="/coach/?v=v106"',
+        'data-src="/sentences/?v=v106"',
+        'data-src="/audio-trimmer/?v=v106"',
+        'data-src="/reader/?v=v106"',
+        'data-src="/en/vocab/?v=v106"',
+        'data-src="/en/coach/?v=v106"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -248,8 +248,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v105"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v105"
+    assert launch_app.get_current_version() == "v106"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v106"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -1046,8 +1046,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
 
     # Slim 28px portal top bar hosts the compact theme button without inflating height
     portal_html = client.get("/").text
-    assert 'href="/portal-theme.css?v=v105"' in portal_html
-    assert 'src="/portal-theme.js?v=v105"' in portal_html
+    assert 'href="/portal-theme.css?v=v106"' in portal_html
+    assert 'src="/portal-theme.js?v=v106"' in portal_html
     assert "height: 28px;" in portal_html
     assert "flex-wrap: nowrap;" in portal_html
 
@@ -1069,8 +1069,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
         Path("english_coach/app/static/index.html"),
     ):
         tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
-        assert '/portal-theme.css?v=v105' in tab_html, f"Missing portal-theme.css in {tab_path}"
-        assert '/portal-theme.js?v=v105' in tab_html, f"Missing portal-theme.js in {tab_path}"
+        assert '/portal-theme.css?v=v106' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v106' in tab_html, f"Missing portal-theme.js in {tab_path}"
 
     # Verify Sentence Memorizer 5-theme highlight & popover parity in portal-theme.css
     for tok in ("#hl-palette-popover", "#sv-word-popover", "mark.sv-hl", ".sv-word.sv-selected"):
@@ -1455,7 +1455,7 @@ def test_dynamic_free_port_discovery_identity_and_surgical_stop(client, tmp_path
         assert len(stop_summary["stopped"]) == 3
 
         # 5. Verify .runtime_ports.json is gitignored & launch_app build_portal_launch_url handles dynamic ports
-        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v105"
+        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v106"
         gi = subprocess.run(["git", "check-ignore", "-q", ".runtime_ports.json"], cwd=str(runtime_ports.BASE_DIR))
         assert gi.returncode == 0
     finally:
@@ -1548,6 +1548,95 @@ def test_portal_reader_text_edits_proxy_and_docx_theme_isolation(client):
     assert "invert(" not in _re.sub(r"/\*.*?\*/", "", css, flags=_re.S)
     assert ":not(.docx-paper *)" in css
     assert ":not(.text-edit-item *)" in css
+
+
+def test_portal_reader_context_alternatives_proxy_and_429_forwarding(client):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import json as _json
+    import threading as _threading
+    import app.main as portal_main
+
+    observed_calls = []
+
+    class _MockAltHandler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def _reply_json(self, code, data, extra_headers=None):
+            raw = _json.dumps(data).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            for k, v in (extra_headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", "0") or 0)
+            payload = _json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            observed_calls.append((self.path, payload))
+            if payload.get("target_text") == "rate_limit_case":
+                self._reply_json(429, {"detail": "HTTP 429 rate limit"}, {"Retry-After": "9"})
+                return
+            self._reply_json(
+                200,
+                {
+                    "target_text": payload.get("target_text", ""),
+                    "sentence_text": payload.get("sentence_text", ""),
+                    "mode": "word",
+                    "pos": "verb",
+                    "items": [
+                        {
+                            "replacement": "fortzuwerfen",
+                            "lemma": "fortwerfen",
+                            "meaning_ar": "أن يلقي بعيداً",
+                            "note_ar": "B2 طبيعي",
+                            "gender_change": False,
+                            "phrase_override": None,
+                        }
+                    ],
+                    "provider": "groq",
+                    "model": "openai/gpt-oss-120b",
+                    "cached": True,
+                },
+            )
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _MockAltHandler)
+    port = srv.server_address[1]
+    t = _threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+
+    orig_vocab_url = portal_main.VOCAB_URL
+    try:
+        portal_main.VOCAB_URL = f"http://127.0.0.1:{port}"
+        for prefix in ("/api/reader", "/vocab/api/reader"):
+            ok = client.post(
+                f"{prefix}/context-alternatives",
+                json={"target_text": "wegzuwerfen", "sentence_text": "Statt es wegzuwerfen."},
+            )
+            assert ok.status_code == 200
+            assert "no-store" in (ok.headers.get("cache-control") or "").lower()
+            assert ok.json()["items"][0]["replacement"] == "fortzuwerfen"
+
+            lim = client.post(
+                f"{prefix}/context-alternatives",
+                json={"target_text": "rate_limit_case", "sentence_text": "Test."},
+            )
+            assert lim.status_code == 429
+            assert "no-store" in (lim.headers.get("cache-control") or "").lower()
+            assert lim.headers.get("retry-after") == "9"
+
+        assert [p for p, _ in observed_calls] == [
+            "/api/reader/context-alternatives",
+            "/api/reader/context-alternatives",
+            "/api/reader/context-alternatives",
+            "/api/reader/context-alternatives",
+        ]
+    finally:
+        portal_main.VOCAB_URL = orig_vocab_url
+        srv.shutdown()
+        srv.server_close()
 
 
 
