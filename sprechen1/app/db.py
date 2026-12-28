@@ -694,10 +694,17 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
     if cache_key in _SP_READER_TABLES_KEYS and cache_key[1] != 0:
         return
     if cache_key in _SP_READER_TABLES_KEYS:
-        exists = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reader_b2_expansion_cache'"
+        cnt_row = conn.execute(
+            """
+            SELECT COUNT(*) AS cnt FROM sqlite_master
+            WHERE type='table' AND name IN (
+                'reader_b2_expansion_cache',
+                'reader_b2_pinned_starters',
+                'reader_b2_improvisations'
+            )
+            """
         ).fetchone()
-        if exists:
+        if cnt_row and int(cnt_row["cnt"]) == 3:
             return
     conn.execute(
         """
@@ -1031,6 +1038,40 @@ def _ensure_reader_tables(conn: sqlite3.Connection) -> None:
     )
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_reader_b2_exp_updated ON reader_b2_expansion_cache(updated_at DESC)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_b2_pinned_starters (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            section TEXT NOT NULL,
+            starter_text TEXT NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_b2_starters_sec ON reader_b2_pinned_starters(section, id ASC)"
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reader_b2_improvisations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            option_key TEXT NOT NULL,
+            section TEXT NOT NULL,
+            user_input TEXT NOT NULL,
+            input_lang TEXT NOT NULL DEFAULT 'de',
+            active_starter TEXT NOT NULL DEFAULT '',
+            result_json TEXT NOT NULL,
+            provider TEXT NOT NULL DEFAULT 'groq',
+            model TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reader_b2_improv_lookup ON reader_b2_improvisations(option_key, id DESC)"
     )
     with _SP_DB_LOCK:
         _SP_READER_TABLES_KEYS.add(_db_file_cache_key(get_db_path()))

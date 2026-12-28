@@ -18,8 +18,17 @@ from app.services.reader_alternatives import (
 )
 from app.services.reader_b2_expander import (
     ReaderB2ExpanderError,
+    check_b2_starter_grammar,
+    clear_active_b2_starter,
+    create_b2_pinned_starter,
+    delete_b2_pinned_starter,
     generate_b2_expansion,
     generate_more_b2_section_ideas,
+    improvise_b2_sentence,
+    list_b2_improvisations,
+    list_b2_pinned_starters,
+    transcribe_reader_mic_audio,
+    update_b2_pinned_starter,
     update_cached_b2_expansion_item,
 )
 from app.services.reader_lesen import (
@@ -155,6 +164,8 @@ class ReaderB2ExpandRequest(BaseModel):
     option_title: str = Field(default="", max_length=300)
     doc_title: str = Field(default="", max_length=300)
     force_refresh: bool = False
+    active_starter: str = Field(default="", max_length=400)
+    active_starters: Dict[str, str] = Field(default_factory=dict)
 
 
 class ReaderB2ExpandMoreRequest(BaseModel):
@@ -164,6 +175,8 @@ class ReaderB2ExpandMoreRequest(BaseModel):
     doc_title: str = Field(default="", max_length=300)
     section: str = Field(..., min_length=1, max_length=40)
     exclude_sentences: List[str] = Field(default_factory=list)
+    active_starter: str = Field(default="", max_length=400)
+    cache_key: str = Field(default="", max_length=120)
 
 
 class ReaderB2ExpandItemUpdateRequest(BaseModel):
@@ -174,6 +187,37 @@ class ReaderB2ExpandItemUpdateRequest(BaseModel):
     item_index: int = Field(..., ge=0)
     field: str = Field(default="de", max_length=24)
     new_text: str = Field(..., min_length=1, max_length=2000)
+    cache_key: str = Field(default="", max_length=120)
+
+
+class ReaderB2StarterCheckRequest(BaseModel):
+    section: str = Field(..., min_length=1, max_length=40)
+    starter_text: str = Field(..., min_length=1, max_length=400)
+
+
+class ReaderB2StarterCreateRequest(BaseModel):
+    section: str = Field(..., min_length=1, max_length=40)
+    starter_text: str = Field(..., min_length=1, max_length=400)
+    is_active: bool = True
+
+
+class ReaderB2StarterUpdateRequest(BaseModel):
+    starter_text: Optional[str] = Field(default=None, max_length=400)
+    is_active: Optional[bool] = None
+
+
+class ReaderB2StarterClearRequest(BaseModel):
+    section: str = Field(..., min_length=1, max_length=40)
+
+
+class ReaderB2ImproviseRequest(BaseModel):
+    user_input: str = Field(..., min_length=1, max_length=2000)
+    input_lang: str = Field(default="de", max_length=16)
+    topic_title: str = Field(default="", max_length=300)
+    option_title: str = Field(default="", max_length=300)
+    selected_text: str = Field(default="", max_length=2000)
+    section: str = Field(default="clarification", max_length=40)
+    active_starter: str = Field(default="", max_length=400)
 
 
 class ReaderOcrRunRequest(BaseModel):
@@ -626,6 +670,13 @@ async def generate_reader_context_alternatives_endpoint(
         raise HTTPException(status_code=rae.status_code, detail=str(rae), headers=headers) from rae
 
 
+def _raise_b2_http_error(b2e: ReaderB2ExpanderError) -> None:
+    headers = {"Cache-Control": "no-store"}
+    if b2e.status_code == 429 and b2e.retry_after_sec > 0:
+        headers["Retry-After"] = str(max(1, int(round(b2e.retry_after_sec))))
+    raise HTTPException(status_code=b2e.status_code, detail=str(b2e), headers=headers) from b2e
+
+
 @router.post("/b2-expand")
 async def expand_reader_b2_option_endpoint(
     req: ReaderB2ExpandRequest,
@@ -640,14 +691,13 @@ async def expand_reader_b2_option_endpoint(
             option_title=req.option_title,
             doc_title=req.doc_title,
             force_refresh=bool(req.force_refresh),
+            active_starter=req.active_starter,
+            active_starters=req.active_starters,
         )
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
     except ReaderB2ExpanderError as b2e:
-        headers = {"Cache-Control": "no-store"}
-        if b2e.status_code == 429 and b2e.retry_after_sec > 0:
-            headers["Retry-After"] = str(max(1, int(round(b2e.retry_after_sec))))
-        raise HTTPException(status_code=b2e.status_code, detail=str(b2e), headers=headers) from b2e
+        _raise_b2_http_error(b2e)
 
 
 @router.post("/b2-expand/more")
@@ -665,14 +715,13 @@ async def expand_reader_b2_more_ideas_endpoint(
             option_title=req.option_title,
             doc_title=req.doc_title,
             exclude_sentences=req.exclude_sentences,
+            active_starter=req.active_starter,
+            cache_key_override=req.cache_key,
         )
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
     except ReaderB2ExpanderError as b2e:
-        headers = {"Cache-Control": "no-store"}
-        if b2e.status_code == 429 and b2e.retry_after_sec > 0:
-            headers["Retry-After"] = str(max(1, int(round(b2e.retry_after_sec))))
-        raise HTTPException(status_code=b2e.status_code, detail=str(b2e), headers=headers) from b2e
+        _raise_b2_http_error(b2e)
 
 
 @router.post("/b2-expand/update-item")
@@ -691,9 +740,168 @@ async def update_reader_b2_cached_item_endpoint(
             item_index=req.item_index,
             field=req.field,
             new_text=req.new_text,
+            cache_key_override=req.cache_key,
         )
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
+
+
+@router.get("/b2-starters")
+def list_reader_b2_starters_endpoint(
+    response: Response,
+    section: Optional[str] = Query(default=None, max_length=40),
+):
+    """Lists all pinned Goethe B2 sentence starters (`📌 مقدماتي المثبتة`) from SQLite."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return list_b2_pinned_starters(section=section)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
+
+
+@router.post("/b2-starters/check")
+async def check_reader_b2_starter_endpoint(
+    req: ReaderB2StarterCheckRequest,
+    response: Response,
+):
+    """Runs a 1-time Groq grammar & naturalness check on a candidate B2 sentence starter."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await check_b2_starter_grammar(
+            section=req.section,
+            starter_text=req.starter_text,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
+    except ReaderB2ExpanderError as b2e:
+        _raise_b2_http_error(b2e)
+
+
+@router.post("/b2-starters")
+def create_reader_b2_starter_endpoint(
+    req: ReaderB2StarterCreateRequest,
+    response: Response,
+):
+    """Pins and persists a custom German B2 starter for a presentation section."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return create_b2_pinned_starter(
+            section=req.section,
+            starter_text=req.starter_text,
+            is_active=bool(req.is_active),
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
+
+
+@router.post("/b2-starters/clear-active")
+def clear_active_reader_b2_starter_endpoint(
+    req: ReaderB2StarterClearRequest,
+    response: Response,
+):
+    """Deactivates pinned starter in a section ('تلقائي / بدون قيد')."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return clear_active_b2_starter(req.section)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
+
+
+@router.patch("/b2-starters/{starter_id}")
+def update_reader_b2_starter_endpoint(
+    starter_id: int,
+    req: ReaderB2StarterUpdateRequest,
+    response: Response,
+):
+    """Updates starter text or switches the active starter chip in a section."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        updated = update_b2_pinned_starter(
+            starter_id=starter_id,
+            starter_text=req.starter_text,
+            is_active=req.is_active,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
+    if not updated:
+        raise HTTPException(status_code=404, detail="المقدمة غير موجودة.", headers={"Cache-Control": "no-store"})
+    return updated
+
+
+@router.delete("/b2-starters/{starter_id}")
+def delete_reader_b2_starter_endpoint(starter_id: int, response: Response):
+    """Deletes a pinned starter permanently from SQLite."""
+    response.headers["Cache-Control"] = "no-store"
+    if not delete_b2_pinned_starter(starter_id=starter_id):
+        raise HTTPException(status_code=404, detail="المقدمة غير موجودة.", headers={"Cache-Control": "no-store"})
+    return {"deleted": True, "id": starter_id}
+
+
+@router.post("/b2-improvise")
+async def improvise_reader_b2_sentence_endpoint(
+    req: ReaderB2ImproviseRequest,
+    response: Response,
+):
+    """3-layer B2 improvisation refiner (keeps learner's own idea & attaches to active starter, Groq-only)."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await improvise_b2_sentence(
+            user_input=req.user_input,
+            input_lang=req.input_lang,
+            topic_title=req.topic_title,
+            option_title=req.option_title,
+            selected_text=req.selected_text,
+            section=req.section,
+            active_starter=req.active_starter,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve), headers={"Cache-Control": "no-store"}) from ve
+    except ReaderB2ExpanderError as b2e:
+        _raise_b2_http_error(b2e)
+
+
+@router.get("/b2-improvise/history")
+def list_reader_b2_improv_history_endpoint(
+    response: Response,
+    selected_text: str = Query(default="", max_length=2000),
+    topic_title: str = Query(default="", max_length=300),
+    option_title: str = Query(default="", max_length=300),
+    limit: int = Query(default=12, ge=1, le=30),
+):
+    """Returns recent saved 3-layer B2 improvisations for the current option."""
+    response.headers["Cache-Control"] = "no-store"
+    items = list_b2_improvisations(
+        selected_text=selected_text,
+        topic_title=topic_title,
+        option_title=option_title,
+        limit=limit,
+    )
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/b2-stt")
+async def transcribe_reader_b2_mic_endpoint(
+    response: Response,
+    file: UploadFile = File(...),
+    language: str = Form(default="de"),
+):
+    """Groq Whisper STT fallback endpoint for B2 improvisation mic (ZERO Gemini)."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        audio_bytes = await file.read()
+        return await transcribe_reader_mic_audio(
+            audio_bytes=audio_bytes,
+            filename=file.filename or "speech.webm",
+            content_type=file.content_type or "audio/webm",
+            language=language,
+        )
+    except ReaderB2ExpanderError as b2e:
+        _raise_b2_http_error(b2e)
+    finally:
+        try:
+            await file.close()
+        except Exception:
+            pass
 
 
 @router.get("/documents/{doc_id}/pages/{page_num}/ocr")

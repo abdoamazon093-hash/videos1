@@ -2415,3 +2415,95 @@ html[data-portal-theme]:not([data-portal-theme="default"]) .b2-docx-mini-btn {
   color: var(--pt-text) !important;
   border-color: var(--pt-border-strong) !important;
 }
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-starters-bar,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-options-starter-bar {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-starters-label,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-starter-badge,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-mic-status {
+  color: var(--pt-text-2) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-starter-chip,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-starter-del-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-starter-add-btn,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-sec-pill {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-starter-chip.active,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-sec-pill.active {
+  background: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-starter-input,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-ta {
+  background: var(--pt-input-bg) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-starter-check-card {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-starter-sug-row {
+  background: var(--pt-surface) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-pinned-prefix {
+  background: var(--pt-accent-soft) !important;
+  color: var(--pt-text) !important;
+  border-bottom-color: var(--pt-accent) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-box {
+  background: var(--pt-surface) !important;
+  border-color: var(--pt-border-strong) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-title {
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-mic-btn {
+  background: var(--pt-surface-3) !important;
+  color: var(--pt-text) !important;
+  border-color: var(--pt-border-strong) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-mic-btn.is-recording {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #f87171 !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-submit-btn {
+  background: var(--pt-accent) !important;
+  color: var(--pt-accent-text) !important;
+  border-color: var(--pt-accent) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-layer {
+  background: var(--pt-surface-2) !important;
+  border-color: var(--pt-border) !important;
+  color: var(--pt-text) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-layer.is-recommended {
+  background: var(--pt-ok-bg) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-improv-note {
+  color: var(--pt-text-2) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-verdict-badge.is-good,
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-verdict-badge.is-ar {
+  background: var(--pt-ok-bg) !important;
+  color: var(--pt-ok-text) !important;
+  border-color: var(--pt-ok-border) !important;
+}
+html[data-portal-theme]:not([data-portal-theme="default"]) .b2-verdict-badge.is-minor {
+  background: var(--pt-warn-bg) !important;
+  color: var(--pt-warn-text) !important;
+  border-color: var(--pt-warn-border) !important;
+}

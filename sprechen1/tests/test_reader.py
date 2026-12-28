@@ -6403,7 +6403,7 @@ def test_reader_b2_expander_endpoint_cache_more_zero_slash_and_429(client, monke
 
     def _fake_groq(api_key, messages, **kwargs):
         calls.append({"messages": messages, "kwargs": kwargs})
-        user_msg = "\n".join(str(m.get("content") or "") for m in messages)
+        user_msg = "\n".join(str(m.get("content") or "") for m in messages if m.get("role") == "user")
         if "rate_limit_case" in user_msg:
             raise reader_b2_expander._GROQ_MOD.GroqCallError(
                 "rate limit reached",
@@ -7811,6 +7811,821 @@ vm.runInContext(SCRIPT_SRC, sandbox, {{ filename: 'reader.html' }});
     res = subprocess.run(["node", "-"], input=node_runner, text=True, encoding="utf-8", capture_output=True)
     assert res.returncode == 0, f"Full-script B2 DOM E2E failed:\n{res.stderr}\n{res.stdout}"
     assert "READER_B2_FULL_SCRIPT_DOM_E2E_OK" in res.stdout
+
+
+def test_reader_b2_pinned_starters_crud_grammar_check_and_syntax_binding(client, monkeypatch):
+    from app.services import reader_b2_expander
+
+    c, _reader_dir = client
+
+    # 1. Deterministic starter syntax classifier & attachment checks across all 4 grammar frames
+    assert reader_b2_expander.classify_starter_syntax("Ein großer Vorteil ist, dass")["rule_code"] == "nebensatz_verb_end"
+    assert reader_b2_expander.classify_starter_syntax("In der Praxis kann man")["rule_code"] == "modal_infinitive"
+    assert reader_b2_expander.classify_starter_syntax("Ein gutes Beispiel dafür ist")["rule_code"] == "noun_phrase"
+    assert reader_b2_expander.classify_starter_syntax("Im Alltag funktioniert das ganz einfach:")["rule_code"] == "hauptsatz_verb_pos2"
+
+    attached_dass = reader_b2_expander.ensure_starter_attachment(
+        "Man spart viel Zeit im Alltag.",
+        "Ein großer Vorteil ist, dass ...",
+    )
+    assert attached_dass.startswith("Ein großer Vorteil ist, dass man")
+    assert "/" not in attached_dass
+
+    # 2. Grammar checker catches broken German starter ('Die Vorteile ist') and accepts valid ones
+    monkeypatch.setattr(reader_b2_expander, "_resolve_groq_api_key", lambda: "test-groq-key")
+    calls = []
+
+    def _fake_groq(api_key, messages, **kwargs):
+        calls.append({"messages": messages, "kwargs": kwargs})
+        user_msg = "\n".join(str(m.get("content") or "") for m in messages if m.get("role") == "user")
+        if "rate_limit_check" in user_msg:
+            raise reader_b2_expander._GROQ_MOD.GroqCallError(
+                "rate limit", status_code=429, retry_after_sec=9.0, limit_type="tpm"
+            )
+        if "Candidate Starter:" in user_msg:
+            if "Die Vorteile ist" in user_msg:
+                return {
+                    "_model": "openai/gpt-oss-120b",
+                    "is_valid": False,
+                    "issue_ar": "جمع Vorteile يأخذ sind وليس ist، ويفضل صياغتها بوضوح.",
+                    "suggestions": [
+                        "Ein großer Vorteil ist, dass ...",
+                        "Wenn wir über die Vorteile sprechen, lässt sich sagen, dass ...",
+                    ],
+                }
+            return {
+                "_model": "openai/gpt-oss-120b",
+                "is_valid": True,
+                "issue_ar": "",
+                "suggestions": [],
+            }
+        if "Target Section:" in user_msg:
+            return {
+                "_model": "openai/gpt-oss-120b",
+                "items": [
+                    {
+                        "de": "Ein weiterer Pluspunkt ist, dass man morgens ruhiger in den Tag startet.",
+                        "ar": "ميزة إضافية هي بدء اليوم بهدوء أكثر.",
+                    }
+                ],
+            }
+        return {
+            "_model": "openai/gpt-oss-120b",
+            "sections": {
+                "clarification": [{"de": "Damit meine ich, dass man nachhaltig handelt.", "ar": "أقصد التصرف باستدامة."}],
+                "everyday": [{"de": "Im Alltag nimmt man einen eigenen Becher mit.", "ar": "نأخذ كوبنا الخاص يومياً."}],
+                "example": [{"de": "Ein Beispiel ist der Kaffee im Zug, weil man Müll vermeidet.", "ar": "مثال قهوة القطار."}],
+                "advantages": [
+                    {
+                        "angle": "ميزة 1: التوفير",
+                        "sentences": [
+                            {
+                                "de": "man dadurch viel Plastikmüll vermeidet.",
+                                "ar": "نتجنب بذلك الكثير من نفايات البلاستيك.",
+                            }
+                        ],
+                    }
+                ],
+                "disadvantages": [{"angle": "عيب 1: التنظيف", "sentences": [{"de": "Ein Problem ist das Abwaschen.", "ar": "مشكلة الغسيل."}]}],
+                "evaluation": [{"de": "Trotzdem lohnt sich das sehr.", "ar": "رغم ذلك الأمر يستحق."}],
+                "questions": [{"question_de": "Wie oft nutzen Sie das?", "question_ar": "كم مرة؟", "answer_de": "Jeden Tag.", "answer_ar": "كل يوم."}],
+            },
+        }
+
+    monkeypatch.setattr(reader_b2_expander._GROQ_MOD, "post_groq_chat_json", _fake_groq)
+
+    chk_bad = c.post(
+        "/api/reader/b2-starters/check",
+        json={"section": "advantages", "starter_text": "Die Vorteile ist und..."},
+    )
+    assert chk_bad.status_code == 200
+    assert "no-store" in (chk_bad.headers.get("cache-control") or "").lower()
+    bad_data = chk_bad.json()
+    assert bad_data["is_valid"] is False
+    assert bad_data["verdict"] == "needs_fix"
+    assert len(bad_data["suggestions"]) == 2
+    assert "Ein großer Vorteil ist, dass ..." in bad_data["suggestions"]
+
+    chk_ok = c.post(
+        "/api/reader/b2-starters/check",
+        json={"section": "advantages", "starter_text": "Ein großer Vorteil ist, dass ..."},
+    )
+    assert chk_ok.status_code == 200
+    assert chk_ok.json()["is_valid"] is True
+    assert chk_ok.json()["syntax_rule"] == "nebensatz_verb_end"
+
+    chk_rl = c.post(
+        "/api/reader/b2-starters/check",
+        json={"section": "advantages", "starter_text": "rate_limit_check"},
+    )
+    assert chk_rl.status_code == 429
+    assert chk_rl.headers.get("retry-after") == "9"
+
+    # 3. Full SQLite CRUD + multi-starter selection + alias normalization
+    # Ensure clean slate for test starter sections in shared session DB
+    for pre in c.get("/api/reader/b2-starters").json()["items"]:
+        c.delete(f"/api/reader/b2-starters/{pre['id']}")
+
+    s1 = c.post(
+        "/api/reader/b2-starters",
+        json={"section": "advantages", "starter_text": "Ein großer Vorteil ist, dass ..."},
+    )
+    assert s1.status_code == 200
+    assert "no-store" in (s1.headers.get("cache-control") or "").lower()
+    id1 = s1.json()["id"]
+    assert s1.json()["is_active"] is True
+
+    s2 = c.post(
+        "/api/reader/b2-starters",
+        json={"section": "advantages", "starter_text": "Ein weiterer Pluspunkt ist, dass ..."},
+    )
+    assert s2.status_code == 200
+    id2 = s2.json()["id"]
+    assert s2.json()["is_active"] is True
+
+    # Alias normalization (explanations -> clarification, options -> options, bewertung -> evaluation)
+    s_opt = c.post(
+        "/api/reader/b2-starters",
+        json={"section": "options", "starter_text": "Eine gute Möglichkeit besteht darin, ..."},
+    )
+    assert s_opt.status_code == 200
+    assert s_opt.json()["section"] == "options"
+
+    s_exp = c.post(
+        "/api/reader/b2-starters",
+        json={"section": "explanations", "starter_text": "Konkret bedeutet das, dass ..."},
+    )
+    assert s_exp.status_code == 200
+    assert s_exp.json()["section"] == "clarification"
+
+    lst = c.get("/api/reader/b2-starters")
+    assert lst.status_code == 200
+    assert "no-store" in (lst.headers.get("cache-control") or "").lower()
+    adv_items = [x for x in lst.json()["items"] if x["section"] == "advantages"]
+    assert len(adv_items) == 2
+    assert lst.json()["active_by_section"]["advantages"] == "Ein weiterer Pluspunkt ist, dass ..."
+
+    # Switch active chip back to id1
+    sw = c.patch(f"/api/reader/b2-starters/{id1}", json={"is_active": True})
+    assert sw.status_code == 200
+    assert sw.json()["is_active"] is True
+    lst2 = c.get("/api/reader/b2-starters?section=advantages").json()
+    assert lst2["active_by_section"]["advantages"] == "Ein großer Vorteil ist, dass ..."
+
+    # Update text & clear active ('تلقائي / بدون قيد') & delete
+    upd = c.patch(f"/api/reader/b2-starters/{id2}", json={"starter_text": "Außerdem lässt sich"})
+    assert upd.status_code == 200
+    assert upd.json()["starter_text"] == "Außerdem lässt sich"
+
+    clr = c.post("/api/reader/b2-starters/clear-active", json={"section": "advantages"})
+    assert clr.status_code == 200
+    assert clr.json()["active_starter"] == ""
+    assert "advantages" not in c.get("/api/reader/b2-starters").json()["active_by_section"]
+
+    del_res = c.delete(f"/api/reader/b2-starters/{id2}")
+    assert del_res.status_code == 200
+    assert del_res.json()["deleted"] is True
+
+    # 4. b2-expand & b2-expand/more forward active_starter into prompt & cache_key and attach cleanly
+    import uuid
+    uniq_topic = f"1. Umwelt {uuid.uuid4().hex[:8]}"
+    exp_no_st = c.post(
+        "/api/reader/b2-expand",
+        json={"selected_text": "Mehrwegbecher nutzen", "topic_title": uniq_topic, "option_title": "1) Becher"},
+    ).json()
+    exp_with_st = c.post(
+        "/api/reader/b2-expand",
+        json={
+            "selected_text": "Mehrwegbecher nutzen",
+            "topic_title": uniq_topic,
+            "option_title": "1) Becher",
+            "active_starters": {"advantages": "Ein großer Vorteil ist, dass ..."},
+        },
+    ).json()
+    assert exp_with_st["cache_key"] != exp_no_st["cache_key"]
+    assert exp_with_st["cached"] is False
+    adv_de = exp_with_st["sections"]["advantages"][0]["de"]
+    assert adv_de.startswith("Ein großer Vorteil ist, dass man dadurch viel Plastikmüll vermeidet.")
+    assert "nebensatz" in "\n".join(str(m.get("content") or "") for m in calls[-1]["messages"]).lower()
+
+    more_st = c.post(
+        "/api/reader/b2-expand/more",
+        json={
+            "selected_text": "Mehrwegbecher nutzen",
+            "topic_title": uniq_topic,
+            "option_title": "1) Becher",
+            "section": "advantages",
+            "active_starter": "Ein weiterer Pluspunkt ist, dass ...",
+            "cache_key": exp_with_st["cache_key"],
+        },
+    )
+    assert more_st.status_code == 200
+    more_prompt = "\n".join(str(m.get("content") or "") for m in calls[-1]["messages"])
+    assert "Ein weiterer Pluspunkt ist, dass" in more_prompt
+    assert more_st.json()["new_items"][0]["de"].startswith("Ein weiterer Pluspunkt ist, dass")
+
+
+def test_reader_b2_improvisation_de_ar_starter_binding_and_429(client, monkeypatch):
+    from app.services import reader_b2_expander
+
+    c, _reader_dir = client
+    monkeypatch.setattr(reader_b2_expander, "_resolve_groq_api_key", lambda: "test-groq-key")
+    captured = []
+
+    def _fake_groq(api_key, messages, **kwargs):
+        captured.append({"messages": messages, "kwargs": kwargs})
+        user_msg = "\n".join(str(m.get("content") or "") for m in messages)
+        if "rate_limit_improv" in user_msg:
+            raise reader_b2_expander._GROQ_MOD.GroqCallError(
+                "rate limit", status_code=429, retry_after_sec=12.0, limit_type="tpm"
+            )
+        if "INPUT LANGUAGE: EGYPTIAN / ARABIC" in user_msg:
+            return {
+                "_model": "openai/gpt-oss-120b",
+                "evaluation": {
+                    "verdict": "from_arabic",
+                    "verdict_label_ar": "✅ تم بناء جملة B2 من فكرتك بالعربي",
+                    "corrected_user_de": "",
+                    "mistakes_ar": [],
+                },
+                "b2_standard": {
+                    "de": "Im Alltag funktioniert das ganz einfach: Ich nehme meine Flasche zur Arbeit mit, sodass ich kein Plastik kaufe.",
+                    "ar": "في اليوم العادي آخذ زجاجتي للعمل فلا أشتري بلاستيكاً.",
+                    "connector_used": "sodass",
+                    "connector_why_ar": "💡 أضفنا sodass لربط الفعل بالنتيجة المباشرة.",
+                },
+                "b2_stronger": {
+                    "de": "Im Alltag funktioniert das ganz einfach: Man steckt morgens eine Trinkflasche ein, sodass man im Büro auf Einwegplastik verzichten kann.",
+                    "ar": "عملياً يأخذ المرء زجاجة صباحاً فيستغني عن البلاستيك أحادي الاستخدام.",
+                    "upgrade_note_ar": "✨ استخدمنا verzichten auf لإعطاء أسلوب B2 أقوى.",
+                },
+            }
+        return {
+            "_model": "openai/gpt-oss-120b",
+            "evaluation": {
+                "verdict": "minor_fixes",
+                "verdict_label_ar": "🟡 مفهومة وتحتاج تصحيح بسيط",
+                "corrected_user_de": "Man spart Geld und braucht keine Plastikflasche.",
+                "mistakes_ar": ["في الألمانية نقول keine Plastikflasche (مؤنث) وليس kein."],
+            },
+            "b2_standard": {
+                "de": "man Geld spart, sodass man keine Plastikflasche kaufen muss.",
+                "ar": "بأننا نوفر المال فلا نضطر لشراء زجاجة بلاستيك.",
+                "connector_used": "sodass",
+                "connector_why_ar": "💡 أضفنا sodass للنتيجة عشان نربط توفير المال بعدم شراء البلاستيك.",
+            },
+            "b2_stronger": {
+                "de": "Ein großer Vorteil ist, dass man langfristig Geld spart, sodass man auf Einwegflaschen verzichtet.",
+                "ar": "الميزة الكبرى توفير المال على المدى الطويل والاستغناء عن الزجاجات.",
+                "upgrade_note_ar": "✨ أضفنا langfristig و verzichten لتقوية أسلوب B2.",
+            },
+        }
+
+    monkeypatch.setattr(reader_b2_expander._GROQ_MOD, "post_groq_chat_json", _fake_groq)
+
+    # 1. German improvisation bound to 'dass' starter (auto-attaches starter cleanly)
+    import uuid
+    uniq_opt = f"2) Eigene Flasche {uuid.uuid4().hex[:8]}"
+    res_de = c.post(
+        "/api/reader/b2-improvise",
+        json={
+            "user_input": "Man spart Geld und braucht kein Plastikflasche.",
+            "input_lang": "de",
+            "topic_title": "1. Umweltschutz",
+            "option_title": uniq_opt,
+            "selected_text": "Eigene Flasche mitnehmen.",
+            "section": "advantages",
+            "active_starter": "Ein großer Vorteil ist, dass ...",
+        },
+    )
+    assert res_de.status_code == 200
+    assert "no-store" in (res_de.headers.get("cache-control") or "").lower()
+    d_de = res_de.json()
+    assert d_de["evaluation"]["verdict"] == "minor_fixes"
+    assert d_de["evaluation"]["corrected_user_de"] == "Man spart Geld und braucht keine Plastikflasche."
+    assert len(d_de["evaluation"]["mistakes_ar"]) == 1
+    assert d_de["b2_standard"]["de"].startswith("Ein großer Vorteil ist, dass man Geld spart")
+    assert d_de["b2_standard"]["connector_used"] == "sodass"
+    assert "/" not in d_de["b2_standard"]["de"]
+    assert d_de["b2_stronger"]["de"].startswith("Ein großer Vorteil ist, dass")
+
+    # 2. Arabic improvisation builds German onto active starter
+    res_ar = c.post(
+        "/api/reader/b2-improvise",
+        json={
+            "user_input": "باخد ازازتي الشغل عشان مشتريش بلاستيك",
+            "input_lang": "ar",
+            "topic_title": "1. Umweltschutz",
+            "option_title": uniq_opt,
+            "selected_text": "Eigene Flasche mitnehmen.",
+            "section": "daily_life",
+            "active_starter": "Im Alltag funktioniert das ganz einfach:",
+        },
+    )
+    assert res_ar.status_code == 200
+    d_ar = res_ar.json()
+    assert d_ar["section"] == "everyday"
+    assert d_ar["evaluation"]["verdict"] == "from_arabic"
+    assert d_ar["evaluation"]["mistakes_ar"] == []
+    assert d_ar["b2_standard"]["de"].startswith("Im Alltag funktioniert das ganz einfach:")
+
+    # 3. Persisted in SQLite history
+    hist = c.get(
+        "/api/reader/b2-improvise/history",
+        params={
+            "selected_text": "Eigene Flasche mitnehmen.",
+            "topic_title": "1. Umweltschutz",
+            "option_title": uniq_opt,
+        },
+    )
+    assert hist.status_code == 200
+    assert hist.json()["total"] == 2
+
+    # 4. 429 handling
+    rl = c.post(
+        "/api/reader/b2-improvise",
+        json={"user_input": "rate_limit_improv", "input_lang": "de", "section": "advantages"},
+    )
+    assert rl.status_code == 429
+    assert rl.headers.get("retry-after") == "12"
+    assert "no-store" in (rl.headers.get("cache-control") or "").lower()
+
+    # 5. Groq Whisper STT fallback endpoint (/api/reader/b2-stt)
+    class _FakeResp:
+        def __init__(self, code, data):
+            self.status_code = code
+            self._data = data
+            self.headers = {}
+
+        def json(self):
+            return self._data
+
+    class _FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            return _FakeResp(200, {"text": "Ich nehme meinen Becher mit."})
+
+    monkeypatch.setattr(reader_b2_expander.httpx, "AsyncClient", _FakeAsyncClient)
+    stt_res = c.post(
+        "/api/reader/b2-stt",
+        files={"file": ("improv.webm", b"OggS" + b"\x00" * 400, "audio/webm")},
+        data={"language": "de"},
+    )
+    assert stt_res.status_code == 200
+    assert stt_res.json()["text"] == "Ich nehme meinen Becher mit."
+    assert stt_res.json()["engine"] == "groq-whisper"
+
+
+def test_reader_b2_starters_and_improvise_full_script_dom_e2e(client, tmp_path):
+    """Full-script Node VM DOM E2E verifying pinned starters, grammar check, DE/EG mic, 3-layer cards, word popover & DOCX insert."""
+    import json
+    import re
+    import subprocess
+    from pathlib import Path
+
+    c, _reader_dir = client
+    html = c.get("/reader/").text
+    for tok in (
+        "b2-options-starter-bar",
+        "مقدماتي المثبتة",
+        "ارتجل جملتك",
+        "🎙️ DE ألماني",
+        "🎙️ EG عربي",
+        "✨ ظبّطها B2",
+    ):
+        assert tok in html
+
+    theme_css = (Path(__file__).resolve().parents[2] / "static" / "portal-theme.css").read_text(encoding="utf-8")
+    for sel in (".b2-starters-bar", ".b2-starter-chip.active", ".b2-improv-box", ".b2-improv-layer.is-recommended", ".b2-pinned-prefix"):
+        assert sel in theme_css
+
+    scripts = [s for s in re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S) if s.strip()]
+    for i, s in enumerate(scripts):
+        chk = subprocess.run(["node", "-c", "-"], input=s, text=True, encoding="utf-8", capture_output=True)
+        assert chk.returncode == 0, f"Script #{i} syntax error:\n{chk.stderr}"
+
+    main_script = scripts[-1]
+    script_file = tmp_path / "reader_full_starters_improv.js"
+    script_file.write_text(main_script, encoding="utf-8")
+    all_ids = sorted(set(re.findall(r'\bid="([^"]+)"', html)))
+
+    node_runner = f"""
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+
+const KNOWN_IDS = {json.dumps(all_ids)};
+const SCRIPT_SRC = fs.readFileSync({json.dumps(str(script_file))}, 'utf8');
+const consoleErrors = [];
+const STORAGE = {{ reader_last_doc_id_v1: '77', videos1_zoom_pct_v1: '150', reader_docx_zoom_v1: '1.0' }};
+const localStorage = {{ getItem: (k) => (k in STORAGE ? STORAGE[k] : null), setItem: (k, v) => {{ STORAGE[k] = String(v); }}, removeItem: (k) => {{ delete STORAGE[k]; }} }};
+const sessionStorage = {{ getItem: () => null, setItem: () => {{}}, removeItem: () => {{}} }};
+
+function mkStyle() {{
+  const props = {{}};
+  return new Proxy(props, {{
+    get: (t, p) => p === 'setProperty' ? ((k, v) => {{ t[k] = String(v); }}) : (p === 'getPropertyValue' ? ((k) => t[k] || '') : (t[p] || '')),
+    set: (t, p, v) => {{ t[p] = String(v); return true; }},
+  }});
+}}
+function matchSimpleSelector(el, sel) {{
+  if (!el || el.nodeType !== 1) return false;
+  let rest = sel.trim();
+  const idM = rest.match(/#([A-Za-z0-9_-]+)/g);
+  if (idM) {{ for (const tok of idM) {{ if ((el.id || '') !== tok.slice(1)) return false; rest = rest.replace(tok, ''); }} }}
+  for (const am of [...rest.matchAll(/\\[([^\\]=]+)(?:="([^"]*)")?\\]/g)]) {{
+    const k = am[1].trim(), v = am[2];
+    if (!(k in el.attrs)) return false;
+    if (v !== undefined && String(el.attrs[k]) !== v) return false;
+  }}
+  rest = rest.replace(/\\[[^\\]]+\\]/g, '');
+  for (const cm of [...rest.matchAll(/\\.([A-Za-z0-9_-]+)/g)]) {{
+    if (!el.classList.contains(cm[1])) return false;
+  }}
+  rest = rest.replace(/\\.[A-Za-z0-9_-]+/g, '').trim();
+  if (rest && rest !== '*' && el.tagName.toLowerCase() !== rest.toLowerCase()) return false;
+  return true;
+}}
+function matchesSelector(el, selectorList) {{
+  if (!el || el.nodeType !== 1) return false;
+  return selectorList.split(',').map((s) => s.trim()).filter(Boolean).some((part) => {{
+    const tokens = part.split(/\\s+/).filter(Boolean);
+    if (tokens.length === 1) return matchSimpleSelector(el, tokens[0]);
+    if (!matchSimpleSelector(el, tokens[tokens.length - 1])) return false;
+    let cur = el.parentElement, idx = tokens.length - 2;
+    while (cur && idx >= 0) {{ if (matchSimpleSelector(cur, tokens[idx])) idx -= 1; cur = cur.parentElement; }}
+    return idx < 0;
+  }});
+}}
+function parseAttrs(attrStr) {{
+  const attrs = {{}};
+  const re = /([A-Za-z0-9_:-]+)(?:\\s*=\\s*"([^"]*)")?/g;
+  let m;
+  while ((m = re.exec(attrStr)) !== null) attrs[m[1]] = m[2] !== undefined ? m[2] : '';
+  return attrs;
+}}
+const VOID_TAGS = new Set(['br', 'hr', 'img', 'input', 'col', 'meta', 'link']);
+function decodeEntities(s) {{
+  return String(s || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+}}
+function setElementInnerHTML(root, html) {{
+  root.children = [];
+  const stack = [root];
+  const tokenRe = /<(\\/?)([A-Za-z0-9]+)([^>]*)>|([^<]+)/g;
+  let m;
+  while ((m = tokenRe.exec(String(html || ''))) !== null) {{
+    const parent = stack[stack.length - 1] || root;
+    if (m[4] !== undefined) {{
+      const txt = decodeEntities(m[4]);
+      if (txt) parent.appendChild(mkTextNode(txt));
+    }} else if (m[1] === '/') {{
+      const closeTag = m[2].toUpperCase();
+      for (let i = stack.length - 1; i >= 1; i--) {{ if (stack[i].tagName === closeTag) {{ stack.length = i; break; }} }}
+    }} else {{
+      const tag = m[2].toLowerCase(), el = mkEl(tag), attrs = parseAttrs(m[3] || '');
+      for (const [k, v] of Object.entries(attrs)) {{
+        if (k === 'class') v.split(/\\s+/).filter(Boolean).forEach((c) => el.classList.add(c));
+        else if (k === 'id') {{ el.id = v; el.attrs.id = v; ID_MAP.set(v, el); }}
+        else if (k === 'value') {{ el.value = v; el.setAttribute(k, v); }}
+        else el.setAttribute(k, v);
+      }}
+      parent.appendChild(el);
+      if (!VOID_TAGS.has(tag) && !String(m[3] || '').trim().endsWith('/')) stack.push(el);
+    }}
+  }}
+  // For textarea, propagate textContent into .value cleanly
+  root.querySelectorAll('textarea').forEach((ta) => {{ ta.value = ta.textContent; }});
+}}
+function serializeInnerHtml(el) {{
+  return el.children.map((ch) => {{
+    if (ch.nodeType === 3) return ch.nodeValue || '';
+    const attrStr = Object.entries(ch.attrs).map(([k, v]) => ` ${{k}}="${{String(v)}}" `).join('');
+    const cls = ch.className ? ` class="${{ch.className}}"` : '';
+    return `<${{ch.tagName.toLowerCase()}}${{cls}}${{attrStr}}>${{serializeInnerHtml(ch)}}</${{ch.tagName.toLowerCase()}}>`;
+  }}).join('');
+}}
+function mkTextNode(val) {{
+  const tn = {{ nodeType: 3, nodeValue: String(val || ''), parentElement: null, parentNode: null,
+    get textContent() {{ return tn.nodeValue; }}, set textContent(v) {{ tn.nodeValue = String(v || ''); }}, get childNodes() {{ return []; }} }};
+  return tn;
+}}
+const ID_MAP = new Map(), docListeners = {{ cap: {{}}, bub: {{}} }}, winListeners = {{}};
+function mkEl(tag, idVal = '') {{
+  const el = {{
+    nodeType: 1, tagName: String(tag || 'div').toUpperCase(), id: idVal || '', attrs: {{}}, className: '', style: mkStyle(),
+    dataset: {{}}, children: [], parentElement: null, parentNode: null, _listeners: {{ cap: {{}}, bub: {{}} }},
+    scrollTop: 0, clientWidth: 1100, clientHeight: 760, offsetWidth: 320, offsetHeight: 160, disabled: false, checked: false, value: '', isConnected: true,
+    classList: {{
+      add(...cs) {{ const s = new Set(el.className.split(/\\s+/).filter(Boolean)); cs.forEach((c) => c && s.add(c)); el.className = Array.from(s).join(' '); }},
+      remove(...cs) {{ const rm = new Set(cs); el.className = el.className.split(/\\s+/).filter((x) => x && !rm.has(x)).join(' '); }},
+      toggle(c, f) {{ if (f === undefined) f = !el.classList.contains(c); f ? el.classList.add(c) : el.classList.remove(c); return f; }},
+      contains(c) {{ return el.className.split(/\\s+/).filter(Boolean).includes(c); }},
+    }},
+    setAttribute(k, v) {{ if (k === 'id') {{ el.id = String(v); ID_MAP.set(el.id, el); }} if (k === 'class') {{ el.className = String(v); return; }} el.attrs[k] = String(v); }},
+    getAttribute(k) {{ if (k === 'id') return el.id || null; if (k === 'class') return el.className; return k in el.attrs ? el.attrs[k] : null; }},
+    hasAttribute(k) {{ return k in el.attrs || (k === 'id' && Boolean(el.id)); }},
+    removeAttribute(k) {{ delete el.attrs[k]; }},
+    get childNodes() {{ return el.children; }},
+    get firstChild() {{ return el.children[0] || null; }},
+    get lastElementChild() {{ const els = el.children.filter((c) => c.nodeType === 1); return els[els.length - 1] || null; }},
+    get nextSibling() {{ if (!el.parentNode) return null; const i = el.parentNode.children.indexOf(el); return i >= 0 ? (el.parentNode.children[i + 1] || null) : null; }},
+    get previousSibling() {{ if (!el.parentNode) return null; const i = el.parentNode.children.indexOf(el); return i > 0 ? el.parentNode.children[i - 1] : null; }},
+    appendChild(c) {{ if (c.parentNode && Array.isArray(c.parentNode.children)) {{ const oi = c.parentNode.children.indexOf(c); if (oi >= 0) c.parentNode.children.splice(oi, 1); }} c.parentElement = el; c.parentNode = el; el.children.push(c); return c; }},
+    insertBefore(n, r) {{ if (!r) return el.appendChild(n); const i = el.children.indexOf(r); if (i < 0) return el.appendChild(n); n.parentElement = el; n.parentNode = el; el.children.splice(i, 0, n); return n; }},
+    replaceChild(nc, oc) {{ const i = el.children.indexOf(oc); if (i >= 0) {{ nc.parentElement = el; nc.parentNode = el; oc.parentElement = null; oc.parentNode = null; el.children.splice(i, 1, nc); }} return oc; }},
+    remove() {{ if (el.parentNode && Array.isArray(el.parentNode.children)) {{ const i = el.parentNode.children.indexOf(el); if (i >= 0) el.parentNode.children.splice(i, 1); }} el.parentNode = null; el.parentElement = null; }},
+    insertAdjacentElement(pos, ne) {{ if (pos === 'afterend' && el.parentNode) {{ const p = el.parentNode; const i = p.children.indexOf(el); ne.parentNode = p; ne.parentElement = p; p.children.splice(i + 1, 0, ne); }} return ne; }},
+    contains(t) {{ let cur = t; while (cur) {{ if (cur === el) return true; cur = cur.parentNode || cur.parentElement; }} return false; }},
+    closest(sel) {{ let cur = el; while (cur && cur.nodeType === 1) {{ if (matchesSelector(cur, sel)) return cur; cur = cur.parentElement; }} return null; }},
+    querySelectorAll(sel) {{ const out = []; (function walk(n) {{ for (const ch of n.children) {{ if (ch.nodeType === 1) {{ if (matchesSelector(ch, sel)) out.push(ch); walk(ch); }} }} }})(el); return out; }},
+    querySelector(sel) {{ return el.querySelectorAll(sel)[0] || null; }},
+    get innerHTML() {{ return serializeInnerHtml(el); }}, set innerHTML(v) {{ setElementInnerHTML(el, v); }},
+    get textContent() {{ return el.children.map((c) => c.textContent).join(''); }},
+    set textContent(v) {{ el.children = []; if (v !== '' && v != null) el.appendChild(mkTextNode(String(v))); }},
+    getBoundingClientRect() {{ return {{ left: 120, top: 140, right: 420, bottom: 165, width: 300, height: 25 }}; }},
+    focus() {{}}, select() {{}}, normalize() {{}},
+    addEventListener(type, fn, cap = false) {{ const b = cap ? el._listeners.cap : el._listeners.bub; (b[type] ||= []).push(fn); }},
+    removeEventListener(type, fn, cap = false) {{ const b = cap ? el._listeners.cap : el._listeners.bub; if (b[type]) b[type] = b[type].filter((x) => x !== fn); }},
+  }};
+  if (idVal) {{ el.attrs.id = idVal; ID_MAP.set(idVal, el); }}
+  return el;
+}}
+const bodyEl = mkEl('body'), docEl = mkEl('html'); docEl.appendChild(bodyEl);
+for (const id of KNOWN_IDS) {{
+  const tag = id.startsWith('btn-') ? 'button' : (id.includes('drawer') ? 'aside' : 'div');
+  const n = mkEl(tag, id);
+  if (id.includes('drawer') || id === 'reader-popover' || id === 'reader-toast' || id === 'b2-batch-bar') n.classList.add('hidden');
+  bodyEl.appendChild(n);
+}}
+const readerViewport = ID_MAP.get('reader-viewport'), docxStage = ID_MAP.get('docx-stage'), docxContent = ID_MAP.get('docx-content'), docxEditsOverlay = ID_MAP.get('docx-edits-overlay');
+docxStage.appendChild(docxContent); docxStage.appendChild(docxEditsOverlay); readerViewport.appendChild(docxStage);
+const b2Drawer = ID_MAP.get('b2-expander-drawer'), b2TabsBar = ID_MAP.get('b2-tabs-bar'), b2ContextBar = ID_MAP.get('b2-context-bar');
+for (const t of ['genauer', 'vorteile', 'nachteile', 'nachfragen']) {{
+  const b = mkEl('button'); b.classList.add('b2-tab-btn'); if (t === 'genauer') b.classList.add('active'); b.setAttribute('data-b2-tab', t); b.textContent = t; b2TabsBar.appendChild(b);
+}}
+b2Drawer.appendChild(b2ContextBar); b2Drawer.appendChild(b2TabsBar); b2Drawer.appendChild(ID_MAP.get('b2-expander-body'));
+const readerPopover = ID_MAP.get('reader-popover'), b2DrawerBody = ID_MAP.get('b2-expander-body'), btnTextEditUndo = ID_MAP.get('btn-text-edit-undo');
+
+function dispatchDomEvent(target, type, extra = {{}}) {{
+  const chain = []; let cur = target && target.nodeType === 3 ? target.parentElement : target;
+  while (cur) {{ chain.push(cur); cur = cur.parentElement; }}
+  let stopped = false;
+  const ev = {{ type, target, currentTarget: null, clientX: extra.clientX ?? 200, clientY: extra.clientY ?? 150, button: 0, detail: 1, key: extra.key || '', ctrlKey: Boolean(extra.ctrlKey),
+    stopPropagation() {{ stopped = true; }}, preventDefault() {{}}, composedPath() {{ return [...chain, document, window]; }} }};
+  for (const fn of (docListeners.cap[type] || [])) {{ ev.currentTarget = document; fn(ev); if (stopped) return ev; }}
+  for (let i = chain.length - 1; i >= 0; i--) {{ for (const fn of (chain[i]._listeners.cap[type] || [])) {{ ev.currentTarget = chain[i]; fn(ev); if (stopped) return ev; }} }}
+  for (let i = 0; i < chain.length; i++) {{ for (const fn of (chain[i]._listeners.bub[type] || [])) {{ ev.currentTarget = chain[i]; fn(ev); if (stopped) return ev; }} }}
+  for (const fn of (docListeners.bub[type] || [])) {{ ev.currentTarget = document; fn(ev); if (stopped) return ev; }}
+  return ev;
+}}
+
+let activeSelectionObj = {{
+  ranges: [],
+  get rangeCount() {{ return this.ranges.length; }},
+  get isCollapsed() {{ return this.ranges.length === 0 || (this.ranges[0].startContainer === this.ranges[0].endContainer && this.ranges[0].startOffset === this.ranges[0].endOffset); }},
+  get anchorNode() {{ return this.ranges[0] ? this.ranges[0].startContainer : null; }},
+  get focusNode() {{ return this.ranges[0] ? this.ranges[0].endContainer : null; }},
+  get anchorOffset() {{ return this.ranges[0] ? this.ranges[0].startOffset : 0; }},
+  get focusOffset() {{ return this.ranges[0] ? this.ranges[0].endOffset : 0; }},
+  getRangeAt(i) {{ return this.ranges[i]; }}, removeAllRanges() {{ this.ranges = []; }}, addRange(r) {{ this.ranges = [r]; }},
+  toString() {{ return this.ranges[0] ? this.ranges[0].toString() : ''; }},
+}};
+function mkRange(sc = null, so = 0, ec = null, eo = 0) {{
+  const r = {{ startContainer: sc, startOffset: so, endContainer: ec || sc, endOffset: eo,
+    setStart(n, o) {{ r.startContainer = n; r.startOffset = o; }}, setEnd(n, o) {{ r.endContainer = n; r.endOffset = o; }},
+    cloneRange() {{ return mkRange(r.startContainer, r.startOffset, r.endContainer, r.endOffset); }},
+    getBoundingClientRect() {{ return {{ left: 100, top: 180, right: 420, bottom: 204, width: 320, height: 24 }}; }},
+    getClientRects() {{ return [r.getBoundingClientRect()]; }},
+    toString() {{ if (!r.startContainer) return ''; if (r.startContainer === r.endContainer && r.startContainer.nodeType === 3) return (r.startContainer.nodeValue || '').slice(r.startOffset, r.endOffset); return r.startContainer.textContent || ''; }},
+  }};
+  return r;
+}}
+let caretOverride = null;
+const document = {{
+  documentElement: docEl, body: bodyEl, activeElement: null,
+  getElementById: (id) => ID_MAP.get(id) || null,
+  querySelectorAll: (sel) => bodyEl.querySelectorAll(sel),
+  querySelector: (sel) => bodyEl.querySelector(sel),
+  createElement: (tag) => mkEl(tag), createTextNode: (t) => mkTextNode(t), createRange: () => mkRange(),
+  createTreeWalker(root, what) {{
+    const list = []; (function walk(n) {{ for (const ch of n.children) {{ if (ch.nodeType === 3 && (what & 4)) list.push(ch); if (ch.nodeType === 1) walk(ch); }} }})(root);
+    let idx = -1; return {{ nextNode() {{ idx += 1; return idx < list.length ? list[idx] : null; }} }};
+  }},
+  caretRangeFromPoint: (x, y) => (caretOverride ? caretOverride(x, y) : null),
+  addEventListener(type, fn, cap = false) {{ (cap ? docListeners.cap : docListeners.bub)[type] ||= []; (cap ? docListeners.cap : docListeners.bub)[type].push(fn); }},
+  removeEventListener(type, fn, cap = false) {{ const b = cap ? docListeners.cap : docListeners.bub; if (b[type]) b[type] = b[type].filter((x) => x !== fn); }},
+}};
+
+// Mock proven Web Speech API (SpeechRecognition) to test DE and EG mic flow inside desktop window
+const speechInstances = [];
+class MockSpeechRecognition {{
+  constructor() {{ this.continuous = false; this.interimResults = false; this.lang = 'de-DE'; speechInstances.push(this); }}
+  start() {{ if (this.onstart) this.onstart(); }}
+  stop() {{ if (this.onend) this.onend(); }}
+  emitResult(transcript, isFinal = true) {{
+    if (this.onresult) this.onresult({{ resultIndex: 0, results: [Object.assign([{{ transcript }}], {{ isFinal }})] }});
+  }}
+}}
+
+const window = {{
+  innerWidth: 1280, innerHeight: 820, isSecureContext: true, location: {{ origin: 'http://127.0.0.1:8095', hostname: '127.0.0.1' }},
+  parent: null, SpeechRecognition: MockSpeechRecognition,
+  getSelection: () => activeSelectionObj, getComputedStyle: () => ({{ fontSize: '16px', fontWeight: '400' }}),
+  addEventListener(t, fn) {{ (winListeners[t] ||= []).push(fn); }}, removeEventListener(t, fn) {{ if (winListeners[t]) winListeners[t] = winListeners[t].filter((x) => x !== fn); }},
+}};
+window.parent = window;
+
+const SENTENCE_1 = '1. eigene Flasche mitnehmen';
+const DOCX_HTML = `<div data-docx-render="v2"><h2>1. Umweltschutz</h2><table><tbody><tr><td><p>1) Mehrweg</p><p>${{SENTENCE_1}}</p></td></tr></tbody></table></div>`;
+let startersDb = []; let nextStarterId = 1; let textEditsDb = []; let nextEditId = 200;
+const improviseCalls = [];
+
+async function fetch(url, opts = {{}}) {{
+  const method = String((opts && opts.method) || 'GET').toUpperCase();
+  const body = opts && opts.body ? JSON.parse(opts.body) : null;
+  if (url === '/api/reader/documents') return {{ ok: true, status: 200, json: async () => ({{ items: [{{ id: 77, title: 'Sprechen B2', file_type: 'docx', page_count: 1, last_page: 1, last_zoom: 1.0, updated_at: '2026-12-28' }}] }}) }};
+  if (url === '/api/reader/documents/77') return {{ ok: true, status: 200, json: async () => ({{ id: 77, title: 'Sprechen B2', file_type: 'docx', page_count: 1, last_page: 1, last_zoom: 1.0, html_content: DOCX_HTML, highlights: [] }}) }};
+  if (url === '/api/reader/documents/77/text-edits' && method === 'GET') return {{ ok: true, status: 200, json: async () => ({{ items: textEditsDb.map((x) => ({{ ...x }})) }}) }};
+  if (url === '/api/reader/documents/77/text-edits' && method === 'POST') {{ const cr = {{ id: nextEditId++, doc_id: 77, ...body }}; textEditsDb.push(cr); return {{ ok: true, status: 200, json: async () => ({{ ...cr }}) }}; }}
+  if (url.startsWith('/api/reader/text-edits/') && method === 'DELETE') {{ const id = parseInt(url.split('/').pop(), 10); textEditsDb = textEditsDb.filter((x) => Number(x.id) !== id); return {{ ok: true, status: 200, json: async () => ({{ deleted: true }}) }}; }}
+  if (url === '/api/reader/b2-starters' && method === 'GET') {{
+    const activeBySec = {{}}; startersDb.forEach((s) => {{ if (s.is_active) activeBySec[s.section] = s.starter_text; }});
+    return {{ ok: true, status: 200, json: async () => ({{ items: startersDb.map((x) => ({{ ...x }})), active_by_section: activeBySec, total: startersDb.length }}) }};
+  }}
+  if (url === '/api/reader/b2-starters/check' && method === 'POST') {{
+    if (body.starter_text.includes('Die Vorteile ist')) {{
+      return {{ ok: true, status: 200, json: async () => ({{ section: body.section, starter_text: body.starter_text, is_valid: false, verdict: 'needs_fix', issue_ar: 'Die Vorteile تأخذ sind وليس ist', suggestions: ['Ein großer Vorteil ist, dass ...'] }}) }};
+    }}
+    return {{ ok: true, status: 200, json: async () => ({{ section: body.section, starter_text: body.starter_text, is_valid: true, verdict: 'ok', suggestions: [] }}) }};
+  }}
+  if (url === '/api/reader/b2-starters' && method === 'POST') {{
+    if (body.is_active) startersDb.forEach((s) => {{ if (s.section === body.section) s.is_active = false; }});
+    const item = {{ id: nextStarterId++, section: body.section, starter_text: body.starter_text, is_active: Boolean(body.is_active) }};
+    startersDb.push(item);
+    return {{ ok: true, status: 200, json: async () => ({{ ...item }}) }};
+  }}
+  if (url.startsWith('/api/reader/b2-starters/') && method === 'PATCH') {{
+    const sid = parseInt(url.split('/').pop(), 10);
+    const hit = startersDb.find((s) => s.id === sid);
+    if (hit && body.is_active) startersDb.forEach((s) => {{ if (s.section === hit.section) s.is_active = false; }});
+    if (hit) Object.assign(hit, body);
+    return {{ ok: true, status: 200, json: async () => ({{ ...hit }}) }};
+  }}
+  if (url === '/api/reader/b2-starters/clear-active' && method === 'POST') {{
+    startersDb.forEach((s) => {{ if (s.section === body.section) s.is_active = false; }});
+    return {{ ok: true, status: 200, json: async () => ({{ section: body.section, active_starter: '' }}) }};
+  }}
+  if (url === '/api/reader/b2-expand') {{
+    return {{ ok: true, status: 200, json: async () => ({{
+      cache_key: 'v1::k', topic_title: body.topic_title, option_title: body.option_title, selected_text: body.selected_text, provider: 'groq', cached: false,
+      sections: {{
+        clarification: [{{ id: 'c1', de: 'Damit meine ich eigene Flaschen.', ar: 'أعني زجاجات خاصة.' }}],
+        everyday: [], example: [],
+        advantages: [{{ id: 'a1', de: 'Ein großer Vorteil ist, dass man Müll spart.', ar: 'توفير القمامة.' }}],
+        disadvantages: [], evaluation: [], questions: [],
+      }},
+    }}) }};
+  }}
+  if (url === '/api/reader/b2-improvise') {{
+    improviseCalls.push(body);
+    return {{ ok: true, status: 200, json: async () => ({{
+      id: 90 + improviseCalls.length, section: body.section, input_lang: body.input_lang, user_input: body.user_input,
+      active_starter: body.active_starter, starter_prefix: body.active_starter,
+      evaluation: {{ verdict: body.input_lang === 'ar' ? 'from_arabic' : 'minor_fixes', verdict_label_ar: '🟡 تصحيح بسيط', corrected_user_de: body.input_lang === 'de' ? 'Man spart viel Geld.' : '', mistakes_ar: body.input_lang === 'de' ? ['ملاحظة بسيطة'] : [] }},
+      b2_standard: {{ id: `imp_std_${{improviseCalls.length}}`, de: `${{body.active_starter ? body.active_starter.replace(/\\.{3}$/, '').trim() + ' ' : ''}}man viel Geld spart, sodass man weniger Plastik kauft.`, ar: 'نوفر المال فلا نشتري بلاستيكاً.', connector_used: 'sodass', connector_why_ar: '💡 أضفنا sodass للنتيجة', starter_prefix: body.active_starter }},
+      b2_stronger: {{ id: `imp_str_${{improviseCalls.length}}`, de: `${{body.active_starter ? body.active_starter.replace(/\\.{3}$/, '').trim() + ' ' : ''}}man Kosten senkt, sodass man auf Plastik verzichtet.`, ar: 'نخفض التكاليف ونستغني عن البلاستيك.', upgrade_note_ar: '✨ مستوى أقوى', starter_prefix: body.active_starter }},
+    }}) }};
+  }}
+  if (url.startsWith('/api/reader/b2-improvise/history')) return {{ ok: true, status: 200, json: async () => ({{ items: [], total: 0 }}) }};
+  if (url === '/api/translate/quick') return {{ ok: true, status: 200, json: async () => ({{ meaning_ar: 'يوفر', meaning_in_context: 'يوفر', provider: 'groq' }}) }};
+  if (url === '/api/reader/context-alternatives') return {{ ok: true, status: 200, json: async () => ({{ items: [{{ replacement: 'einspart', lemma: 'einsparen', meaning_ar: 'يدخر', note_ar: 'أقوى B2' }}], provider: 'groq' }}) }};
+  if (url === '/api/reader/translate-passage') return {{ ok: true, status: 200, json: async () => ({{ translation_ar: 'أخذ زجاجة', provider: 'groq' }}) }};
+  return {{ ok: true, status: 200, json: async () => ({{ items: [] }}) }};
+}}
+
+const sandbox = {{ window, document, localStorage, sessionStorage, fetch, URLSearchParams,
+  Node: {{ TEXT_NODE: 3, ELEMENT_NODE: 1, DOCUMENT_POSITION_FOLLOWING: 4, DOCUMENT_POSITION_PRECEDING: 2 }}, NodeFilter: {{ SHOW_TEXT: 4 }},
+  navigator: {{ clipboard: {{ writeText: async () => {{}} }} }},
+  ResizeObserver: class {{ observe() {{}} disconnect() {{}} }}, IntersectionObserver: class {{ observe() {{}} disconnect() {{}} }},
+  requestAnimationFrame: (fn) => setTimeout(fn, 0), setTimeout, clearTimeout, setInterval, clearInterval,
+  console: {{ log: () => {{}}, warn: () => {{}}, error: (...a) => consoleErrors.push(a.join(' ')) }},
+}};
+sandbox.globalThis = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(SCRIPT_SRC, sandbox, {{ filename: 'reader.html' }});
+
+(async () => {{
+  for (let i = 0; i < 15; i++) {{ await new Promise((r) => setTimeout(r, 5)); if (docxContent.querySelectorAll('p').length >= 2) break; }}
+  const sentP = docxContent.querySelectorAll('p').find((p) => p.textContent.includes('Flasche'));
+  const selRange = mkRange(sentP.firstChild, 0, sentP.firstChild, sentP.firstChild.nodeValue.length);
+  activeSelectionObj.addRange(selRange);
+  dispatchDomEvent(docxContent, 'mouseup');
+  const b2Btn = readerPopover.querySelector('[data-pop-b2-expand="1"]');
+  assert.ok(b2Btn);
+  dispatchDomEvent(b2Btn, 'click');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual(b2Drawer.classList.contains('hidden'), false);
+
+  // Switch to Vorteile tab, open + تثبيت مقدمة, test broken starter -> accept suggested fix!
+  dispatchDomEvent(b2TabsBar.querySelector('[data-b2-tab="vorteile"]'), 'click');
+  await new Promise((r) => setTimeout(r, 5));
+  const toggleAddBtn = b2DrawerBody.querySelector('[data-b2-starter-toggle-add="advantages"]');
+  assert.ok(toggleAddBtn);
+  dispatchDomEvent(toggleAddBtn, 'click');
+  const stInp = b2DrawerBody.querySelector('[data-b2-starter-input="advantages"]');
+  assert.ok(stInp);
+  stInp.value = 'Die Vorteile ist';
+  dispatchDomEvent(stInp, 'input');
+  dispatchDomEvent(b2DrawerBody.querySelector('[data-b2-starter-pin="advantages"]'), 'click');
+  await new Promise((r) => setTimeout(r, 15));
+  const acceptBtn = b2DrawerBody.querySelector('[data-b2-starter-accept-sug="advantages"]');
+  assert.ok(acceptBtn, 'Grammar check card must suggest corrected starter');
+  dispatchDomEvent(acceptBtn, 'click');
+  await new Promise((r) => setTimeout(r, 15));
+  assert.strictEqual(startersDb.length, 1);
+  assert.strictEqual(startersDb[0].starter_text, 'Ein großer Vorteil ist, dass ...');
+  assert.ok(b2DrawerBody.textContent.includes('Ein großer Vorteil ist, dass'));
+
+  // Test DE Mic -> live transcript -> Stop -> Submit ✨ ظبّطها B2
+  const micDeBtn = b2DrawerBody.querySelector('[data-b2-mic="de-DE"]');
+  assert.ok(micDeBtn);
+  dispatchDomEvent(micDeBtn, 'click');
+  assert.strictEqual(speechInstances.length, 1);
+  speechInstances[0].emitResult('man viel Geld spart', true);
+  const stopBtn = b2DrawerBody.querySelector('[data-b2-mic-stop="1"]');
+  assert.ok(stopBtn, 'Stop mic button must be visible while recording');
+  dispatchDomEvent(stopBtn, 'click');
+  dispatchDomEvent(b2DrawerBody.querySelector('[data-b2-improv-submit="1"]'), 'click');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual(improviseCalls.length, 1);
+  assert.strictEqual(improviseCalls[0].active_starter, 'Ein großer Vorteil ist, dass ...');
+  assert.strictEqual(improviseCalls[0].input_lang, 'de');
+  assert.ok(b2DrawerBody.textContent.includes('1️⃣ التقييم والتصحيح'));
+  assert.ok(b2DrawerBody.textContent.includes('2️⃣ جملتك بمستوى B2'));
+  assert.ok(b2DrawerBody.textContent.includes('3️⃣ نسخة B2 أقوى'));
+  assert.ok(b2DrawerBody.querySelector('.b2-pinned-prefix'));
+
+  // Click a German word inside Layer 2 card -> opens word popover -> ✨ بدائل في السياق -> ⇄ تبديل updates card live BEFORE inserting!
+  const stdTextEl = b2DrawerBody.querySelector('[data-b2-improv-layer="b2_standard"]');
+  assert.ok(stdTextEl);
+  const tw = document.createTreeWalker(stdTextEl, 4);
+  let node = null, spartNode = null;
+  while ((node = tw.nextNode())) {{ if ((node.nodeValue || '').includes('spart')) {{ spartNode = node; break; }} }}
+  assert.ok(spartNode);
+  const spartIdx = spartNode.nodeValue.indexOf('spart');
+  caretOverride = () => mkRange(spartNode, spartIdx + 1, spartNode, spartIdx + 1);
+  activeSelectionObj.removeAllRanges();
+  dispatchDomEvent(stdTextEl, 'click', {{ clientX: 160, clientY: 180 }});
+  await new Promise((r) => setTimeout(r, 15));
+  assert.strictEqual(readerPopover.classList.contains('hidden'), false, 'Word popover must open above drawer');
+  dispatchDomEvent(readerPopover.querySelector('[data-pop-fetch-alts="1"]'), 'click');
+  await new Promise((r) => setTimeout(r, 15));
+  dispatchDomEvent(readerPopover.querySelector('[data-pop-alt-replace="0"]'), 'click');
+  await new Promise((r) => setTimeout(r, 15));
+  assert.ok(b2DrawerBody.textContent.includes('einspart'), '⇄ تبديل must update improvised Layer 2 card live');
+
+  // 1-click ➕ إضافة inserts improvised sentence into .docx under advantages + ↩ تراجع removes it!
+  dispatchDomEvent(b2DrawerBody.querySelector('[data-b2-improv-insert="b2_standard"]'), 'click');
+  await new Promise((r) => setTimeout(r, 15));
+  assert.strictEqual(textEditsDb.length, 1);
+  assert.strictEqual(textEditsDb[0].docx_anchor.section, 'advantages');
+  assert.ok(textEditsDb[0].new_text.includes('einspart'));
+  assert.ok(docxContent.querySelector('.b2-docx-group-box [data-b2-docx-section="advantages"]'));
+  dispatchDomEvent(btnTextEditUndo, 'click');
+  await new Promise((r) => setTimeout(r, 15));
+  assert.strictEqual(textEditsDb.length, 0);
+
+  // Switch tabs -> improvised result stays visible across tabs within same option!
+  dispatchDomEvent(b2TabsBar.querySelector('[data-b2-tab="genauer"]'), 'click');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.ok(b2DrawerBody.textContent.includes('einspart'));
+
+  // Test EG Arabic Mic -> builds B2 German sentence onto active starter
+  const micEgBtn = b2DrawerBody.querySelector('[data-b2-mic="ar-EG"]');
+  dispatchDomEvent(micEgBtn, 'click');
+  speechInstances[1].emitResult('عشان نوفر فلوس ومش نشتري بلاستيك', true);
+  dispatchDomEvent(b2DrawerBody.querySelector('[data-b2-mic-stop="1"]'), 'click');
+  dispatchDomEvent(b2DrawerBody.querySelector('[data-b2-improv-submit="1"]'), 'click');
+  await new Promise((r) => setTimeout(r, 15));
+  assert.strictEqual(improviseCalls.length, 2);
+  assert.strictEqual(improviseCalls[1].input_lang, 'ar');
+
+  assert.strictEqual(consoleErrors.length, 0, 'Zero console errors: ' + consoleErrors.join('; '));
+  console.log('READER_B2_STARTERS_IMPROVISE_DOM_E2E_OK');
+}})().catch((err) => {{ console.error(err && err.stack ? err.stack : String(err)); process.exit(1); }});
+"""
+    res = subprocess.run(["node", "-"], input=node_runner, text=True, encoding="utf-8", capture_output=True)
+    assert res.returncode == 0, f"B2 starters/improvisation DOM E2E failed:\n{res.stderr}\n{res.stdout}"
+    assert "READER_B2_STARTERS_IMPROVISE_DOM_E2E_OK" in res.stdout
+
 
 
 

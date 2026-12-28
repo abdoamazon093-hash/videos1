@@ -4603,6 +4603,447 @@
       color: #b91c1c;
       border-color: #fca5a5;
     }
+
+    /* Pinned Starters Bar & 3-Layer Improvisation Box */
+    .b2-options-starter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 4px 7px;
+      font-size: 0.72rem;
+    }
+    .b2-starters-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .b2-starters-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-width: 0;
+    }
+    .b2-starters-label {
+      font-size: 0.71rem;
+      font-weight: 800;
+      color: #334155;
+      white-space: nowrap;
+    }
+    .b2-starter-chip-wrap {
+      display: inline-flex;
+      align-items: stretch;
+      max-width: 100%;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+    }
+    .b2-starter-chip-wrap.active {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.28);
+    }
+    .b2-starter-chip {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      max-width: 100%;
+      word-break: break-word;
+      text-align: left;
+      line-height: 1.35;
+      transition: all 0.12s ease;
+    }
+    .b2-starter-chip-wrap .b2-starter-chip {
+      border: none;
+      border-radius: 0;
+      direction: ltr;
+    }
+    .b2-starter-chip.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0369a1;
+    }
+    .b2-starter-del-btn {
+      border: none;
+      border-right: 1px solid #e2e8f0;
+      background: #f1f5f9;
+      color: #64748b;
+      padding: 0 6px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .b2-starter-del-btn:hover {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+    .b2-starter-add-btn,
+    .b2-starter-apply-btn {
+      border: 1px dashed #64748b;
+      background: #ffffff;
+      color: #0369a1;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-family: inherit;
+      font-size: 0.69rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .b2-starter-apply-btn {
+      border-style: solid;
+      border-color: #0284c7;
+      background: #e0f2fe;
+    }
+    .b2-starter-add-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .b2-starter-input {
+      flex: 1 1 160px;
+      min-width: 0;
+      height: 29px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.77rem;
+      direction: ltr;
+    }
+    .b2-starter-pin-btn {
+      height: 29px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid #0284c7;
+      background: #0284c7;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .b2-starter-pin-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    .b2-starter-check-card {
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.74rem;
+      color: #78350f;
+    }
+    .b2-starter-sug-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid #fcd34d;
+      border-radius: 6px;
+      padding: 4px 7px;
+    }
+    .b2-starter-sug-de {
+      font-size: 0.77rem;
+      font-weight: 700;
+      color: #0f172a;
+      direction: ltr;
+      text-align: left;
+      flex: 1 1 160px;
+      min-width: 0;
+      word-break: break-word;
+    }
+    .b2-starter-accept-btn {
+      border: 1px solid #059669;
+      background: #059669;
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .b2-starter-force-btn {
+      border: 1px solid #d97706;
+      background: #ffffff;
+      color: #92400e;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .b2-pinned-prefix {
+      background: rgba(2, 132, 199, 0.13);
+      border-bottom: 1.5px solid #0284c7;
+      border-radius: 3px;
+      padding: 0 2px;
+      font-weight: 700;
+    }
+
+    /* Improvisation Mic & 3-Layer Refiner Box */
+    .b2-improv-box {
+      background: #ffffff;
+      border: 1.5px solid #93c5fd;
+      border-radius: 10px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.08);
+    }
+    .b2-improv-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .b2-improv-title {
+      font-size: 0.82rem;
+      font-weight: 900;
+      color: #0f172a;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .b2-improv-sec-pills {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .b2-improv-sec-pill {
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #334155;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-family: inherit;
+      font-size: 0.69rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .b2-improv-sec-pill.active {
+      background: #0284c7;
+      border-color: #0369a1;
+      color: #ffffff;
+    }
+    .b2-improv-starter-badge {
+      font-size: 0.71rem;
+      font-weight: 700;
+      color: #0369a1;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 7px;
+      padding: 3px 8px;
+      word-break: break-word;
+    }
+    .b2-improv-ta {
+      width: 100%;
+      min-height: 54px;
+      max-height: 140px;
+      resize: vertical;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      padding: 6px 9px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: 'Inter', 'Cairo', sans-serif;
+      font-size: 0.84rem;
+      line-height: 1.48;
+    }
+    .b2-improv-ta:focus {
+      outline: 2px solid #0284c7;
+      border-color: #0284c7;
+    }
+    .b2-improv-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .b2-improv-mic-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .b2-mic-btn {
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #0f172a;
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-family: inherit;
+      font-size: 0.73rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .b2-mic-btn.is-primary {
+      border-color: #0284c7;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+    .b2-mic-btn.is-recording {
+      background: #dc2626 !important;
+      border-color: #f87171 !important;
+      color: #ffffff !important;
+      animation: b2MicPulse 1.15s infinite;
+    }
+    @keyframes b2MicPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+    }
+    .b2-mic-stop-btn {
+      border: 1px solid #ef4444;
+      background: #fee2e2;
+      color: #991b1b;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .b2-improv-submit-btn {
+      border: 1px solid #4f46e5;
+      background: linear-gradient(135deg, #4f46e5 0%, #0284c7 100%);
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .b2-improv-submit-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    .b2-improv-mic-status {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #475569;
+      min-height: 0;
+      word-break: break-word;
+    }
+    .b2-improv-mic-status.is-live { color: #0369a1; }
+    .b2-improv-mic-status.is-error { color: #b91c1c; }
+
+    .b2-improv-result-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .b2-improv-result-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .b2-verdict-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 800;
+      border: 1px solid #cbd5e1;
+    }
+    .b2-verdict-badge.is-good,
+    .b2-verdict-badge.is-ar {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: #6ee7b7;
+    }
+    .b2-verdict-badge.is-minor {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #fcd34d;
+    }
+    .b2-verdict-badge.is-bad {
+      background: #fef2f2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+    .b2-improv-layer {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .b2-improv-layer.is-recommended {
+      background: #f0fdf4;
+      border: 1.5px solid #34d399;
+    }
+    .b2-improv-layer-head {
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .b2-improv-mistakes {
+      margin: 0;
+      padding-inline-start: 16px;
+      font-size: 0.73rem;
+      color: #475569;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .b2-improv-note {
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #0369a1;
+      line-height: 1.4;
+    }
     @media (max-width: 900px) {
       .b2-expander-drawer,
       .b2-expander-drawer.is-wide {
@@ -4962,8 +5403,8 @@
       transition: width 0.2s ease;
     }
   </style>
-  <link rel="stylesheet" href="/portal-theme.css?v=v110">
-  <script src="/portal-theme.js?v=v110"></script>
+  <link rel="stylesheet" href="/portal-theme.css?v=v111">
+  <script src="/portal-theme.js?v=v111"></script>
 </head>
 <body>
   <div class="reader-shell">
@@ -5379,6 +5820,7 @@
             <span id="b2-option-pill" class="b2-ctx-pill">الإمكانية: —</span>
           </div>
           <div id="b2-selected-quote" class="b2-ctx-quote">—</div>
+          <div id="b2-options-starter-bar" class="b2-options-starter-bar"></div>
         </div>
         <div id="b2-tabs-bar" class="b2-tabs-bar" role="tablist" aria-label="تبويبات تفصيل B2">
           <button type="button" class="b2-tab-btn active" role="tab" data-b2-tab="genauer">الشرح والمثال</button>
@@ -6063,6 +6505,7 @@
 
       let popoverState = null;
       let activeSelection = null;
+      let popoverPointerDownAt = 0;
       const b2ExpanderDrawer = document.getElementById('b2-expander-drawer');
       const b2ResizeHandle = document.getElementById('b2-resize-handle');
       const b2DrawerBody = document.getElementById('b2-expander-body');
@@ -6070,6 +6513,7 @@
       const b2TopicPill = document.getElementById('b2-topic-pill');
       const b2OptionPill = document.getElementById('b2-option-pill');
       const b2SelectedQuoteEl = document.getElementById('b2-selected-quote');
+      const b2OptionsStarterBar = document.getElementById('b2-options-starter-bar');
       const b2BatchBar = document.getElementById('b2-batch-bar');
       const b2BatchCountEl = document.getElementById('b2-batch-count');
       const btnB2InsertSelected = document.getElementById('btn-b2-insert-selected');
@@ -6097,6 +6541,22 @@
         selectedIds: new Set(),
         busySections: new Set(),
         lastForceRefresh: false,
+        improvSectionByTab: {
+          genauer: 'clarification',
+          vorteile: 'advantages',
+          nachteile: 'disadvantages',
+          nachfragen: 'questions',
+        },
+        improvDraft: '',
+        improvLang: 'de',
+        improvDraftManualLang: false,
+        improvBusy: false,
+        improvError: '',
+        improvResultsByKey: new Map(),
+        micRecording: false,
+        micLang: 'de-DE',
+        micStatusText: '',
+        micStatusKind: '',
       };
       const wordTranslationCache = new Map();
       const passageTranslationCache = new Map();
@@ -10748,7 +11208,10 @@
           readerPopover.dataset &&
           !readerPopover.classList.contains('hidden') &&
           readerPopover.dataset.popSnapId === String(st._popSnapId) &&
-          readerPopover.dataset.popStructKey === structKey
+          (
+            readerPopover.dataset.popStructKey === structKey ||
+            (popoverPointerDownAt > 0 && (Date.now() - popoverPointerDownAt) < 900 && readerPopover.querySelector('[data-pop-b2-expand]'))
+          )
         );
         if (canPatchInPlace) {
           const meaningSlot = readerPopover.querySelector('.pop-meaning-slot');
@@ -17836,8 +18299,18 @@
         return { created };
       }
 
+      if (typeof readerPopover.addEventListener === 'function') {
+        readerPopover.addEventListener('pointerdown', () => {
+          popoverPointerDownAt = Date.now();
+        });
+        readerPopover.addEventListener('mousedown', () => {
+          popoverPointerDownAt = Date.now();
+        });
+      }
+
       readerPopover.addEventListener('click', async (e) => {
         e.stopPropagation();
+        popoverPointerDownAt = 0;
         if (!popoverState) return;
         const snap = popoverState || activeSelection;
         const tgtEl = (e.target && e.target.nodeType === 3) ? e.target.parentElement : e.target;
@@ -22580,6 +23053,7 @@
       // ======================================================================
 
       const B2_CANONICAL_SECTION_ORDER = [
+        'options',
         'clarification',
         'everyday',
         'example',
@@ -22590,57 +23064,116 @@
       ];
 
       const B2_SECTION_CONFIG = {
+        options: {
+          titleAr: 'تقديم الإمكانية (Möglichkeit)',
+          docxLabelAr: 'تقديم الإمكانية',
+          shortAr: 'تقديم الإمكانية',
+          starter: 'Eine weitere Möglichkeit besteht darin, ...',
+        },
         clarification: {
           titleAr: 'A) التوضيح (Was bedeutet das?)',
           docxLabelAr: 'التوضيح',
+          shortAr: 'A التوضيح',
           starter: 'Damit meine ich, dass ... / Konkret bedeutet das, dass ...',
         },
         everyday: {
           titleAr: 'B) في اليوم العادي (Im Alltag)',
           docxLabelAr: 'في اليوم العادي',
+          shortAr: 'B اليوم العادي',
           starter: 'Im Alltag funktioniert das ganz einfach: ...',
         },
         example: {
           titleAr: 'C) مثال واقعي (Alltagsbeispiel)',
           docxLabelAr: 'مثال واقعي',
+          shortAr: 'C مثال واقعي',
           starter: 'Ein gutes Beispiel aus dem Alltag ist ...',
         },
         advantages: {
           titleAr: 'المميزات (Vorteile)',
           docxLabelAr: 'المميزات',
+          shortAr: 'المميزات',
           starter: 'Ein großer Vorteil ist, dass ... / Außerdem ... / Ein weiterer Pluspunkt ist, dass ...',
         },
         disadvantages: {
           titleAr: 'العيوب (Nachteile)',
           docxLabelAr: 'العيوب',
+          shortAr: 'العيوب',
           starter: 'Ein Problem ist, dass ... / Hinzu kommt, dass ...',
         },
         evaluation: {
           titleAr: '⚖️ التقييم (Bewertung)',
           docxLabelAr: 'التقييم',
+          shortAr: 'التقييم',
           starter: 'Trotzdem überwiegen die Vorteile, weil ...',
         },
         questions: {
           titleAr: '❓ أسئلة بعد العرض (Nachfragen)',
           docxLabelAr: 'أسئلة بعد العرض',
+          shortAr: 'أسئلة العرض',
           starter: 'Mögliche Rückfragen im Prüfungsgespräch',
         },
       };
 
       const B2_TABS_CONFIG = {
-        genauer: { label: 'الشرح والمثال', sections: ['clarification', 'everyday', 'example'] },
+        genauer: {
+          label: 'الشرح والمثال',
+          sections: ['clarification', 'everyday', 'example'],
+          improvSections: ['options', 'clarification', 'everyday', 'example'],
+          defaultImprovSection: 'clarification',
+        },
         vorteile: {
           label: 'المميزات',
           timingHint: '⏱ للتوقيت المثالي: اختار ميزتين فقط في العرض',
           sections: ['advantages'],
+          improvSections: ['advantages'],
+          defaultImprovSection: 'advantages',
         },
         nachteile: {
           label: 'العيوب والتقييم',
           timingHint: '⏱ للتوقيت المثالي: اختار عيبين + جملة التقييم',
           sections: ['disadvantages', 'evaluation'],
+          improvSections: ['disadvantages', 'evaluation'],
+          defaultImprovSection: 'disadvantages',
         },
-        nachfragen: { label: 'أسئلة بعد العرض', sections: ['questions'] },
+        nachfragen: {
+          label: 'أسئلة بعد العرض',
+          sections: ['questions'],
+          improvSections: ['questions'],
+          defaultImprovSection: 'questions',
+        },
       };
+
+      const b2StartersState = {
+        loaded: false,
+        loading: false,
+        items: [],
+        openAddSection: '',
+        draftBySection: {},
+        checkingSection: '',
+        checkResultBySection: {},
+        savingSection: '',
+        optionsBarExpanded: false,
+        dirtySections: new Set(),
+      };
+
+      function ensureB2ImprovRuntimeState() {
+        if (!b2ExpanderState.improvSectionByTab) {
+          b2ExpanderState.improvSectionByTab = {
+            genauer: 'clarification',
+            vorteile: 'advantages',
+            nachteile: 'disadvantages',
+            nachfragen: 'questions',
+          };
+        }
+        if (!(b2ExpanderState.improvResultsByKey instanceof Map)) {
+          b2ExpanderState.improvResultsByKey = new Map();
+        }
+        if (b2ExpanderState.improvDraft == null) b2ExpanderState.improvDraft = '';
+        if (!b2ExpanderState.improvLang) b2ExpanderState.improvLang = 'de';
+        if (b2ExpanderState.micStatusText == null) b2ExpanderState.micStatusText = '';
+        if (b2ExpanderState.micStatusKind == null) b2ExpanderState.micStatusKind = '';
+        return b2ExpanderState;
+      }
 
       const B2_TEMPLATE_BOILERPLATE_RE = /^(?:THEMA\s+\d+\s+VON\s+\d+|\d+\s*\.\s*(?:EINLEITUNG(?:\s*&\s*AUFBAU)?|VERSCHIEDENE\s+MÖGLICHKEITEN|MÖGLICHKEITEN|GENAUER|VOR-\s*UND\s*NACHTEILE(?:\s*\+\s*BEWERTUNG)?|ABSCHLUSS(?:\s*&\s*BEWERTUNG)?|SCHLUSS)\b|VOR-\s*UND\s*NACHTEILE\b|VORTEILE\b|NACHTEILE\b|BEWERTUNG\b|NACHFRAGEN\b|SPRACHE\s*:|SATZANFÄNGE\b|BEISPIEL\b)/i;
       const B2_OPTION_LINE_RE = /^(?:\d{1,2}\)\s+|\(?[a-h]\)\s+|(?:Möglichkeit|Option|Punkt|Idee)\s*\d*\s*[:.\-)]?\s+)/i;
@@ -22658,11 +23191,746 @@
         return txt.replace(/\s+([.,;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
       }
 
-      function renderB2ConnectorsHtml(rawText) {
+      function cleanB2StarterPrefix(starterText) {
+        return stripB2GermanSlashes(starterText).replace(/(?:\.{2,}|…)\s*$/, '').trim();
+      }
+
+      function renderB2ConnectorsHtml(rawText, starterPrefix = '') {
         const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
         if (!clean) return '';
+        const cleanPref = cleanB2StarterPrefix(starterPrefix);
+        if (cleanPref && clean.toLowerCase().startsWith(cleanPref.toLowerCase())) {
+          const head = clean.slice(0, cleanPref.length);
+          const tail = clean.slice(cleanPref.length);
+          const tailHtml = escHtml(tail).replace(B2_CONNECTORS_RE, '<b class="b2-conn">$1</b>');
+          return `<span class="b2-pinned-prefix">${escHtml(head)}</span>${tailHtml}`;
+        }
         const escaped = escHtml(clean);
         return escaped.replace(B2_CONNECTORS_RE, '<b class="b2-conn">$1</b>');
+      }
+
+      function getB2StartersForSection(secKey) {
+        return (b2StartersState.items || []).filter((it) => it && it.section === secKey);
+      }
+
+      function getActiveStarterForSection(secKey) {
+        const found = getB2StartersForSection(secKey).find((it) => Boolean(it.is_active));
+        return found ? String(found.starter_text || '').trim() : '';
+      }
+
+      function getActiveStartersMap() {
+        const out = {};
+        for (const secKey of B2_CANONICAL_SECTION_ORDER) {
+          const act = getActiveStarterForSection(secKey);
+          if (act) out[secKey] = act;
+        }
+        return out;
+      }
+
+      function getActiveB2OptionKey() {
+        return `${b2ExpanderState.topicTitle || ''}|||${b2ExpanderState.optionTitle || ''}|||${b2ExpanderState.selectedText || ''}`;
+      }
+
+      function getActiveImprovSectionForTab(tabId = b2ExpanderState.activeTab) {
+        ensureB2ImprovRuntimeState();
+        const cfg = B2_TABS_CONFIG[tabId] || B2_TABS_CONFIG.genauer;
+        const allowed = cfg.improvSections || cfg.sections || ['clarification'];
+        const chosen = b2ExpanderState.improvSectionByTab[tabId];
+        return (chosen && allowed.includes(chosen)) ? chosen : (cfg.defaultImprovSection || allowed[0]);
+      }
+
+      function getImprovResultsListForCurrentOption() {
+        ensureB2ImprovRuntimeState();
+        const k = getActiveB2OptionKey();
+        return b2ExpanderState.improvResultsByKey.get(k) || [];
+      }
+
+      function renderB2StartersBarHtml(secKey) {
+        const items = getB2StartersForSection(secKey);
+        const activeStarter = getActiveStarterForSection(secKey);
+        const isAddOpen = b2StartersState.openAddSection === secKey;
+        const isChecking = b2StartersState.checkingSection === secKey;
+        const isSaving = b2StartersState.savingSection === secKey;
+        const draftVal = String((b2StartersState.draftBySection && b2StartersState.draftBySection[secKey]) || '');
+        const checkRes = b2StartersState.checkResultBySection ? b2StartersState.checkResultBySection[secKey] : null;
+        const isDirty = b2StartersState.dirtySections && b2StartersState.dirtySections.has(secKey);
+
+        const chipsHtml = items.map((st) => `
+          <span class="b2-starter-chip-wrap ${st.is_active ? 'active' : ''}">
+            <button type="button" class="b2-starter-chip ${st.is_active ? 'active' : ''}" data-b2-starter-select="${Number(st.id)}" data-b2-sec="${escHtml(secKey)}" title="${escHtml(st.starter_text)}">${escHtml(st.starter_text)}</button>
+            <button type="button" class="b2-starter-del-btn" data-b2-starter-del="${Number(st.id)}" data-b2-sec="${escHtml(secKey)}" title="حذف هذه المقدمة">×</button>
+          </span>
+        `).join('');
+
+        let addRowHtml = '';
+        if (isAddOpen) {
+          addRowHtml = `
+            <div class="b2-starter-add-row">
+              <input type="text" class="b2-starter-input" data-b2-starter-input="${escHtml(secKey)}" value="${escHtml(draftVal)}" placeholder="اكتب بداية جملتك بالألمانية مثل: Ein großer Vorteil ist, dass ..." maxlength="300" />
+              <button type="button" class="b2-starter-pin-btn" data-b2-starter-pin="${escHtml(secKey)}" ${(isChecking || isSaving) ? 'disabled' : ''}>
+                ${isChecking ? '⏳ فحص...' : (isSaving ? '⏳ حفظ...' : '📌 تثبيت')}
+              </button>
+              <button type="button" class="b2-mini-act-btn" data-b2-starter-cancel-add="${escHtml(secKey)}" title="إلغاء">✕</button>
+            </div>
+          `;
+        }
+
+        let checkHtml = '';
+        if (checkRes && !checkRes.is_valid) {
+          const sugs = Array.isArray(checkRes.suggestions) ? checkRes.suggestions : [];
+          const sugsHtml = sugs.map((sug, sIdx) => `
+            <div class="b2-starter-sug-row">
+              <span class="b2-starter-sug-de font-ltr">${escHtml(sug)}</span>
+              <button type="button" class="b2-starter-accept-btn" data-b2-starter-accept-sug="${escHtml(secKey)}" data-b2-sug-idx="${sIdx}">✓ اعتمد المصحّح</button>
+            </div>
+          `).join('');
+          checkHtml = `
+            <div class="b2-starter-check-card">
+              <div style="font-weight:800;">⚠️ ${escHtml(checkRes.issue_ar || 'تحتاج هذه المقدمة إلى تعديل نحوي بسيط:')}</div>
+              ${sugsHtml}
+              <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+                <button type="button" class="b2-starter-force-btn" data-b2-starter-force-save="${escHtml(secKey)}">حفظ كما كتبتها</button>
+                <button type="button" class="b2-mini-act-btn" data-b2-starter-dismiss-check="${escHtml(secKey)}">✕ إلغاء</button>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="b2-starters-bar" data-b2-starters-bar="${escHtml(secKey)}">
+            <div class="b2-starters-row">
+              <span class="b2-starters-label">📌 مقدماتي المثبتة:</span>
+              <button type="button" class="b2-starter-chip ${!activeStarter ? 'active' : ''}" data-b2-starter-auto="${escHtml(secKey)}">تلقائي / بدون قيد</button>
+              ${chipsHtml}
+              <button type="button" class="b2-starter-add-btn" data-b2-starter-toggle-add="${escHtml(secKey)}">${isAddOpen ? '− إغلاق' : '+ تثبيت مقدمة'}</button>
+              ${(isDirty && secKey !== 'options') ? `<button type="button" class="b2-starter-apply-btn" data-b2-apply-starter-gen="${escHtml(secKey)}" title="إعادة توليد اقتراحات هذا القسم بالمقدمة النشطة">↻ طبّق المقدمة</button>` : ''}
+            </div>
+            ${addRowHtml}
+            ${checkHtml}
+          </div>
+        `;
+      }
+
+      function renderB2OptionsStarterBar() {
+        if (typeof b2OptionsStarterBar === 'undefined' || !b2OptionsStarterBar) return;
+        const activeOptStarter = getActiveStarterForSection('options');
+        const countOpt = getB2StartersForSection('options').length;
+        const headerRow = `
+          <div class="b2-starters-row" style="justify-content:space-between;">
+            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; min-width:0;">
+              <span class="b2-starters-label">📌 مقدمة الإمكانية:</span>
+              <span class="b2-starter-chip ${activeOptStarter ? 'active' : ''}" style="cursor:default; direction:${activeOptStarter ? 'ltr' : 'rtl'};">
+                ${activeOptStarter ? escHtml(activeOptStarter) : `تلقائي (${countOpt} محفوظة)`}
+              </span>
+            </div>
+            <button type="button" class="b2-starter-add-btn" data-b2-options-toggle="1">
+              ${b2StartersState.optionsBarExpanded ? '▲ إخفاء' : '⚙️ إدارة المقدمات'}
+            </button>
+          </div>
+        `;
+        b2OptionsStarterBar.innerHTML = b2StartersState.optionsBarExpanded
+          ? `${headerRow}${renderB2StartersBarHtml('options')}`
+          : headerRow;
+      }
+
+      async function loadB2PinnedStarters(force = false) {
+        if (b2StartersState.loaded && !force) return;
+        b2StartersState.loading = true;
+        try {
+          const res = await fetch('/api/reader/b2-starters', { cache: 'no-store' });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && Array.isArray(data.items)) {
+            b2StartersState.items = data.items;
+            b2StartersState.loaded = true;
+          }
+        } catch (_) {
+        } finally {
+          b2StartersState.loading = false;
+          renderB2OptionsStarterBar();
+          if (b2ExpanderState.open && !b2ExpanderState.loading && b2ExpanderState.data) {
+            renderB2ExpanderBody(true);
+          }
+        }
+      }
+
+      async function loadB2ImprovHistoryForOption() {
+        ensureB2ImprovRuntimeState();
+        const cleanSel = String(b2ExpanderState.selectedText || '').trim();
+        if (!cleanSel) return;
+        const optKey = getActiveB2OptionKey();
+        try {
+          const qs = new URLSearchParams({
+            selected_text: cleanSel,
+            topic_title: b2ExpanderState.topicTitle || '',
+            option_title: b2ExpanderState.optionTitle || '',
+            limit: '8',
+          });
+          const res = await fetch(`/api/reader/b2-improvise/history?${qs.toString()}`, { cache: 'no-store' });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && Array.isArray(data.items) && data.items.length > 0) {
+            const existing = b2ExpanderState.improvResultsByKey.get(optKey) || [];
+            const byId = new Map();
+            [...existing, ...data.items].forEach((it, idx) => {
+              if (!it) return;
+              const k = String(it.id != null ? it.id : `h_${idx}`);
+              if (!byId.has(k)) byId.set(k, it);
+            });
+            b2ExpanderState.improvResultsByKey.set(optKey, Array.from(byId.values()).slice(0, 8));
+            if (b2ExpanderState.open && !b2ExpanderState.loading) {
+              renderB2ExpanderBody(true);
+            }
+          }
+        } catch (_) {}
+      }
+
+      async function savePinnedB2Starter(secKey, starterText, { isActive = true } = {}) {
+        const cleanText = String(starterText || '').replace(/\s+/g, ' ').trim();
+        if (!cleanText) return null;
+        b2StartersState.savingSection = secKey;
+        if (secKey === 'options') renderB2OptionsStarterBar();
+        else renderB2ExpanderBody(true);
+        try {
+          const res = await fetch('/api/reader/b2-starters', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ section: secKey, starter_text: cleanText, is_active: Boolean(isActive) }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(formatB2ApiErrorDetail(data, res.status));
+          await loadB2PinnedStarters(true);
+          b2StartersState.openAddSection = '';
+          b2StartersState.draftBySection[secKey] = '';
+          delete b2StartersState.checkResultBySection[secKey];
+          if (secKey !== 'options') b2StartersState.dirtySections.add(secKey);
+          showToast('📌 تم تثبيت المقدمة وتفعيلها');
+          return data;
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر حفظ المقدمة'}`, 3500);
+          return null;
+        } finally {
+          b2StartersState.savingSection = '';
+          renderB2OptionsStarterBar();
+          if (b2ExpanderState.open && !b2ExpanderState.loading) renderB2ExpanderBody(true);
+        }
+      }
+
+      async function checkAndPinB2Starter(secKey) {
+        const rawDraft = String((b2StartersState.draftBySection && b2StartersState.draftBySection[secKey]) || '').replace(/\s+/g, ' ').trim();
+        if (!rawDraft) {
+          showToast('اكتب بداية الجملة بالألمانية أولاً', 2400);
+          return;
+        }
+        b2StartersState.checkingSection = secKey;
+        delete b2StartersState.checkResultBySection[secKey];
+        if (secKey === 'options') renderB2OptionsStarterBar();
+        else renderB2ExpanderBody(true);
+        try {
+          const res = await fetch('/api/reader/b2-starters/check', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ section: secKey, starter_text: rawDraft }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(formatB2ApiErrorDetail(data, res.status));
+          if (data.is_valid) {
+            await savePinnedB2Starter(secKey, data.starter_text || rawDraft, { isActive: true });
+          } else {
+            b2StartersState.checkResultBySection[secKey] = data;
+          }
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر فحص المقدمة حالياً'}`, 3500);
+        } finally {
+          b2StartersState.checkingSection = '';
+          renderB2OptionsStarterBar();
+          if (b2ExpanderState.open && !b2ExpanderState.loading) renderB2ExpanderBody(true);
+        }
+      }
+
+      async function selectPinnedB2Starter(starterId, secKey) {
+        try {
+          const res = await fetch(`/api/reader/b2-starters/${Number(starterId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ is_active: true }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(formatB2ApiErrorDetail(data, res.status));
+          await loadB2PinnedStarters(true);
+          if (secKey !== 'options') b2StartersState.dirtySections.add(secKey);
+          showToast('✓ تم تفعيل المقدمة المختارة');
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر تفعيل المقدمة'}`, 3000);
+        }
+      }
+
+      async function clearActivePinnedB2Starter(secKey) {
+        try {
+          const res = await fetch('/api/reader/b2-starters/clear-active', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ section: secKey }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(formatB2ApiErrorDetail(data, res.status));
+          await loadB2PinnedStarters(true);
+          if (secKey !== 'options') b2StartersState.dirtySections.add(secKey);
+          showToast('✓ الوضع التلقائي (بدون قيد)');
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر التبديل للتلقائي'}`, 3000);
+        }
+      }
+
+      async function deletePinnedB2Starter(starterId, secKey) {
+        try {
+          const res = await fetch(`/api/reader/b2-starters/${Number(starterId)}`, {
+            method: 'DELETE',
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(formatB2ApiErrorDetail(data, res.status));
+          }
+          await loadB2PinnedStarters(true);
+          if (secKey !== 'options') b2StartersState.dirtySections.add(secKey);
+          showToast('🗑 تم حذف المقدمة');
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر حذف المقدمة'}`, 3000);
+        }
+      }
+
+      let _b2SpeechRec = null;
+      let _b2MediaRecorder = null;
+      let _b2MediaStream = null;
+      let _b2MediaChunks = [];
+      let _b2MicBaseDraft = '';
+      let _b2MicFinalized = '';
+      let _b2MicSessionToken = 0;
+
+      function updateB2ImprovDomLive(textVal, statusMsg, statusKind = '') {
+        b2ExpanderState.improvDraft = String(textVal ?? '');
+        b2ExpanderState.micStatusText = String(statusMsg || '');
+        b2ExpanderState.micStatusKind = statusKind || '';
+        if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+          const ta = document.getElementById('b2-improv-input');
+          if (ta && ta.value !== b2ExpanderState.improvDraft) {
+            ta.value = b2ExpanderState.improvDraft;
+          }
+          const stEl = document.getElementById('b2-improv-mic-status');
+          if (stEl) {
+            stEl.textContent = b2ExpanderState.micStatusText;
+            stEl.className = `b2-improv-mic-status${statusKind ? ` is-${statusKind}` : ''}`;
+          }
+        }
+      }
+
+      function stopB2ImprovMic({ silent = false } = {}) {
+        _b2MicSessionToken += 1;
+        b2ExpanderState.micRecording = false;
+        if (_b2SpeechRec) {
+          try {
+            _b2SpeechRec.onstart = null;
+            _b2SpeechRec.onresult = null;
+            _b2SpeechRec.onerror = null;
+            _b2SpeechRec.onend = null;
+            _b2SpeechRec.stop();
+          } catch (_) {}
+          _b2SpeechRec = null;
+        }
+        if (_b2MediaRecorder && _b2MediaRecorder.state !== 'inactive') {
+          try { _b2MediaRecorder.stop(); } catch (_) {}
+        }
+        if (_b2MediaStream) {
+          try { _b2MediaStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+          _b2MediaStream = null;
+        }
+        if (!silent) {
+          if (b2ExpanderState.micStatusKind === 'live') {
+            b2ExpanderState.micStatusText = '';
+            b2ExpanderState.micStatusKind = '';
+          }
+          if (b2ExpanderState.open && !b2ExpanderState.loading) {
+            renderB2ExpanderBody(true);
+          }
+        }
+      }
+
+      async function startB2WhisperRecorderFallback(langCode, sessionToken) {
+        if (
+          typeof navigator === 'undefined' ||
+          !navigator.mediaDevices ||
+          typeof navigator.mediaDevices.getUserMedia !== 'function' ||
+          typeof MediaRecorder === 'undefined'
+        ) {
+          b2ExpanderState.micRecording = false;
+          updateB2ImprovDomLive(
+            b2ExpanderState.improvDraft,
+            '⚠️ المتصفح لا يدعم المايك في هذا الوضع. يمكنك الكتابة يدوياً في الصندوق.',
+            'error'
+          );
+          if (b2ExpanderState.open && !b2ExpanderState.loading) renderB2ExpanderBody(true);
+          return false;
+        }
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (sessionToken !== _b2MicSessionToken) {
+            stream.getTracks().forEach((t) => t.stop());
+            return false;
+          }
+          _b2MediaStream = stream;
+          _b2MediaChunks = [];
+          const rec = new MediaRecorder(stream);
+          _b2MediaRecorder = rec;
+          b2ExpanderState.micRecording = true;
+          b2ExpanderState.micLang = langCode;
+          b2ExpanderState.improvLang = langCode.startsWith('ar') ? 'ar' : 'de';
+          b2ExpanderState.improvDraftManualLang = true;
+
+          rec.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) _b2MediaChunks.push(ev.data);
+          };
+          rec.onstop = async () => {
+            const chunks = _b2MediaChunks.slice();
+            _b2MediaChunks = [];
+            if (_b2MediaStream) {
+              try { _b2MediaStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+              _b2MediaStream = null;
+            }
+            _b2MediaRecorder = null;
+            if (chunks.length === 0) return;
+            const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+            if (blob.size < 250) return;
+            updateB2ImprovDomLive(b2ExpanderState.improvDraft, '⏳ جاري تحويل الصوت لنص (Groq Whisper)...', 'live');
+            try {
+              const fd = new FormData();
+              fd.append('file', blob, 'improv.webm');
+              fd.append('language', langCode.startsWith('ar') ? 'ar' : 'de');
+              const res = await fetch('/api/reader/b2-stt', { method: 'POST', body: fd });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(formatB2ApiErrorDetail(data, res.status));
+              const tr = String(data.text || '').trim();
+              if (tr) {
+                const base = String(b2ExpanderState.improvDraft || '').trim();
+                const merged = base ? `${base} ${tr}` : tr;
+                updateB2ImprovDomLive(merged, '✓ تم تفريغ الصوت — راجع النص أو عدّله ثم اضغط ✨ ظبّطها B2', 'live');
+              } else {
+                updateB2ImprovDomLive(b2ExpanderState.improvDraft, 'لم يتم التقاط كلام واضح — حاول مرة أخرى.', 'error');
+              }
+            } catch (err) {
+              updateB2ImprovDomLive(b2ExpanderState.improvDraft, `⚠️ ${(err && err.message) || 'تعذر تفريغ الصوت'}`, 'error');
+            } finally {
+              if (b2ExpanderState.open && !b2ExpanderState.loading) renderB2ExpanderBody(true);
+            }
+          };
+
+          rec.start();
+          updateB2ImprovDomLive(
+            b2ExpanderState.improvDraft,
+            `🔴 جاري التسجيل (${langCode.startsWith('ar') ? 'EG عربي' : 'DE ألماني'} — Whisper)... اضغط ⏹ إيقاف عند الانتهاء`,
+            'live'
+          );
+          if (b2ExpanderState.open && !b2ExpanderState.loading) renderB2ExpanderBody(true);
+          return true;
+        } catch (err) {
+          b2ExpanderState.micRecording = false;
+          const msg = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')
+            ? '❌ تم رفض إذن الميكروفون. اسمح بالمايك من إعدادات المتصفح.'
+            : '❌ لم يتم العثور على ميكروفون صالح أو أنه مشغول في تطبيق آخر.';
+          updateB2ImprovDomLive(b2ExpanderState.improvDraft, msg, 'error');
+          if (b2ExpanderState.open && !b2ExpanderState.loading) renderB2ExpanderBody(true);
+          return false;
+        }
+      }
+
+      function startB2ImprovMic(langCode) {
+        ensureB2ImprovRuntimeState();
+        if (b2ExpanderState.micRecording && b2ExpanderState.micLang === langCode) {
+          stopB2ImprovMic();
+          return;
+        }
+        if (b2ExpanderState.micRecording) {
+          stopB2ImprovMic({ silent: true });
+        }
+
+        const sessionToken = ++_b2MicSessionToken;
+        b2ExpanderState.micLang = langCode;
+        b2ExpanderState.improvLang = langCode.startsWith('ar') ? 'ar' : 'de';
+        b2ExpanderState.improvDraftManualLang = true;
+        _b2MicBaseDraft = String(b2ExpanderState.improvDraft || '').trim();
+        _b2MicFinalized = '';
+
+        const SpeechRec = (typeof window !== 'undefined')
+          ? (window.SpeechRecognition || window.webkitSpeechRecognition)
+          : null;
+        const isSecure = (typeof window !== 'undefined') && (
+          window.isSecureContext ||
+          (window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+        );
+
+        if (!SpeechRec || !isSecure) {
+          startB2WhisperRecorderFallback(langCode, sessionToken);
+          return;
+        }
+
+        try {
+          const rec = new SpeechRec();
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.maxAlternatives = 1;
+          rec.lang = langCode;
+          _b2SpeechRec = rec;
+
+          rec.onstart = () => {
+            if (sessionToken !== _b2MicSessionToken) return;
+            b2ExpanderState.micRecording = true;
+            updateB2ImprovDomLive(
+              b2ExpanderState.improvDraft,
+              `🔴 المايك يستمع الآن (${langCode === 'ar-EG' ? 'EG عربي' : 'DE ألماني'})... اتكلم وبعدين اضغط ⏹ إيقاف`,
+              'live'
+            );
+            if (b2ExpanderState.open && !b2ExpanderState.loading) renderB2ExpanderBody(true);
+          };
+
+          rec.onresult = (event) => {
+            if (sessionToken !== _b2MicSessionToken) return;
+            let finalChunk = '';
+            let interimChunk = '';
+            const startIdx = event.resultIndex || 0;
+            for (let i = startIdx; i < event.results.length; i++) {
+              const item = event.results[i];
+              const txt = String((item && item[0] && item[0].transcript) || '');
+              if (item.isFinal) finalChunk += (finalChunk ? ' ' : '') + txt.trim();
+              else interimChunk += (interimChunk ? ' ' : '') + txt.trim();
+            }
+            if (finalChunk.trim()) {
+              _b2MicFinalized = (_b2MicFinalized ? `${_b2MicFinalized} ` : '') + finalChunk.trim();
+            }
+            const combined = [_b2MicBaseDraft, _b2MicFinalized, interimChunk.trim()].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+            updateB2ImprovDomLive(
+              combined,
+              interimChunk.trim()
+                ? `🎙️ جاري التقاط: ${interimChunk.trim()}`
+                : `🔴 المايك يستمع (${langCode === 'ar-EG' ? 'EG عربي' : 'DE ألماني'})...`,
+              'live'
+            );
+          };
+
+          rec.onerror = (ev) => {
+            if (sessionToken !== _b2MicSessionToken) return;
+            const errCode = ev && ev.error ? String(ev.error) : '';
+            if (errCode === 'no-speech') return;
+            if (errCode === 'not-allowed') {
+              stopB2ImprovMic({ silent: true });
+              updateB2ImprovDomLive(
+                b2ExpanderState.improvDraft,
+                '❌ تم رفض إذن الميكروفون. فعّل المايك من إعدادات المتصفح ثم حاول مجدداً.',
+                'error'
+              );
+              if (b2ExpanderState.open && !b2ExpanderState.loading) renderB2ExpanderBody(true);
+              return;
+            }
+            if (errCode === 'audio-capture') {
+              stopB2ImprovMic({ silent: true });
+              updateB2ImprovDomLive(
+                b2ExpanderState.improvDraft,
+                '❌ لم يتم العثور على ميكروفون متصل أو أن المايك مشغول.',
+                'error'
+              );
+              if (b2ExpanderState.open && !b2ExpanderState.loading) renderB2ExpanderBody(true);
+              return;
+            }
+            if (errCode === 'network' || errCode === 'service-not-allowed') {
+              // Automatic seamless fallback to MediaRecorder -> Groq Whisper STT
+              try { rec.stop(); } catch (_) {}
+              _b2SpeechRec = null;
+              startB2WhisperRecorderFallback(langCode, sessionToken);
+              return;
+            }
+            updateB2ImprovDomLive(b2ExpanderState.improvDraft, `⚠️ تنبيه المايك: ${errCode || 'خطأ غير معروف'}`, 'error');
+          };
+
+          rec.onend = () => {
+            if (sessionToken !== _b2MicSessionToken) return;
+            if (b2ExpanderState.micRecording) {
+              b2ExpanderState.micRecording = false;
+              updateB2ImprovDomLive(b2ExpanderState.improvDraft, '', '');
+              if (b2ExpanderState.open && !b2ExpanderState.loading) renderB2ExpanderBody(true);
+            }
+          };
+
+          rec.start();
+        } catch (_) {
+          startB2WhisperRecorderFallback(langCode, sessionToken);
+        }
+      }
+
+      async function submitB2Improvisation() {
+        ensureB2ImprovRuntimeState();
+        if (b2ExpanderState.micRecording) {
+          stopB2ImprovMic({ silent: true });
+        }
+        const rawDraft = String(b2ExpanderState.improvDraft || '').replace(/\s+/g, ' ').trim();
+        if (!rawDraft) {
+          showToast('اكتب جملتك أو فكرتك أو تحدث بالمايك أولاً', 2600);
+          return;
+        }
+        const activeSec = getActiveImprovSectionForTab();
+        const activeStarter = getActiveStarterForSection(activeSec);
+        const hasArabic = /[\u0600-\u06FF]/.test(rawDraft);
+        const effLang = b2ExpanderState.improvDraftManualLang
+          ? (hasArabic && b2ExpanderState.improvLang === 'de' ? 'ar' : b2ExpanderState.improvLang)
+          : (hasArabic ? 'ar' : 'de');
+
+        b2ExpanderState.improvBusy = true;
+        b2ExpanderState.improvError = '';
+        renderB2ExpanderBody(true);
+        try {
+          const res = await fetch('/api/reader/b2-improvise', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              user_input: rawDraft,
+              input_lang: effLang,
+              topic_title: b2ExpanderState.topicTitle || '',
+              option_title: b2ExpanderState.optionTitle || '',
+              selected_text: b2ExpanderState.selectedText || '',
+              section: activeSec,
+              active_starter: activeStarter,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(formatB2ApiErrorDetail(data, res.status));
+          const optKey = getActiveB2OptionKey();
+          const curList = b2ExpanderState.improvResultsByKey.get(optKey) || [];
+          const nextList = [data, ...curList.filter((x) => Number(x.id) !== Number(data.id))].slice(0, 8);
+          b2ExpanderState.improvResultsByKey.set(optKey, nextList);
+          b2ExpanderState.improvDraft = '';
+          b2ExpanderState.improvDraftManualLang = false;
+          b2ExpanderState.micStatusText = '';
+          b2ExpanderState.micStatusKind = '';
+          showToast('✨ تم تحسين جملتك لمستوى B2');
+        } catch (err) {
+          b2ExpanderState.improvError = (err && err.message) || 'تعذر تحسين الجملة حالياً.';
+          showToast(`⚠️ ${b2ExpanderState.improvError}`, 3500);
+        } finally {
+          b2ExpanderState.improvBusy = false;
+          renderB2ExpanderBody(true);
+        }
+      }
+
+      function renderB2ImprovBoxHtml(tabCfg) {
+        ensureB2ImprovRuntimeState();
+        const activeSec = getActiveImprovSectionForTab();
+        const allowedSecs = tabCfg.improvSections || tabCfg.sections || ['clarification'];
+        const activeStarter = getActiveStarterForSection(activeSec);
+        const isDocx = Boolean(currentDoc && currentDoc.file_type === 'docx');
+
+        const secPillsHtml = allowedSecs.length > 1
+          ? `<div class="b2-improv-sec-pills">${allowedSecs.map((sk) => {
+              const cfg = B2_SECTION_CONFIG[sk] || {};
+              return `<button type="button" class="b2-improv-sec-pill ${sk === activeSec ? 'active' : ''}" data-b2-improv-sec="${sk}">${escHtml(cfg.shortAr || cfg.docxLabelAr || sk)}</button>`;
+            }).join('')}</div>`
+          : '';
+
+        const starterBadgeHtml = activeStarter
+          ? `<div class="b2-improv-starter-badge">📌 القالب النشط (<span style="font-weight:900;">${escHtml((B2_SECTION_CONFIG[activeSec] && B2_SECTION_CONFIG[activeSec].docxLabelAr) || activeSec)}</span>): <span class="font-ltr" dir="ltr">${escHtml(activeStarter)}</span></div>`
+          : `<div class="b2-improv-starter-badge">📌 القالب النشط (${escHtml((B2_SECTION_CONFIG[activeSec] && B2_SECTION_CONFIG[activeSec].docxLabelAr) || activeSec)}): تلقائي (بدون قيد)</div>`;
+
+        const results = getImprovResultsListForCurrentOption();
+        const resultsHtml = results.map((resObj, rIdx) => {
+          const ev = resObj.evaluation || {};
+          const std = resObj.b2_standard || {};
+          const str = resObj.b2_stronger || {};
+          const resSec = resObj.section || activeSec;
+          const resSecLabel = (B2_SECTION_CONFIG[resSec] && B2_SECTION_CONFIG[resSec].docxLabelAr) || resSec;
+          const starterPref = resObj.starter_prefix || resObj.active_starter || '';
+          const resKey = String(resObj.id || `improv_${rIdx}`);
+          const verdictCls = ev.verdict === 'good'
+            ? 'is-good'
+            : (ev.verdict === 'from_arabic' ? 'is-ar' : (ev.verdict === 'needs_work' ? 'is-bad' : 'is-minor'));
+
+          const mistakesHtml = Array.isArray(ev.mistakes_ar) && ev.mistakes_ar.length > 0
+            ? `<ul class="b2-improv-mistakes">${ev.mistakes_ar.map((m) => `<li>${escHtml(m)}</li>`).join('')}</ul>`
+            : '';
+          const correctedDe = String(ev.corrected_user_de || '').trim();
+          const correctedBlock = correctedDe
+            ? `
+              <div style="display:flex; align-items:flex-start; gap:5px;">
+                <div class="b2-card-de-text font-ltr" data-b2-source="improvise" data-b2-improv-id="${escHtml(resKey)}" data-b2-improv-layer="corrected_user" data-b2-section="${escHtml(resSec)}" data-b2-item-id="${escHtml(resKey)}_corr">${renderB2ConnectorsHtml(correctedDe)}</div>
+                <button type="button" class="b2-tts-btn" data-b2-card-tts="${escHtml(correctedDe)}" title="نطق التصحيح">🔊</button>
+              </div>
+            `
+            : '';
+
+          const renderLayerCard = (layerKey, layerTitle, layerObj, isRec) => {
+            const deTxt = String((layerObj && layerObj.de) || '').trim();
+            if (!deTxt) return '';
+            const itemId = String((layerObj && layerObj.id) || `${resKey}_${layerKey}`);
+            const inserted = isDocx ? findInsertedEditForB2Item(itemId) : null;
+            const noteTxt = isRec
+              ? String((layerObj && layerObj.connector_why_ar) || '').trim()
+              : String((layerObj && layerObj.upgrade_note_ar) || '').trim();
+            return `
+              <div class="b2-improv-layer ${isRec ? 'is-recommended' : ''}">
+                <div class="b2-improv-layer-head">
+                  <span>${escHtml(layerTitle)}</span>
+                  <span style="font-size:0.68rem; color:#64748b;">[${escHtml(resSecLabel)}]</span>
+                </div>
+                <div class="b2-card-de-text font-ltr" data-b2-source="improvise" data-b2-improv-id="${escHtml(resKey)}" data-b2-improv-layer="${escHtml(layerKey)}" data-b2-section="${escHtml(resSec)}" data-b2-item-id="${escHtml(itemId)}">${renderB2ConnectorsHtml(deTxt, layerObj.starter_prefix || starterPref)}</div>
+                ${noteTxt ? `<div class="b2-improv-note">${escHtml(noteTxt)}</div>` : ''}
+                ${layerObj.ar ? `<div class="b2-card-ar">${escHtml(layerObj.ar)}</div>` : ''}
+                <div class="b2-item-actions">
+                  <button type="button" class="b2-tts-btn" data-b2-card-tts="${escHtml(deTxt)}" title="نطق الجملة">🔊</button>
+                  <button type="button" class="b2-mini-act-btn" data-b2-copy-item="${escHtml(deTxt)}" title="نسخ الجملة">📋 نسخ</button>
+                  ${isDocx
+                    ? `<button type="button" class="b2-add-btn ${inserted ? 'is-added' : ''}" data-b2-improv-insert="${escHtml(layerKey)}" data-b2-improv-id="${escHtml(resKey)}">${inserted ? '✓ أُضيف' : '➕ إضافة'}</button>`
+                    : `<button type="button" class="b2-add-btn" data-b2-improv-daftr="${escHtml(layerKey)}" data-b2-improv-id="${escHtml(resKey)}">📓 للدفتر</button>`}
+                </div>
+              </div>
+            `;
+          };
+
+          return `
+            <div class="b2-improv-result-card" data-b2-improv-result-id="${escHtml(resKey)}">
+              <div class="b2-improv-result-head">
+                <span class="b2-verdict-badge ${verdictCls}">${escHtml(ev.verdict_label_ar || 'التقييم')}</span>
+                <span style="font-size:0.69rem; color:#64748b; direction:auto;">«${escHtml(String(resObj.user_input || '').slice(0, 70))}»</span>
+              </div>
+              ${(correctedBlock || mistakesHtml) ? `
+                <div class="b2-improv-layer">
+                  <div class="b2-improv-layer-head"><span>1️⃣ التقييم والتصحيح</span></div>
+                  ${correctedBlock}
+                  ${mistakesHtml}
+                </div>
+              ` : ''}
+              ${renderLayerCard('b2_standard', '2️⃣ جملتك بمستوى B2 (الأساسية للحفظ)', std, true)}
+              ${renderLayerCard('b2_stronger', '3️⃣ نسخة B2 أقوى (اختياري)', str, false)}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="b2-improv-box" data-b2-improv-box="1">
+            <div class="b2-improv-head">
+              <div class="b2-improv-title">🎙️ ارتجل جملتك</div>
+              ${secPillsHtml}
+            </div>
+            ${starterBadgeHtml}
+            <textarea id="b2-improv-input" class="b2-improv-ta" dir="auto" rows="2" placeholder="اتكلم بالمايك أو اكتب جملتك بالألماني (أو فكرتك بالعربي لو ناسي الكلمات)...">${escHtml(b2ExpanderState.improvDraft || '')}</textarea>
+            <div class="b2-improv-controls">
+              <div class="b2-improv-mic-group">
+                <button type="button" class="b2-mic-btn is-primary ${b2ExpanderState.micRecording && b2ExpanderState.micLang === 'de-DE' ? 'is-recording' : ''}" data-b2-mic="de-DE" title="التحدث بالألمانية لتصحيحها ورفعها لـ B2">🎙️ DE ألماني</button>
+                <button type="button" class="b2-mic-btn ${b2ExpanderState.micRecording && b2ExpanderState.micLang === 'ar-EG' ? 'is-recording' : ''}" data-b2-mic="ar-EG" title="احكي فكرتك بالمصري وهنبنيها B2 على المقدمة المثبتة">🎙️ EG عربي</button>
+                ${b2ExpanderState.micRecording ? '<button type="button" class="b2-mic-stop-btn" data-b2-mic-stop="1">⏹ إيقاف</button>' : ''}
+              </div>
+              <button type="button" class="b2-improv-submit-btn" data-b2-improv-submit="1" ${b2ExpanderState.improvBusy ? 'disabled' : ''}>
+                ${b2ExpanderState.improvBusy ? '⏳ جاري التظبيط...' : '✨ ظبّطها B2'}
+              </button>
+            </div>
+            <div id="b2-improv-mic-status" class="b2-improv-mic-status${b2ExpanderState.micStatusKind ? ` is-${b2ExpanderState.micStatusKind}` : ''}">${escHtml(b2ExpanderState.micStatusText || '')}</div>
+            ${b2ExpanderState.improvError ? `<div style="font-size:0.74rem; color:#b91c1c; font-weight:700;">⚠️ ${escHtml(b2ExpanderState.improvError)}</div>` : ''}
+            ${resultsHtml}
+          </div>
+        `;
       }
 
       function cleanB2HeadingCandidate(rawTxt) {
@@ -22883,6 +24151,7 @@
       }
 
       function closeB2ExpanderDrawer() {
+        stopB2ImprovMic({ silent: true });
         if (!b2ExpanderDrawer) return;
         b2ExpanderDrawer.classList.add('hidden');
         b2ExpanderState.open = false;
@@ -22895,6 +24164,9 @@
         b2ExpanderState.data = null;
         b2ExpanderState.selectedIds.clear();
         b2ExpanderState.busySections.clear();
+        b2ExpanderState.improvDraft = '';
+        b2ExpanderState.improvError = '';
+        b2ExpanderState.improvBusy = false;
       }
 
       function syncB2DrawerWidthUI() {
@@ -22971,6 +24243,7 @@
 
       function renderB2ExpanderBody(preserveScroll = false) {
         if (!b2DrawerBody) return;
+        ensureB2ImprovRuntimeState();
         const prevScrollTop = preserveScroll ? b2DrawerBody.scrollTop : 0;
         if (b2TopicPill) b2TopicPill.textContent = `الموضوع: ${b2ExpanderState.topicTitle || '—'}`;
         if (b2OptionPill) b2OptionPill.textContent = `الإمكانية: ${b2ExpanderState.optionTitle || '—'}`;
@@ -22985,6 +24258,7 @@
           }
         }
         renderB2ExpanderTabsBar();
+        renderB2OptionsStarterBar();
 
         if (b2ExpanderState.loading) {
           b2DrawerBody.innerHTML = `
@@ -22998,15 +24272,19 @@
           return;
         }
         if (b2ExpanderState.error) {
+          const tabCfgErr = B2_TABS_CONFIG[b2ExpanderState.activeTab] || B2_TABS_CONFIG.genauer;
           b2DrawerBody.innerHTML = `
+            ${renderB2ImprovBoxHtml(tabCfgErr)}
             <div class="b2-section-card" style="border-color:#fca5a5;">
               <div style="color:#b91c1c; font-weight:700; font-size:0.83rem;">⚠️ ${escHtml(b2ExpanderState.error)}</div>
               <button type="button" class="b2-more-btn" id="btn-b2-retry-load">🔄 إعادة المحاولة</button>
             </div>
           `;
-          const retryBtn = document.getElementById('btn-b2-retry-load');
-          if (retryBtn) {
-            retryBtn.addEventListener('click', () => loadB2ExpanderData({ forceRefresh: Boolean(b2ExpanderState.lastForceRefresh) }));
+          if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+            const retryBtn = document.getElementById('btn-b2-retry-load');
+            if (retryBtn) {
+              retryBtn.addEventListener('click', () => loadB2ExpanderData({ forceRefresh: Boolean(b2ExpanderState.lastForceRefresh) }));
+            }
           }
           syncB2BatchBarUI();
           return;
@@ -23025,11 +24303,13 @@
         if (tabCfg.timingHint) {
           html += `<div class="b2-timing-pill">${escHtml(tabCfg.timingHint)}</div>`;
         }
+        html += renderB2ImprovBoxHtml(tabCfg);
 
         for (const secKey of tabCfg.sections) {
           const secMeta = B2_SECTION_CONFIG[secKey];
           const arr = Array.isArray(sections[secKey]) ? sections[secKey] : [];
           const isMoreBusy = b2ExpanderState.busySections.has(secKey);
+          const activeSecStarter = getActiveStarterForSection(secKey);
 
           let cardsHtml = '';
           if (secKey === 'questions') {
@@ -23039,6 +24319,7 @@
               const checked = b2ExpanderState.selectedIds.has(itemId);
               const qDe = String(it.question_de || '').trim();
               const aDe = String(it.answer_de || '').trim();
+              const ansPref = String(it.starter_prefix || activeSecStarter || '').trim();
               return `
                 <div class="b2-qa-card ${inserted ? 'is-added' : ''}" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-item-id="${escHtml(itemId)}">
                   <div class="b2-item-top">
@@ -23052,7 +24333,7 @@
                       ${it.question_ar ? `<div class="b2-card-qa-ar">${escHtml(it.question_ar)}</div>` : ''}
                       <div style="display:flex; align-items:flex-start; gap:5px;">
                         <span style="font-size:0.75rem; font-weight:800; color:#059669; flex-shrink:0;">💬</span>
-                        <div class="b2-card-qa-a-de font-ltr" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-field="answer_de" data-b2-item-id="${escHtml(itemId)}">${renderB2ConnectorsHtml(aDe)}</div>
+                        <div class="b2-card-qa-a-de font-ltr" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-field="answer_de" data-b2-item-id="${escHtml(itemId)}">${renderB2ConnectorsHtml(aDe, ansPref)}</div>
                         <button type="button" class="b2-tts-btn" data-b2-card-tts="${escHtml(aDe)}" title="نطق الإجابة">🔊</button>
                       </div>
                       ${it.answer_ar ? `<div class="b2-card-qa-ar">${escHtml(it.answer_ar)}</div>` : ''}
@@ -23074,6 +24355,7 @@
               const inserted = isDocx ? findInsertedEditForB2Item(itemId) : null;
               const checked = b2ExpanderState.selectedIds.has(itemId);
               const deTxt = String(it.de || '').trim();
+              const itemPref = String(it.starter_prefix || activeSecStarter || '').trim();
               const angleStr = String(it.angle || '').trim();
               let angleHtml = '';
               if (angleStr && angleStr !== lastAngle) {
@@ -23085,7 +24367,7 @@
                 <div class="b2-item-card ${inserted ? 'is-added' : ''}" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-item-id="${escHtml(itemId)}">
                   <div class="b2-item-top">
                     <input type="checkbox" class="b2-item-check" data-b2-select-id="${escHtml(itemId)}" ${checked ? 'checked' : ''} title="تحديد للإدراج المجمع" />
-                    <div class="b2-card-de-text font-ltr" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-field="de" data-b2-item-id="${escHtml(itemId)}">${renderB2ConnectorsHtml(deTxt)}</div>
+                    <div class="b2-card-de-text font-ltr" data-b2-section="${secKey}" data-b2-idx="${idx}" data-b2-field="de" data-b2-item-id="${escHtml(itemId)}">${renderB2ConnectorsHtml(deTxt, itemPref)}</div>
                   </div>
                   ${it.ar ? `<div class="b2-card-ar">${escHtml(it.ar)}</div>` : ''}
                   <div class="b2-item-actions">
@@ -23108,8 +24390,9 @@
             <div class="b2-section-card" data-b2-section-box="${secKey}">
               <div class="b2-section-head">
                 <div class="b2-section-title">${escHtml(secMeta.titleAr)}</div>
-                <span class="b2-starter-pill">${escHtml(secMeta.starter)}</span>
+                <span class="b2-starter-pill">${escHtml(activeSecStarter || secMeta.starter)}</span>
               </div>
+              ${renderB2StartersBarHtml(secKey)}
               ${cardsHtml}
               <button type="button" class="b2-more-btn" data-b2-more-section="${secKey}" ${isMoreBusy ? 'disabled' : ''}>
                 ${isMoreBusy ? '⏳ جاري توليد أفكار جديدة بدون تكرار...' : '➕ توليد أفكار أخرى'}
@@ -23139,6 +24422,13 @@
         return `تعذر تحميل تفصيل B2 (HTTP ${status || 'خطأ في الاتصال'})`;
       }
 
+      function buildB2CacheSignature(cleanSel, startersMap) {
+        const base = `${b2ExpanderState.topicTitle}|||${b2ExpanderState.optionTitle}|||${cleanSel}`;
+        const entries = Object.entries(startersMap || {}).filter(([, v]) => Boolean(v)).sort(([a], [b]) => a.localeCompare(b));
+        if (entries.length === 0) return base;
+        return `${base}|||starters:${entries.map(([k, v]) => `${k}=${v}`).join('|')}`;
+      }
+
       async function loadB2ExpanderData({ forceRefresh = false } = {}) {
         b2ExpanderState.lastForceRefresh = Boolean(forceRefresh);
         const cleanSel = String(b2ExpanderState.selectedText || '').replace(/\s+/g, ' ').trim();
@@ -23148,12 +24438,14 @@
           renderB2ExpanderBody(false);
           return;
         }
-        const key = `${b2ExpanderState.topicTitle}|||${b2ExpanderState.optionTitle}|||${cleanSel}`;
+        const startersMap = getActiveStartersMap();
+        const key = buildB2CacheSignature(cleanSel, startersMap);
         if (!forceRefresh && b2ExpanderCache.has(key)) {
           b2ExpanderState.data = b2ExpanderCache.get(key);
           b2ExpanderState.cacheKey = b2ExpanderState.data.cache_key || '';
           b2ExpanderState.loading = false;
           b2ExpanderState.error = '';
+          b2StartersState.dirtySections.clear();
           renderB2ExpanderBody(false);
           return;
         }
@@ -23161,16 +24453,20 @@
         b2ExpanderState.error = '';
         renderB2ExpanderBody(false);
         try {
+          const payload = {
+            selected_text: cleanSel,
+            topic_title: b2ExpanderState.topicTitle,
+            option_title: b2ExpanderState.optionTitle,
+            doc_title: b2ExpanderState.docTitle,
+            force_refresh: Boolean(forceRefresh),
+          };
+          if (Object.keys(startersMap).length > 0) {
+            payload.active_starters = startersMap;
+          }
           const res = await fetch('/api/reader/b2-expand', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              selected_text: cleanSel,
-              topic_title: b2ExpanderState.topicTitle,
-              option_title: b2ExpanderState.optionTitle,
-              doc_title: b2ExpanderState.docTitle,
-              force_refresh: Boolean(forceRefresh),
-            }),
+            body: JSON.stringify(payload),
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
@@ -23180,6 +24476,7 @@
           b2ExpanderState.data = data;
           b2ExpanderState.cacheKey = data.cache_key || '';
           b2ExpanderState.error = '';
+          b2StartersState.dirtySections.clear();
         } catch (err) {
           b2ExpanderState.error = (err && err.message) || 'تعذر توليد تفاصيل B2 حالياً.';
         } finally {
@@ -23189,74 +24486,89 @@
       }
 
       async function openB2ExpanderForSelection(snap) {
-        const rawFrozen = snap
-          ? (snap.text_de || snap.selectedText || snap.word || (snap.hl && snap.hl.selected_text) || '')
-          : '';
-        const frozenText = String(rawFrozen).replace(/\s+/g, ' ').trim();
-        closePopover();
-        if (highlightsDrawer && !highlightsDrawer.classList.contains('hidden')) {
-          highlightsDrawer.classList.add('hidden');
-          if (btnToggleHighlights) btnToggleHighlights.classList.remove('active');
-        }
-        if (lesenDrawer && !lesenDrawer.classList.contains('hidden') && typeof openLesenDrawer === 'function') {
-          openLesenDrawer(false);
-        }
-        if (notebookDrawer && !notebookDrawer.classList.contains('hidden') && typeof openNotebookDrawer === 'function') {
-          openNotebookDrawer(false);
-        }
-
-        const docTitle = (typeof currentDoc !== 'undefined' && currentDoc && currentDoc.title) ? currentDoc.title : '';
-        b2ExpanderState.open = true;
-        b2ExpanderState.activeTab = 'genauer';
-        b2ExpanderState.topicTitle = docTitle || 'Goethe B2 Sprechen Teil 1';
-        b2ExpanderState.optionTitle = frozenText
-          ? (frozenText.length > 90 ? `${frozenText.slice(0, 86)}…` : frozenText)
-          : '—';
-        b2ExpanderState.selectedText = frozenText;
-        b2ExpanderState.docTitle = docTitle;
-        b2ExpanderState.docId = (typeof currentDoc !== 'undefined' && currentDoc) ? currentDoc.id : null;
-        b2ExpanderState.docFileType = (typeof currentDoc !== 'undefined' && currentDoc) ? currentDoc.file_type : '';
-        b2ExpanderState.anchorInfo = null;
-        b2ExpanderState.data = null;
-        b2ExpanderState.selectedIds.clear();
-        b2ExpanderState.busySections.clear();
-        b2ExpanderState.lastForceRefresh = false;
-        b2ExpanderState.error = '';
-        b2ExpanderState.loading = Boolean(currentDoc && frozenText);
-
-        if (b2ExpanderDrawer) {
-          syncB2DrawerWidthUI();
-          b2ExpanderDrawer.classList.remove('hidden');
-        }
-        renderB2ExpanderBody(false);
-
-        if (typeof currentDoc === 'undefined' || !currentDoc) {
-          b2ExpanderState.loading = false;
-          b2ExpanderState.error = 'يرجى فتح مستند أولاً قبل استخدام تفصيل B2.';
-          renderB2ExpanderBody(false);
-          return;
-        }
-        if (!frozenText) {
-          b2ExpanderState.loading = false;
-          b2ExpanderState.error = 'تعذر قراءة النص المحدد لتفصيل B2. حدد الجملة مرة أخرى وحاول مجدداً.';
-          renderB2ExpanderBody(false);
-          return;
-        }
-
         try {
-          const ctx = extractB2ContextForPopover(snap);
-          if (ctx) {
-            b2ExpanderState.topicTitle = ctx.topicTitle || b2ExpanderState.topicTitle;
-            b2ExpanderState.optionTitle = ctx.optionTitle || b2ExpanderState.optionTitle;
-            b2ExpanderState.selectedText = ctx.selectedText || frozenText;
-            b2ExpanderState.docTitle = ctx.docTitle || docTitle;
-            b2ExpanderState.anchorInfo = ctx.anchorInfo || null;
+          ensureB2ImprovRuntimeState();
+          stopB2ImprovMic({ silent: true });
+          const rawFrozen = snap
+            ? (snap.text_de || snap.selectedText || snap.word || (snap.hl && snap.hl.selected_text) || '')
+            : '';
+          const frozenText = String(rawFrozen).replace(/\s+/g, ' ').trim();
+          closePopover();
+          if (highlightsDrawer && !highlightsDrawer.classList.contains('hidden')) {
+            highlightsDrawer.classList.add('hidden');
+            if (btnToggleHighlights) btnToggleHighlights.classList.remove('active');
           }
-        } catch (ctxErr) {
-          console.warn('B2 context extraction fallback:', ctxErr);
-        }
+          if (lesenDrawer && !lesenDrawer.classList.contains('hidden') && typeof openLesenDrawer === 'function') {
+            openLesenDrawer(false);
+          }
+          if (notebookDrawer && !notebookDrawer.classList.contains('hidden') && typeof openNotebookDrawer === 'function') {
+            openNotebookDrawer(false);
+          }
 
-        await loadB2ExpanderData({ forceRefresh: false });
+          const docTitle = (typeof currentDoc !== 'undefined' && currentDoc && currentDoc.title) ? currentDoc.title : '';
+          b2ExpanderState.open = true;
+          b2ExpanderState.activeTab = 'genauer';
+          b2ExpanderState.topicTitle = docTitle || 'Goethe B2 Sprechen Teil 1';
+          b2ExpanderState.optionTitle = frozenText
+            ? (frozenText.length > 90 ? `${frozenText.slice(0, 86)}…` : frozenText)
+            : '—';
+          b2ExpanderState.selectedText = frozenText;
+          b2ExpanderState.docTitle = docTitle;
+          b2ExpanderState.docId = (typeof currentDoc !== 'undefined' && currentDoc) ? currentDoc.id : null;
+          b2ExpanderState.docFileType = (typeof currentDoc !== 'undefined' && currentDoc) ? currentDoc.file_type : '';
+          b2ExpanderState.anchorInfo = null;
+          b2ExpanderState.data = null;
+          b2ExpanderState.selectedIds.clear();
+          b2ExpanderState.busySections.clear();
+          b2ExpanderState.lastForceRefresh = false;
+          b2ExpanderState.error = '';
+          b2ExpanderState.improvError = '';
+          b2ExpanderState.loading = Boolean(currentDoc && frozenText);
+
+          if (b2ExpanderDrawer) {
+            syncB2DrawerWidthUI();
+            b2ExpanderDrawer.classList.remove('hidden');
+            if (b2ExpanderDrawer.style) b2ExpanderDrawer.style.display = '';
+          }
+          renderB2ExpanderBody(false);
+
+          if (typeof currentDoc === 'undefined' || !currentDoc) {
+            b2ExpanderState.loading = false;
+            b2ExpanderState.error = 'يرجى فتح مستند أولاً قبل استخدام تفصيل B2.';
+            renderB2ExpanderBody(false);
+            return;
+          }
+          if (!frozenText) {
+            b2ExpanderState.loading = false;
+            b2ExpanderState.error = 'تعذر قراءة النص المحدد لتفصيل B2. حدد الجملة مرة أخرى وحاول مجدداً.';
+            renderB2ExpanderBody(false);
+            return;
+          }
+
+          try {
+            const ctx = extractB2ContextForPopover(snap);
+            if (ctx) {
+              b2ExpanderState.topicTitle = ctx.topicTitle || b2ExpanderState.topicTitle;
+              b2ExpanderState.optionTitle = ctx.optionTitle || b2ExpanderState.optionTitle;
+              b2ExpanderState.selectedText = ctx.selectedText || frozenText;
+              b2ExpanderState.docTitle = ctx.docTitle || docTitle;
+              b2ExpanderState.anchorInfo = ctx.anchorInfo || null;
+            }
+          } catch (ctxErr) {
+            console.warn('B2 context extraction fallback:', ctxErr);
+          }
+
+          await loadB2PinnedStarters(false);
+          loadB2ImprovHistoryForOption();
+          await loadB2ExpanderData({ forceRefresh: false });
+        } catch (openErr) {
+          console.error('openB2ExpanderForSelection error:', openErr);
+          b2ExpanderState.loading = false;
+          b2ExpanderState.error = (openErr && openErr.message) || 'تعذر فتح نافذة تفصيل B2.';
+          if (b2ExpanderDrawer) b2ExpanderDrawer.classList.remove('hidden');
+          renderB2ExpanderBody(false);
+          if (typeof showToast === 'function') showToast(`⚠️ ${b2ExpanderState.error}`, 3500);
+        }
       }
 
       async function requestMoreB2IdeasForSection(secKey) {
@@ -23275,17 +24587,21 @@
         b2ExpanderState.busySections.add(secKey);
         renderB2ExpanderBody(true);
         try {
+          const activeStarter = getActiveStarterForSection(secKey);
+          const payload = {
+            selected_text: b2ExpanderState.selectedText,
+            topic_title: b2ExpanderState.topicTitle,
+            option_title: b2ExpanderState.optionTitle,
+            doc_title: b2ExpanderState.docTitle,
+            section: secKey,
+            exclude_sentences: excludeSentences,
+          };
+          if (activeStarter) payload.active_starter = activeStarter;
+          if (b2ExpanderState.cacheKey) payload.cache_key = b2ExpanderState.cacheKey;
           const res = await fetch('/api/reader/b2-expand/more', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              selected_text: b2ExpanderState.selectedText,
-              topic_title: b2ExpanderState.topicTitle,
-              option_title: b2ExpanderState.optionTitle,
-              doc_title: b2ExpanderState.docTitle,
-              section: secKey,
-              exclude_sentences: excludeSentences,
-            }),
+            body: JSON.stringify(payload),
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
@@ -23294,7 +24610,8 @@
             b2ExpanderState.data.sections[secKey] = [];
           }
           b2ExpanderState.data.sections[secKey].push(...newItems);
-          const key = `${b2ExpanderState.topicTitle}|||${b2ExpanderState.optionTitle}|||${b2ExpanderState.selectedText}`;
+          b2StartersState.dirtySections.delete(secKey);
+          const key = buildB2CacheSignature(b2ExpanderState.selectedText, getActiveStartersMap());
           b2ExpanderCache.set(key, b2ExpanderState.data);
           showToast(`➕ تمت إضافة ${newItems.length} أفكار جديدة بدون تكرار`);
         } catch (err) {
@@ -23307,17 +24624,50 @@
 
       async function applyB2CardAlternativeLive(snap, altItem, altMode, updatedSentence) {
         const meta = snap && snap.b2CardMeta ? snap.b2CardMeta : null;
-        if (!meta || !b2ExpanderState.data || !b2ExpanderState.data.sections) return;
+        if (!meta) return;
+        const nextLine = String(updatedSentence || '').replace(/\s+/g, ' ').trim();
+        if (!nextLine) return;
+
+        if (meta.source === 'improvise') {
+          const list = getImprovResultsListForCurrentOption();
+          const resObj = list.find((r, i) => String(r.id != null ? r.id : `improv_${i}`) === String(meta.improvId));
+          if (!resObj) return;
+          const layerKey = meta.improvLayer || 'b2_standard';
+          let itemId = meta.itemId || '';
+          if (layerKey === 'corrected_user' && resObj.evaluation) {
+            resObj.evaluation.corrected_user_de = nextLine;
+          } else if (resObj[layerKey]) {
+            resObj[layerKey].de = nextLine;
+            itemId = resObj[layerKey].id || itemId;
+          }
+          const insertedEdit = currentDoc && currentDoc.file_type === 'docx'
+            ? findInsertedEditForB2Item(itemId)
+            : null;
+          if (insertedEdit) {
+            try {
+              const prevSnap = typeof cloneTextEditSnapshot === 'function' ? cloneTextEditSnapshot(insertedEdit) : null;
+              await patchTextEditApi(insertedEdit.id, { new_text: nextLine });
+              if (prevSnap && typeof pushTextEditUndoEntry === 'function') {
+                pushTextEditUndoEntry({ action: 'update', editId: insertedEdit.id, prev: prevSnap, label: 'b2_alt_sync' });
+              }
+              renderAllTextEdits();
+            } catch (_) {}
+          }
+          renderB2ExpanderBody(true);
+          closePopover();
+          showToast(altMode === 'replace' ? '⇄ تم تحديث الجملة داخل البطاقة' : '➕ تم إضافة البديل داخل البطاقة');
+          return;
+        }
+
+        if (!b2ExpanderState.data || !b2ExpanderState.data.sections) return;
         const arr = b2ExpanderState.data.sections[meta.section];
         const idx = Number(meta.itemIndex);
         if (!Array.isArray(arr) || !arr[idx]) return;
         const field = meta.field || 'de';
         const item = arr[idx];
-        const nextLine = String(updatedSentence || '').replace(/\s+/g, ' ').trim();
-        if (!nextLine) return;
 
         item[field] = nextLine;
-        const memKey = `${b2ExpanderState.topicTitle}|||${b2ExpanderState.optionTitle}|||${b2ExpanderState.selectedText}`;
+        const memKey = buildB2CacheSignature(b2ExpanderState.selectedText, getActiveStartersMap());
         b2ExpanderCache.set(memKey, b2ExpanderState.data);
 
         // Sync SQLite expansion cache
@@ -23333,6 +24683,7 @@
               item_index: idx,
               field,
               new_text: nextLine,
+              cache_key: b2ExpanderState.cacheKey || '',
             }),
           });
         } catch (_) {}
@@ -23356,6 +24707,80 @@
         renderB2ExpanderBody(true);
         closePopover();
         showToast(altMode === 'replace' ? '⇄ تم تحديث الجملة داخل البطاقة' : '➕ تم إضافة البديل داخل البطاقة');
+      }
+
+      async function toggleB2ImprovItemInsertIntoDocx(improvId, layerKey) {
+        const list = getImprovResultsListForCurrentOption();
+        const resObj = list.find((r, i) => String(r.id != null ? r.id : `improv_${i}`) === String(improvId));
+        if (!resObj || !resObj[layerKey]) return;
+        const layerObj = resObj[layerKey];
+        const secKey = resObj.section || getActiveImprovSectionForTab();
+        const deTxt = String(layerObj.de || '').replace(/\s+/g, ' ').trim();
+        if (!deTxt) return;
+        const itemId = String(layerObj.id || `${improvId}_${layerKey}`);
+
+        if (!currentDoc || currentDoc.file_type !== 'docx') {
+          await saveB2ItemsToDaftr([{ secKey, idx: 0, item: { id: itemId, de: deTxt, ar: layerObj.ar || '' }, id: itemId }]);
+          return;
+        }
+
+        const existing = findInsertedEditForB2Item(itemId);
+        if (existing) {
+          await removeInsertedB2DocxLineByEditId(existing.id);
+          return;
+        }
+        const anchor = b2ExpanderState.anchorInfo || { anchorKind: 'after_block', tableIndex: null, blockIndex: 0 };
+        const payload = {
+          page_num: 1,
+          edit_type: 'add',
+          x_norm: 0,
+          y_norm: 0,
+          w_norm: 0.9,
+          h_norm: 0.05,
+          original_text: '',
+          new_text: deTxt,
+          font_size: 16,
+          font_weight: 'normal',
+          text_color: '#0f172a',
+          bg_mode: 'transparent',
+          bg_color: '#ffffff',
+          text_dir: 'ltr',
+          docx_anchor: {
+            mode: 'b2_insert',
+            group_key: b2ExpanderState.cacheKey || `${b2ExpanderState.topicTitle}::${b2ExpanderState.optionTitle}`,
+            topic_title: (b2ExpanderState.topicTitle || '').slice(0, 180),
+            option_title: (b2ExpanderState.optionTitle || '').slice(0, 180),
+            anchor_kind: anchor.anchorKind || 'after_block',
+            table_index: anchor.tableIndex != null ? Number(anchor.tableIndex) : null,
+            block_index: Number(anchor.blockIndex || 0),
+            quote_snippet: (b2ExpanderState.selectedText || '').slice(0, 150),
+            section: secKey,
+            b2_item_id: itemId,
+            ar_text: String(layerObj.ar || '').slice(0, 600),
+            angle: layerKey === 'b2_standard' ? 'ارتجال B2' : 'ارتجال B2 أقوى',
+          },
+        };
+        try {
+          const created = await createTextEditApi(payload);
+          const undoOp = (created && created.id && typeof pushTextEditUndoEntry === 'function')
+            ? pushTextEditUndoEntry({ action: 'create', editId: created.id, snapshot: created, label: 'b2_insert' })
+            : null;
+          renderAllTextEdits();
+          showToast(
+            '✓ تم إدراج جملتك داخل المستند',
+            4000,
+            undoOp && typeof undoSpecificTextEditEntry === 'function'
+              ? {
+                  label: '↩ تراجع',
+                  onAction: async () => {
+                    await undoSpecificTextEditEntry(undoOp);
+                  },
+                }
+              : null
+          );
+        } catch (err) {
+          showToast(`⚠️ ${(err && err.message) || 'تعذر إدراج الجملة'}`, 3500);
+        }
       }
 
       function buildB2InsertPayload(secKey, idx) {
@@ -23764,8 +25189,155 @@
         });
       }
 
+      function handleB2StarterDelegatedClick(e) {
+        const tgt = e.target && e.target.closest ? e.target : (e.target && e.target.parentElement ? e.target.parentElement : null);
+        if (!tgt || !tgt.closest) return false;
+
+        const optToggle = tgt.closest('[data-b2-options-toggle]');
+        if (optToggle) {
+          e.stopPropagation();
+          b2StartersState.optionsBarExpanded = !b2StartersState.optionsBarExpanded;
+          renderB2OptionsStarterBar();
+          return true;
+        }
+        const autoBtn = tgt.closest('[data-b2-starter-auto]');
+        if (autoBtn) {
+          e.stopPropagation();
+          const sec = autoBtn.getAttribute('data-b2-starter-auto') || '';
+          if (sec) void clearActivePinnedB2Starter(sec);
+          return true;
+        }
+        const selBtn = tgt.closest('[data-b2-starter-select]');
+        if (selBtn) {
+          e.stopPropagation();
+          const sid = parseInt(selBtn.getAttribute('data-b2-starter-select') || '0', 10);
+          const sec = selBtn.getAttribute('data-b2-sec') || '';
+          if (sid > 0 && sec) void selectPinnedB2Starter(sid, sec);
+          return true;
+        }
+        const delBtn = tgt.closest('[data-b2-starter-del]');
+        if (delBtn) {
+          e.stopPropagation();
+          const sid = parseInt(delBtn.getAttribute('data-b2-starter-del') || '0', 10);
+          const sec = delBtn.getAttribute('data-b2-sec') || '';
+          if (sid > 0 && sec) void deletePinnedB2Starter(sid, sec);
+          return true;
+        }
+        const toggleAddBtn = tgt.closest('[data-b2-starter-toggle-add]');
+        if (toggleAddBtn) {
+          e.stopPropagation();
+          const sec = toggleAddBtn.getAttribute('data-b2-starter-toggle-add') || '';
+          b2StartersState.openAddSection = (b2StartersState.openAddSection === sec) ? '' : sec;
+          if (sec === 'options') renderB2OptionsStarterBar();
+          else renderB2ExpanderBody(true);
+          if (b2StartersState.openAddSection && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+            const inpEl = document.querySelector(`[data-b2-starter-input="${b2StartersState.openAddSection}"]`);
+            if (inpEl && typeof inpEl.focus === 'function') setTimeout(() => { try { inpEl.focus(); } catch (_) {} }, 0);
+          }
+          return true;
+        }
+        const cancelAddBtn = tgt.closest('[data-b2-starter-cancel-add]');
+        if (cancelAddBtn) {
+          e.stopPropagation();
+          const sec = cancelAddBtn.getAttribute('data-b2-starter-cancel-add') || '';
+          b2StartersState.openAddSection = '';
+          if (sec && b2StartersState.checkResultBySection) delete b2StartersState.checkResultBySection[sec];
+          if (sec === 'options') renderB2OptionsStarterBar();
+          else renderB2ExpanderBody(true);
+          return true;
+        }
+        const pinBtn = tgt.closest('[data-b2-starter-pin]');
+        if (pinBtn) {
+          e.stopPropagation();
+          const sec = pinBtn.getAttribute('data-b2-starter-pin') || '';
+          if (sec) void checkAndPinB2Starter(sec);
+          return true;
+        }
+        const acceptBtn = tgt.closest('[data-b2-starter-accept-sug]');
+        if (acceptBtn) {
+          e.stopPropagation();
+          const sec = acceptBtn.getAttribute('data-b2-starter-accept-sug') || '';
+          const sIdx = parseInt(acceptBtn.getAttribute('data-b2-sug-idx') || '0', 10);
+          const chk = b2StartersState.checkResultBySection && b2StartersState.checkResultBySection[sec];
+          const sugTxt = chk && Array.isArray(chk.suggestions) ? chk.suggestions[sIdx] : '';
+          if (sec && sugTxt) void savePinnedB2Starter(sec, sugTxt, { isActive: true });
+          return true;
+        }
+        const forceBtn = tgt.closest('[data-b2-starter-force-save]');
+        if (forceBtn) {
+          e.stopPropagation();
+          const sec = forceBtn.getAttribute('data-b2-starter-force-save') || '';
+          const chk = b2StartersState.checkResultBySection && b2StartersState.checkResultBySection[sec];
+          const origTxt = (chk && chk.starter_text) || (b2StartersState.draftBySection && b2StartersState.draftBySection[sec]) || '';
+          if (sec && origTxt) void savePinnedB2Starter(sec, origTxt, { isActive: true });
+          return true;
+        }
+        const dismissBtn = tgt.closest('[data-b2-starter-dismiss-check]');
+        if (dismissBtn) {
+          e.stopPropagation();
+          const sec = dismissBtn.getAttribute('data-b2-starter-dismiss-check') || '';
+          if (sec && b2StartersState.checkResultBySection) delete b2StartersState.checkResultBySection[sec];
+          if (sec === 'options') renderB2OptionsStarterBar();
+          else renderB2ExpanderBody(true);
+          return true;
+        }
+        const applyGenBtn = tgt.closest('[data-b2-apply-starter-gen]');
+        if (applyGenBtn) {
+          e.stopPropagation();
+          void loadB2ExpanderData({ forceRefresh: false });
+          return true;
+        }
+        return false;
+      }
+
+      if (typeof b2OptionsStarterBar !== 'undefined' && b2OptionsStarterBar) {
+        b2OptionsStarterBar.addEventListener('click', (e) => { handleB2StarterDelegatedClick(e); });
+        b2OptionsStarterBar.addEventListener('input', (e) => {
+          const inp = e.target && e.target.closest ? e.target.closest('[data-b2-starter-input]') : null;
+          if (!inp) return;
+          const sec = inp.getAttribute('data-b2-starter-input') || '';
+          if (sec) b2StartersState.draftBySection[sec] = inp.value;
+        });
+        b2OptionsStarterBar.addEventListener('keydown', (e) => {
+          const inp = e.target && e.target.closest ? e.target.closest('[data-b2-starter-input]') : null;
+          if (inp && e.key === 'Enter') {
+            e.preventDefault();
+            const sec = inp.getAttribute('data-b2-starter-input') || '';
+            if (sec) checkAndPinB2Starter(sec);
+          }
+        });
+      }
+
       if (b2DrawerBody) {
         let lastB2SelectionAt = 0;
+
+        b2DrawerBody.addEventListener('input', (e) => {
+          const improvTa = e.target && e.target.closest ? e.target.closest('#b2-improv-input') : null;
+          if (improvTa) {
+            b2ExpanderState.improvDraft = improvTa.value;
+            return;
+          }
+          const starterInp = e.target && e.target.closest ? e.target.closest('[data-b2-starter-input]') : null;
+          if (starterInp) {
+            const sec = starterInp.getAttribute('data-b2-starter-input') || '';
+            if (sec) b2StartersState.draftBySection[sec] = starterInp.value;
+          }
+        });
+
+        b2DrawerBody.addEventListener('keydown', (e) => {
+          const starterInp = e.target && e.target.closest ? e.target.closest('[data-b2-starter-input]') : null;
+          if (starterInp && e.key === 'Enter') {
+            e.preventDefault();
+            const sec = starterInp.getAttribute('data-b2-starter-input') || '';
+            if (sec) checkAndPinB2Starter(sec);
+            return;
+          }
+          const improvTa = e.target && e.target.closest ? e.target.closest('#b2-improv-input') : null;
+          if (improvTa && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            submitB2Improvisation();
+          }
+        });
 
         b2DrawerBody.addEventListener('change', (e) => {
           const cb = e.target && e.target.closest ? e.target.closest('[data-b2-select-id]') : null;
@@ -23793,6 +25365,9 @@
           const rect = range.getBoundingClientRect();
           const anchorRect = (rect && (rect.width > 0 || rect.height > 0)) ? rect : textEl.getBoundingClientRect();
           const b2CardMeta = {
+            source: textEl.getAttribute('data-b2-source') || 'expand',
+            improvId: textEl.getAttribute('data-b2-improv-id') || '',
+            improvLayer: textEl.getAttribute('data-b2-improv-layer') || '',
             section: textEl.getAttribute('data-b2-section') || '',
             itemIndex: parseInt(textEl.getAttribute('data-b2-idx') || '0', 10),
             field: textEl.getAttribute('data-b2-field') || 'de',
@@ -23854,6 +25429,55 @@
         b2DrawerBody.addEventListener('touchend', () => setTimeout(handleB2CardMouseUp, 40));
 
         b2DrawerBody.addEventListener('click', async (e) => {
+          if (handleB2StarterDelegatedClick(e)) return;
+
+          const improvSecBtn = e.target.closest('[data-b2-improv-sec]');
+          if (improvSecBtn) {
+            e.stopPropagation();
+            const sk = improvSecBtn.getAttribute('data-b2-improv-sec') || '';
+            if (sk) {
+              ensureB2ImprovRuntimeState();
+              b2ExpanderState.improvSectionByTab[b2ExpanderState.activeTab] = sk;
+              renderB2ExpanderBody(true);
+            }
+            return;
+          }
+          const micBtn = e.target.closest('[data-b2-mic]');
+          if (micBtn) {
+            e.stopPropagation();
+            const langCode = micBtn.getAttribute('data-b2-mic') || 'de-DE';
+            startB2ImprovMic(langCode);
+            return;
+          }
+          const micStopBtn = e.target.closest('[data-b2-mic-stop]');
+          if (micStopBtn) {
+            e.stopPropagation();
+            stopB2ImprovMic();
+            return;
+          }
+          const improvSubmitBtn = e.target.closest('[data-b2-improv-submit]');
+          if (improvSubmitBtn) {
+            e.stopPropagation();
+            await submitB2Improvisation();
+            return;
+          }
+          const improvInsBtn = e.target.closest('[data-b2-improv-insert]');
+          if (improvInsBtn) {
+            e.stopPropagation();
+            const layerKey = improvInsBtn.getAttribute('data-b2-improv-insert') || 'b2_standard';
+            const improvId = improvInsBtn.getAttribute('data-b2-improv-id') || '';
+            await toggleB2ImprovItemInsertIntoDocx(improvId, layerKey);
+            return;
+          }
+          const improvDaftrBtn = e.target.closest('[data-b2-improv-daftr]');
+          if (improvDaftrBtn) {
+            e.stopPropagation();
+            const layerKey = improvDaftrBtn.getAttribute('data-b2-improv-daftr') || 'b2_standard';
+            const improvId = improvDaftrBtn.getAttribute('data-b2-improv-id') || '';
+            await toggleB2ImprovItemInsertIntoDocx(improvId, layerKey);
+            return;
+          }
+
           const ttsBtn = e.target.closest('[data-b2-card-tts]');
           if (ttsBtn) {
             e.stopPropagation();
@@ -23898,10 +25522,13 @@
             if (sec) await requestMoreB2IdeasForSection(sec);
             return;
           }
-          if (e.target.closest('button, input, label, .b2-card-ar, .b2-card-qa-ar')) return;
+          if (e.target.closest('button, input, textarea, select, label, .b2-card-ar, .b2-card-qa-ar, .b2-improv-note')) return;
           if (Date.now() - lastB2SelectionAt < 260) return;
           const sel = window.getSelection();
-          if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+          if (sel && !sel.isCollapsed && sel.toString().trim().length > 0 && sel.rangeCount > 0) {
+            const sr = sel.getRangeAt(0);
+            if (b2DrawerBody.contains(sr.startContainer) || b2DrawerBody.contains(sr.endContainer)) return;
+          }
 
           const textEl = e.target.closest('.b2-card-de-text, .b2-card-qa-q-de, .b2-card-qa-a-de');
           if (!textEl) return;
@@ -23915,6 +25542,9 @@
             ...wordInfo,
             sourceType: 'b2_drawer',
             b2CardMeta: {
+              source: textEl.getAttribute('data-b2-source') || 'expand',
+              improvId: textEl.getAttribute('data-b2-improv-id') || '',
+              improvLayer: textEl.getAttribute('data-b2-improv-layer') || '',
               section: textEl.getAttribute('data-b2-section') || '',
               itemIndex: parseInt(textEl.getAttribute('data-b2-idx') || '0', 10),
               field: textEl.getAttribute('data-b2-field') || 'de',
@@ -23931,7 +25561,7 @@
           _openNotebookOnLoad = sessionStorage.getItem('de_coach_open_notebook_on_load') === '1';
           if (_openNotebookOnLoad) sessionStorage.removeItem('de_coach_open_notebook_on_load');
         } catch (_) {}
-        await Promise.all([loadDocumentsList(), preloadCoachClipsStatus(), loadNotebookAll(true)]);
+        await Promise.all([loadDocumentsList(), preloadCoachClipsStatus(), loadNotebookAll(true), loadB2PinnedStarters(true)]);
         let lastDocId = null;
         try {
           const raw = localStorage.getItem(LAST_DOC_STORAGE_KEY);

@@ -191,7 +191,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "navigator.serviceWorker.register('/sw.js'" in html
     assert 'allow="microphone; autoplay; clipboard-read; clipboard-write"' in html
     assert html.count('allow="microphone; autoplay; clipboard-read; clipboard-write"') == 7
-    assert "v110" in html
+    assert "v111" in html
 
     mini_start = html.index('<div id="collapsed-mini-bar"')
     mini_end = html.index('</div>', mini_start)
@@ -199,7 +199,7 @@ def test_pwa_manifest_service_worker_icons_and_portal_wiring(client):
     assert "btn-pwa-install" not in mini_block
     assert "btn-pwa-install" in html[:mini_start]
 
-    assert client.get("/api/version").json()["current_tag"] == "v110"
+    assert client.get("/api/version").json()["current_tag"] == "v111"
 
 
 def test_portal_no_cache_headers_and_versioned_iframes(client):
@@ -215,13 +215,13 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     html = client.get("/").text
     for expected_src in (
-        'data-src="/vocab/?v=v110"',
-        'data-src="/coach/?v=v110"',
-        'data-src="/sentences/?v=v110"',
-        'data-src="/audio-trimmer/?v=v110"',
-        'data-src="/reader/?v=v110"',
-        'data-src="/en/vocab/?v=v110"',
-        'data-src="/en/coach/?v=v110"',
+        'data-src="/vocab/?v=v111"',
+        'data-src="/coach/?v=v111"',
+        'data-src="/sentences/?v=v111"',
+        'data-src="/audio-trimmer/?v=v111"',
+        'data-src="/reader/?v=v111"',
+        'data-src="/en/vocab/?v=v111"',
+        'data-src="/en/coach/?v=v111"',
     ):
         assert expected_src in html
     assert "حفظ الجمل" in html
@@ -248,8 +248,8 @@ def test_portal_no_cache_headers_and_versioned_iframes(client):
 
     from scripts import launch_app
 
-    assert launch_app.get_current_version() == "v110"
-    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v110"
+    assert launch_app.get_current_version() == "v111"
+    assert launch_app.build_portal_launch_url() == "http://localhost:8095/?v=v111"
     assert "de_coach_clips_updated" in html
     assert "vocab_documents_updated" in html
     assert "portal-tab-shown" in html
@@ -1046,8 +1046,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
 
     # Slim 28px portal top bar hosts the compact theme button without inflating height
     portal_html = client.get("/").text
-    assert 'href="/portal-theme.css?v=v110"' in portal_html
-    assert 'src="/portal-theme.js?v=v110"' in portal_html
+    assert 'href="/portal-theme.css?v=v111"' in portal_html
+    assert 'src="/portal-theme.js?v=v111"' in portal_html
     assert "height: 28px;" in portal_html
     assert "flex-wrap: nowrap;" in portal_html
 
@@ -1069,8 +1069,8 @@ def test_eye_comfort_theme_system_assets_and_sync(client):
         Path("english_coach/app/static/index.html"),
     ):
         tab_html = (root_dir / tab_path).read_text(encoding="utf-8")
-        assert '/portal-theme.css?v=v110' in tab_html, f"Missing portal-theme.css in {tab_path}"
-        assert '/portal-theme.js?v=v110' in tab_html, f"Missing portal-theme.js in {tab_path}"
+        assert '/portal-theme.css?v=v111' in tab_html, f"Missing portal-theme.css in {tab_path}"
+        assert '/portal-theme.js?v=v111' in tab_html, f"Missing portal-theme.js in {tab_path}"
 
     # Verify Sentence Memorizer 5-theme highlight & popover parity in portal-theme.css
     for tok in ("#hl-palette-popover", "#sv-word-popover", "mark.sv-hl", ".sv-word.sv-selected"):
@@ -1455,7 +1455,7 @@ def test_dynamic_free_port_discovery_identity_and_surgical_stop(client, tmp_path
         assert len(stop_summary["stopped"]) == 3
 
         # 5. Verify .runtime_ports.json is gitignored & launch_app build_portal_launch_url handles dynamic ports
-        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v110"
+        assert launch_app.build_portal_launch_url(p_portal_preferred) == f"http://localhost:{p_portal_preferred}/?v=v111"
         gi = subprocess.run(["git", "check-ignore", "-q", ".runtime_ports.json"], cwd=str(runtime_ports.BASE_DIR))
         assert gi.returncode == 0
     finally:
@@ -1829,6 +1829,123 @@ def test_portal_reader_b2_expander_proxy_and_429_forwarding(client):
             "/api/reader/b2-expand/update-item",
             "/api/reader/b2-expand",
         ]
+    finally:
+        portal_main.VOCAB_URL = orig_vocab_url
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_portal_reader_b2_starters_and_improvise_proxy_no_store_and_429(client):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import json as _json
+    import threading as _threading
+    import app.main as portal_main
+
+    observed_calls = []
+
+    class _MockB2UpgradeHandler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def _reply_json(self, code, data, extra_headers=None):
+            raw = _json.dumps(data).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            if extra_headers:
+                for k, v in extra_headers.items():
+                    self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self):
+            observed_calls.append(("GET", self.path, None))
+            if self.path.startswith("/api/reader/b2-starters"):
+                return self._reply_json(
+                    200,
+                    {"items": [{"id": 1, "section": "advantages", "starter_text": "Ein großer Vorteil ist, dass ...", "is_active": True}], "active_by_section": {"advantages": "Ein großer Vorteil ist, dass ..."}, "total": 1},
+                )
+            if self.path.startswith("/api/reader/b2-improvise/history"):
+                return self._reply_json(200, {"items": [], "total": 0})
+            return self._reply_json(404, {"detail": "not found"})
+
+        def do_POST(self):
+            ln = int(self.headers.get("Content-Length") or 0)
+            body = _json.loads(self.rfile.read(ln).decode("utf-8")) if ln > 0 else {}
+            observed_calls.append(("POST", self.path, body))
+            if self.path == "/api/reader/b2-starters/check":
+                return self._reply_json(200, {"section": body.get("section"), "is_valid": False, "suggestions": ["Ein großer Vorteil ist, dass ..."]})
+            if self.path == "/api/reader/b2-starters":
+                return self._reply_json(200, {"id": 1, "section": body.get("section"), "starter_text": body.get("starter_text"), "is_active": True})
+            if self.path == "/api/reader/b2-starters/clear-active":
+                return self._reply_json(200, {"section": body.get("section"), "active_starter": ""})
+            if self.path == "/api/reader/b2-improvise":
+                if "rate_limit_proxy" in str(body.get("user_input") or ""):
+                    return self._reply_json(429, {"detail": "Rate limit (429)"}, {"Retry-After": "16"})
+                return self._reply_json(
+                    200,
+                    {
+                        "id": 7,
+                        "section": body.get("section"),
+                        "evaluation": {"verdict": "minor_fixes", "corrected_user_de": "Test."},
+                        "b2_standard": {"id": "s1", "de": "Test, sodass es klappt.", "ar": "اختبار"},
+                        "b2_stronger": {"id": "s2", "de": "Test stärker.", "ar": "أقوى"},
+                    },
+                )
+            return self._reply_json(404, {"detail": "not found"})
+
+        def do_PATCH(self):
+            ln = int(self.headers.get("Content-Length") or 0)
+            body = _json.loads(self.rfile.read(ln).decode("utf-8")) if ln > 0 else {}
+            observed_calls.append(("PATCH", self.path, body))
+            return self._reply_json(200, {"id": 1, "is_active": True})
+
+        def do_DELETE(self):
+            observed_calls.append(("DELETE", self.path, None))
+            return self._reply_json(200, {"deleted": True, "id": 1})
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _MockB2UpgradeHandler)
+    port = srv.server_address[1]
+    t = _threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    orig_vocab_url = portal_main.VOCAB_URL
+    portal_main.VOCAB_URL = f"http://127.0.0.1:{port}"
+    try:
+        for prefix in ("/api/reader", "/vocab/api/reader"):
+            g = client.get(f"{prefix}/b2-starters")
+            assert g.status_code == 200
+            assert "no-store" in (g.headers.get("cache-control") or "").lower()
+
+            chk = client.post(f"{prefix}/b2-starters/check", json={"section": "advantages", "starter_text": "Die Vorteile ist"})
+            assert chk.status_code == 200
+            assert "no-store" in (chk.headers.get("cache-control") or "").lower()
+
+            cr = client.post(f"{prefix}/b2-starters", json={"section": "advantages", "starter_text": "Ein großer Vorteil ist, dass ..."})
+            assert cr.status_code == 200
+            assert "no-store" in (cr.headers.get("cache-control") or "").lower()
+
+            pa = client.patch(f"{prefix}/b2-starters/1", json={"is_active": True})
+            assert pa.status_code == 200
+            assert "no-store" in (pa.headers.get("cache-control") or "").lower()
+
+            imp = client.post(
+                f"{prefix}/b2-improvise",
+                json={"user_input": "Man spart Zeit.", "input_lang": "de", "section": "advantages", "active_starter": "Ein großer Vorteil ist, dass ..."},
+            )
+            assert imp.status_code == 200
+            assert "no-store" in (imp.headers.get("cache-control") or "").lower()
+            assert imp.json()["b2_standard"]["de"].startswith("Test")
+
+            rl = client.post(f"{prefix}/b2-improvise", json={"user_input": "rate_limit_proxy", "input_lang": "de"})
+            assert rl.status_code == 429
+            assert "no-store" in (rl.headers.get("cache-control") or "").lower()
+            assert rl.headers.get("retry-after") == "16"
+
+            de = client.delete(f"{prefix}/b2-starters/1")
+            assert de.status_code == 200
+            assert "no-store" in (de.headers.get("cache-control") or "").lower()
+
+        assert len(observed_calls) == 14
     finally:
         portal_main.VOCAB_URL = orig_vocab_url
         srv.shutdown()
